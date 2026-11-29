@@ -85,9 +85,10 @@ unintegrated, its live export is unverified, and one loopback probe was flaky.
 The SDK privacy timebox expired at
 **2026-11-29 14:58:12 CST** with the gap unresolved; its evidence and
 remaining work are tracked in [issue #66](https://github.com/ppenumatsa1/agent-blueprints/issues/66).
-Proceed with the synthetic-only development POC without treating that gap
-alone as a rollout blocker. Do not waive critical or security-critical checks
-or weaken the existing safeguards.
+The user deferred this existing issue for the synthetic-only development POC.
+Keep the gap unresolved, not passed, and use #66 for follow-up rather than
+opening a duplicate. Do not waive critical or security-critical checks or
+weaken the existing safeguards.
 
 A version-15 synthetic ORS-001 completed with one claim, one effect and one
 terminal event. In Application Insights, the same-scenario comparison found
@@ -99,8 +100,10 @@ Five version-15 Foundry HTTP dependencies reported 404 failures; five storage
 operational meaning are unverified. Workflow, HTTP, request and database
 parent-child links were observed, with one upstream parent missing. Full
 end-to-end correlation, noise reduction, metric preservation and Foundry
-portal visibility remain unverified. POC Foundry browser access was denied;
-do not bypass that decision or relabel a deferred failure as a pass.
+portal visibility remain unverified. Continue authorized non-tab telemetry
+verification independently of browser checks. POC Foundry browser access was
+denied; do not access the user's tabs or treat non-tab telemetry as proof of
+Foundry portal visibility.
 
 Earlier version-12 ORS-004 completed before its required pre-completion replay
 boundary and is unverified. ORS-006/007 and all three ORS-008 variants had
@@ -109,8 +112,11 @@ rerun on the corrected candidate. ORS-002, ORS-003, ORS-005 and ORS-009
 remain pending; approval/rejection requires a genuine distinct reviewer.
 Hosted baggage arrival, privacy across error paths and resumed workflows, and
 Foundry portal visibility after a `403` remain unverified. The selected ORS-001
-trace includes linked callback API and database spans. Authenticated
-browser approval was previously denied; live UI behavior remains unverified.
+trace includes linked callback API and database spans. The deployed baseline
+passed a signed-out smoke check in isolated Playwright Chromium. Authenticated
+UI behavior remains unverified; missing distinct requester/reviewer
+authentication blocks only the affected human approval or rejection checks,
+not independent authorized verification.
 All nine Azure Policy audit findings remain unresolved and are tracked in
 [issue #65](https://github.com/ppenumatsa1/agent-blueprints/issues/65).
 Keep the overall plan **Approved / Not Validated** and the PR draft.
@@ -137,11 +143,12 @@ Chromium checks (1/5/1), and its responsive accessibility check (1). The final
 copy distinguishes an empty activity timeline from empty workflow history;
 semantic status text colors are defined for both themes.
 
-These are local results, not authenticated Azure UI evidence. The UI was
-deployed on the revision recorded above; live history, timeline, approval
-visibility, and end-to-end behavior remain unverified. Require 8/8 exact-head
-CI before any further rollout. All nine Azure Policy audit findings remain
-unresolved.
+These are earlier local results, not authenticated Azure UI evidence. The
+signed-out live smoke applies only to the deployed baseline, not to the
+status fix or layout candidate; neither is recorded as deployed or live-verified.
+Live history, timeline, approval visibility, and end-to-end behavior remain
+unverified. Require 8/8 exact-head CI before any further rollout. All nine
+Azure Policy audit findings remain unresolved.
 
 The implementation may use `ppenumatsa1/maf-monorepo` at indexed revision
 `45430753c5f3e75716ea3822d2b2b52fbb4f1c34` as read-only design and supported
@@ -334,11 +341,13 @@ Acceptance criteria:
 - Source and independently generated profile frontends pass their existing
   typecheck, unit/axe tests, production build, CSP checks, and Chromium
   workflows at desktop and mobile widths.
-- The deployed web revision is verified against the existing API with a real
-  authenticated browser session when the required user state is available.
-  Missing authenticated-browser access remains unverified, not passed.
+- Verify the exact deployed web revision against the existing API with
+  Playwright in an isolated Chromium session, using only explicitly
+  authorized authentication. Use isolated sessions for local Playwright too;
+  never access the user's tabs or reuse their browser state. Any check lacking
+  required authentication remains unverified, not passed.
 
-### Approved execution order and verification
+### Approved execution and verification
 
 1. Implement telemetry privacy first, preferring supported SDK controls and
    adding targeted code only where necessary. Then reduce noise without losing
@@ -354,25 +363,29 @@ Acceptance criteria:
    exact-head CI before rollout, then use
    `.github/skills/azure-poc-deploy/SKILL.md` to publish only changed images.
    Preserve existing secrets, identities, networking, firewall, and policy.
-4. Verify the same synthetic ORS-001 in Foundry and Application Insights using
-   sanitized evidence. Check URL and log privacy, failures, metrics, and
-   end-to-end correlation. Mark unavailable evidence unverified.
-5. After the other required live telemetry checks, correct UI statuses and
-   identifiers, then improve the reference-aligned layout and workflow
-   details. An explicitly tracked, non-critical SDK privacy gap does not
-   independently block this POC work after the deadline; it remains failed or
-   unverified, not passed. Verify source and generated-profile UI behavior and
-   accessibility independently.
+4. Verify the same synthetic ORS-001 with authorized non-tab telemetry
+   sources, including Application Insights and Foundry evidence where
+   available. Check URL and log privacy, failures, metrics, and end-to-end
+   correlation. Run this work independently of browser checks; mark unavailable
+   evidence unverified.
+5. Correct UI statuses and identifiers, then improve the reference-aligned
+   layout and workflow details. Independently verify source and generated-profile
+   UI behavior and accessibility. The deferral in #66 and unavailable Foundry
+   portal evidence do not independently block authorized browser testing;
+   preserve all explicit security and safety gates.
 6. Run targeted checks, `python -m unittest discover -s tests -v` in an
    isolated environment with `requirements-dev.txt` installed when contracts
    change, generated-project tests, existing frontend typecheck/unit/build/CSP
    checks, and Playwright. Update the directly affected documentation.
 7. Commit and push the reviewed final candidate, require 8/8 exact-head CI, and
    use the repository skill to publish only changed images to existing resources.
-8. Verify the UI with an authenticated browser where available, then run the
-   remaining authorized synthetic scenarios. ORS-002, ORS-003, ORS-005, and
-   ORS-009 remain pending without a compatible procedure and the required
-   distinct reviewer and recovery evidence.
+8. Use isolated Playwright sessions for local and authorized live checks.
+   Record signed-out and authorized single-identity evidence separately from
+   human-in-the-loop (HITL) evidence. Where distinct requester and reviewer
+   authentication is missing, block only the affected HITL checks. Run other
+   authorized synthetic checks subject to their own prerequisites. ORS-002,
+   ORS-003, ORS-005, and ORS-009 remain pending until their applicable
+   procedure, distinct-actor, and recovery requirements are met.
 9. Keep PR #62 draft, self-approval disabled, the nine Azure Policy audit
    findings unresolved, deployment evidence development-only, and the plan
    **Approved / Not Validated** until broader validation is independently met.

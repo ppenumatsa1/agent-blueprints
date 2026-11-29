@@ -16,7 +16,7 @@ prototype objective has not yet been measured.
 **Status: Development POC deployed; validation partial.** Acceptance: reduce
 successful fast polling and SDK noise while retaining errors, slow requests,
 metrics, privacy-safe correlation, and connected API/Foundry/MAF/database
-spans. After live telemetry verification, provide the reference studio's responsive
+spans. Independently verify the reference studio's responsive
 history, workflow/timeline, and approvals/evidence panels without unnecessary
 framework upgrades or weaker authorization.
 
@@ -43,10 +43,10 @@ Even without inbound baggage, a synthetic request through the Responses host
 exported SDK-created response and conversation identifiers. A local handler
 prototype still leaked a synthetic checkpoint identifier and exception
 details; start-only span redaction misses later MAF writes. The SDK privacy
-timebox expired with the gap unresolved; it is
-tracked in [issue #66](https://github.com/ppenumatsa1/agent-blueprints/issues/66).
-Proceed with the synthetic-only POC without waiving critical or
-security-critical checks.
+timebox expired with the gap unresolved. The user deferred the existing
+[issue #66](https://github.com/ppenumatsa1/agent-blueprints/issues/66) for
+the synthetic-only POC; keep it unresolved, not passed, and use that issue
+for follow-up. Critical and security-critical checks still apply.
 
 Candidate `b295634a049df2b410e24ef5e0cf8c36d96aa6cc` passed 8/8 in
 [run 46309589933](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46309589933)
@@ -66,12 +66,17 @@ Earlier version-12 ORS-004 did not reach its replay boundary; ORS-006/007 and
 all three ORS-008 variants produced their expected explicit failures with no
 effects. They have not been rerun on the corrected candidate. Hosted baggage
 arrival, error-path privacy, resumed trace correlation, Foundry portal
-visibility, and authenticated UI behavior remain unverified. Local
-source/generated frontend checks do not substitute for live UI evidence.
-Next: obtain authorized Foundry trace evidence, investigate the 404s and verify
-deployed metrics and remaining telemetry before UI and the remaining
-synthetic cases while tracking the unresolved SDK gap. Keep PR #62
-draft, self-approval disabled, all nine
+visibility, and authenticated UI behavior remain unverified. The deployed
+baseline passed signed-out smoke in isolated Playwright Chromium; that result
+does not validate the status fix or layout candidate, which are not recorded
+as deployed or live-verified. Local source/generated checks do not substitute
+for live UI evidence.
+Next: investigate the 404s and verify deployed metrics and remaining telemetry
+from authorized non-tab sources independently of browser checks. Run local
+and authorized live Playwright in isolated sessions without accessing the
+user's tabs or browser state. Missing distinct requester/reviewer
+authentication blocks only the affected approval/rejection checks.
+Keep PR #62 draft, self-approval disabled, all nine
 [policy findings](https://github.com/ppenumatsa1/agent-blueprints/issues/65)
 unresolved, and the broader plan **Approved / Not Validated**.
 

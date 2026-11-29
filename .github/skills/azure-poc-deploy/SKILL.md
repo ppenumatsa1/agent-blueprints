@@ -81,22 +81,27 @@ do not substitute an unjournaled deployment.
    the API's concrete hosted version, source/deployment revision, and
    `ORDER_RESOLUTION_POC_SELF_DECISION=false`. Verify the observed image digests,
    revisions, route, health, and preserved settings.
-5. **Verify telemetry first.** Run a fresh ORS-001 and inspect sanitized
-   Application Insights and Foundry evidence for connected API, Foundry,
-   hosted, MAF, and callback spans. Check URL-bearing dependency fields and
-   metrics for paths and query strings, retain meaningful failures and
-   metrics, and report unverified signals separately. Display each KQL query
-   before running it. Do not equate Application Insights rows with Foundry
-   portal visibility.
-6. **Verify UI and remaining synthetic cases.** After the other required
-   telemetry checks, an explicitly tracked non-critical SDK privacy gap
-   deferred by the user does not independently block this development POC.
-   Record it as failed or unverified, never passed; retain all critical and
-   security-critical safeguards. Verify the deployed UI with a real
-   authenticated browser when access is
-   available; the user may perform manual browser testing if automation is
-   blocked. Execute ORS-004, ORS-006, ORS-007, and all ORS-008 variants with
-   authorized identities. If the driver unnecessarily requires a separate
+5. **Verify telemetry independently of browser checks.** Run a fresh ORS-001
+   and inspect sanitized Application Insights and available, authorized
+   non-tab Foundry evidence for connected API, Foundry, hosted, MAF, and
+   callback spans. Check URL-bearing dependency fields and metrics for paths
+   and query strings, retain meaningful failures and metrics, and report
+   unverified signals separately. Display each KQL query before running it.
+   Do not equate Application Insights rows with Foundry portal visibility.
+   The user deferred the unresolved SDK privacy follow-up in
+   [issue #66](https://github.com/ppenumatsa1/agent-blueprints/issues/66) for
+   the synthetic-only development POC. Keep it failed or unverified as
+   applicable, never passed; use the existing issue and retain all critical
+   and security-critical safeguards.
+6. **Verify UI and remaining synthetic cases.** Use isolated Playwright
+   sessions for local and authorized live verification. Do not open, claim,
+   or inspect the user's tabs or use their browser state. Only use
+   explicitly authorized authentication and record signed-out smoke separately
+   from authenticated behavior. Missing distinct requester/reviewer
+   authentication blocks only the affected human approval/rejection checks,
+   not independent authorized checks. Execute ORS-004, ORS-006, ORS-007, and
+   all ORS-008 variants with authorized identities. If the driver
+   unnecessarily requires a separate
    reviewer for these non-approval cases, narrowly fix it and run affected
    tests; do not weaken authorization or enable self-approval. Capture
    sanitized actual API responses, database evidence, Foundry execution

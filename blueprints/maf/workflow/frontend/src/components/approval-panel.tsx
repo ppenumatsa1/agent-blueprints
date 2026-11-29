@@ -1,36 +1,47 @@
-import type { Decision } from "../api";
+import type { WorkflowCase } from "../api";
+import { decisionLabel } from "../decision-label";
 import type { WorkflowStudioProfile } from "../studio-profile";
 
 export function ApprovalPanel({
-  decision,
+  record,
   pending,
   approvalRequired,
   busy,
   profile,
   onDecide,
 }: {
-  decision: Decision;
+  record: Pick<WorkflowCase, "decision" | "status">;
   pending: boolean;
   approvalRequired?: boolean;
   busy: boolean;
   profile: WorkflowStudioProfile;
   onDecide(decision: "approved" | "rejected"): void;
 }) {
+  const label = decisionLabel(record, approvalRequired);
   return (
-    <section aria-labelledby="approval-heading">
-      <h3 id="approval-heading">Approval</h3>
+    <section className="approval-panel" aria-labelledby="approval-heading">
+      <h2 id="approval-heading">Approval</h2>
       {pending ? (
-        <div className="actions">
-          <button disabled={busy} onClick={() => onDecide("approved")}>{profile.labels.approve}</button>
-          <button className="secondary" disabled={busy} onClick={() => onDecide("rejected")}>
-            {profile.labels.reject}
-          </button>
-        </div>
-      ) : decision === "pending" && approvalRequired === false ? (
+        <>
+          <p>Decision: <strong>{label}</strong></p>
+          <p className="hint">Only the authorized reviewer can decide. Review the request details before approving or rejecting.</p>
+          <div className="actions">
+            <button type="button" disabled={busy} onClick={() => onDecide("approved")}>{profile.labels.approve}</button>
+            <button type="button" className="secondary" disabled={busy} onClick={() => onDecide("rejected")}>
+              {profile.labels.reject}
+            </button>
+          </div>
+        </>
+      ) : label === "Not applicable" ? (
         <p>Approval not required.</p>
-      ) : decision === "pending" && profile.approvalRequired && approvalRequired === undefined ? (
+      ) : record.decision === "pending" && profile.approvalRequired && approvalRequired === undefined ? (
         <p>Approval requirement is unavailable.</p>
-      ) : <p>Decision: <strong>{decision}</strong></p>}
+      ) : (
+        <>
+          <p>Decision: <strong>{label}</strong></p>
+          {label === "pending" && <p className="hint">Decision actions are unavailable for this case.</p>}
+        </>
+      )}
     </section>
   );
 }

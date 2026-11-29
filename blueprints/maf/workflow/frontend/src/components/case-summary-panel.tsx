@@ -11,7 +11,7 @@ export function CaseSummaryPanel({
   const projection = profile.projectPayload(record.payload, record);
   return (
     <section aria-labelledby="case-summary-heading">
-      <h3 id="case-summary-heading">Request summary</h3>
+      <h2 id="case-summary-heading">Request summary</h2>
       <p>{projection.summary}</p>
       {profile.renderPayload ? profile.renderPayload(projection, record) : (
         projection.fields.length > 0 && (

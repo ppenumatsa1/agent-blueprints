@@ -25,14 +25,13 @@ function projectOrderResolution(record: WorkflowCase): PayloadProjection {
     ? `${text(proposal.currency)} ${proposal.amount}`
     : "Not applicable";
   return {
-    summary: `Review ${text(proposal.action)} for ${text(order.id)}.`,
+    summary: "Deterministic policy proposal. These details describe the proposed action, not an execution receipt.",
     fields: [
       { label: "Order", value: text(order.id) },
       { label: "Issue", value: text(order.issue) },
       { label: "Proposed action", value: text(proposal.action) },
       { label: "Proposed amount", value: amount },
       { label: "Approval required", value: proposal.approval_required === true ? "Yes" : proposal.approval_required === false ? "No" : "Unavailable" },
-      { label: "Status", value: record.status },
     ],
   };
 }

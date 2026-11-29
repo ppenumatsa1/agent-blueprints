@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -222,7 +222,7 @@ describe("workflow workspace", () => {
           fireEvent.change(screen.getByLabelText("Case ID"), { target: { value: other.id } });
           await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Open" })); });
           await act(async () => { finish({ ...pending, status: "completed", execution_complete: true }); });
-          expect(screen.getByText(other.id, { selector: ".run-heading .identifier" })).toBeVisible();
+          expect(within(screen.getByLabelText("Case metadata")).getByText(other.id)).toBeVisible();
           expect(screen.getByRole("status", { name: "Case status: pending" })).toBeVisible();
           unmount();
         } finally {
@@ -330,7 +330,8 @@ describe("workflow workspace", () => {
     expect(await screen.findByRole("status", { name: "Case status: recovering" })).toBeVisible();
     expect(screen.getByText(/recovery or action failed/i)).toBeVisible();
     expect(screen.getByRole("heading", { name: "Workflow history" })).toBeVisible();
-    expect(screen.getByText("Live updates")).toBeVisible();
+    expect(screen.getByText("Activity: Polling")).toBeVisible();
+    expect(screen.getByRole("region", { name: "Deterministic outcome" })).toHaveTextContent("The workflow reported a failure.");
     expect(screen.getByText("Evidence is not available for this workflow.")).toBeVisible();
     expect(screen.queryByText(/Manual tests:/)).not.toBeInTheDocument();
     expect(screen.queryByText(/AG-UI:/)).not.toBeInTheDocument();

@@ -118,11 +118,11 @@ synthetic request without inbound baggage still exported SDK-created response
 and conversation identifiers. A local handler prototype still leaked a
 synthetic checkpoint identifier and exception details, and a start-only span
 processor missed attributes MAF writes later. The SDK privacy timebox expired
-with the gap unresolved; it is tracked in
-[issue #66](https://github.com/ppenumatsa1/agent-blueprints/issues/66) without
-independently blocking the synthetic-only development POC. Critical and
-security-critical checks remain required. Candidate
-`b295634a049df2b410e24ef5e0cf8c36d96aa6cc` passed 8/8 in
+with the gap unresolved. The user deferred the existing
+[issue #66](https://github.com/ppenumatsa1/agent-blueprints/issues/66) for
+the synthetic-only development POC; the gap is not passed, and that issue
+remains the follow-up. Critical and security-critical checks remain required.
+Candidate `b295634a049df2b410e24ef5e0cf8c36d96aa6cc` passed 8/8 in
 [run 46309589933](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46309589933)
 and was published as hosted version 15 at 100%. Synthetic ORS-001 completed
 with one claim, effect and terminal event. Checked query-bearing dependency
@@ -136,6 +136,13 @@ parent missing. POC Foundry portal access was denied. Deployed metric settings,
 complete correlation, noise reduction and overall privacy remain unverified.
 Earlier version-12 ORS-006, ORS-007 and ORS-008 had expected
 failure outcomes; ORS-004 missed its replay boundary and remains unverified.
+The deployed baseline passed signed-out smoke in isolated Playwright Chromium.
+That observation does not verify the status fix or layout candidate, neither
+of which is recorded as deployed or live-verified. Continue authorized
+non-tab telemetry verification independently of browser checks. Use isolated
+Playwright for local and authorized live verification without accessing the
+user's tabs or browser state. Missing distinct requester/reviewer
+authentication blocks only the affected approval/rejection checks.
 Authenticated UI, Foundry portal visibility, distinct-reviewer decisions,
 and hosted continuation remain unverified. These partial results keep the
 plan **Approved / Not Validated** and do not waive the nine unresolved

@@ -95,12 +95,15 @@ it("uses bearer fetch for fragmented refresh signals without exposing event cont
   }));
   vi.stubGlobal("fetch", fetcher);
   const refresh = vi.fn();
+  const connected = vi.fn();
   await new HttpWorkflowClient(async () => "synthetic-token").activityStream(
     "80000000-0000-4000-8000-000000000008",
     new AbortController().signal,
     refresh,
+    connected,
   );
   expect(refresh).toHaveBeenCalledTimes(1);
+  expect(connected).toHaveBeenCalledTimes(1);
   expect(fetcher.mock.calls[0][1].headers.Authorization).toBe("Bearer synthetic-token");
   expect(fetcher.mock.calls[0][1].credentials).toBe("omit");
   expect(fetcher.mock.calls[0][1].redirect).toBe("error");

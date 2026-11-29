@@ -66,7 +66,7 @@ export interface WorkflowClient {
     cursor?: string;
   }): Promise<WorkflowHistoryPage>;
   activity(id: string, options?: { limit?: number; cursor?: string; signal?: AbortSignal }): Promise<WorkflowActivityPage>;
-  activityStream?(id: string, signal: AbortSignal, refresh: () => void): Promise<void>;
+  activityStream?(id: string, signal: AbortSignal, refresh: () => void, connected?: () => void): Promise<void>;
   decide(
     id: string,
     decision: "approved" | "rejected",
@@ -294,7 +294,7 @@ export class HttpWorkflowClient implements WorkflowClient {
     );
   }
 
-  async activityStream(id: string, signal: AbortSignal, refresh: () => void): Promise<void> {
+  async activityStream(id: string, signal: AbortSignal, refresh: () => void, connected?: () => void): Promise<void> {
     const token = await this.token("read", signal);
     if (signal.aborted) return;
     const connection = new AbortController();
@@ -318,6 +318,7 @@ export class HttpWorkflowClient implements WorkflowClient {
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let buffer = "";
+      let confirmed = false;
       try {
         while (!signal.aborted) {
           let idleTimeout: ReturnType<typeof setTimeout> | undefined;
@@ -347,6 +348,10 @@ export class HttpWorkflowClient implements WorkflowClient {
               throw new WorkflowClientError("Live activity is temporarily unavailable.");
             } else if (event !== ": heartbeat") {
               throw new WorkflowClientError("Live activity returned an invalid response.");
+            }
+            if (!confirmed) {
+              confirmed = true;
+              connected?.();
             }
             boundary = buffer.indexOf("\n\n");
           }

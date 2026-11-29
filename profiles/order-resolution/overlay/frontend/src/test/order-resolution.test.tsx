@@ -75,14 +75,13 @@ describe("order resolution case", () => {
       failure_code: null,
     };
     expect(orderResolutionProfile.projectPayload(record.payload, record)).toEqual({
-      summary: "Review partial_refund_10 for ORDER-HIGH.",
+      summary: "Deterministic policy proposal. These details describe the proposed action, not an execution receipt.",
       fields: [
         { label: "Order", value: "ORDER-HIGH" },
         { label: "Issue", value: "late_delivery" },
         { label: "Proposed action", value: "partial_refund_10" },
         { label: "Proposed amount", value: "USD 18.50" },
         { label: "Approval required", value: "Yes" },
-        { label: "Status", value: "rejected" },
       ],
     });
   });

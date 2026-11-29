@@ -42,7 +42,7 @@ it("polls with authorization after stream 503s and clears activity on revocation
     expect(streams).toBe(3);
     expect(reads).toBeGreaterThan(1);
     expect(screen.getByText("Workflow created")).toBeVisible();
-    expect(screen.getByText(/Activity may not include every workflow event/)).toBeVisible();
+    expect(screen.getByText("Activity: Polling")).toBeVisible();
     expect(tokenFor.mock.calls.every(([scope]) => scope === "read")).toBe(true);
 
     updated = true;
@@ -52,6 +52,7 @@ it("polls with authorization after stream 503s and clears activity on revocation
     revoked = true;
     await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
     expect(screen.getByRole("alert")).toBeVisible();
+    expect(screen.getByText("Activity: Unavailable")).toBeVisible();
     expect(screen.queryByText("Workflow created")).not.toBeInTheDocument();
     expect(screen.queryByText("Action failed")).not.toBeInTheDocument();
     const stoppedAt = reads;

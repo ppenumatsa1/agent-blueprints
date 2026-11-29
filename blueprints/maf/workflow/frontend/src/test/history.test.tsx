@@ -386,7 +386,11 @@ describe("workflow activity timeline", () => {
       const { unmount } = render(
         <ActivityTimeline caseId={firstId} client={api} profile={defaultWorkflowStudioProfile} />,
       );
-      await act(async () => { await vi.advanceTimersByTimeAsync(125_000); });
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+      expect(screen.getByText("Activity: Live stream")).toBeVisible();
+      await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
+      expect(screen.getByText("Activity: Reconnecting")).toBeVisible();
+      await act(async () => { await vi.advanceTimersByTimeAsync(95_000); });
       expect(activityStream.mock.calls.length).toBeGreaterThanOrEqual(4);
       unmount();
     } finally {

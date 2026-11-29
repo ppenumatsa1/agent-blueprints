@@ -576,7 +576,13 @@ dependencies reported 404 failures; five storage 404 logs appeared in version
 and database parent-child links were observed, with one upstream parent
 missing. POC Foundry portal access was denied; its visibility, metric
 trade-offs, full and resumed correlation, noise reduction and hosted baggage
-remain unverified. See [issue #66](https://github.com/ppenumatsa1/agent-blueprints/issues/66).
+remain unverified. Continue authorized non-tab telemetry evidence collection
+independently of browser checks; do not access the user's tabs or infer
+portal visibility from Application Insights. The user deferred the existing
+SDK privacy [issue #66](https://github.com/ppenumatsa1/agent-blueprints/issues/66)
+for the synthetic-only development POC. Keep it unresolved, not passed,
+and use that issue for follow-up. Critical and security-critical checks
+still apply.
 Keep self-approval disabled and the plan **Approved / Not Validated**. The nine
 unresolved policy findings are tracked in
 [issue #65](https://github.com/ppenumatsa1/agent-blueprints/issues/65).

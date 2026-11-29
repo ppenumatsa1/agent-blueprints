@@ -40,10 +40,10 @@ inbound baggage, still exported SDK-created response and conversation
 identifiers. A local public-handler prototype still leaked a synthetic
 checkpoint identifier and exception details, and start-only span redaction
 missed later MAF writes. The SDK privacy timebox expired with the gap
-unresolved; it is tracked in
-[issue #66](https://github.com/ppenumatsa1/agent-blueprints/issues/66).
-Proceed with the synthetic-only POC without waiving critical or
-security-critical checks.
+unresolved. The user deferred the existing
+[issue #66](https://github.com/ppenumatsa1/agent-blueprints/issues/66) for
+the synthetic-only POC. Keep it unresolved, not passed, and use that issue
+for follow-up. Critical and security-critical checks still apply.
 
 Candidate `b295634a049df2b410e24ef5e0cf8c36d96aa6cc` passed 8/8 in
 [run 46309589933](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46309589933)
@@ -57,8 +57,9 @@ storage 404 logs appeared in version 14, but correspondence and meaning are
 unverified. Workflow, HTTP, request and database parent-child links were
 observed, with one upstream parent missing. POC Foundry portal access was
 denied. Full correlation, metric preservation and meaningful noise reduction
-remain unverified; obtain authorized Foundry evidence and investigate the
-404s before the live UI phase.
+remain unverified. Investigate the 404s and obtain authorized non-tab
+telemetry evidence independently of browser checks. Non-tab evidence does
+not verify Foundry portal visibility.
 
 Local noise probes confirm that excluding HTTPX URLs removes both success and
 failure spans and their duration metrics, while raising the shared AgentServer
@@ -78,18 +79,22 @@ tracked in [issue #65](https://github.com/ppenumatsa1/agent-blueprints/issues/65
 Acceptance criteria and rollout boundaries remain in the
 [deployment plan](../.azure/deployment-plan.md#approved-pr-62-observability-and-operator-ui-correction).
 
-The Workflow Studio UI implementation includes the approved run-centered
-layout, distinct activity-timeline empty copy, and semantic light/dark status
-text colors. Local shared-frontend checks passed (64 unit tests, build, CSP,
-Chromium E2E local/history/studio 1/5/1); a fresh generated Order Resolution
-frontend passed (74 unit tests, build, CSP, E2E 1/5/1, responsive accessibility
-1). These do not verify authenticated Azure behavior. Next: track the local SDK
-privacy gap, verify the metric configuration, validate and publish the
-candidate, verify telemetry first, then verify the live UI and
-remaining synthetic cases.
-Preserve self-approval disabled, require
-distinct requester and reviewer identities for decisions, and keep the PR
-draft and plan **Approved / Not Validated**.
+Earlier local checks for the run-centered UI, distinct activity-timeline empty
+copy, and semantic light/dark status text colors passed on the shared frontend
+(64 unit tests, build, CSP, Chromium E2E local/history/studio 1/5/1) and on a
+fresh generated Order Resolution frontend (74 unit tests, build, CSP, E2E
+1/5/1, responsive accessibility 1). The deployed baseline passed a signed-out
+smoke check in isolated Playwright Chromium. Neither the status fix nor the
+layout candidate is recorded as deployed or live-verified; neither earlier
+local results nor baseline smoke verifies authenticated Azure behavior.
+Next: verify the metric configuration separately from browser testing,
+validate the UI candidate locally, require exact-head CI before any authorized
+rollout, then verify the exact deployed revision and remaining synthetic cases.
+Use isolated Playwright sessions for local and authorized live checks without
+accessing the user's tabs or browser state. Missing distinct requester/reviewer
+authentication blocks only the affected approval/rejection checks; it does not
+block independent authorized checks. Keep self-approval disabled, the PR draft,
+and the plan **Approved / Not Validated**.
 
 ## Development POC execution priority
 
