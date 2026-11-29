@@ -6,49 +6,96 @@ Plan status: **Approved / Not Validated**
 
 Deployment status: **Development POC Deployed / Validation Partial**
 
-Current follow-up: source
-`62fdb05d9d1ef00d7273ecc9db21a8ecf5a439d2` passed exact-head CI 8/8 in
-[run 46045692581](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46045692581)
-(run 46045444628 also passed 8/8) and was deployed to the existing development
-POC. The API revision is
-`aborsfoundpv2n45-api--pr62-62fdb05` with image digest
+Current follow-up: baseline PR commit
+`f2bab49eb10141af175844be4b7b48f2a1730b5c` passed exact-head CI 8/8 in
+[run 46055707335](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46055707335).
+The deployed application images were built from
+`62fdb05d9d1ef00d7273ecc9db21a8ecf5a439d2`, which passed exact-head CI 8/8 in
+[run 46045692581](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46045692581).
+The API revision updated for version 14 uses image digest
 `sha256:d7d4ce74cd02f12ca8655a2afb6610bd301ff5ac67dd2d06b642aa56f63b1b0c`;
 the web revision is
 `aborsfoundpv2n45-web--pr62-62fdb05-depth4` with image digest
 `sha256:3e41888bd285ae6efb3662ab6058ae990ffb3f7c915d7ed6c8150da844eb1f51`.
-The hosted image digest is
+The hosted image digest remains
 `sha256:468f6d91f3f9d7e5dd2bf31f52a96151340c3f246b9e1480a58f25951d9dffeb`;
-version 13 is published and active, but the Foundry route remains pinned to
-version 12. Recent live spans identify serving version 12, so version 13's
-hosted behavior is not verified in live traffic. Do not repoint the route until
-the old-session callback safety boundary is established. The API and web
-revisions are healthy; protected settings, identities and secrets were
-preserved, and self-approval remains disabled.
+version 13 was promoted but its callback base lacked the required path and
+returned 404. The corrected version 14 uses the same image, has the verified
+callback base and identity, and is fixed at 100%. The API and web are healthy;
+protected settings, identities and secrets were preserved, and self-approval
+remains disabled.
 
-The read-only acceptance snapshot confirmed ORS-001 completed with one claim,
-one synthetic effect and one terminal event. ORS-004 returned completed on
-its initial submission, so the required pre-completion replay boundary was not
-observed; its snapshot has one claim, one effect and one terminal event, and
-no replay was attempted. ORS-006 and ORS-007 failed with their expected
-`policy_evidence_missing` and `policy_evidence_conflict` codes, each with zero
-claims/effects and one terminal event. All three ORS-008 variants failed with
-`policy_evidence_invalid`, zero claims/effects, and one terminal event each.
-ORS-002, ORS-003, ORS-005 and ORS-009 remain pending/unrun; approval cases
-still require a distinct reviewer, and ORS-005 continuation remains
-unverified.
+A fresh version-14 ORS-001 completed with one claim, one synthetic effect
+and one terminal event. Application Insights linked API, Foundry, hosted and
+native MAF spans. All five callback dependencies had parents and no case UUID,
+callback path or query string in their checked URL fields. However, 90 other
+hosted HTTP dependencies exposed query strings, so overall URL privacy failed.
+Five deployed HTTPX logs also contained synthetic callback identifiers. Local
+probes identified Azure Core `DistributedTracingPolicy` on AgentServer's async
+Foundry storage path; attribution of every live dependency remains unverified.
+The local candidate protects the tested Azure Core spans and SDK, storage,
+startup, and HTTPX log paths while retaining their failure signals. Azure Core
+may auto-enable tracing when its previously unset setting encounters the
+plugin; an explicit disable is preserved. The candidate disables urllib
+instrumentation because its request hook does not redact URL-bearing duration
+metrics, so explicit urllib spans and duration metrics are unavailable.
+HTTPX and native MAF instrumentation remain enabled. The local candidate
+uses the HTTPX instrumentor's supported tracer-provider option to retain
+tested transport-failure status and exception types without exporting their
+messages, and disables optional HTTP header capture. The hosted suite passed
+97 tests, the publisher suite passed 19, and the isolated repository suite
+ran 116 tests with two optional skips. These results cover the tested paths,
+not arbitrary parent spans that handle untrusted exception text. HTTPX duration
+metrics in `http` and `http/dup` modes can include hostnames. Version 14's
+published environment does not explicitly set `OTEL_SEMCONV_STABILITY_OPT_IN`;
+platform-injected process settings and their privacy implications remain
+unverified. A publisher guard
+requires the callback base path. A separate local bootstrap probe still
+exported synthetic baggage through AgentServer log envelopes and native
+spans. A synthetic request through the real Responses host, with traceparent
+but no inbound baggage, still exported SDK-created response and conversation
+identifiers in logs and a conversation identifier on native MAF spans. A
+trace-context-only propagator did not prevent this. The same local probe
+also showed response, conversation, and checkpoint identifiers in native
+SDK console log messages; export of those messages in Azure is unverified.
+An experimental public logging-handler wrapper protected tested Python log
+attributes, but a refined prototype still leaked a synthetic checkpoint
+identifier containing spaces and synthetic exception details. A separate
+direct OpenTelemetry log bypass was synthetic; it was not established on
+the inspected request path. A span-start processor also missed attributes
+that MAF and the application hook add later. Neither alternative is
+integrated, and Azure and OTLP export of these probes was not tested. A
+separate local processor probe showed that a configured
+`FOUNDRY_AGENT_SESSION_ID` is added to logs even when baggage is cleared;
+the live setting and its export remain unverified.
+A separate local generated-workflow probe found the synthetic conversation
+identifier in the `gen_ai.conversation.id` property of six HTTPX dependency
+envelopes, not in their origin-only URLs. AgentServer's span processor adds
+that correlation property after span creation. No direct OpenTelemetry or
+HTTPX logs were observed on that tested path; a synthetic direct-OpenTelemetry
+log still bypassed the proposed Python handler. The proposed handler remains
+unintegrated, its live export is unverified, and one loopback probe was flaky.
+The candidate has not been published. The SDK privacy timebox expired at
+**2026-11-29 14:58:12 CST** with the gap unresolved; its evidence and
+remaining work are tracked in [issue #66](https://github.com/ppenumatsa1/agent-blueprints/issues/66).
+Proceed with the synthetic-only development POC without treating that gap
+alone as a rollout blocker. Do not waive critical or security-critical checks
+or weaken the existing safeguards. Exact-head candidate CI, live privacy,
+correlation, and metric preservation remain unverified; a deferred failure
+is not a pass.
 
-Application Insights showed 10 callback-host dependencies, all parent-linked,
-with no case UUID, callback route, or query string in their exported URL data.
-However, those spans identify hosted version 12, not the published version 13.
-A separate baggage marker was absent from the traced read-only API request;
-that did not verify baggage arrival at hosted instrumentation. A handled
-synthetic 404 error canary was absent from telemetry and produced no
-`AppExceptions` row; this does not verify internal HTTPX exception exposure.
-Database span correlation and Foundry portal visibility remain unverified.
-Authenticated browser approval was denied, so live history, timeline, and
-approval visibility remain unverified; the denied tab was not retried. The
-seven Azure Policy audit findings remain unresolved. Keep the overall plan
-**Approved / Not Validated** and the PR draft.
+Earlier version-12 ORS-004 completed before its required pre-completion replay
+boundary and is unverified. ORS-006/007 and all three ORS-008 variants had
+their expected explicit policy failures and no effects; they have not been
+rerun on the corrected candidate. ORS-002, ORS-003, ORS-005 and ORS-009
+remain pending; approval/rejection requires a genuine distinct reviewer.
+Hosted baggage arrival, privacy across error paths and resumed workflows, and
+Foundry portal visibility after a `403` remain unverified. The selected ORS-001
+trace includes linked callback API and database spans. Authenticated
+browser approval was previously denied; live UI behavior remains unverified.
+All nine Azure Policy audit findings remain unresolved and are tracked in
+[issue #65](https://github.com/ppenumatsa1/agent-blueprints/issues/65).
+Keep the overall plan **Approved / Not Validated** and the PR draft.
 
 Change authorization: **The user approved the observability and frontend
 changes below, including deployment and verification on the existing
@@ -61,7 +108,7 @@ This proposal adds two bounded follow-up workstreams to the existing
 development POC. It does not change the overall **Approved / Not Validated**
 plan status or convert partial POC evidence into production validation.
 
-### Workflow Studio UI candidate - local evidence only
+### Workflow Studio UI candidate - live verification pending
 
 The approved UI changes are implemented in the shared blueprint and copied
 into a fresh, independently generated Order Resolution project. The shared
@@ -72,13 +119,11 @@ Chromium checks (1/5/1), and its responsive accessibility check (1). The final
 copy distinguishes an empty activity timeline from empty workflow history;
 semantic status text colors are defined for both themes.
 
-These are local results, not exact-head CI or authenticated Azure UI evidence.
-The UI candidate has not yet been deployed. No automatic PR run appeared after
-the candidate push, so a non-privileged manual dispatch was added to the
-existing readiness workflow without changing its eight jobs. Run it at the
-exact PR head and require 8/8 before rollout; live history, timeline, approval
-visibility, and end-to-end behavior remain unverified. The seven Azure Policy
-audit findings remain unresolved.
+These are local results, not authenticated Azure UI evidence. The UI was
+deployed on the revision recorded above; live history, timeline, approval
+visibility, and end-to-end behavior remain unverified. Require 8/8 exact-head
+CI before any further rollout. All nine Azure Policy audit findings remain
+unresolved.
 
 The implementation may use `ppenumatsa1/maf-monorepo` at indexed revision
 `45430753c5f3e75716ea3822d2b2b52fbb4f1c34` as read-only design and supported
@@ -277,35 +322,42 @@ Acceptance criteria:
 
 ### Approved execution order and verification
 
-1. Implement telemetry and the reference-aligned three-panel UI in parallel
-   in separate worktrees. Locally verify telemetry privacy, correlation, fast,
-   slow, failed, and consequential requests and metrics; verify source and
-   generated-profile UI behavior and accessibility independently.
-2. Integrate both reviewed workstreams without overwriting existing work.
-3. Update `docs/issues-fixes-changes.md`, `docs/master-checklist.md`,
-   `docs/implementation-plan.md`, and the relevant Foundry/frontend
-   architecture documentation with acceptance criteria, evidence, and
-   remaining gaps.
-4. Run targeted backend/hosted/frontend checks, then
-   `python -m unittest discover -s tests -v`, generated-project tests, frontend
-   existing frontend typecheck/unit/build/CSP checks, and Playwright.
-5. Commit and push the reviewed change to draft PR #62. Run exact-head CI and
-   require 8/8 before any application rollout.
-6. After green exact-head CI, use `.github/skills/azure-poc-deploy/SKILL.md`
-   for the authorized existing-resource rollout. Publish immutable API, web,
-   and hosted images only where their code changed. Preserve all existing
-   secrets, identities, networking, firewall, policy, and revision settings.
-7. Verify both telemetry and the UI in Azure before testing remaining
-   scenarios. Use one fresh ORS-001 as needed for verification, capture real
-   trace/case/request identifiers and telemetry queries, and collect browser
-   screenshots or links where access permits. Any subsequent scenarios remain
-   subject to the repository skill's explicit authorization and safety limits;
-   ORS-002, ORS-003, ORS-005, and ORS-009 remain pending without a compatible
-   procedure and the required distinct reviewer and recovery evidence.
-8. Keep PR #62 draft, self-approval disabled, the seven Azure Policy audit
+1. Implement telemetry privacy first, preferring supported SDK controls and
+   adding targeted code only where necessary. Then reduce noise without losing
+   meaningful failures, metrics, or parentage. Preserve existing work. The
+   time-boxed SDK privacy gap remains unresolved in
+   [issue #66](https://github.com/ppenumatsa1/agent-blueprints/issues/66);
+   proceed with the synthetic-only development POC, subject to all critical
+   and security-critical safeguards.
+2. Verify the telemetry candidate locally, including fast, slow, failed, and
+   consequential requests, and update the change history, checklist,
+   implementation plan, and relevant architecture documentation.
+3. Commit and push the telemetry candidate to draft PR #62. Require 8/8
+   exact-head CI before rollout, then use
+   `.github/skills/azure-poc-deploy/SKILL.md` to publish only changed images.
+   Preserve existing secrets, identities, networking, firewall, and policy.
+4. Verify the same synthetic ORS-001 in Foundry and Application Insights using
+   sanitized evidence. Check URL and log privacy, failures, metrics, and
+   end-to-end correlation. Mark unavailable evidence unverified.
+5. After the other required live telemetry checks, correct UI statuses and
+   identifiers, then improve the reference-aligned layout and workflow
+   details. An explicitly tracked, non-critical SDK privacy gap does not
+   independently block this POC work after the deadline; it remains failed or
+   unverified, not passed. Verify source and generated-profile UI behavior and
+   accessibility independently.
+6. Run targeted checks, `python -m unittest discover -s tests -v` in an
+   isolated environment with `requirements-dev.txt` installed when contracts
+   change, generated-project tests, existing frontend typecheck/unit/build/CSP
+   checks, and Playwright. Update the directly affected documentation.
+7. Commit and push the reviewed final candidate, require 8/8 exact-head CI, and
+   use the repository skill to publish only changed images to existing resources.
+8. Verify the UI with an authenticated browser where available, then run the
+   remaining authorized synthetic scenarios. ORS-002, ORS-003, ORS-005, and
+   ORS-009 remain pending without a compatible procedure and the required
+   distinct reviewer and recovery evidence.
+9. Keep PR #62 draft, self-approval disabled, the nine Azure Policy audit
    findings unresolved, deployment evidence development-only, and the plan
-   **Approved / Not Validated** until all broader validation requirements are
-   independently satisfied.
+   **Approved / Not Validated** until broader validation is independently met.
 
 Out of scope: infrastructure provisioning; firewall, networking, Entra, secret,
 identity, or Azure Policy changes; production rollout; UI-triggered manual test
@@ -340,8 +392,8 @@ pass.
 
 ### Prepared existing-resource procedure
 
-The following is preparation for validation, not authorization to execute
-Azure writes before validation:
+The user authorized the existing-resource POC rollout. This procedure does
+not imply broader validation or authorize infrastructure changes:
 
 1. Generate a fresh independent project with
    `python .\scripts\instantiate_maf.py <new-directory> --profile order-resolution`.
@@ -401,8 +453,9 @@ procedure is `.github/skills/azure-poc-deploy/SKILL.md`; it defines the
 existing-resource-only path and prohibits infrastructure provisioning. Its
 presence resolves the earlier workflow conflict with generic deployment
 guidance, but it does not validate the current rollout or authorize Azure
-writes. The seven existing Azure Policy audit findings remain unresolved and
-deferred. Do not assume a required check can be skipped, weaken the existing
+writes. The nine Azure Policy audit findings tracked in
+[issue #65](https://github.com/ppenumatsa1/agent-blueprints/issues/65) remain
+unresolved and deferred. Do not assume a required check can be skipped, weaken the existing
 security requirements, or widen the approved scope.
 
 ### Current-scope evidence and limitations
@@ -414,9 +467,9 @@ security requirements, or widen the approved scope.
   `45977781842`.
 - The existing-resource-only development deployment completed without
   provisioning infrastructure or changing networking, firewall, Entra,
-  managed identities, or Azure Policy. The seven Azure Policy audit findings
-  remain unresolved and deferred.
-- Final deployed components use API revision suffix `pr62-3cfdbd9-v11`, web
+  managed identities, or Azure Policy. The earlier documentation described
+  seven audit findings; the current nine remain unresolved in issue #65.
+- At that earlier deployment, components used API revision suffix `pr62-3cfdbd9-v11`, web
   revision suffix `pr62-3cfdbd9-v3`, and fixed hosted-agent version 11 at
   100%. Immutable digests are API
   `sha256:561214d1792d055b07f0543ca4c9671448303e88047feafab96cc2af05fb6b75`,

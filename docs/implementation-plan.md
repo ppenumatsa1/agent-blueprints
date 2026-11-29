@@ -11,44 +11,69 @@ the center, and approvals/evidence on the right, with a simpler responsive
 layout. Keep the existing React, Vite, TypeScript, and CopilotKit dependency
 choices unless an implemented feature demonstrably requires a change.
 
-Source `62fdb05d9d1ef00d7273ecc9db21a8ecf5a439d2` passed exact-head CI 8/8
-in [run 46045692581](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46045692581)
-and was deployed to the existing POC with self-approval disabled. The API and
-web revisions are healthy on immutable images, with protected settings,
-identities and secrets preserved. Hosted version 13 is published and active,
-but the Foundry route remains pinned to version 12; recent live spans identify
-version 12, so candidate hosted behavior is not verified. Do not switch the
-route until old-session callback safety is established. Keep PR #62 draft and
-the overall deployment plan **Approved / Not Validated**. The seven Azure
-Policy audit findings, prior Foundry `403`, and unavailable distinct reviewer
-remain disclosed, not waived. Acceptance criteria and rollout boundaries are
-in the [deployment plan](../.azure/deployment-plan.md#approved-pr-62-observability-and-operator-ui-correction).
+Baseline PR commit `f2bab49eb10141af175844be4b7b48f2a1730b5c` passed exact-head CI 8/8
+in [run 46055707335](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46055707335).
+The API and web are healthy on immutable images from `62fdb05`, with protected
+settings, identities and secrets preserved and self-approval disabled.
+Version 13 was promoted but returned 404 because its callback base omitted
+the API prefix. Corrected version 14 uses the same image and is fixed at 100%.
+A fresh ORS-001 completed with one claim, effect and terminal event.
+Application Insights linked API, Foundry, hosted and MAF spans; five callback
+URLs were sanitized, but 90 other hosted dependency URLs contained query
+strings. URL privacy therefore failed. A local candidate protects tested Azure
+Core spans and selected SDK logs, filters HTTPX request logs, and requires the
+callback prefix before publication. It disables urllib instrumentation because
+its request hook does not redact URL-bearing duration metrics; explicit urllib
+spans and duration metrics are consequently unavailable. A scoped HTTPX tracer
+provider retains tested transport-failure status and exception types without
+recording their messages; optional HTTP header capture is disabled. Hosted
+tests passed 97, publisher tests passed 19, and the isolated repository suite
+ran 116 with two optional skips. Arbitrary parent exception spans are not
+covered by this HTTPX control. HTTPX duration metrics in `http` and `http/dup`
+modes may contain hostnames. Version 14's published environment does not
+explicitly set `OTEL_SEMCONV_STABILITY_OPT_IN`; platform-injected process
+settings and live effects remain unverified. A separate local AgentServer
+bootstrap probe exported synthetic baggage through logs and native spans. A
+synthetic request through the real Responses host, with traceparent but no
+inbound baggage, still exported SDK-created response and conversation
+identifiers. A local public-handler prototype still leaked a synthetic
+checkpoint identifier and exception details, and start-only span redaction
+missed later MAF writes. The candidate is not deployed or validated by
+exact-head CI. The SDK privacy timebox expired with the gap unresolved; it is
+tracked in [issue #66](https://github.com/ppenumatsa1/agent-blueprints/issues/66).
+Proceed with the synthetic-only POC without waiving critical or
+security-critical checks.
 
-Live acceptance evidence: ORS-001 completed with one claim, effect and
-terminal event. ORS-004 completed on its initial response before the required
-pre-completion replay boundary; no replay was attempted, so it remains
-unverified. ORS-006/007 failed with the expected missing/conflicting-evidence
-codes and zero claims/effects. All three ORS-008 variants failed explicitly
-with zero claims/effects and one terminal event each. Ten callback-host
-dependencies were parent-linked and contained no case UUID, callback route or
-query string, but the spans identify version 12 rather than version 13. A
-baggage marker was absent from a traced read-only API request, not from a
-verified hosted-agent callback. A handled 404 error canary produced no
-`AppExceptions` row; actual HTTPX exception exposure remains unverified.
-Database span correlation, Foundry portal visibility, and authenticated UI
-behavior remain unverified. Browser approval was denied and the blocked tab
-was not retried.
+Local noise probes confirm that excluding HTTPX URLs removes both success and
+failure spans and their duration metrics, while raising the shared AgentServer
+storage log level also removes slow successful calls. Filtering a parent span
+can orphan its children. The existing controls suppress duplicate HTTPX INFO
+logs and fast successful API polling logs without suppressing their API spans
+or metrics. Further reduction must preserve slow calls and failures; no
+additional SDK-only control was verified.
+
+Earlier version-12 ORS-004 completed before the required pre-completion replay
+boundary, so it remains unverified. ORS-006/007 and all three ORS-008 variants
+had the expected explicit failures and zero effects, but were not rerun on
+the corrected candidate. Hosted baggage arrival, error-path privacy,
+resumed trace correlation, Foundry portal visibility after `403`, and
+authenticated UI behavior remain unverified. The nine policy findings are
+tracked in [issue #65](https://github.com/ppenumatsa1/agent-blueprints/issues/65).
+Acceptance criteria and rollout boundaries remain in the
+[deployment plan](../.azure/deployment-plan.md#approved-pr-62-observability-and-operator-ui-correction).
 
 The Workflow Studio UI implementation includes the approved run-centered
 layout, distinct activity-timeline empty copy, and semantic light/dark status
 text colors. Local shared-frontend checks passed (64 unit tests, build, CSP,
 Chromium E2E local/history/studio 1/5/1); a fresh generated Order Resolution
 frontend passed (74 unit tests, build, CSP, E2E 1/5/1, responsive accessibility
-1). These do not verify authenticated Azure behavior. Next: establish the
-old-session callback safety boundary before routing version 13, then verify
-the hosted candidate and live authenticated UI when access is available.
-Preserve self-approval disabled, the seven unresolved policy findings, and
-the overall plan **Approved / Not Validated**.
+1). These do not verify authenticated Azure behavior. Next: track the local SDK
+privacy gap, verify the metric configuration, validate and publish the
+candidate, verify telemetry first, then verify the live UI and
+remaining synthetic cases.
+Preserve self-approval disabled, require
+distinct requester and reviewer identities for decisions, and keep the PR
+draft and plan **Approved / Not Validated**.
 
 ## Development POC execution priority
 
@@ -1870,14 +1895,14 @@ environment variables are omitted from the submitted image definition while
 remaining journal-bound, and the image fixes AgentServer state under
 `/home/hosted/.agentserver` because Foundry overrides `HOME`.
 
-The final state is hosted version 11 fixed at 100%, API revision
+That deployment used hosted version 11 fixed at 100%, API revision
 suffix `pr62-3cfdbd9-v11`, and web revision suffix `pr62-3cfdbd9-v3`.
 ORS-001 and ORS-004 completed with one
 claim, one effect, and one terminal event; ORS-004 reused its request identity
 without duplicating the terminal outcome. ORS-006, ORS-007, and all three
 ORS-008 variants failed explicitly with their required policy evidence codes,
 zero effects, and one terminal event. ORS-002, ORS-003, ORS-005, ORS-009, the
-seven Azure Policy audit findings, provider/browser validation, and production
+nine current Azure Policy audit findings, provider/browser validation, and production
 readiness remain unresolved. The deployment plan therefore remains
 **Approved / Not Validated**.
 

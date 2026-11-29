@@ -233,15 +233,20 @@ class HttpHostedBusinessStore:
                     "The internal API write outcome is unknown; do not retry automatically."
                 )
             raise RuntimeError("The internal API read failed.")
-        if response.status_code >= 400:
-            response.raise_for_status()
         if response.status_code < 200 or response.status_code >= 300:
-            if operation_id is not None:
+            if response.status_code < 400 and operation_id is not None:
                 self._mark_unknown(operation_id)
                 raise AmbiguousBusinessOperation(
                     "The internal API write did not return an authoritative acknowledgment."
                 )
-            response.raise_for_status()
+            try:
+                response.raise_for_status()
+            except httpx.HTTPStatusError as error:
+                raise httpx.HTTPStatusError(
+                    f"The internal API returned HTTP {response.status_code}.",
+                    request=error.request,
+                    response=error.response,
+                ) from None
         try:
             body = response.json()
         except (TypeError, ValueError):
@@ -476,9 +481,7 @@ class _BoundBusinessStore:
                         "handle": command.handle,
                         "decision": outcome,
                     },
-                    operation_id=(
-                        f"case:{case_id}:decision:{command.proposal_version}:{outcome}"
-                    ),
+                    operation_id=(f"case:{case_id}:decision:{command.proposal_version}:{outcome}"),
                 )
             )
 

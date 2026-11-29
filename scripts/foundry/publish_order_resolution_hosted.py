@@ -26,6 +26,7 @@ DEPENDENCY_RESOLUTION = "remote_build"
 CPU = "0.5"
 MEMORY = "1Gi"
 PYTHON_NO_USER_SITE = "1"
+HOSTED_API_BASE_PATH = "/api/internal/hosted/v1"
 REQUIRED_RUNTIME_ENVIRONMENT = (
     "FOUNDRY_PROJECT_ENDPOINT",
     "AZURE_AI_MODEL_DEPLOYMENT_NAME",
@@ -321,9 +322,11 @@ def hosted_runtime_environment(source: Mapping[str, str]) -> dict[str, str]:
         or api.password is not None
         or api.query
         or api.fragment
+        or api.path.rstrip("/") != HOSTED_API_BASE_PATH
     ):
         raise ValueError(
-            "ORDER_RESOLUTION_API_ENDPOINT must be an explicit HTTPS base URL."
+            "ORDER_RESOLUTION_API_ENDPOINT must be an HTTPS URL ending in "
+            f"{HOSTED_API_BASE_PATH}."
         )
     scope = environment["ORDER_RESOLUTION_API_SCOPE"]
     if (

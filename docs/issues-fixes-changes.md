@@ -4,6 +4,37 @@ This log records significant implementation and deployment corrections together
 with their evidence and remaining validation gaps. An entry does not change a
 plan or release status unless the corresponding validation is complete.
 
+## 2026-11-29 - Corrected hosted route and telemetry privacy
+
+| Time (US Central) | Status | Task | Completed details | PR |
+| --- | --- | --- | --- | --- |
+| 10:57 CST | In progress | POC telemetry | Version 13 was promoted but its callback base returned 404. Journal-published version 14 corrected the base and is fixed at 100%; a fresh ORS-001 completed with one claim, effect and terminal event. Application Insights showed linked API, Foundry, hosted and MAF spans, but 90 other hosted dependency URLs contained query strings. A locally tested urllib-disable and callback-path guard awaits exact-head CI and live verification. | #62 |
+| 12:20 CST | Blocked | Telemetry privacy | Five deployed HTTPX logs contained synthetic callback identifiers. An uncommitted HTTPX log filter passed the 76-test hosted suite, but local probes still reproduce URL exposure in HTTP client exception and Azure SDK spans; no new deployment occurred. Resolve those surfaces and verify failure visibility before publication. | #62 |
+| 12:27 CST | In progress | Azure SDK tracing | Local tests identified Azure Core `DistributedTracingPolicy` on the async Foundry storage path. A tracing-plugin prototype retained parented spans and error signals without the tested URL canaries; broader coverage and Azure verification remain outstanding. | #62 |
+| 12:32 CST | In progress | Callback error privacy | A local 403 callback exposed its synthetic case identifier in a parent exception span. The local fix preserves the HTTP error type and status while removing the URL from its message; hosted business tests pass. Broader telemetry privacy remains unverified. | #62 |
+| 12:44 CST | Blocked | Managed-identity log privacy | A synthetic managed-identity transport failure exposed its URL in Azure Identity warning logs. SDK span redaction did not protect this logging path; determine a scoped fix before publication. Attribution of all live identity dependencies remains unverified. | #62 |
+| 12:46 CST | Blocked | Foundry storage log privacy | An uncaught synthetic storage transport failure exposed URL canaries in four AgentServer error logs, including exported logs. The span prototype preserves correlation and failure status, but the log privacy regression fails; no candidate was published. | #62 |
+| 13:04 CST | In progress | Privacy and startup | Unintegrated filters pass combined synthetic identity/storage failure tests. A real AgentServer constructor probe found that a `RuntimeError` from the observability callback can be swallowed; integration must enforce a fail-closed postcondition. HTTPX transport-failure spans and UUID handling remain under investigation. | #62 |
+| 13:28 CST | In progress | SDK privacy integration | The local Azure Core plugin and targeted SDK logging filters protect tested storage, identity and startup failure paths; the host fails closed. The hosted suite passed 91 tests before a final sanitized error-event refinement, followed by seven passing Azure Core tests. Explicit tracing disablement is preserved; an unset setting may auto-enable. HTTPX transport-exception privacy remains blocked, and no new candidate was deployed. | #62 |
+| 13:53 CST | Locally verified | HTTPX privacy | Tested sync/async transport failures retain error status and sanitized exception types without URL-bearing messages. Optional HTTP header capture is disabled. Hosted tests passed 97, publisher tests passed 19, and the isolated repository suite ran 116 with two optional skips. Arbitrary parent spans, baggage, deployed metric settings, exact-head CI, and live verification remain outstanding; urllib spans and duration metrics are disabled. | #62 |
+| 13:57 CST | Blocked | AgentServer baggage | A local real-bootstrap probe exported synthetic inbound and locally created baggage through Azure Monitor logs and native spans. Trace-context-only propagation prevented inbound baggage but not all locally created baggage in logs. No new deployment occurred; live exposure is unverified. | #62 |
+| 14:06 CST | Blocked | Responses-host baggage | With traceparent and no inbound baggage, a synthetic request through the real Responses host exported SDK-created response and conversation identifiers in logs and a conversation identifier on native MAF spans. Trace parentage and the tested MAF error signal remained. Live exposure is unverified. | #62 |
+| 14:08 CST | Blocked | Native SDK log messages | An independent local reproduction also showed synthetic response, conversation and checkpoint identifiers directly in AgentServer and MAF console log messages. Whether those messages reach Azure export is unverified. No new deployment occurred. | #62 |
+| 14:10 CST | Blocked | Privacy alternatives | A public logging-handler wrapper removed baggage from tested Python log attributes but did not cover direct OpenTelemetry log emission or native SDK message bodies. A public span-start processor sanitized tested MAF spans but not identifiers added later by the application hook. The alternatives were not integrated; Azure and OTLP export remain unverified. | #62 |
+| 14:19 CST | Blocked | Privacy alternatives | The inspected request path used Python logging; direct OpenTelemetry emission was demonstrated only by synthetic injection. A refined handler preserved tested error, latency and trace signals but leaked a synthetic checkpoint identifier with spaces and synthetic exception details. A separate MAF probe showed that start-only span redaction misses later attribute writes. No alternative was integrated or deployed; Azure and OTLP results remain unverified. | #62 |
+| 14:21 CST | Blocked | Session enrichment | A local AgentServer processor probe showed that a configured synthetic session ID is added to log attributes even when baggage is cleared. The live configuration and export are unverified. | #62 |
+| 14:28 CST | In progress | POC privacy timebox | The user directed the team to continue the SDK privacy fix for 30 minutes and, if unresolved at 14:58:12 CST, track it in a GitHub issue and proceed with the development POC. Critical and security-critical safeguards remain required; no failed check is relabeled as passed. | #62 |
+| 14:49 CST | In progress | SDK privacy investigation | A local generated-workflow probe found the synthetic conversation ID in a correlation property, not the origin-only URL, of six HTTPX dependency envelopes. No direct OpenTelemetry or HTTPX logs were observed on that tested path; a synthetic direct-OpenTelemetry log still bypassed the proposed unintegrated handler. One loopback probe was flaky; Azure export remains unverified. | #62 |
+| 14:58 CST | Deferred | SDK privacy investigation | The timebox expired with SDK log privacy unresolved. The sanitized follow-up is tracked in [issue #66](https://github.com/ppenumatsa1/agent-blueprints/issues/66); proceed only with synthetic POC data and retain critical security safeguards. No new candidate deployment or exact-head candidate CI has occurred. | #62 |
+
+Old development sessions and traces are disposable; existing authentication,
+authorization, case bindings, idempotency, and distinct-actor approval remain
+required. The previously documented seven audit findings are superseded by the
+nine unresolved findings in [issue #65](https://github.com/ppenumatsa1/agent-blueprints/issues/65),
+including the PostgreSQL TLS reporting discrepancy. Foundry portal visibility,
+hosted baggage and exception exposure, and authenticated UI behavior remain
+unverified. The PR stays draft and the plan **Approved / Not Validated**.
+
 ## 2026-11-27 - Approved observability and studio follow-up
 
 | Time (US Central) | Status | Task | Completed details | PR |
@@ -71,12 +102,11 @@ plan or release status unless the corresponding validation is complete.
   The isolated root suite ran 114 tests: 112 passed and two optional
   application-adapter tests were skipped because no adapters were selected.
   These checks do not replace exact-head CI or Azure rollout verification.
-- **Remaining gaps:** Noise reduction and UI changes are in progress and not
-  yet deployed or verified. The initial frontend test could not start because
+- **Historical remaining gaps:** At that time, noise reduction and UI changes
+  were in progress and not yet deployed or verified. The initial frontend test could not start because
   Vitest was absent; dependencies were restored from the existing lockfile and
-  the test has not yet been rerun. Foundry portal trace visibility remains
-  unverified after a `403`; the seven Azure Policy audit findings remain
-  unresolved. The deployment plan remains **Approved / Not Validated**.
+  the test had not yet been rerun. Foundry portal trace visibility remained
+  unverified after a `403`; the later current status is recorded above.
 
 ## 2026-11-27 - PR #62 development POC deployment
 

@@ -36,7 +36,7 @@ def runtime_environment(**changes):
         "SOURCE_REVISION": "a" * 40,
         "DEPLOYMENT_REVISION": "a" * 40,
         "ORDER_RESOLUTION_API_ENDPOINT": (
-            "https://api.example.test/internal/order-resolution/hosted"
+            "https://api.example.test/api/internal/hosted/v1"
         ),
         "ORDER_RESOLUTION_API_SCOPE": "api://order-resolution-api/.default",
         "ORDER_RESOLUTION_API_TIMEOUT_SECONDS": "30",
@@ -861,8 +861,7 @@ class PublisherTests(unittest.TestCase):
                     {
                         "runtime_environment": runtime_environment(
                             ORDER_RESOLUTION_API_ENDPOINT=(
-                                "https://other-api.example.test/internal/"
-                                "order-resolution/hosted"
+                                "https://other-api.example.test/api/internal/hosted/v1"
                             )
                         )
                     },
@@ -1003,6 +1002,21 @@ class PublisherTests(unittest.TestCase):
             self.assertEqual(results[0].agent_version, "11")
             self.assertEqual(publisher._load_record(journal).status, "acknowledged")
 
+    def test_image_publish_rejects_missing_callback_prefix_before_claim(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            self.generated_tree(root)
+            publisher.build_source_archive(root, root / "agent.zip")
+            agents = ImageAgents()
+            arguments = self.image_publish_arguments(root, agents)
+            arguments["runtime_environment"] = runtime_environment(
+                ORDER_RESOLUTION_API_ENDPOINT="https://api.example.test"
+            )
+            with self.assertRaisesRegex(ValueError, "/api/internal/hosted/v1"):
+                publisher.publish_once(**arguments)
+            self.assertEqual(agents.calls, [])
+            self.assertFalse(arguments["journal_path"].exists())
+
     def test_runtime_environment_is_explicit_passwordless_and_target_bound(self):
         environment = publisher.hosted_runtime_environment(
             runtime_environment(
@@ -1055,6 +1069,19 @@ class PublisherTests(unittest.TestCase):
             runtime_environment(
                 ORDER_RESOLUTION_API_ENDPOINT="http://api.example.test"
             ),
+            runtime_environment(
+                ORDER_RESOLUTION_API_ENDPOINT="https://api.example.test"
+            ),
+            runtime_environment(
+                ORDER_RESOLUTION_API_ENDPOINT=(
+                    "https://api.example.test/api/internal/hosted/v1/cases"
+                )
+            ),
+            runtime_environment(
+                ORDER_RESOLUTION_API_ENDPOINT=(
+                    "https://api.example.test/api/internal/hosted/v1?query=value"
+                )
+            ),
             runtime_environment(ORDER_RESOLUTION_API_SCOPE="https://api.example.test"),
             runtime_environment(ORDER_RESOLUTION_API_TIMEOUT_SECONDS="0"),
             runtime_environment(ORDER_RESOLUTION_API_TIMEOUT_SECONDS="not-a-number"),
@@ -1064,6 +1091,14 @@ class PublisherTests(unittest.TestCase):
             with self.subTest(invalid=invalid):
                 with self.assertRaises(ValueError):
                     publisher.hosted_runtime_environment(invalid)
+        trailing_slash = publisher.hosted_runtime_environment(
+            runtime_environment(
+                ORDER_RESOLUTION_API_ENDPOINT=(
+                    "https://api.example.test/api/internal/hosted/v1/"
+                )
+            )
+        )
+        self.assertTrue(trailing_slash["ORDER_RESOLUTION_API_ENDPOINT"].endswith("/"))
         with self.assertRaisesRegex(ValueError, "must match"):
             publisher.publication_identity(
                 project_endpoint="https://other.example.test",
@@ -1080,8 +1115,7 @@ class PublisherTests(unittest.TestCase):
             "configured-model",
         )
         self.assertFalse(
-            publisher.PLATFORM_RESERVED_IMAGE_ENVIRONMENT
-            & set(environment)
+            publisher.PLATFORM_RESERVED_IMAGE_ENVIRONMENT & set(environment)
         )
 
 

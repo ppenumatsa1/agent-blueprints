@@ -15,8 +15,51 @@ The hosted AgentServer retains ownership of its telemetry providers and
 exporters. Public sync and async HTTPX request hooks reduce dependency URL
 attributes to the origin before export. Synthetic local tests cover Azure
 Monitor envelope conversion, OTLP encoding, HTTP status, metrics, and W3C
-parentage; the change has not been verified against a deployed version. The
-hooks do not sanitize baggage or exception text.
+parentage. The hooks were verified for the deployed version-14 callback
+dependencies, but do not sanitize baggage or exception text. Other hosted
+dependencies still exported query strings. Local probes identified Azure Core
+`DistributedTracingPolicy` on the AgentServer async Foundry storage path.
+The local candidate installs a version-pinned Azure Core span implementation
+that retains safe service origins, parentage, status and sanitized exception
+types, plus narrowly scoped SDK, storage and startup log filters. These
+controls do not sanitize exceptions logged by unrelated callers. An unset
+Azure Core tracing setting may auto-enable when the plugin is installed;
+explicit disablement remains effective.
+
+The candidate disables urllib instrumentation: its supported request hook
+sanitizes spans but does not remove path and query values from the legacy
+duration metric. Explicit urllib spans and duration metrics are therefore
+unavailable; HTTPX and native MAF instrumentation remain enabled. The supported
+HTTPX tracer-provider option retains tested failure status, safe exception
+types, and propagation without exporting exception messages. Optional HTTP
+header capture is disabled. Arbitrary parent spans remain outside this
+HTTPX-specific control. In local probes, HTTPX duration metrics in `http` and
+`http/dup` modes included hostnames. Version 14's published environment does
+not explicitly set `OTEL_SEMCONV_STABILITY_OPT_IN`, but platform-injected
+process settings are unverified. A local AgentServer bootstrap probe still
+exported synthetic baggage through log envelopes and native spans. A synthetic
+request through the real Responses host, without inbound baggage, still
+exported SDK-created response and conversation identifiers. The candidate
+remains blocked; live baggage handling, privacy, correlation, and metric
+preservation remain unverified. The documented
+[`configure_observability` API](https://learn.microsoft.com/python/api/azure-ai-agentserver-core/azure.ai.agentserver.core?view=azure-python)
+exposes instrumentation options and a replaceable callback, but does not
+document an ordered baggage-redaction option. A replacement callback has not
+been shown to preserve every managed exporter and native enrichment. A
+public-handler prototype preserved tested latency, error and trace signals
+but leaked a synthetic checkpoint identifier containing spaces and
+synthetic exception details. Direct OpenTelemetry log bypass was reproduced
+only by synthetic injection, not established on the inspected request path.
+A start-only span processor also misses attributes MAF writes later. A
+separate local processor probe showed that configured
+`FOUNDRY_AGENT_SESSION_ID` is added to logs even when baggage is cleared;
+the live setting and export remain unverified.
+
+The candidate suppresses duplicate HTTPX INFO logs. Local noise probes found
+that excluding HTTPX URLs also removes failure spans, context injection, and
+duration metrics, while raising the shared AgentServer storage log level
+removes slow successful calls. Span filtering can orphan children; no
+additional SDK-only reduction preserving these signals was verified.
 
 `profiles/order-resolution/hosted-agent` is copied into every generated Order
 Resolution project. Its `ResponsesHostServer` receives a request-aware
@@ -71,7 +114,8 @@ The frozen generated API base is `/api/internal/hosted/v1`. The deployment
 therefore sets `ORDER_RESOLUTION_API_ENDPOINT` to the API origin plus that
 prefix, requests the configured API application ID URI with `/.default`, and
 grants the hosted version identity only the dedicated
-`Hosted.Workflow.Invoke` application role.
+`Hosted.Workflow.Invoke` application role. The journaled publisher rejects a
+missing or different callback base path before claiming a publication.
 
 ```python
 class HostedIdentityBindings(Protocol):
@@ -507,9 +551,24 @@ ORS-006/007/008 had expected policy failures with no effects. ORS-004's
 nonterminal replay boundary was not observed. The live baggage marker was
 not found, but arrival at the hosted instrumentation is unverified; live
 exception exposure and authenticated UI behavior are unverified. Browser
-approval was denied. Next: verify these remaining items without enabling
-self-approval. The plan remains **Approved / Not Validated**, with seven Azure
-Policy audit findings unresolved.
+approval was denied. These are historical results, not the current route.
+
+Version 13 was promoted but its callback base omitted `/api/internal/hosted/v1`
+and returned 404. Version 14 reused the same image with the corrected base,
+retained the hosted identity, and was promoted to 100%. A fresh ORS-001
+completed with one claim, effect and terminal event. Application Insights
+showed API -> Foundry -> hosted -> MAF parentage and five sanitized callback
+dependencies, but 90 other hosted HTTP dependency URLs contained query
+strings. Local controls pass targeted Azure Core, HTTPX transport-failure,
+and logging probes. Hosted tests passed 97, publisher tests passed 19, and the
+isolated repository suite ran 116 with two optional skips. A separate local
+probe still exported synthetic baggage through AgentServer logs and native
+spans. The candidate is not deployed or validated by exact-head CI; its metric
+trade-offs, Foundry portal visibility, resumed correlation, and hosted baggage
+remain unverified.
+Keep self-approval disabled and the plan **Approved / Not Validated**. The nine
+unresolved policy findings are tracked in
+[issue #65](https://github.com/ppenumatsa1/agent-blueprints/issues/65).
 
 ## Compatibility matrix
 

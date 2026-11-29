@@ -1,4 +1,6 @@
 import asyncio
+import subprocess
+import sys
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -18,6 +20,110 @@ from order_resolution_hosted.observability import sanitize_async_httpx_url, sani
 
 
 class HttpxUrlPrivacyTests(unittest.TestCase):
+    def test_host_bootstrap_excludes_urllib_urls_but_keeps_httpx_spans(self):
+        probe = r"""
+import inspect
+import os
+import threading
+import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from unittest.mock import patch
+
+import httpx
+import microsoft.opentelemetry as distro
+from azure.monitor.opentelemetry.exporter.export.trace._exporter import _convert_span_to_envelope
+from opentelemetry import trace
+from opentelemetry.sdk.metrics.export import InMemoryMetricReader
+from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+from order_resolution_hosted.host import _configure_host_observability
+
+class Handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200)
+        self.end_headers()
+
+    def log_message(self, *_args):
+        pass
+
+server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+thread = threading.Thread(target=server.serve_forever, daemon=True)
+thread.start()
+exporter = InMemorySpanExporter()
+reader = InMemoryMetricReader()
+real_setup = distro.use_microsoft_opentelemetry
+implementation = inspect.getmodule(real_setup)
+
+def setup_with_capture(**kwargs):
+    kwargs["span_processors"].append(SimpleSpanProcessor(exporter))
+    kwargs["metric_readers"].append(reader)
+    return real_setup(**kwargs)
+
+try:
+    capture_settings = (
+        "OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_CLIENT_REQUEST",
+        "OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_CLIENT_RESPONSE",
+        "OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_SERVER_REQUEST",
+        "OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_SERVER_RESPONSE",
+    )
+    os.environ.update({name: ".*" for name in capture_settings})
+    with (
+        patch.object(distro, "use_microsoft_opentelemetry", side_effect=setup_with_capture),
+        patch.object(implementation, "_append_console_components"),
+        patch.object(implementation, "_append_otlp_components"),
+    ):
+        _configure_host_observability()
+    tracer = trace.get_tracer("privacy-probe")
+    base = f"http://127.0.0.1:{server.server_port}"
+    canary = "synthetic-urllib-private-canary"
+    credential_canary = "synthetic-credential-canary"
+    assert all(os.environ[name] == "" for name in capture_settings)
+    with tracer.start_as_current_span("workflow") as parent:
+        parent_id = parent.get_span_context().span_id
+        with urllib.request.urlopen(f"{base}/{canary}?token={canary}") as response:
+            assert response.status == 200
+        with httpx.Client(trust_env=False) as client:
+            assert client.get(
+                f"{base}/{canary}?token={canary}",
+                headers={"Authorization": f"Bearer {credential_canary}"},
+            ).status_code == 200
+    trace.get_tracer_provider().force_flush()
+    spans = exporter.get_finished_spans()
+    httpx_spans = [
+        span for span in spans
+        if span.instrumentation_scope.name == "opentelemetry.instrumentation.httpx"
+    ]
+    assert len(httpx_spans) == 1
+    assert httpx_spans[0].parent.span_id == parent_id
+    assert credential_canary not in str(_convert_span_to_envelope(httpx_spans[0]))
+    assert not any(
+        span.instrumentation_scope.name == "opentelemetry.instrumentation.urllib"
+        for span in spans
+    )
+    assert all(canary not in span.to_json() for span in spans)
+    metrics = reader.get_metrics_data()
+    names = {
+        metric.name
+        for resource in metrics.resource_metrics
+        for scope in resource.scope_metrics
+        for metric in scope.metrics
+    }
+    assert names & {"http.client.duration", "http.client.request.duration"}
+    assert canary not in str(metrics)
+finally:
+    server.shutdown()
+    server.server_close()
+    thread.join()
+"""
+        result = subprocess.run(
+            [sys.executable, "-c", probe],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_instrumented_callbacks_redact_url_and_keep_spans_metrics_and_parentage(self):
         requests = []
 

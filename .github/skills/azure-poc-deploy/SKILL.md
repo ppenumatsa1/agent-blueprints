@@ -31,14 +31,19 @@ do not substitute an unjournaled deployment.
   Entra configuration, managed identities, or unrelated resources.
 - Preserve existing Container Apps secrets and references; never print or log
   their values, credentials, or tokens. Keep self-approval disabled and do not
-  create self-decision grants to run the selected cases.
-- Prevent unauthorized side effects using verified controls. Old development
-  sessions are disposable, but routing new requests to a new version alone
-  does not fence callbacks from older sessions. Do not resume or inspect old
-  sessions individually unless necessary. Stop if an actual unauthorized
-  side-effect risk cannot be controlled within the authorized scope.
-- Record the seven existing Azure Policy audit findings as unresolved and
-  deferred; do not claim they passed or changed. Keep the PR draft and unmerged.
+  create self-decision grants to run the selected cases. Approval and rejection
+  require distinct authenticated requester and approver identities and an
+  audited decision.
+- Old development sessions and traces are disposable; their preservation or
+  historical cleanup is not a rollout prerequisite. Preserve existing
+  authentication, conversation and case bindings, authorization, and
+  idempotency; routing new traffic alone is not a callback authorization
+  boundary. Stop for an actual uncontrolled unauthorized side-effect risk.
+- Track the nine unresolved Azure Policy audit findings in
+  [issue #65](https://github.com/ppenumatsa1/agent-blueprints/issues/65),
+  including the PostgreSQL TLS reporting discrepancy. Defer private networking
+  changes; do not claim the findings passed or changed. Keep the PR draft and
+  unmerged.
 
 ## Execute
 
@@ -58,12 +63,16 @@ do not substitute an unjournaled deployment.
    digest references rather than mutable tags. Do not treat a local image ID
    as a registry digest or a digest alone as proven build provenance.
 3. **Publish and pin the hosted agent.** Read the existing agent route and
-   serving version. Before publishing behind `@latest`, pin the existing route
-   to its concrete version at 100%, preserving other endpoint settings and
-   coordinating writers. Use the repository's journaled publisher and verify
-   the new version's configured image, identity, access, and active state. Do
-   not replay an ambiguous publish. Confirm the new version has the existing
-   required access without changing identities or Entra assignments.
+   serving version. Before publication, keep the current concrete serving
+   version fixed at 100%, replacing `@latest` if necessary, preserving other
+   endpoint settings and coordinating writers. Do not hard-code a historical
+   version. Use the repository's journaled publisher and verify the new
+   version's configured image, callback base ending in
+   `/api/internal/hosted/v1`, identity, access, and active state. Do not replay
+   an ambiguous publish. Confirm the new version has the existing required
+   access without changing identities or Entra assignments. Only after these
+   checks, promote the authorized version with a route-only update and verify
+   the new 100% route and unchanged endpoint settings.
 4. **Update existing apps.** Before each scoped API or web update, privately
    snapshot both apps' secret values or references, identities, configuration,
    networking, and unrelated settings. Use a verified update payload that
@@ -72,14 +81,28 @@ do not substitute an unjournaled deployment.
    the API's concrete hosted version, source/deployment revision, and
    `ORDER_RESOLUTION_POC_SELF_DECISION=false`. Verify the observed image digests,
    revisions, route, health, and preserved settings.
-5. **Run synthetic Azure E2E.** Execute ORS-001, ORS-004, ORS-006, ORS-007,
-   and all ORS-008 variants with authorized identities. Start with ORS-001.
-   If the driver unnecessarily requires a separate reviewer for these
-   non-approval cases, narrowly fix it and run affected tests; do not weaken
-   authorization or enable self-approval. Capture sanitized actual API
-   responses, database evidence, Foundry execution traces, and individual
-   pass/fail results. Mark missing evidence unverified; leave ORS-002,
-   ORS-003, ORS-005, and ORS-009 pending.
+5. **Verify telemetry first.** Run a fresh ORS-001 and inspect sanitized
+   Application Insights and Foundry evidence for connected API, Foundry,
+   hosted, MAF, and callback spans. Check URL-bearing dependency fields and
+   metrics for paths and query strings, retain meaningful failures and
+   metrics, and report unverified signals separately. Display each KQL query
+   before running it. Do not equate Application Insights rows with Foundry
+   portal visibility.
+6. **Verify UI and remaining synthetic cases.** After the other required
+   telemetry checks, an explicitly tracked non-critical SDK privacy gap
+   deferred by the user does not independently block this development POC.
+   Record it as failed or unverified, never passed; retain all critical and
+   security-critical safeguards. Verify the deployed UI with a real
+   authenticated browser when access is
+   available; the user may perform manual browser testing if automation is
+   blocked. Execute ORS-004, ORS-006, ORS-007, and all ORS-008 variants with
+   authorized identities. If the driver unnecessarily requires a separate
+   reviewer for these non-approval cases, narrowly fix it and run affected
+   tests; do not weaken authorization or enable self-approval. Capture
+   sanitized actual API responses, database evidence, Foundry execution
+   traces, and individual outcomes. Mark missing evidence unverified; leave
+   ORS-002, ORS-003, ORS-005, and ORS-009 pending until their distinct-actor
+   and recovery requirements are met.
 
 Stop for actual permission, safety, or technical failures. Report the exact
 failure, evidence, and minimum corrective action; do not silently retry

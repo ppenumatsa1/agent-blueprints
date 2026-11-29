@@ -100,16 +100,35 @@ records do not establish complete Foundry session visibility or provenance.
 Partial results do not satisfy the full canonical acceptance contract or
 authorize deployment, recovery injection, or a provenance bypass.
 
-On the deployed PR #62 candidate, the selected live subset confirmed ORS-001
-completion and the expected ORS-006, ORS-007, and ORS-008 failure outcomes.
-ORS-004 completed before its pre-completion replay boundary and remains
-unverified; no replay was attempted. Although hosted version 13 is published,
-the Foundry route and recent telemetry still identify version 12, so version
-13 behavior is not verified live. The API/web revisions are healthy, but
-authenticated UI checks were blocked by browser approval. These partial
-results keep the development POC status **Approved / Not Validated** and do
-not waive the seven unresolved Azure Policy findings or the distinct-reviewer
-and hosted-continuation requirements.
+On the deployed PR #62 POC, corrected hosted version 14 is fixed at 100%
+after version 13 exposed an incorrect callback base. A fresh ORS-001 completed
+with one claim, effect, and terminal event. Its Application Insights trace
+linked API, Foundry, hosted, and MAF spans; five callback URLs were sanitized,
+but 90 other hosted dependency URLs contained query strings. The local
+candidate protects tested Azure Core spans and selected SDK logs, preserves
+failure status and sanitized exception types, and validates the callback base.
+An HTTPX-scoped provider protects tested transport-failure spans and optional
+HTTP header capture is disabled. Arbitrary parent exception spans remain
+outside that control. Disabling urllib instrumentation prevents a URL-bearing
+duration metric but also removes explicit urllib spans and duration metrics;
+HTTPX duration metrics in `http` and `http/dup` modes can include hostnames.
+The candidate is not deployed; a local bootstrap probe still exported synthetic
+baggage through AgentServer logs and native spans. A real Responses-host
+synthetic request without inbound baggage still exported SDK-created response
+and conversation identifiers. A local handler prototype still leaked a
+synthetic checkpoint identifier and exception details, and a start-only span
+processor missed attributes MAF writes later. The SDK privacy timebox expired
+with the gap unresolved; it is tracked in
+[issue #66](https://github.com/ppenumatsa1/agent-blueprints/issues/66) without
+independently blocking the synthetic-only development POC. Critical and
+security-critical checks remain required. Deployed metric settings, exact-head
+CI and live privacy remain unverified. Earlier
+version-12 ORS-006, ORS-007 and ORS-008 had expected
+failure outcomes; ORS-004 missed its replay boundary and remains unverified.
+Authenticated UI, Foundry portal visibility, distinct-reviewer decisions,
+and hosted continuation remain unverified. These partial results keep the
+plan **Approved / Not Validated** and do not waive the nine unresolved
+[Azure Policy findings](https://github.com/ppenumatsa1/agent-blueprints/issues/65).
 
 ## Hosted response failure visibility
 
@@ -1013,8 +1032,10 @@ Phase 6 work.
 
 The observability boundary uses one process-global OpenTelemetry provider per
 runtime. AgentServer configures its supported Azure Monitor exporter and HTTP,
-HTTPX, urllib, and Azure SDK instrumentation before native MAF instrumentation
-is enabled on that provider. The API reuses its process-global provider and
+HTTPX, and Azure SDK instrumentation before native MAF instrumentation is
+enabled on that provider. The local candidate disables urllib instrumentation
+and supplies HTTPX a scoped tracer provider delegating to the global provider.
+The API reuses its process-global provider and
 injects W3C context into the Foundry request. A request UUID starts at the API;
 a case UUID is added only after the application has established it. W3C
 trace/span IDs, conversation ID, hosted agent version, and deployment revision
@@ -1027,8 +1048,10 @@ message spans, and application workflow-stage spans share the global provider.
 Durable HITL resume starts under its new hosted root and carries an explicit
 OpenTelemetry link to the persisted start span; it does not fabricate a parent
 chain across the durable boundary. Model usage is required only when the real
-production path invokes a model. Prompts, completions, credentials, SQL,
-exception messages, arbitrary baggage, and business payloads remain excluded.
+production path invokes a model. Application-owned instrumentation excludes
+prompts, completions, credentials, SQL, exception messages, arbitrary baggage,
+and business payloads; the separate SDK baggage failure and arbitrary parent
+exception limitations above mean complete export privacy is not yet verified.
 The local Order Resolution host validates the complete persisted request
 identity—case plus deterministic local conversation—when it first observes and
 later restores a checkpoint, so adding durable correlation metadata cannot

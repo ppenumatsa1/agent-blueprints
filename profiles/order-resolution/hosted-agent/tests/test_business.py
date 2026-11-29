@@ -283,6 +283,34 @@ class BusinessStoreTests(unittest.TestCase):
             )
         self.assertEqual(len(calls), 2)
 
+    def test_failed_callback_preserves_status_without_exposing_url_in_parent_span(self):
+        query_canary = "synthetic-private-query"
+
+        def forbidden(method, url, **_kwargs):
+            request = httpx.Request(method, f"{url}?token={query_canary}")
+            return httpx.Response(403, request=request)
+
+        provider = TracerProvider()
+        exporter = InMemorySpanExporter()
+        provider.add_span_processor(SimpleSpanProcessor(exporter))
+        self.addCleanup(provider.shutdown)
+
+        with self.assertRaises(httpx.HTTPStatusError) as caught:
+            with provider.get_tracer("test").start_as_current_span("hosted_callback"):
+                self.store(forbidden).resolve_start_principal(
+                    case_id=self.case_id,
+                    caller=self.caller,
+                    conversation_id="conversation",
+                )
+
+        self.assertEqual(caught.exception.response.status_code, 403)
+        self.assertNotIn(str(self.case_id), str(caught.exception))
+        self.assertNotIn(query_canary, str(caught.exception))
+        parent = exporter.get_finished_spans()[0]
+        self.assertEqual(parent.status.status_code.name, "ERROR")
+        self.assertNotIn(str(self.case_id), parent.to_json())
+        self.assertNotIn(query_canary, parent.to_json())
+
     def test_wrong_preestablished_binding_fails_closed(self):
         calls = []
 

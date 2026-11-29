@@ -16,37 +16,49 @@ prototype objective has not yet been measured.
 **Status: Development POC deployed; validation partial.** Acceptance: reduce
 successful fast polling and SDK noise while retaining errors, slow requests,
 metrics, privacy-safe correlation, and connected API/Foundry/MAF/database
-spans. In parallel, provide the reference studio's responsive
+spans. After live telemetry verification, provide the reference studio's responsive
 history, workflow/timeline, and approvals/evidence panels without unnecessary
 framework upgrades or weaker authorization.
 
-Evidence: PR source
-`62fdb05d9d1ef00d7273ecc9db21a8ecf5a439d2` passed exact-head CI 8/8 in run
-`46045692581`. The API and web revisions are healthy on immutable images;
-self-approval is disabled and existing protected settings, identities and
-secrets were preserved. Hosted version 13 was published and is active, but the
-Foundry route remains pinned to version 12; recent App Insights spans identify
-version 12, so version 13 is not verified serving. ORS-001 completed with one
-claim, effect and terminal event. ORS-004 completed before its required
-pre-completion replay boundary; no replay was attempted and the case is
-unverified. ORS-006/007 failed with their expected evidence codes and zero
-claims/effects; all three ORS-008 variants failed explicitly with zero
-claims/effects and one terminal event each.
+Evidence: baseline PR commit `f2bab49eb10141af175844be4b7b48f2a1730b5c` passed 8/8 in
+[run 46055707335](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46055707335).
+The API and web remain healthy on immutable images with protected settings,
+identities and secrets preserved and self-approval disabled. Version 13 was
+promoted but its callback base returned 404; corrected version 14 is active
+and fixed at 100%. A fresh version-14 ORS-001 completed with one claim, effect
+and terminal event, and Application Insights linked API, Foundry, hosted and
+MAF spans. Five callback URLs were sanitized, but 90 other hosted dependencies
+contained query strings: overall URL privacy failed. Five HTTPX logs also
+contained synthetic callback identifiers. Local controls protect tested Azure
+Core spans, selected SDK and HTTPX logs, and tested HTTPX transport-exception
+spans; optional HTTP header capture is disabled. Hosted tests passed 97,
+publisher tests passed 19, and the isolated repository suite ran 116 with
+two optional skips. Arbitrary parent exception spans remain outside the
+tested privacy boundary. Disabling urllib instrumentation also removes
+explicit urllib spans and duration metrics; HTTPX duration metrics in `http`
+and `http/dup` modes may contain hostnames. A separate local bootstrap probe
+still exported synthetic baggage through AgentServer logs and native spans.
+Even without inbound baggage, a synthetic request through the Responses host
+exported SDK-created response and conversation identifiers. A local handler
+prototype still leaked a synthetic checkpoint identifier and exception
+details; start-only span redaction misses later MAF writes. The candidate is
+not deployed. The SDK privacy timebox expired with the gap unresolved; it is
+tracked in [issue #66](https://github.com/ppenumatsa1/agent-blueprints/issues/66).
+Proceed with the synthetic-only POC without waiving critical or
+security-critical checks.
 
-Ten callback-host dependencies were parent-linked and exposed no case UUID,
-callback route or query string, but their serving version was 12. A baggage
-marker was absent from a traced read-only API request; hosted baggage
-propagation remains unverified. A separate handled 404 canary produced no
-`AppExceptions` row; internal HTTPX exception exposure remains unverified.
-Database span correlation and Foundry portal visibility remain unverified.
-Browser approval was denied, so authenticated history, timeline and approval
-visibility are unverified. Local source/generated frontend tests, builds, CSP,
-and responsive Chromium checks passed; these do not substitute for live UI
-evidence. Next: establish the old-session callback safety boundary before
-switching the Foundry route, then verify the candidate hosted version and
-authenticated UI when access is available. Keep the PR draft, self-approval
-disabled, all seven Azure Policy audit findings unresolved, and the broader
-plan **Approved / Not Validated**.
+Earlier version-12 ORS-004 did not reach its replay boundary; ORS-006/007 and
+all three ORS-008 variants produced their expected explicit failures with no
+effects. They have not been rerun on the corrected candidate. Hosted baggage
+arrival, error-path privacy, resumed trace correlation, Foundry portal
+visibility, and authenticated UI behavior remain unverified. Local
+source/generated frontend checks do not substitute for live UI evidence.
+Next: verify the deployed metric configuration, run exact-head CI, and verify
+telemetry before UI and the remaining synthetic cases while tracking the
+unresolved SDK gap. Keep PR #62
+draft, self-approval disabled, all nine
+[policy findings](https://github.com/ppenumatsa1/agent-blueprints/issues/65)
+unresolved, and the broader plan **Approved / Not Validated**.
 
 ## Development POC execution priority
 
@@ -866,4 +878,4 @@ above; none marks Phase 1 or deployment complete.
 | Real-provider evaluation and browser E2E | Implemented locally; externally blocked live | Run real-provider evaluation only when explicitly configured, never synthesize provider success, and run actual local/live Chromium automation with revision-bound evidence. | The live runner enforces distinct delegated owner and reviewer object IDs. Only the owner/operator identity is currently available; no provider or authenticated dual-user Chromium pass is claimed. | Supply a second delegated Entra user with `workflow.read workflow.approve` and `Workflow.Approver`, consented for the API, plus an authenticated browser state. |
 | Hosted failure injection and ORS | Authorized exception-OFF POC matrix passed; remaining cases blocked | Observe ORS-001–009 and all bounded synthetic failure/recovery cases without hidden retry or duplicate effects; preserve unknown outcomes until authoritative reconciliation. | On candidate `3cfdbd9`, hosted version 11 and final API revision suffix `pr62-3cfdbd9-v11` passed ORS-001 and ORS-004 with one claim, one effect, and one terminal event. ORS-004 reused request identity and returned the original outcome without duplicate terminal emission. ORS-006, ORS-007, and all three ORS-008 variants failed explicitly with their required codes, zero effects, and one terminal event each. The earlier version-10 ambiguous case remains unchanged. | Preserve this development evidence; execute ORS-002, ORS-003, ORS-005, ORS-009, approval/rejection, and decision/restart windows only when their distinct-reviewer and continuation prerequisites are available. |
 | Immediate failed hosted Responses create | Implemented; locally verified | Preserve the returned ID and surface known failure on first call and same-key replay without another POST. | Hosted client/bridge regressions and generated [PostgreSQL restart regression](../profiles/order-resolution/overlay/backend/tests/test_order_resolution_api.py) with fake Responses transport. | Apply the profile migration before deployment. Later background failures, HTTP 429 replay safety, and authoritative reconciliation remain unverified. |
-| Independent release readiness | Blocked for production | Preserve immutable implementation/Azure runtime evidence as `passed`, `failed`, `blocked`, or `unverified`; bind cloud evidence to exact source/deployment revisions; keep the release manifest diagnostic and non-authorizing. | Candidate `3cfdbd9` passed exact-head CI 8/8 in run `45980935647`. The authorized existing-resource POC deployed API digest `561214d1...`, web digest `2d05f237...`, hosted digest `278843a4...`, hosted version 11, API revision suffix `pr62-3cfdbd9-v11`, and web revision suffix `pr62-3cfdbd9-v3`. The selected ORS matrix passed, but seven Azure Policy audit findings and the broader readiness matrix remain unresolved. | Keep PR #62 draft, run exact-head CI for the documentation/publisher correction, obtain reviewer-dependent evidence, and retain **Approved / Not Validated** until the full required validation and scoped risk acceptance exist. |
+| Independent release readiness | Blocked for production | Preserve immutable implementation/Azure runtime evidence as `passed`, `failed`, `blocked`, or `unverified`; bind cloud evidence to exact source/deployment revisions; keep the release manifest diagnostic and non-authorizing. | Candidate `3cfdbd9` passed exact-head CI 8/8 in run `45980935647` and was deployed previously. The selected ORS matrix passed on that historical revision; the current nine Azure Policy audit findings and broader readiness matrix remain unresolved. | Keep PR #62 draft, verify the current candidate and obtain reviewer-dependent evidence; retain **Approved / Not Validated** until the full required validation and scoped risk acceptance exist. |

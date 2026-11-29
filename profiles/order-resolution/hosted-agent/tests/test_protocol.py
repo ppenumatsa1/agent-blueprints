@@ -1,15 +1,22 @@
 import asyncio
 import json
+import logging
+import os
 import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 from uuid import uuid4
 
 from order_resolution_hosted.application import CallerContext
+from order_resolution_hosted.azure_core_tracing import (
+    AgentServerStartupLogPrivacyFilter,
+    install_agentserver_startup_log_privacy,
+)
 from order_resolution_hosted.host import (
     _INSTRUMENTATION_OPTIONS,
     _PRIVACY_ENVIRONMENT,
     _caller,
+    _configured_azure_hosts,
     _configure_host_observability,
     _conversation,
     create_responses_server,
@@ -17,6 +24,7 @@ from order_resolution_hosted.host import (
     parse_turn,
     run,
 )
+from order_resolution_hosted.httpx_tracing import HttpxPrivacyTracerProvider
 from order_resolution_hosted.observability import (
     InvokeAgentSpanHook,
     sanitize_async_httpx_url,
@@ -61,25 +69,43 @@ class FakeRequest:
 class ProtocolTests(unittest.TestCase):
     def test_runtime_defers_maf_construction_until_after_agentserver_setup(self):
         server = SimpleNamespace(run=lambda: None)
+        order = []
+        application = SimpleNamespace(
+            prewarm=lambda: order.append("prewarm"),
+            build_workflow=lambda caller, conversation: (caller, conversation),
+        )
+
+        def construct(**kwargs):
+            kwargs["configure_observability"]()
+            return server
+
         with (
             patch(
                 "order_resolution_hosted.host.ResponsesHostServer",
-                return_value=server,
+                side_effect=construct,
             ) as responses_host,
-            patch("order_resolution_hosted.host.load_application") as load,
+            patch(
+                "order_resolution_hosted.host.load_application",
+                side_effect=lambda: (order.append("load"), application)[1],
+            ) as load,
+            patch(
+                "order_resolution_hosted.host._configure_host_observability",
+                side_effect=lambda **_: (
+                    order.append("configure"),
+                    Mock(spec=HttpxPrivacyTracerProvider),
+                )[1],
+            ),
+            patch("order_resolution_hosted.host._install_logging_privacy"),
+            patch("order_resolution_hosted.host._assert_privacy_controls"),
         ):
             run()
             responses_host.assert_called_once()
-            load.assert_not_called()
+            self.assertEqual(order, ["configure", "load", "prewarm"])
             options = responses_host.call_args.kwargs["options"]
             self.assertTrue(options.resilient_background)
             self.assertIsInstance(options.create_span_hook, InvokeAgentSpanHook)
 
             workflow = responses_host.call_args.kwargs["workflow"]
-            application = SimpleNamespace(
-                build_workflow=lambda caller, conversation: (caller, conversation)
-            )
-            load.return_value = application
             request = SimpleNamespace(
                 scope=SimpleNamespace(
                     user_id="user",
@@ -97,6 +123,10 @@ class ProtocolTests(unittest.TestCase):
         order = []
         with (
             patch(
+                "order_resolution_hosted.host._install_logging_privacy",
+                side_effect=lambda: order.append("logging-privacy"),
+            ) as logging_privacy,
+            patch(
                 "order_resolution_hosted.host.enable_instrumentation",
                 side_effect=lambda **_: order.append("enable"),
             ) as enable,
@@ -104,12 +134,29 @@ class ProtocolTests(unittest.TestCase):
                 "order_resolution_hosted.host.configure_agentserver_observability",
                 side_effect=lambda **_: order.append("configure"),
             ) as configure,
+            patch(
+                "order_resolution_hosted.host._configured_azure_hosts",
+                return_value=("trusted.example",),
+            ),
+            patch(
+                "order_resolution_hosted.host.install_azure_core_tracing_privacy",
+                side_effect=lambda **_: order.append("azure-privacy"),
+            ) as azure_privacy,
+            patch(
+                "order_resolution_hosted.host._assert_privacy_controls",
+                side_effect=lambda: order.append("assert-privacy"),
+            ),
+            patch(
+                "order_resolution_hosted.host.HttpxPrivacyTracerProvider", autospec=True
+            ) as provider_type,
         ):
-            _configure_host_observability(
+            provider = _configure_host_observability(
                 connection_string="InstrumentationKey=test",
                 log_level="INFO",
                 enable_sensitive_data=True,
             )
+        logging_privacy.assert_called_once_with()
+        azure_privacy.assert_called_once_with(allowed_hosts=("trusted.example",))
         enable.assert_called_once_with(
             enable_sensitive_data=False,
             enable_message_events=False,
@@ -119,9 +166,19 @@ class ProtocolTests(unittest.TestCase):
             connection_string="InstrumentationKey=test",
             log_level="INFO",
             enable_sensitive_data=False,
-            instrumentation_options=_INSTRUMENTATION_OPTIONS,
+            instrumentation_options={
+                **_INSTRUMENTATION_OPTIONS,
+                "httpx": {
+                    **_INSTRUMENTATION_OPTIONS["httpx"],
+                    "tracer_provider": provider_type.return_value,
+                },
+            },
         )
-        self.assertEqual(order, ["configure", "enable"])
+        self.assertIs(provider, provider_type.return_value)
+        provider.assert_installed.assert_called_once_with()
+        self.assertEqual(
+            order, ["logging-privacy", "configure", "enable", "azure-privacy", "assert-privacy"]
+        )
         self.assertEqual(
             _INSTRUMENTATION_OPTIONS,
             {
@@ -135,7 +192,7 @@ class ProtocolTests(unittest.TestCase):
                     "async_request_hook": sanitize_async_httpx_url,
                 },
                 "openai_agents": {"enabled": False},
-                "urllib": {"enabled": True},
+                "urllib": {"enabled": False},
             },
         )
         self.assertEqual(
@@ -144,6 +201,10 @@ class ProtocolTests(unittest.TestCase):
                 "ENABLE_SENSITIVE_DATA": "false",
                 "ENABLE_MESSAGE_EVENTS": "false",
                 "OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT": "false",
+                "OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_CLIENT_REQUEST": "",
+                "OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_CLIENT_RESPONSE": "",
+                "OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_SERVER_REQUEST": "",
+                "OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_SERVER_RESPONSE": "",
             },
         )
 
@@ -153,14 +214,126 @@ class ProtocolTests(unittest.TestCase):
             prewarm=Mock(),
             build_workflow=lambda *_: object(),
         )
-        with patch("order_resolution_hosted.host.ResponsesHostServer") as server_type:
+
+        def construct(**kwargs):
+            kwargs["configure_observability"](connection_string="configured")
+            return object()
+
+        with (
+            patch(
+                "order_resolution_hosted.host.ResponsesHostServer", side_effect=construct
+            ) as server_type,
+            patch("order_resolution_hosted.host._install_logging_privacy"),
+            patch("order_resolution_hosted.host._assert_privacy_controls"),
+            patch(
+                "order_resolution_hosted.host._configure_host_observability",
+                return_value=Mock(spec=HttpxPrivacyTracerProvider),
+            ) as builtins,
+        ):
             create_responses_server(application)
-        configure = server_type.call_args.kwargs["configure_observability"]
-        with patch("order_resolution_hosted.host._configure_host_observability") as builtins:
+            configure = server_type.call_args.kwargs["configure_observability"]
             configure(connection_string="configured")
             configure(connection_string="configured")
-        self.assertEqual(builtins.call_count, 2)
+        self.assertEqual(builtins.call_count, 3)
         application.prewarm.assert_called_once_with()
+
+    def test_swallowed_observability_failure_stops_host_startup(self):
+        logger = logging.getLogger("azure.ai.agentserver")
+        original_filters = list(logger.filters)
+        self.addCleanup(setattr, logger, "filters", original_filters)
+        canary = "https://example.test/cases/synthetic-case?query=synthetic-secret"
+        with (
+            patch("order_resolution_hosted.host.install_httpx_logging_privacy"),
+            patch("order_resolution_hosted.host.install_identity_logging_privacy"),
+            patch("order_resolution_hosted.host.install_foundry_storage_log_privacy"),
+            patch(
+                "order_resolution_hosted.host._configure_host_observability",
+                side_effect=RuntimeError(canary),
+            ),
+            self.assertLogs(level="WARNING") as logged,
+        ):
+            with self.assertRaisesRegex(RuntimeError, "privacy configuration did not complete"):
+                create_responses_server(SimpleNamespace(checkpoint_types=()))
+        self.assertTrue(any("observability" in line.lower() for line in logged.output))
+        self.assertIn("RuntimeError", "\n".join(logged.output))
+        self.assertNotIn("synthetic-case", "\n".join(logged.output))
+        self.assertNotIn("synthetic-secret", "\n".join(logged.output))
+
+    def test_host_rechecks_privacy_after_agentserver_initialization(self):
+        def construct(**kwargs):
+            kwargs["configure_observability"]()
+            return object()
+
+        with (
+            patch("order_resolution_hosted.host.ResponsesHostServer", side_effect=construct),
+            patch("order_resolution_hosted.host._install_logging_privacy"),
+            patch(
+                "order_resolution_hosted.host._configure_host_observability",
+                return_value=Mock(spec=HttpxPrivacyTracerProvider),
+            ),
+            patch(
+                "order_resolution_hosted.host._assert_privacy_controls",
+                side_effect=RuntimeError("privacy control removed"),
+            ),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "privacy control removed"):
+                create_responses_server(SimpleNamespace(checkpoint_types=()))
+
+    def test_host_rechecks_httpx_privacy_after_agentserver_initialization(self):
+        provider = Mock(spec=HttpxPrivacyTracerProvider)
+        provider.assert_installed.side_effect = [None, ValueError("HTTPX privacy removed")]
+
+        def construct(**kwargs):
+            kwargs["configure_observability"]()
+            return object()
+
+        with (
+            patch("order_resolution_hosted.host.ResponsesHostServer", side_effect=construct),
+            patch("order_resolution_hosted.host._install_logging_privacy"),
+            patch(
+                "order_resolution_hosted.host._configure_host_observability",
+                return_value=provider,
+            ),
+            patch("order_resolution_hosted.host._assert_privacy_controls"),
+        ):
+            with self.assertRaisesRegex(ValueError, "HTTPX privacy removed"):
+                create_responses_server(SimpleNamespace(checkpoint_types=()))
+
+    def test_startup_filter_rejects_unreviewed_sdk_and_leaves_other_logs_untouched(self):
+        with patch("order_resolution_hosted.azure_core_tracing.version", return_value="9.0.0"):
+            with self.assertRaisesRegex(RuntimeError, "reviewed SDK version"):
+                install_agentserver_startup_log_privacy()
+        record = logging.LogRecord(
+            "azure.ai.agentserver",
+            logging.WARNING,
+            "_base.py",
+            1,
+            "Unrelated diagnostic: %s",
+            ("safe detail",),
+            None,
+            "__init__",
+        )
+        self.assertTrue(AgentServerStartupLogPrivacyFilter().filter(record))
+        self.assertEqual(record.getMessage(), "Unrelated diagnostic: safe detail")
+
+    def test_azure_dependency_hosts_use_trusted_defaults_and_configured_endpoints(self):
+        values = {
+            "FOUNDRY_PROJECT_ENDPOINT": "https://foundry.example/project?case=private",
+            "IDENTITY_ENDPOINT": "http://127.0.0.1:1234/token?secret=private",
+            "AZURE_AUTHORITY_HOST": "https://login.example/",
+        }
+        with patch.dict(os.environ, values, clear=True):
+            self.assertEqual(
+                _configured_azure_hosts(),
+                ("127.0.0.1", "169.254.169.254", "foundry.example", "login.example"),
+            )
+            os.environ["IDENTITY_ENDPOINT"] = "https://user:password@identity.example/"
+            with self.assertRaisesRegex(ValueError, "IDENTITY_ENDPOINT"):
+                _configured_azure_hosts()
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(
+                _configured_azure_hosts(), ("169.254.169.254", "login.microsoftonline.com")
+            )
 
     def test_requires_trusted_caller_and_conversation_binding(self):
         request = SimpleNamespace(

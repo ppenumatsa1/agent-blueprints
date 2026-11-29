@@ -282,13 +282,12 @@ jobs:
           docker build --platform linux/amd64 --tag agent-blueprints-hosted:ci "$RUNNER_TEMP/hosted-container"
           docker run --rm --network none --entrypoint python agent-blueprints-hosted:ci -c '
           import os
-          from unittest.mock import Mock, patch
+          from unittest.mock import Mock
           from agent_framework_foundry_hosting import ResponsesHostServer
           from order_resolution_hosted.host import create_responses_server
           app = Mock()
           app.checkpoint_types = ("app.order_resolution.workflow:OrderResolutionDecision",)
-          with patch("order_resolution_hosted.host._configure_host_observability"):
-              server = create_responses_server(app)
+          server = create_responses_server(app)
           assert isinstance(server, ResponsesHostServer)
           app.prewarm.assert_called_once()
           assert os.geteuid() != 0
