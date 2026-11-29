@@ -13,22 +13,24 @@ The telemetry candidate `b295634a049df2b410e24ef5e0cf8c36d96aa6cc` passed
 exact-head CI 8/8 in
 [run 46309589933](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46309589933)
 and was published as hosted version 15, fixed at 100%.
-The deployed API and web images were built from
+The deployed API image was built from
 `62fdb05d9d1ef00d7273ecc9db21a8ecf5a439d2`, which passed exact-head CI 8/8 in
 [run 46045692581](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46045692581).
-The API revision updated for version 14 uses image digest
+The API revision updated for version 15 uses image digest
 `sha256:d7d4ce74cd02f12ca8655a2afb6610bd301ff5ac67dd2d06b642aa56f63b1b0c`;
-the web revision is
-`aborsfoundpv2n45-web--pr62-62fdb05-depth4` with image digest
-`sha256:3e41888bd285ae6efb3662ab6058ae990ffb3f7c915d7ed6c8150da844eb1f51`.
+the web candidate `fd99bc78d0a8c1ac8c63bd555caebbf66cb3e1ec` passed
+8/8 in [run 46317965048](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46317965048).
+Its ACR build `ch13` produced image digest
+`sha256:7780603fcea3f08099b612fee459a2079673b01bfbf7a33b5ff730906da0926d`;
+the verified web revision is `aborsfoundpv2n45-web--pr62-fd99bc7`.
 The version-14 hosted image digest was
 `sha256:468f6d91f3f9d7e5dd2bf31f52a96151340c3f246b9e1480a58f25951d9dffeb`;
 version 13 was promoted but its callback base lacked the required path and
 returned 404. The corrected version 14 uses the same image, has the verified
 callback base and identity. Version 15's hosted image digest is
 `sha256:ccc861b4066d7d404d6692e597abb088fcc2ee61baa5f5ef90abdff18d9c8901`.
-The API and web images were unchanged; the API revision was updated for
-version 15. The API and web are healthy;
+The API image was unchanged when its revision was updated for version 15.
+The new web revision is ready and receives 100% of web traffic;
 protected settings, identities and secrets were preserved, and self-approval
 remains disabled.
 
@@ -95,25 +97,41 @@ terminal event. In Application Insights, the same-scenario comparison found
 119 dependencies in each version; checked dependency URL fields with query
 strings fell from 90 to zero and HTTPX request messages from five to zero.
 Fourteen log messages in each trace still matched a query-bearing URL pattern.
-Five version-15 Foundry HTTP dependencies reported 404 failures; five storage
-404 log entries were also present in version 14, but their correspondence and
-operational meaning are unverified. Workflow, HTTP, request and database
-parent-child links were observed, with one upstream parent missing. Full
+Five version-15 Foundry HTTP dependencies reported 404 failures. Each of the
+version-14 and version-15 traces has five dependencies sharing a parent and
+occurring within one second of storage-warning logs; all five were marked
+successful in version 14 and failed in version 15. One-to-one correspondence
+and operational meaning remain unverified. Workflow, HTTP, request and database
+parent-child links were observed; each trace includes an HTTP request with an
+unobserved parent. Full
 end-to-end correlation, noise reduction, metric preservation and Foundry
 portal visibility remain unverified. Continue authorized non-tab telemetry
 verification independently of browser checks. POC Foundry browser access was
 denied; do not access the user's tabs or treat non-tab telemetry as proof of
 Foundry portal visibility.
 
-Earlier version-12 ORS-004 completed before its required pre-completion replay
-boundary and is unverified. ORS-006/007 and all three ORS-008 variants had
-their expected explicit policy failures and no effects; they have not been
-rerun on the corrected candidate. ORS-002, ORS-003, ORS-005 and ORS-009
-remain pending; approval/rejection requires a genuine distinct reviewer.
+After the web rollout, ORS-001 completed with an authoritative $7.90 USD
+partial-refund proposal, one claim, one effect, one terminal event and no
+decision. Its fresh Application Insights trace links API, Foundry, hosted
+agent and MAF spans, with one API request's upstream parent unobserved. Of
+119 dependencies, five failed with 404. Checked dependency URL fields had no
+query, UUID or callback-path markers; there were no failed requests or
+exception rows, but 14 logs still matched a query-bearing URL pattern.
+This does not establish privacy across all fields, metric preservation or
+Foundry portal visibility. ORS-004 remains unverified: the first response was
+already terminal, so the required pre-completion replay was not observed and
+was not replayed. The existing runner has no supported control to hold the
+case at that boundary; determine a safe, observable replay window before
+repeating the check.
+ORS-006 and ORS-007 produced their expected missing/conflicting policy failures;
+all three ORS-008 variants failed explicitly as expected. Each had zero
+claims, effects or decisions and one terminal event. ORS-002, ORS-003, ORS-005
+and ORS-009 remain pending; approval/rejection requires a genuine distinct reviewer.
 Hosted baggage arrival, privacy across error paths and resumed workflows, and
 Foundry portal visibility after a `403` remain unverified. The selected ORS-001
-trace includes linked callback API and database spans. The deployed baseline
-passed a signed-out smoke check in isolated Playwright Chromium. Authenticated
+trace includes linked callback API and database spans. The new web revision
+passed a signed-out smoke check in isolated Playwright Chromium, and an
+unauthenticated request to the protected cases endpoint returned 401. Authenticated
 UI behavior remains unverified; missing distinct requester/reviewer
 authentication blocks only the affected human approval or rejection checks,
 not independent authorized verification.
@@ -132,7 +150,7 @@ This proposal adds two bounded follow-up workstreams to the existing
 development POC. It does not change the overall **Approved / Not Validated**
 plan status or convert partial POC evidence into production validation.
 
-### Workflow Studio UI candidate - live verification pending
+### Workflow Studio UI candidate - deployed, live verification partial
 
 The approved UI changes are implemented in the shared blueprint and copied
 into a fresh, independently generated Order Resolution project. The shared
@@ -143,12 +161,12 @@ Chromium checks (1/5/1), and its responsive accessibility check (1). The final
 copy distinguishes an empty activity timeline from empty workflow history;
 semantic status text colors are defined for both themes.
 
-These are earlier local results, not authenticated Azure UI evidence. The
-signed-out live smoke applies only to the deployed baseline, not to the
-status fix or layout candidate; neither is recorded as deployed or live-verified.
-Live history, timeline, approval visibility, and end-to-end behavior remain
-unverified. Require 8/8 exact-head CI before any further rollout. All nine
-Azure Policy audit findings remain unresolved.
+These are local results, not authenticated Azure UI evidence. Candidate
+`fd99bc78d0a8c1ac8c63bd555caebbf66cb3e1ec` passed exact-head CI 8/8 and its
+web revision passed the signed-out Playwright smoke. Live history, timeline,
+approval visibility, and authenticated end-to-end behavior remain unverified.
+Require 8/8 exact-head CI before any further rollout. All nine Azure Policy
+audit findings remain unresolved.
 
 The implementation may use `ppenumatsa1/maf-monorepo` at indexed revision
 `45430753c5f3e75716ea3822d2b2b52fbb4f1c34` as read-only design and supported

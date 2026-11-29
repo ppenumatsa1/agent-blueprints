@@ -128,25 +128,47 @@ and was published as hosted version 15 at 100%. Synthetic ORS-001 completed
 with one claim, effect and terminal event. Checked query-bearing dependency
 URLs fell from 90 to zero and HTTPX request messages from five to zero;
 dependency counts remained 119 in both traces and fourteen log messages in
-each still matched a query-bearing URL pattern. Five version-15 Foundry HTTP
-dependencies reported 404 failures, while five storage 404 logs appeared in
-version 14; their correspondence and meaning are unverified. Workflow, HTTP,
-request and database parent-child links were observed, with one upstream
-parent missing. POC Foundry portal access was denied. Deployed metric settings,
-complete correlation, noise reduction and overall privacy remain unverified.
-Earlier version-12 ORS-006, ORS-007 and ORS-008 had expected
-failure outcomes; ORS-004 missed its replay boundary and remains unverified.
-The deployed baseline passed signed-out smoke in isolated Playwright Chromium.
-That observation does not verify the status fix or layout candidate, neither
-of which is recorded as deployed or live-verified. Continue authorized
-non-tab telemetry verification independently of browser checks. Use isolated
-Playwright for local and authorized live verification without accessing the
-user's tabs or browser state. Missing distinct requester/reviewer
+each still matched a query-bearing URL pattern. A read-only non-tab comparison
+of these older traces found five dependencies in each that shared a parent
+with storage-warning logs within one second. They were marked successful in
+v14 and failed in v15; one-to-one correspondence and meaning are
+unverified. Each trace had one HTTP request with an unobserved parent.
+Metric buckets existed in both windows but were not trace-bound, so metric
+preservation remains unverified. Foundry portal access was denied; complete
+correlation, noise reduction, and overall privacy remain unverified.
+
+The fresh post-rollout ORS-001 trace linked API → Foundry → hosted agent →
+MAF. One API request had an unmatched upstream parent. Five of 119
+dependencies failed with `404`. Checked dependency URL fields had zero query,
+UUID, or callback-path markers; the v14 baseline had 90 query markers.
+No failed request or exception rows were observed, but 14 logs still
+matched a query-bearing URL pattern. These observations do not verify
+privacy across all fields, metric preservation, full parentage, or Foundry
+portal visibility.
+
+Verified v15 ORS-001 completed with an authoritative USD $7.90 partial-refund
+proposal, one claim, one effect, one terminal event, and zero decisions.
+ORS-004 remains unverified: its first response was already terminal, so
+pre-completion replay was not observed or attempted. ORS-006/007 returned the
+expected missing/conflicting policy failures, and all three invalid ORS-008
+variants failed explicitly as expected; each failure case recorded zero
+claims, effects, and decisions and one terminal event. See the
+[v15 scenario evidence](azure-foundry/hosting.md#pr-62-v15-synthetic-scenario-evidence).
+
+The Workflow Studio status and layout changes from `fd99bc7` are deployed
+to the development POC web app at 100% traffic after
+[exact-head CI passed 8/8](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46317965048).
+The new revision passed isolated signed-out Playwright smoke (1/1), and
+unauthenticated `GET /api/cases` returned `401`. The API revision and hosted
+v15 were unchanged. See the
+[web rollout evidence](azure-foundry/hosting.md#pr-62-workflow-studio-web-rollout).
+Use isolated Playwright for local and authorized live verification without
+accessing the user's tabs or browser state. Missing distinct requester/reviewer
 authentication blocks only the affected approval/rejection checks.
 Authenticated UI, Foundry portal visibility, distinct-reviewer decisions,
-and hosted continuation remain unverified. These partial results keep the
-plan **Approved / Not Validated** and do not waive the nine unresolved
-[Azure Policy findings](https://github.com/ppenumatsa1/agent-blueprints/issues/65).
+and hosted continuation remain unverified. Keep PR #62 draft and the plan
+**Approved / Not Validated**. These partial results do not waive the nine
+unresolved [Azure Policy findings](https://github.com/ppenumatsa1/agent-blueprints/issues/65).
 
 ## Hosted response failure visibility
 

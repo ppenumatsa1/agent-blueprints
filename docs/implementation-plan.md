@@ -13,8 +13,9 @@ choices unless an implemented feature demonstrably requires a change.
 
 Baseline PR commit `f2bab49eb10141af175844be4b7b48f2a1730b5c` passed exact-head CI 8/8
 in [run 46055707335](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46055707335).
-The API and web are healthy on immutable images from `62fdb05`, with protected
-settings, identities and secrets preserved and self-approval disabled.
+At that baseline, the API and web were healthy on immutable images from
+`62fdb05`, with protected settings, identities and secrets preserved and
+self-approval disabled.
 Version 13 was promoted but returned 404 because its callback base omitted
 the API prefix. Corrected version 14 used the same image and was fixed at 100%
 before the version-15 rollout.
@@ -52,14 +53,23 @@ one claim, effect and terminal event. The same-scenario Application Insights
 comparison found 119 dependencies in each version, query-bearing dependency
 URLs falling from 90 to zero, and HTTPX request messages falling from five to
 zero. Fourteen log messages in each trace still matched a query-bearing URL
-pattern. Five version-15 Foundry HTTP dependencies reported 404 failures; five
-storage 404 logs appeared in version 14, but correspondence and meaning are
-unverified. Workflow, HTTP, request and database parent-child links were
-observed, with one upstream parent missing. POC Foundry portal access was
-denied. Full correlation, metric preservation and meaningful noise reduction
-remain unverified. Investigate the 404s and obtain authorized non-tab
-telemetry evidence independently of browser checks. Non-tab evidence does
-not verify Foundry portal visibility.
+pattern. A read-only non-tab comparison of the older traces found five
+dependencies in each sharing a parent with storage-warning logs within one
+second. These dependencies were marked successful in v14 and failed in
+v15, without establishing one-to-one correspondence or meaning.
+One HTTP request in each trace had an unobserved parent. Both windows had
+metric buckets, but no trace-bound metrics, so metric preservation remains
+unverified. Full correlation and meaningful noise reduction also remain
+unverified.
+
+The fresh ORS-001 trace collected after the web rollout linked API →
+Foundry → hosted agent → MAF, with one API request whose upstream parent
+did not match an observed span. Five of 119 dependencies failed with
+`404`. Checked dependency URL fields had zero query, UUID, or callback-path
+markers, versus 90 query markers in the v14 baseline. No failed request or
+exception rows were observed, but 14 logs matched a query-bearing URL
+pattern. This evidence does not verify privacy across all fields, metric
+preservation, full parentage, or Foundry portal visibility.
 
 Local noise probes confirm that excluding HTTPX URLs removes both success and
 failure spans and their duration metrics, while raising the shared AgentServer
@@ -69,12 +79,18 @@ logs and fast successful API polling logs without suppressing their API spans
 or metrics. Further reduction must preserve slow calls and failures; no
 additional SDK-only control was verified.
 
-Earlier version-12 ORS-004 completed before the required pre-completion replay
-boundary, so it remains unverified. ORS-006/007 and all three ORS-008 variants
-had the expected explicit failures and zero effects, but were not rerun on
-the corrected candidate. Hosted baggage arrival, error-path privacy,
-resumed trace correlation, Foundry portal visibility after `403`, and
-authenticated UI behavior remain unverified. The nine policy findings are
+The verified v15 ORS-001 completed with an authoritative USD $7.90
+partial-refund proposal, one claim, one effect, one terminal event, and zero
+decisions. ORS-004 remains unverified: the first response was already
+terminal, so pre-completion replay was not observed or attempted. ORS-006
+and ORS-007 returned the expected missing-policy and conflicting-policy
+failures, respectively; all three invalid ORS-008 variants failed explicitly
+as expected. Each of these failure cases recorded zero claims, effects, and
+decisions and one terminal event. See the
+[v15 scenario evidence](azure-foundry/hosting.md#pr-62-v15-synthetic-scenario-evidence).
+Hosted baggage arrival, error-path privacy, resumed trace correlation,
+Foundry portal visibility after `403`, and authenticated UI behavior remain
+unverified. The nine policy findings are
 tracked in [issue #65](https://github.com/ppenumatsa1/agent-blueprints/issues/65).
 Acceptance criteria and rollout boundaries remain in the
 [deployment plan](../.azure/deployment-plan.md#approved-pr-62-observability-and-operator-ui-correction).
@@ -83,13 +99,20 @@ Earlier local checks for the run-centered UI, distinct activity-timeline empty
 copy, and semantic light/dark status text colors passed on the shared frontend
 (64 unit tests, build, CSP, Chromium E2E local/history/studio 1/5/1) and on a
 fresh generated Order Resolution frontend (74 unit tests, build, CSP, E2E
-1/5/1, responsive accessibility 1). The deployed baseline passed a signed-out
-smoke check in isolated Playwright Chromium. Neither the status fix nor the
-layout candidate is recorded as deployed or live-verified; neither earlier
-local results nor baseline smoke verifies authenticated Azure behavior.
-Next: verify the metric configuration separately from browser testing,
-validate the UI candidate locally, require exact-head CI before any authorized
-rollout, then verify the exact deployed revision and remaining synthetic cases.
+1/5/1, responsive accessibility 1). The status fix and layout changes are now
+deployed to the development POC web app from `fd99bc7` after
+[exact-head CI passed 8/8](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46317965048).
+The ready web revision serves 100% of traffic; isolated signed-out Playwright
+smoke passed 1/1 and unauthenticated `GET /api/cases` returned `401`. Protected
+settings, identities and secrets were preserved in both apps; the API
+revision and hosted v15 did not change. See the
+[web rollout evidence](azure-foundry/hosting.md#pr-62-workflow-studio-web-rollout).
+Neither smoke nor earlier local checks verified authenticated Azure UI.
+
+Next: investigate remaining telemetry gaps separately from browser testing,
+obtain ORS-004 pre-completion replay evidence, and
+verify authenticated UI against the exact deployed revision with authorized
+sessions.
 Use isolated Playwright sessions for local and authorized live checks without
 accessing the user's tabs or browser state. Missing distinct requester/reviewer
 authentication blocks only the affected approval/rejection checks; it does not

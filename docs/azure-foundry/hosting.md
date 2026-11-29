@@ -570,15 +570,19 @@ and was deployed as hosted version 15 at 100%. Synthetic ORS-001 completed
 with one claim, effect and terminal event. Checked query-bearing dependency
 URLs fell from 90 to zero and HTTPX request messages from five to zero, while
 dependency counts remained 119 in each trace. Fourteen log messages per trace
-still matched a query-bearing URL pattern. Five version-15 Foundry HTTP
-dependencies reported 404 failures; five storage 404 logs appeared in version
-14, but correspondence and meaning are unverified. Workflow, HTTP, request
-and database parent-child links were observed, with one upstream parent
-missing. POC Foundry portal access was denied; its visibility, metric
-trade-offs, full and resumed correlation, noise reduction and hosted baggage
-remain unverified. Continue authorized non-tab telemetry evidence collection
-independently of browser checks; do not access the user's tabs or infer
-portal visibility from Application Insights. The user deferred the existing
+still matched a query-bearing URL pattern. Five v15 Foundry HTTP dependencies
+reported 404 failures. A read-only non-tab comparison of
+these older v14 and v15 traces found five dependencies in each that shared a
+parent with storage-warning logs and were within one second of them. All
+five were marked successful in v14 and failed in v15. Neither one-to-one
+correspondence nor operational meaning was established. Workflow, HTTP,
+request, and database links were observed, but each trace had one HTTP
+request whose parent was not observed. Metric buckets
+existed in both windows but were not trace-bound, so metric preservation
+remains unverified. POC Foundry portal access was denied; its visibility,
+full and resumed correlation, noise reduction, and hosted baggage remain
+unverified. Do not access the user's tabs or infer portal visibility from
+Application Insights. The user deferred the existing
 SDK privacy [issue #66](https://github.com/ppenumatsa1/agent-blueprints/issues/66)
 for the synthetic-only development POC. Keep it unresolved, not passed,
 and use that issue for follow-up. Critical and security-critical checks
@@ -586,6 +590,57 @@ still apply.
 Keep self-approval disabled and the plan **Approved / Not Validated**. The nine
 unresolved policy findings are tracked in
 [issue #65](https://github.com/ppenumatsa1/agent-blueprints/issues/65).
+
+### PR #62 post-rollout ORS-001 telemetry
+
+The fresh ORS-001 trace after the web rollout linked API → Foundry →
+hosted agent → MAF; one API request had an unmatched upstream parent.
+Five of 119 dependencies failed with `404`. The checked dependency URL
+fields had zero query, UUID, or callback-path markers; the v14 baseline
+had 90 query markers. No failed request or exception rows were observed,
+but 14 logs still matched a query-bearing URL pattern.
+
+These observations are limited to the collected rows and checked fields.
+Privacy across all fields, metric preservation, full parentage, and Foundry
+portal visibility remain unverified. Continue investigating these gaps via
+authorized non-tab sources independently of browser checks.
+
+### PR #62 v15 synthetic scenario evidence
+
+These v15 scenario outcomes are separate from fresh telemetry and
+authenticated UI verification.
+
+| Scenario | Outcome | Claims | Effects | Decisions | Terminal events |
+| --- | --- | ---: | ---: | ---: | ---: |
+| ORS-001 | Completed with an authoritative USD $7.90 partial-refund proposal | 1 | 1 | 0 | 1 |
+| ORS-004 | Unverified: the first response was already terminal, so the required pre-completion replay was not observed and no replay was attempted | — | — | — | — |
+| ORS-006 | Expected missing-policy failure | 0 | 0 | 0 | 1 |
+| ORS-007 | Expected conflicting-policy failure | 0 | 0 | 0 | 1 |
+| ORS-008 (all three invalid variants) | Expected explicit failure in each variant | 0 each | 0 each | 0 each | 1 each |
+
+The existing runner has no supported control to hold ORS-004 at a
+pre-completion boundary. Next: determine a safe, observable replay window
+before repeating the check.
+
+### PR #62 Workflow Studio web rollout
+
+The development POC web image was built from exact source
+`fd99bc78d0a8c1ac8c63bd555caebbf66cb3e1ec`, which passed all eight jobs in
+[CI run 46317965048](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46317965048).
+ACR build run `ch13` reported a push digest matching the registry manifest:
+`sha256:7780603fcea3f08099b612fee459a2079673b01bfbf7a33b5ff730906da0926d`.
+Web revision `aborsfoundpv2n45-web--pr62-fd99bc7` is ready and receives 100%
+of traffic through the latest-revision target. Protected settings, identities,
+and secrets were unchanged for both apps; API revision
+`aborsfoundpv2n45-api--pr62-b295634-v15` and hosted agent v15 did not change.
+
+The new web revision passed isolated signed-out Playwright smoke (1/1), and
+unauthenticated `GET /api/cases` returned `401`. Authenticated UI and
+distinct-reviewer checks remain unverified. The
+[v15 synthetic scenario evidence](#pr-62-v15-synthetic-scenario-evidence)
+is separate from browser evidence. Next: verify authenticated UI and
+distinct-reviewer behavior using authorized, isolated sessions. PR #62
+remains draft and the plan **Approved / Not Validated**.
 
 ## Compatibility matrix
 

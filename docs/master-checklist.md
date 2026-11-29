@@ -22,10 +22,10 @@ framework upgrades or weaker authorization.
 
 Evidence: baseline PR commit `f2bab49eb10141af175844be4b7b48f2a1730b5c` passed 8/8 in
 [run 46055707335](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46055707335).
-The API and web remain healthy on immutable images with protected settings,
-identities and secrets preserved and self-approval disabled. Version 13 was
-promoted but its callback base returned 404; corrected version 14 was fixed at
-100% before the subsequent version-15 rollout. A fresh
+The baseline API and web were healthy on immutable images with protected
+settings, identities and secrets preserved and self-approval disabled.
+Version 13 was promoted but its callback base returned 404; corrected version
+14 was fixed at 100% before the subsequent version-15 rollout. A fresh
 version-14 ORS-001 completed with one claim, effect
 and terminal event, and Application Insights linked API, Foundry, hosted and
 MAF spans. Five callback URLs were sanitized, but 90 other hosted dependencies
@@ -50,32 +50,52 @@ for follow-up. Critical and security-critical checks still apply.
 
 Candidate `b295634a049df2b410e24ef5e0cf8c36d96aa6cc` passed 8/8 in
 [run 46309589933](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46309589933)
-and was deployed as hosted version 15 at 100%. A fresh ORS-001 completed with
+and was deployed as hosted version 15 at 100%. An earlier ORS-001 completed with
 one claim, one effect and one terminal event. Compared with version 14,
 checked query-bearing dependency URLs fell from 90 to zero and HTTPX request
 messages from five to zero, while dependency counts remained 119 in each.
 Fourteen log messages in each trace still matched a query-bearing URL pattern.
-Five version-15 Foundry HTTP dependencies reported 404 failures; five storage
-404 logs also appeared in version 14, but correspondence and meaning are
-unverified. Workflow, HTTP, request and database parent-child links were
-observed, with one upstream parent missing. POC Foundry portal access was
-denied; metric preservation, full correlation and meaningful noise reduction
-remain unverified.
+In a read-only non-tab comparison, the older v14 and v15 traces each had five
+dependencies sharing a parent with storage-warning logs within one second;
+they were marked successful in v14 and failed in v15. One-to-one correspondence
+and meaning remain unverified. Each trace had one HTTP request with an
+unobserved parent. Both windows had metric buckets but no trace-bound
+metrics; preservation, full correlation and meaningful noise reduction
+remain unverified. Hosted baggage arrival, error-path privacy, and resumed
+trace correlation remain unverified.
 
-Earlier version-12 ORS-004 did not reach its replay boundary; ORS-006/007 and
-all three ORS-008 variants produced their expected explicit failures with no
-effects. They have not been rerun on the corrected candidate. Hosted baggage
-arrival, error-path privacy, resumed trace correlation, Foundry portal
-visibility, and authenticated UI behavior remain unverified. The deployed
-baseline passed signed-out smoke in isolated Playwright Chromium; that result
-does not validate the status fix or layout candidate, which are not recorded
-as deployed or live-verified. Local source/generated checks do not substitute
-for live UI evidence.
-Next: investigate the 404s and verify deployed metrics and remaining telemetry
-from authorized non-tab sources independently of browser checks. Run local
-and authorized live Playwright in isolated sessions without accessing the
-user's tabs or browser state. Missing distinct requester/reviewer
-authentication blocks only the affected approval/rejection checks.
+The fresh post-rollout ORS-001 trace linked API → Foundry → hosted agent →
+MAF; one API request had an unmatched upstream parent. Five of 119
+dependencies failed with `404`. The checked dependency URL fields had no
+query, UUID, or callback-path markers (v14 had 90 query markers). No failed
+request or exception rows were observed, but 14 logs still matched a
+query-bearing URL pattern. Privacy across all fields, metric preservation,
+full parentage, and Foundry portal visibility remain unverified.
+
+Verified v15 synthetic outcomes: ORS-001 completed with an authoritative
+USD $7.90 partial-refund proposal, one claim, one effect, one terminal event,
+and zero decisions. ORS-004 remains unverified: the first response was
+already terminal, so pre-completion replay was not observed or attempted.
+ORS-006/007 returned the expected missing/conflicting policy failures and
+all three invalid ORS-008 variants failed explicitly as expected, each with
+zero claims, effects, and decisions and one terminal event. See the
+[v15 scenario evidence](azure-foundry/hosting.md#pr-62-v15-synthetic-scenario-evidence).
+
+The Workflow Studio status and layout changes are deployed to the development
+POC web app from `fd99bc7`, which passed
+[exact-head CI 8/8](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46317965048).
+The new web revision is ready and serves 100% of traffic. Isolated signed-out
+Playwright smoke passed 1/1 and unauthenticated `GET /api/cases` returned `401`.
+Authenticated UI and distinct-reviewer checks remain unverified. The API
+revision and hosted v15 were unchanged; see the
+[web rollout evidence](azure-foundry/hosting.md#pr-62-workflow-studio-web-rollout).
+
+Next: investigate remaining telemetry gaps via authorized non-tab sources
+independently of browser checks, obtain the ORS-004
+pre-completion replay evidence, and verify authenticated UI with isolated
+Playwright without accessing the user's tabs or browser state.
+Missing distinct requester/reviewer authentication blocks only the affected
+approval/rejection checks.
 Keep PR #62 draft, self-approval disabled, all nine
 [policy findings](https://github.com/ppenumatsa1/agent-blueprints/issues/65)
 unresolved, and the broader plan **Approved / Not Validated**.
