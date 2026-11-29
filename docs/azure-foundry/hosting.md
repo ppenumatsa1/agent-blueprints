@@ -40,7 +40,8 @@ process settings are unverified. A local AgentServer bootstrap probe still
 exported synthetic baggage through log envelopes and native spans. A synthetic
 request through the real Responses host, without inbound baggage, still
 exported SDK-created response and conversation identifiers. The candidate
-remains blocked; live baggage handling, privacy, correlation, and metric
+was deployed for synthetic POC use after the SDK privacy timebox expired;
+live baggage handling, overall privacy, complete correlation, and metric
 preservation remain unverified. The documented
 [`configure_observability` API](https://learn.microsoft.com/python/api/azure-ai-agentserver-core/azure.ai.agentserver.core?view=azure-python)
 exposes instrumentation options and a replaceable callback, but does not
@@ -563,9 +564,19 @@ strings. Local controls pass targeted Azure Core, HTTPX transport-failure,
 and logging probes. Hosted tests passed 97, publisher tests passed 19, and the
 isolated repository suite ran 116 with two optional skips. A separate local
 probe still exported synthetic baggage through AgentServer logs and native
-spans. The candidate is not deployed or validated by exact-head CI; its metric
-trade-offs, Foundry portal visibility, resumed correlation, and hosted baggage
-remain unverified.
+spans. Candidate `b295634a049df2b410e24ef5e0cf8c36d96aa6cc` passed 8/8 in
+[run 46309589933](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46309589933)
+and was deployed as hosted version 15 at 100%. Synthetic ORS-001 completed
+with one claim, effect and terminal event. Checked query-bearing dependency
+URLs fell from 90 to zero and HTTPX request messages from five to zero, while
+dependency counts remained 119 in each trace. Fourteen log messages per trace
+still matched a query-bearing URL pattern. Five version-15 Foundry HTTP
+dependencies reported 404 failures; five storage 404 logs appeared in version
+14, but correspondence and meaning are unverified. Workflow, HTTP, request
+and database parent-child links were observed, with one upstream parent
+missing. POC Foundry portal access was denied; its visibility, metric
+trade-offs, full and resumed correlation, noise reduction and hosted baggage
+remain unverified. See [issue #66](https://github.com/ppenumatsa1/agent-blueprints/issues/66).
 Keep self-approval disabled and the plan **Approved / Not Validated**. The nine
 unresolved policy findings are tracked in
 [issue #65](https://github.com/ppenumatsa1/agent-blueprints/issues/65).

@@ -24,8 +24,9 @@ Evidence: baseline PR commit `f2bab49eb10141af175844be4b7b48f2a1730b5c` passed 8
 [run 46055707335](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46055707335).
 The API and web remain healthy on immutable images with protected settings,
 identities and secrets preserved and self-approval disabled. Version 13 was
-promoted but its callback base returned 404; corrected version 14 is active
-and fixed at 100%. A fresh version-14 ORS-001 completed with one claim, effect
+promoted but its callback base returned 404; corrected version 14 was fixed at
+100% before the subsequent version-15 rollout. A fresh
+version-14 ORS-001 completed with one claim, effect
 and terminal event, and Application Insights linked API, Foundry, hosted and
 MAF spans. Five callback URLs were sanitized, but 90 other hosted dependencies
 contained query strings: overall URL privacy failed. Five HTTPX logs also
@@ -41,11 +42,25 @@ still exported synthetic baggage through AgentServer logs and native spans.
 Even without inbound baggage, a synthetic request through the Responses host
 exported SDK-created response and conversation identifiers. A local handler
 prototype still leaked a synthetic checkpoint identifier and exception
-details; start-only span redaction misses later MAF writes. The candidate is
-not deployed. The SDK privacy timebox expired with the gap unresolved; it is
+details; start-only span redaction misses later MAF writes. The SDK privacy
+timebox expired with the gap unresolved; it is
 tracked in [issue #66](https://github.com/ppenumatsa1/agent-blueprints/issues/66).
 Proceed with the synthetic-only POC without waiving critical or
 security-critical checks.
+
+Candidate `b295634a049df2b410e24ef5e0cf8c36d96aa6cc` passed 8/8 in
+[run 46309589933](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46309589933)
+and was deployed as hosted version 15 at 100%. A fresh ORS-001 completed with
+one claim, one effect and one terminal event. Compared with version 14,
+checked query-bearing dependency URLs fell from 90 to zero and HTTPX request
+messages from five to zero, while dependency counts remained 119 in each.
+Fourteen log messages in each trace still matched a query-bearing URL pattern.
+Five version-15 Foundry HTTP dependencies reported 404 failures; five storage
+404 logs also appeared in version 14, but correspondence and meaning are
+unverified. Workflow, HTTP, request and database parent-child links were
+observed, with one upstream parent missing. POC Foundry portal access was
+denied; metric preservation, full correlation and meaningful noise reduction
+remain unverified.
 
 Earlier version-12 ORS-004 did not reach its replay boundary; ORS-006/007 and
 all three ORS-008 variants produced their expected explicit failures with no
@@ -53,9 +68,9 @@ effects. They have not been rerun on the corrected candidate. Hosted baggage
 arrival, error-path privacy, resumed trace correlation, Foundry portal
 visibility, and authenticated UI behavior remain unverified. Local
 source/generated frontend checks do not substitute for live UI evidence.
-Next: verify the deployed metric configuration, run exact-head CI, and verify
-telemetry before UI and the remaining synthetic cases while tracking the
-unresolved SDK gap. Keep PR #62
+Next: obtain authorized Foundry trace evidence, investigate the 404s and verify
+deployed metrics and remaining telemetry before UI and the remaining
+synthetic cases while tracking the unresolved SDK gap. Keep PR #62
 draft, self-approval disabled, all nine
 [policy findings](https://github.com/ppenumatsa1/agent-blueprints/issues/65)
 unresolved, and the broader plan **Approved / Not Validated**.

@@ -9,7 +9,11 @@ Deployment status: **Development POC Deployed / Validation Partial**
 Current follow-up: baseline PR commit
 `f2bab49eb10141af175844be4b7b48f2a1730b5c` passed exact-head CI 8/8 in
 [run 46055707335](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46055707335).
-The deployed application images were built from
+The telemetry candidate `b295634a049df2b410e24ef5e0cf8c36d96aa6cc` passed
+exact-head CI 8/8 in
+[run 46309589933](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46309589933)
+and was published as hosted version 15, fixed at 100%.
+The deployed API and web images were built from
 `62fdb05d9d1ef00d7273ecc9db21a8ecf5a439d2`, which passed exact-head CI 8/8 in
 [run 46045692581](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46045692581).
 The API revision updated for version 14 uses image digest
@@ -17,11 +21,14 @@ The API revision updated for version 14 uses image digest
 the web revision is
 `aborsfoundpv2n45-web--pr62-62fdb05-depth4` with image digest
 `sha256:3e41888bd285ae6efb3662ab6058ae990ffb3f7c915d7ed6c8150da844eb1f51`.
-The hosted image digest remains
+The version-14 hosted image digest was
 `sha256:468f6d91f3f9d7e5dd2bf31f52a96151340c3f246b9e1480a58f25951d9dffeb`;
 version 13 was promoted but its callback base lacked the required path and
 returned 404. The corrected version 14 uses the same image, has the verified
-callback base and identity, and is fixed at 100%. The API and web are healthy;
+callback base and identity. Version 15's hosted image digest is
+`sha256:ccc861b4066d7d404d6692e597abb088fcc2ee61baa5f5ef90abdff18d9c8901`.
+The API and web images were unchanged; the API revision was updated for
+version 15. The API and web are healthy;
 protected settings, identities and secrets were preserved, and self-approval
 remains disabled.
 
@@ -75,14 +82,25 @@ that correlation property after span creation. No direct OpenTelemetry or
 HTTPX logs were observed on that tested path; a synthetic direct-OpenTelemetry
 log still bypassed the proposed Python handler. The proposed handler remains
 unintegrated, its live export is unverified, and one loopback probe was flaky.
-The candidate has not been published. The SDK privacy timebox expired at
+The SDK privacy timebox expired at
 **2026-11-29 14:58:12 CST** with the gap unresolved; its evidence and
 remaining work are tracked in [issue #66](https://github.com/ppenumatsa1/agent-blueprints/issues/66).
 Proceed with the synthetic-only development POC without treating that gap
 alone as a rollout blocker. Do not waive critical or security-critical checks
-or weaken the existing safeguards. Exact-head candidate CI, live privacy,
-correlation, and metric preservation remain unverified; a deferred failure
-is not a pass.
+or weaken the existing safeguards.
+
+A version-15 synthetic ORS-001 completed with one claim, one effect and one
+terminal event. In Application Insights, the same-scenario comparison found
+119 dependencies in each version; checked dependency URL fields with query
+strings fell from 90 to zero and HTTPX request messages from five to zero.
+Fourteen log messages in each trace still matched a query-bearing URL pattern.
+Five version-15 Foundry HTTP dependencies reported 404 failures; five storage
+404 log entries were also present in version 14, but their correspondence and
+operational meaning are unverified. Workflow, HTTP, request and database
+parent-child links were observed, with one upstream parent missing. Full
+end-to-end correlation, noise reduction, metric preservation and Foundry
+portal visibility remain unverified. POC Foundry browser access was denied;
+do not bypass that decision or relabel a deferred failure as a pass.
 
 Earlier version-12 ORS-004 completed before its required pre-completion replay
 boundary and is unverified. ORS-006/007 and all three ORS-008 variants had
