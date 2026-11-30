@@ -18,8 +18,8 @@ resolution → HITL, persist authorized commit-ordered workflow events with
 replay, retain native telemetry and URL privacy, and validate synthetic POC
 scenarios using separate authenticated requester and reviewer identities.
 
-- Graph, durable replay, and Studio integration are being verified locally;
-  final integrated, exact-head CI and live evidence are pending.
+- Graph, durable replay, and Studio integration passed local checks; exact-head
+  CI and live evidence remain pending.
 - The user explicitly permits abandoning old development checkpoints. Local
   compatibility tests show the new graph rejects an old checkpoint without
   applying an effect; preserving or draining those disposable sessions is not
@@ -40,6 +40,11 @@ scenarios using separate authenticated requester and reviewer identities.
   deterministic business/technical evaluation passed locally. This is not
   evidence of live distinct-identity approval, hosted recovery or release
   readiness; the independent readiness result remains unverified.
+- Default/profile frontends passed 183/202 tests, builds, CSP and 33 isolated
+  browser checks. Two profile tests initially timed out under concurrent load;
+  the isolated rerun passed. Node emitted engine warnings and Vite reported
+  large chunks. Local Compose passed using the provided package feeds after
+  the public PyPI endpoint failed its TLS handshake.
 - Self-decision stays disabled. A generic development reviewer is being
   prepared through an opt-in Graph desired-state reconciler; it assigns only
   the existing API approver role. Twenty-two offline regressions passed in both

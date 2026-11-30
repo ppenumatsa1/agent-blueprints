@@ -2,11 +2,11 @@
 
 ## Current PR #62 development POC follow-up
 
-Native graph, durable replay, distinct-identity POC acceptance and telemetry
-changes are in progress locally; the previously deployed candidate is not
-evidence for the new code. Self-decision stays disabled. The requested generic
-reviewer and API approver-role assignment are prepared locally only; no Entra
-user, assignment or Azure resource has been changed.
+Native graph, durable replay and telemetry changes passed local checks;
+distinct-identity live acceptance remains unverified. The previously deployed
+candidate is not evidence for the new code. Self-decision stays disabled. The
+requested generic reviewer and API approver-role assignment are prepared
+locally only; no Entra user, assignment or Azure resource has been changed.
 
 In a bounded prior synthetic trace, four 404 spans matched nearby state-store
 lookup logs and one matched a task-store lookup log. The pinned SDK handles

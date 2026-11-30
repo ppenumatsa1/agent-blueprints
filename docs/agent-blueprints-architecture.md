@@ -15,7 +15,8 @@ in real MAF executors and edges. Foundry owns hosted checkpoints;
 PostgreSQL remains authoritative for business decisions and synthetic effects.
 A separate case-authorized event projection provides commit-order replay and
 SSE without treating telemetry or browser events as business state.
-Integration and live cutover remain unverified.
+Integrated local checks passed; exact-head CI and live cutover remain
+unverified.
 
 The user permits abandoning incompatible old development checkpoints; local
 tests observed no effect when such a checkpoint failed to restore. This does

@@ -54,6 +54,13 @@ not selected for the current distinct-identity POC.
   business/technical evaluation passed locally. Model, browser and provenance
   evidence remain unverified, and the independent release result is blocked;
   these results do not prove live distinct-identity approval or recovery.
+- Generated default/profile frontends passed 183/202 unit tests, builds, CSP
+  and 33 isolated browser checks. Two profile tests initially timed out during
+  concurrent suites; a solo rerun passed without changing timeouts. Node
+  warned that the local 22.19 runtime is below a dependency's engine range,
+  and Vite warned about large chunks. The first local Compose build failed a
+  public PyPI TLS handshake; retrying with the user-provided package feeds
+  passed health, authentication, CSP and non-root checks.
 - Added an explicit `isolated-development` scope guard around the existing
   default-off self-decision flag. The journaled hosted publisher preserves the
   opt-in in its publication identity; the database-owner grant, expiry,

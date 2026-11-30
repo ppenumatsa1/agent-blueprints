@@ -9,12 +9,13 @@ reviewer. Self-decision remains disabled. The prior optional single-user path
 is not selected and its security review produced no verdict. `ORS-005` remains
 blocked until an actual hosted recovery boundary is observed.
 
-Graph/replay/UI integration, browser-to-API tracing, AG-UI interoperability,
-exact-head CI, and live execution remain pending. A local opt-in Graph
-desired-state reconciler prepares the generic reviewer and exact API approver
-assignment without creating a new app registration. Its live behavior and
-environment isolation remain unverified. Twenty-two mock-Graph and local journal
-regressions passed in the source overlay and generated profile; an offline
+Graph/replay/UI integration passed local checks; browser-to-API tracing,
+AG-UI server interoperability, exact-head CI and live execution remain
+unverified. A local opt-in Graph desired-state reconciler prepares the generic
+reviewer and exact API approver assignment without creating a new app
+registration. Its live behavior and environment isolation remain unverified.
+Twenty-two mock-Graph and local journal regressions passed in the source
+overlay and generated profile; an offline
 conditional preview was produced. Independent review, exact-head CI and
 live permissions remain pending. No live Entra or Azure changes are authorized
 by the current request. Keep Azure Policy #65 and SDK privacy #66 open.
