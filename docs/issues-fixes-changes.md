@@ -4,6 +4,74 @@ This log records significant implementation and deployment corrections together
 with their evidence and remaining validation gaps. An entry does not change a
 plan or release status unless the corresponding validation is complete.
 
+## PR #62 - Root `AGENTS.md` playbook and Wave 1 local verification triage
+
+Added root [`AGENTS.md`](../AGENTS.md) and linked it from
+[`README.md`](../README.md) to document the end-to-end Software Factory
+contributor flow (spec intake, full local-stack testing, validation/security
+review, separately authorized POC deployment/observation, and automation-ready
+reuse of existing CI and readiness contracts), emphasizing out-of-the-box
+MAF/Foundry primitives and telemetry.
+
+Wave 1 local full-stack evidence and structured triage (instantiated outside
+checkout from `950161e83774cdfb839610c99e8515e2f781b4f6`; all temporary
+workspaces, containers, and images cleaned up after verification):
+- **Validation & Contracts (`passed` locally; Bicep `unverified` locally):**
+  isolated `requirements-dev.txt` venv passed `117` root contract/readiness
+  tests (`2` expected optional adapter skips) and `19` hosted publisher tests;
+  20/20 relative links in `AGENTS.md` resolved; supply-chain verification
+  (`agent-framework-core==1.26.0`), locked `uv sync`, and Ruff lint/format
+  passed (`64` default files, `112` Order Resolution files); canonical
+  contracts `9/9` (`0` skips); deterministic native MAF eval `9/9` scenarios
+  passed with `local_factory_status=passed` and expected local
+  `release_status=blocked` / `gate_status=unverified`. Generated `infra/tests`
+  and `infra/validate.py` were not executable on the local workstation
+  (missing Bicep `0.49.2+`; covered by exact-head CI `infra-validation`).
+- **Functionality & Local Stacks (`passed` with explicit local seams):**
+  default backend `187/187` and Order Resolution backend `340` passed (`1`
+  intentional real-provider skip) against disposable PostgreSQL 17; Hosted
+  Agent SDK loopback `114/114` passed; default and Order Resolution Compose
+  stacks passed migrations, synthetic workflow smoke, `/healthz` (`204`),
+  unauthenticated `/api/...` denial (`401`), CSP, non-root `uid=10001`, and
+  `0700` checkpoint directory checks; generated hosted container passed
+  `--network none` offline `ResponsesHostServer`/`prewarm` smoke. Local
+  Compose smoke, isolated browser fixtures, and hosted SDK loopback remain
+  separate verification boundaries and do not substitute for live Azure
+  Foundry execution.
+- **UI & Accessibility (`passed`):** default frontend unit `121/121` (clean
+  solo), build, CSP, and isolated Playwright `10/10` passed; Order Resolution
+  frontend unit `131/131`, build, CSP, and isolated Playwright `20/20` (incl.
+  `13` responsive/axe checks across light/dark at 390/960/1440px) passed.
+- **Telemetry (`passed` locally / `unverified` live):** hosted SDK/HTTPX
+  propagation, stage observation, and offline AgentServer telemetry checks
+  passed locally; live Application Insights parentage, Foundry trace
+  visibility, and SDK privacy issue `#66` remain unverified/open pending
+  separately authorized Azure deployment.
+- **Security (`passed` locally / policy `#65` & privacy `#66` open):**
+  unauthenticated `401` denial, CSP enforcement, non-root container UIDs,
+  `0700` checkpoint mode, and no bind mounts in generated Compose verified
+  locally; Azure Policy `#65` and SDK privacy `#66` remain unresolved.
+- **Non-blocking observations recorded for later triage (not fixed before
+  first authorized E2E cycle):**
+  1. `maf-order-resolution/backend` test run emitted `109` psycopg unclosed
+     connection `ResourceWarning`s (pre-existing; origin unestablished).
+  2. `maf-default/frontend` `protocol-adapters.test.tsx > does not activate
+     absent or disabled integrations` hit a 5s Vitest timeout once under
+     4-way parallel CPU contention (`npm ci` + `vitest` + `uv sync`), then
+     passed `121/121` cleanly solo (`9.86s`).
+  3. Frontend Vite production builds emit an existing `>500 kB` bundle size
+     warning (`~557 kB` default, `~565 kB` Order Resolution), and Node
+     `v22.19.0` emits an `npm` `EBADENGINE` notice for `jsdom@31.0.1` /
+     `w3c-xmlserializer@6.0.0`.
+  4. Container builds behind TLS-intercepting local networks require
+     configuring the already-supported `PYTHON_PACKAGE_INDEX` and
+     `NPM_REGISTRY` build args locally without committing internal feed URLs.
+- **Azure POC E2E & deferred parity work (`blocked` / deferred):** cloud
+  deployment and live verification remain blocked pending separate Azure
+  authorization; deferred MAF graph and durable event replay slices were not
+  started prior to the first observed cycle. Keep PR #62 draft, self-approval
+  disabled, **Approved / Not Validated**, and issues #65/#66 unresolved.
+
 ## PR #62 - Reference Studio and real stage observations
 
 Implemented the source-grounded reference delta without copying the reference

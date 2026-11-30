@@ -19,6 +19,7 @@ still be authenticated and authorized.
 
 ## Start here
 
+- [Software Factory contributor playbook](AGENTS.md)
 - [Software Factory overview](docs/software-factory-overview.md)
 - [Interactive architecture: original source](docs/software-factory.html)
 - [Living master checklist](docs/master-checklist.md)

@@ -11,6 +11,67 @@ The original [interactive architecture](software-factory.html) is a preserved
 historical source; this checklist records current status. The 2–3 hour
 prototype objective has not yet been measured.
 
+## Software Factory playbook (`AGENTS.md`) and Wave 1 local verification
+
+**Status: Playbook implemented (`AGENTS.md`) and Wave 1 local full-stack
+verification passed; cloud cycle remains blocked pending separate Azure
+authorization.** Acceptance: add a concise root `AGENTS.md` aligned with
+`.github/copilot-instructions.md` covering spec intake, full local-stack
+verification, validation/security review, separately authorized POC deployment
+(`azure-poc-deploy` + `microsoft-foundry` / Azure diagnostics / Microsoft
+Learn), and automation-ready reuse of existing CI and readiness contracts;
+execute a credential-free local full-stack walkthrough before any authorized
+Azure E2E or optional graph/replay parity changes.
+
+Evidence: root [`AGENTS.md`](../AGENTS.md) added and linked from
+[`README.md`](../README.md) with 20/20 verified relative links. Full local
+verification ran outside the repository against freshly instantiated default
+and Order Resolution MAF projects using disposable PostgreSQL/Compose stacks,
+ephemeral in-memory test credentials, isolated Playwright contexts, and
+deterministic evaluations (all temporary workspaces, containers, and test
+images removed cleanly after verification):
+- **Root contracts & publisher (isolated `requirements-dev.txt`):** `117` root
+  contract/readiness tests passed (`2` expected optional adapter skips) and
+  `19` hosted publisher tests passed.
+- **Supply chain, lint & format:** `verify_framework_supply_chain.py` passed
+  (`agent-framework-core==1.26.0`), locked `uv sync` passed, and Ruff
+  lint/format passed on both variants (`64` default files, `112` Order
+  Resolution files).
+- **PostgreSQL 17 backend, Hosted SDK & contracts:** default backend
+  `187/187` passed; Order Resolution backend `340` passed (`1` intentional
+  real-provider skip); Hosted Agent SDK loopback suite `114/114` passed;
+  canonical Order Resolution contract suite `9/9` passed (`0` skips).
+- **Deterministic native MAF eval & independent readiness validator:** `9/9`
+  scenarios passed (`local_factory_status=passed`, `TECHNICAL-EXECUTION=passed`,
+  `BUSINESS-OUTCOME=passed`), while release/model/browser/provenance checks
+  honestly remained `unverified` (`release_status=blocked`,
+  `gate_status=unverified`) locally without live Azure credentials.
+- **Frontends, CSP & isolated Playwright E2E:** default frontend unit
+  `121/121` (clean solo; 1 timeout under 4-way parallel CPU load), build, CSP,
+  and Playwright `10/10` passed; Order Resolution frontend unit `131/131`,
+  build, CSP, and Playwright `20/20` (including `13` responsive/axe checks
+  across light/dark themes at 390/960/1440px) passed.
+- **Disposable Compose stacks & offline hosted container:** generated default
+  and Order Resolution Compose stacks passed config bind-mount checks,
+  migrations, synthetic workflow smoke, `/healthz` (`204`), unauthenticated
+  `/api/...` denial (`401`), CSP headers, non-root execution (`uid=10001`),
+  and `0700` checkpoint permissions; generated hosted container passed
+  `--network none` offline `ResponsesHostServer`/`prewarm` smoke
+  (`uid=10001`).
+- **Local coverage boundaries (honestly unverified locally):** generated
+  `infra/tests` and `infra/validate.py` could not run locally because Bicep
+  `0.49.2+` is not installed on the workstation (covered by exact-head CI
+  `infra-validation`); local browser fixtures, Compose smoke, and hosted SDK
+  loopback remain separate seams rather than a live Azure Foundry round-trip.
+
+Next: run exact-head CI (`Readiness validation`) for this PR `#62` update,
+then request separate Azure authorization for the first development POC E2E
+cycle (`azure-poc-deploy` + `ORS-001` through the authorized matrix, live
+App Insights/Foundry trace inspection, and deterministic evals) before
+starting deferred MAF graph and durable event replay follow-ups. Keep PR #62
+draft, self-approval disabled, the deployment plan **Approved / Not Validated**,
+and issues #65 and #66 unresolved.
+
 ## Reference-aligned Studio and stage capture in PR #62
 
 **Status: Implemented; local verification passed; candidate CI is tracked on the PR.

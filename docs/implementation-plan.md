@@ -1,5 +1,52 @@
 # Phased implementation plan
 
+## Software Factory playbook (`AGENTS.md`) and evidence-first POC cycle
+
+**Playbook implemented and Wave 1 local full-stack walkthrough passed; Azure
+POC E2E remains blocked pending separate authorization.** Added root
+[`AGENTS.md`](../AGENTS.md) (linked from [`README.md`](../README.md)) to
+codify the repeatable Software Factory lifecycle: spec intake →
+framework-native implementation and full local-stack testing → validation and
+security review → separately authorized deployment and observation →
+automation-ready reuse of existing CI, readiness, and guarded
+`cloud-validation.yml` workflows. The playbook keeps
+`.github/copilot-instructions.md` intact, names
+`.github/skills/azure-poc-deploy/SKILL.md` as authoritative for
+existing-resource POC deployment (over generic `azd` `host: azure.ai.agent`),
+and directs contributors to native MAF/Foundry capabilities and out-of-the-box
+telemetry before custom additions.
+
+Deferred follow-up slices remain intentionally unstarted until after the first
+authorized development E2E cycle and structured issue triage: (1) pinned SDK
+capability proof (`agent-framework-core==1.26.0`, `ResponsesHostServer`),
+(2) multi-executor deterministic MAF triage/policy/resolution graph,
+(3) commit-ordered durable case event projection, (4) Studio SSE replay/tail,
+and (5) platform-first telemetry validation.
+
+Evidence: 20/20 relative links in `AGENTS.md` verified; isolated root
+verification (`requirements-dev.txt`) passed `117` contract/readiness tests
+(`2` expected optional adapter skips) and `19` hosted publisher tests. In a
+disposable external workspace (torn down after verification), both freshly
+instantiated default and Order Resolution variants passed supply-chain/Ruff
+checks (`64` + `112` files), PostgreSQL 17 backend tests (`187/187` default;
+`340` passed / `1` intentional real-provider skip Order Resolution), Hosted
+Agent SDK tests (`114/114`), canonical contracts (`9/9`, `0` skips), native
+MAF deterministic evaluation (`9/9` scenarios passed, `gate_status=unverified`
+and `release_status=blocked` locally as expected), frontend unit/build/CSP
+(`121/121` default clean solo; `131/131` Order Resolution), isolated
+Playwright E2E (`10/10` default; `20/20` Order Resolution incl. 13
+responsive/axe checks), both Compose stacks (migrations, `/healthz` `204`,
+`/api/...` `401`, CSP, non-root `uid=10001`, `0700` checkpoints), and offline
+hosted container smoke (`--network none`, `uid=10001`). Local generated
+`infra/tests` could not run without Bicep `0.49.2+` (covered by exact-head CI
+`infra-validation`). Non-blocking triage items recorded in
+`docs/issues-fixes-changes.md`.
+
+Next: run exact-head CI (`Readiness validation`) for this update on draft PR
+`#62`, then request separate Azure authorization for the first development POC
+E2E cycle and triage before scheduling the native graph and durable event
+replay PRs.
+
 ## Reference parity implementation in PR #62
 
 **Implemented; local verification passed and exact-head CI tracked on the PR. No new

@@ -47,7 +47,12 @@ This follow-up is not deployed; rollout requires separate authorization.
 Prioritize the smallest authorized synthetic end-to-end cycle on the current
 CI-validated candidate before optional refinements. Retrospective unknowns
 remain disclosed, while existing explicit safety and security safeguards
-remain in force. A POC cycle is not production-readiness evidence.
+remain in force. A POC cycle is not production-readiness evidence. Root
+[`AGENTS.md`](../AGENTS.md) captures the repeatable intake, local full-stack
+verification, security review, authorized deployment/observation, and
+automation-ready contributor workflow; deferred MAF multi-executor graph and
+durable event replay improvements follow only after observing and triaging the
+first authorized cycle.
 
 ## Protected synthetic POC self-decisions
 
