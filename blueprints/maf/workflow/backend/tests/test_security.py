@@ -129,7 +129,7 @@ class ActivityStreamTests(unittest.TestCase):
         self.identity = Mock()
         self.identity.authenticate.return_value = AuthenticatedRequest(principal, "private-token")
         self.store = PostgresStore("postgresql://localhost/test", pool_max_size=2)
-        self.store.get_for_activity_stream = AsyncMock(
+        read = AsyncMock(
             return_value=Case(
                 id=uuid4(),
                 tenant_id=TENANT,
@@ -145,6 +145,9 @@ class ActivityStreamTests(unittest.TestCase):
                 failure_code=None,
             )
         )
+        read_patch = patch.object(PostgresStore, "get_for_activity_stream", new=read)
+        read_patch.start()
+        self.addCleanup(read_patch.stop)
         self.service = WorkflowService(self.store, Mock(), Mock(), CaseAccessPolicy())
         authenticate = patch(
             "app.api.routes.activity_stream.stream_authenticate",
@@ -200,6 +203,19 @@ class ActivityStreamTests(unittest.TestCase):
         response = self.client.get(self.path, headers=self.headers)
         self.assertEqual(response.status_code, 503)
         self.store.get_for_activity_stream.assert_not_called()
+
+    def test_instance_read_policy_and_token_provider_overrides_disable_stream(self):
+        self.store.get_for_activity_stream = AsyncMock()
+        self.assertEqual(self.client.get(self.path, headers=self.headers).status_code, 503)
+        self.store.get_for_activity_stream.assert_not_called()
+        del self.store.get_for_activity_stream
+        self.service.policy.authorize_read = Mock()
+        self.assertEqual(self.client.get(self.path, headers=self.headers).status_code, 503)
+        self.service.policy.authorize_read.assert_not_called()
+        del self.service.policy.authorize_read
+        self.store._connector._stream_token_provider = Mock()
+        self.assertEqual(self.client.get(self.path, headers=self.headers).status_code, 503)
+        self.identity.authenticate.assert_not_called()
 
     def test_async_io_saturation_returns_503_then_recovers(self):
         from app.api.routes.activity_stream import _activity_stream_runtime

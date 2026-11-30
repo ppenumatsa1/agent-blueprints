@@ -1,10 +1,18 @@
 import { useEffect, useRef, useState } from "react";
 
-import type { WorkflowClient, WorkflowHistoryItem, WorkflowStatus } from "../api";
+import type { StudioHistoryItem, WorkflowClient, WorkflowHistoryItem, WorkflowStatus } from "../api";
 import { decisionLabel } from "../decision-label";
 import type { WorkflowStudioProfile } from "../studio-profile";
 
 const pageSize = 20;
+type HistoryItem = WorkflowHistoryItem | StudioHistoryItem;
+function historyDecision(item: HistoryItem): string {
+  return decisionLabel(
+    { status: item.status, decision: item.decision ?? "pending" },
+    "approval_required" in item ? item.approval_required ?? undefined : undefined,
+    "approval_required" in item,
+  );
+}
 const statuses: Array<WorkflowStatus | "all"> = [
   "all",
   "created",
@@ -34,7 +42,7 @@ export function HistorySidebar({
 }: HistorySidebarProps) {
   const [status, setStatus] = useState<WorkflowStatus | "all">("all");
   const [search, setSearch] = useState("");
-  const [items, setItems] = useState<WorkflowHistoryItem[]>([]);
+  const [items, setItems] = useState<HistoryItem[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -44,7 +52,7 @@ export function HistorySidebar({
   const stale = loadedStatus !== status;
   const query = search.trim().toLocaleLowerCase();
   const visibleItems = items.filter((item) =>
-    `${item.id} ${item.status} ${decisionLabel(item)}`.toLocaleLowerCase().includes(query),
+    `${item.id} ${item.status} ${"execution_complete" in item && item.status === "completed" && !item.execution_complete ? "recovering" : ""} ${historyDecision(item)} ${"input_summary" in item ? item.input_summary : ""}`.toLocaleLowerCase().includes(query),
   );
 
   useEffect(() => {
@@ -56,7 +64,8 @@ export function HistorySidebar({
     setLoadingMore(false);
     setError(false);
     setLoadedStatus(status);
-    void client.listHistory({
+    const readHistory = profile.studio && client.studioHistory ? client.studioHistory.bind(client) : client.listHistory.bind(client);
+    void readHistory({
       ...(status === "all" ? {} : { status }),
       limit: pageSize,
     }).then((page) => {
@@ -72,20 +81,25 @@ export function HistorySidebar({
     return () => {
       active = false;
     };
-  }, [client, status, refreshKey]);
+  }, [client, status, refreshKey, profile.studio]);
 
   async function loadMore() {
     if (!cursor || loadingMore) return;
     const requestGeneration = generation.current;
     setLoadingMore(true);
     try {
-      const page = await client.listHistory({
+      const readHistory = profile.studio && client.studioHistory ? client.studioHistory.bind(client) : client.listHistory.bind(client);
+      const page = await readHistory({
         ...(status === "all" ? {} : { status }),
         limit: pageSize,
         cursor,
       });
       if (generation.current === requestGeneration) {
-        setItems((current) => [...current, ...page.items]);
+        setItems((current) => {
+          const merged = new Map(current.map((item) => [item.id, item]));
+          for (const item of page.items) merged.set(item.id, item);
+          return [...merged.values()];
+        });
         setCursor(page.next_cursor);
       }
     } catch {
@@ -134,12 +148,13 @@ export function HistorySidebar({
                 onClick={() => onSelect(item.id)}
               >
                 <span className="history-item-heading">
-                  <strong>{item.status}</strong>
+                  <strong>{"execution_complete" in item && item.status === "completed" && !item.execution_complete ? "recovering" : item.status}</strong>
                   <time dateTime={item.updated_at}>
                     {new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(item.updated_at))}
                   </time>
                 </span>
-                <span className="history-item-decision">Decision: {decisionLabel(item)}</span>
+                {"input_summary" in item && item.input_summary && <span className="history-input-summary">{item.input_summary}</span>}
+                <span className="history-item-decision">Decision: {historyDecision(item)}</span>
                 <span className="identifier" title={item.id} translate="no">{item.id}</span>
               </button>
             </li>

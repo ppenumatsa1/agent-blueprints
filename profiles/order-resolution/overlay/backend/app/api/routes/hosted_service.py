@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, Header
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.dependencies import current_service_identity, workflow_service
+from app.api.studio_schemas import ObservationBatch, ObservationReceipt
 from app.domain.errors import HostedWorkflowError, InvalidInput
 from app.domain.models import Principal
 from app.infrastructure.identity import AuthenticatedRequest
@@ -22,6 +23,17 @@ from app.usecases.service import WorkflowService
 
 router = APIRouter(tags=["hosted-service"])
 ResultT = TypeVar("ResultT")
+
+
+@router.post("/cases/{case_id}/observations", response_model=ObservationReceipt)
+def append_observations(
+    case_id: UUID,
+    body: ObservationBatch,
+    _: Annotated[AuthenticatedRequest, Depends(current_service_identity)],
+    service: Annotated[WorkflowService, Depends(workflow_service)],
+) -> ObservationReceipt:
+    accepted = _store(service).append_observations(case_id, body)
+    return ObservationReceipt(batch_id=body.batch_id, accepted=accepted)
 
 
 class BindingInput(BaseModel):

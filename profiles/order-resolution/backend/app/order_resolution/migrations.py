@@ -25,6 +25,8 @@ HOSTED_START_CLAIM_MIGRATION = ROOT / "0005_order_resolution_hosted_start_claim.
 HOSTED_START_CLAIM_MIGRATION_SHA256 = (
     "ba35f595998c24696e5b7aea4a7beccfc826e4f9218d2fcdf11e05fdabf29b4f"
 )
+OBSERVATION_MIGRATION = ROOT / "0006_order_resolution_observations.sql"
+OBSERVATION_MIGRATION_SHA256 = "c12a189351203e912eb20214bc6f51dda8bd047964490ffbae7d2311ac6d3781"
 TABLES = (
     "order_resolution_requests",
     "order_resolution_proposals",
@@ -36,6 +38,9 @@ TABLES = (
     "order_resolution_hosted_operations",
     "order_resolution_hosted_bindings",
     "order_resolution_hosted_decision_intents",
+    "order_resolution_observations",
+    "order_resolution_observation_batches",
+    "order_resolution_observation_schema",
 )
 
 
@@ -75,6 +80,13 @@ def _hosted_start_claim_sql() -> str:
     value = HOSTED_START_CLAIM_MIGRATION.read_text(encoding="utf-8")
     if hashlib.sha256(value.encode("utf-8")).hexdigest() != HOSTED_START_CLAIM_MIGRATION_SHA256:
         raise OrderResolutionSchemaError("The hosted start claim migration has changed.")
+    return value
+
+
+def _observation_sql() -> str:
+    value = OBSERVATION_MIGRATION.read_text(encoding="utf-8")
+    if hashlib.sha256(value.encode("utf-8")).hexdigest() != OBSERVATION_MIGRATION_SHA256:
+        raise OrderResolutionSchemaError("The observation migration has changed.")
     return value
 
 
@@ -129,6 +141,7 @@ def upgrade(dsn: str, *, connect=None) -> None:
         connection.execute(_hosted_decision_sql())
         connection.execute(_hosted_response_sql())
         connection.execute(_hosted_start_claim_sql())
+        connection.execute(_observation_sql())
         validate_connection(connection)
 
 

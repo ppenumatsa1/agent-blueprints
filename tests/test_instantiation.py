@@ -17,6 +17,28 @@ GENERATOR = ROOT / "scripts" / "instantiate_maf.py"
 
 
 class InstantiationTests(unittest.TestCase):
+    def test_isolated_test_catalog_has_rule_oracles_not_execution_commands(self):
+        catalog = instantiator._order_resolution_test_catalog(
+            instantiator.ORDER_RESOLUTION_CONTRACT, instantiator.ORDER_RESOLUTION_CASES
+        )
+        self.assertEqual(catalog["status"], "available")
+        low = next(item for item in catalog["cases"] if item["id"] == "ORS-001")
+        self.assertEqual(low["expected"]["proposed_action"]["amount"], "7.90")
+        self.assertTrue(low["runnable"])
+        replay = next(item for item in catalog["cases"] if item["id"] == "ORS-004")
+        self.assertFalse(replay["runnable"])
+        self.assertTrue(replay["not_covered"])
+        serialized = json.dumps(catalog)
+        for forbidden in ('"commands"', '"verified_actions"', '"technical_execution"', '"actor"'):
+            self.assertNotIn(forbidden, serialized)
+        with tempfile.TemporaryDirectory() as temporary:
+            target, _, _, _ = self.generate_order_resolution(Path(temporary))
+            generated = json.loads(
+                (target / "backend" / "app" / "order_resolution" / "isolated_cases.json")
+                .read_text(encoding="utf-8")
+            )
+            self.assertEqual(generated["status"], "unavailable")
+
     def test_use_case_catalog_uses_selected_assets_and_excludes_commands(self):
         catalog = instantiator._order_resolution_catalog(
             instantiator.ORDER_RESOLUTION_CONTRACT, instantiator.ORDER_RESOLUTION_CASES

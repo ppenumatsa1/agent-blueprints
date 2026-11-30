@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
-import { WorkflowClientError, type WorkflowCase, type WorkflowClient } from "../api";
+import { WorkflowClientError, type StudioView, type WorkflowCase, type WorkflowClient } from "../api";
 import { decisionLabel } from "../decision-label";
-import type { WorkflowStudioProfile } from "../studio-profile";
+import type { StudioUseCase, WorkflowStudioProfile } from "../studio-profile";
 import { ApprovalPanel } from "./approval-panel";
 import { CaseMetadataPanel } from "./case-metadata-panel";
 import { CaseSummaryPanel } from "./case-summary-panel";
@@ -11,6 +11,8 @@ import { HistorySidebar } from "./history-sidebar";
 import { RequestComposer } from "./request-composer";
 import { EvidencePanel } from "./evidence-panel";
 import { ProtocolContextPanel } from "./protocol-context-panel";
+import { TestTools } from "./test-tools";
+import { LatestOutput } from "./latest-output";
 
 export interface StudioShellProps {
   profile: WorkflowStudioProfile;
@@ -40,7 +42,7 @@ export function StudioShell({
   const [recordId, setRecordId] = useState("");
   const [record, setRecord] = useState<WorkflowCase | null>(null);
   const [newRun, setNewRun] = useState(true);
-  const [composerOpen, setComposerOpen] = useState(true);
+  const [exampleId, setExampleId] = useState("");
   const [composerRevision, setComposerRevision] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -49,6 +51,65 @@ export function StudioShell({
   const [activityRefresh, setActivityRefresh] = useState(0);
   const submission = useRef<{ fingerprint: string; key: string } | null>(null);
   const recordRequest = useRef(0);
+  const [studio, setStudio] = useState<StudioView | null>(null);
+  const [studioLoading, setStudioLoading] = useState(false);
+  const [studioError, setStudioError] = useState("");
+  const studioEnabled = !!profile.studio && !!client.studioView;
+  const selectedCaseId = record?.id;
+  const view = studio?.case_id === selectedCaseId ? studio : null;
+
+  useEffect(() => {
+    setStudio(null);
+    setStudioError("");
+    if (!signedIn || !selectedCaseId || !studioEnabled) {
+      setStudioLoading(false);
+      return;
+    }
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    let controller: AbortController | undefined;
+    let timeout: ReturnType<typeof setTimeout>;
+    async function read() {
+      const request = new AbortController();
+      controller = request;
+      setStudioLoading(true);
+      const expired = new Promise<never>((_, reject) => {
+        timeout = setTimeout(() => {
+          request.abort();
+          reject(new WorkflowClientError("Authoritative output refresh timed out."));
+        }, 15_000);
+      });
+      try {
+        const result = await Promise.race([client.studioView!(selectedCaseId!, { signal: request.signal }), expired]);
+        if (result.case_id !== selectedCaseId) throw new WorkflowClientError("Mismatched Studio case.");
+        if (active) {
+          setStudio(result);
+          setStudioError("");
+        }
+      } catch (reason) {
+        if (active) {
+          setStudio(null);
+          setStudioError(message(reason));
+          if (reason instanceof WorkflowClientError && reason.authorizationFailure) {
+            setRefreshError(message(reason));
+            setRecord(null);
+            return;
+          }
+        }
+      } finally {
+        clearTimeout(timeout);
+        if (active) setStudioLoading(false);
+      }
+      if (active) timer = setTimeout(() => void read(), 5_000);
+    }
+    void read();
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      clearTimeout(timeout);
+      controller?.abort();
+    };
+  }, [selectedCaseId, signedIn, studioEnabled, client, activityRefresh]);
 
   useEffect(() => {
     if (!signedIn || busy || !record || record.execution_complete) return;
@@ -138,9 +199,9 @@ export function StudioShell({
       setRecord(result);
       setRecordId(result.id);
       setNewRun(false);
-      setComposerOpen(false);
       setReviewer("");
       setPayload("{}");
+      setExampleId("");
       submission.current = null;
       setComposerRevision((value) => value + 1);
       setHistoryRefresh((value) => value + 1);
@@ -157,7 +218,6 @@ export function StudioShell({
       if (recordRequest.current === requestNumber) {
         setRecord(result);
         setNewRun(false);
-        setComposerOpen(false);
       }
     });
   }
@@ -171,19 +231,25 @@ export function StudioShell({
       if (recordRequest.current === requestNumber) {
         setRecord(result);
         setNewRun(false);
-        setComposerOpen(false);
       }
     });
   }
 
   async function decide(decision: "approved" | "rejected") {
-    if (!record) return;
+    if (!record || !authorizedToDecide) return;
     recordRequest.current += 1;
     const binding = profile.decisionBinding?.(record);
     await run(async () => {
-      const updated = binding
-        ? await client.decide(record.id, decision, binding)
-        : await client.decide(record.id, decision);
+      let updated: WorkflowCase;
+      try {
+        updated = binding
+          ? await client.decide(record.id, decision, binding)
+          : await client.decide(record.id, decision);
+      } catch (reason) {
+        // Revocation must remove stale eligible controls, not merely display an alert.
+        if (reason instanceof WorkflowClientError && reason.authorizationFailure) setRecord(null);
+        throw reason;
+      }
       setRecord(updated);
       setHistoryRefresh((value) => value + 1);
       setActivityRefresh((value) => value + 1);
@@ -193,11 +259,28 @@ export function StudioShell({
   function startNewRun() {
     recordRequest.current += 1;
     setRecord(null);
+    setStudio(null);
     setRecordId("");
     setNewRun(true);
-    setComposerOpen(true);
+    clearDraft();
+  }
+
+  function clearDraft() {
+    setReviewer("");
+    setPayload("{}");
+    setExampleId("");
+    submission.current = null;
+    setComposerRevision((value) => value + 1);
     setError("");
     setRefreshError("");
+  }
+
+  function loadTestInput(input: StudioUseCase) {
+    submission.current = null;
+    setPayload(JSON.stringify(input.payload, null, 2));
+    setExampleId(input.id);
+    setComposerRevision((value) => value + 1);
+    setError("");
   }
 
   async function refreshWorkspace() {
@@ -212,11 +295,18 @@ export function StudioShell({
   }
 
   const status = record?.status === "completed" && !record.execution_complete ? "recovering" : record?.status;
-  const approvalRequired = record ? profile.approvalRequired?.(record) : undefined;
-  const decision = record ? decisionLabel(record, approvalRequired) : "";
+  const approvalRequired = studioEnabled ? view?.approval_required ?? undefined : record ? profile.approvalRequired?.(record) : undefined;
+  const decision = record ? decisionLabel(record, approvalRequired, studioEnabled) : "";
+  const currentBinding = record ? profile.decisionBinding?.(record) : undefined;
+  const proposalMatchesBinding = !studioEnabled || !profile.decisionBinding || (!!view?.latest_output.proposal
+    && currentBinding?.proposal_version === view.latest_output.proposal.version
+    && currentBinding.action === view.latest_output.proposal.action);
   const canDecide = !!record && record.status === "pending" && record.decision === "pending"
-    && !record.failure_code && (!profile.decisionBinding || !!profile.decisionBinding(record))
+    && !record.failure_code && (!profile.decisionBinding || !!currentBinding) && proposalMatchesBinding
     && (!profile.approvalRequired || approvalRequired === true);
+  const authorizedToDecide = canDecide && (!studioEnabled || (
+    !studioLoading && !!view?.decision_availability.allowed && view.decision_availability.reason === "eligible"
+  ));
   const outcome = record?.failure_code || status === "failed"
     ? "The workflow reported a failure. Review the case before retrying."
     : status === "recovering"
@@ -240,7 +330,7 @@ export function StudioShell({
         </div>
         {signedIn && (
           <div className="header-actions" role="group" aria-label="Workflow actions">
-            <button type="button" onClick={startNewRun} disabled={busy || newRun}>New Run</button>
+            <button type="button" onClick={startNewRun} disabled={busy}>New Run</button>
             <button type="button" className="secondary" disabled={busy || authBusy}
               onClick={() => void refreshWorkspace()}>Refresh</button>
             <button className="secondary" disabled={busy || authBusy} onClick={() => void run(signOut)}>
@@ -253,6 +343,7 @@ export function StudioShell({
         <nav className="studio-nav" aria-label="Studio panels">
           {profile.capabilities.history && <a href="#history-heading">History</a>}
           <a href="#workflow-panel">{record ? "Selected run" : "Request workspace"}</a>
+          {profile.panels?.testTools && <a href="#test-tools">Test Tools</a>}
           {record && <a href="#review-panel">Review details</a>}
         </nav>
       )}
@@ -278,23 +369,27 @@ export function StudioShell({
           )}
           <section className="workflow-main" id="workflow-panel" aria-label="Request workspace" tabIndex={-1}>
             <div className="composer-dock">
-              <button type="button" className="secondary composer-toggle"
-                aria-expanded={composerOpen} aria-controls="composer-content"
-                onClick={() => setComposerOpen((value) => !value)}>
-                {composerOpen ? "Collapse request composer" : "Expand request composer"}
-              </button>
-              <div id="composer-content" hidden={!composerOpen}>
+              <div id="composer-content">
                 <RequestComposer
                   key={composerRevision}
                   profile={profile}
                   reviewer={reviewer}
                   payload={payload}
                   busy={busy}
-                  onReviewerChange={setReviewer}
-                  onPayloadChange={setPayload}
+                  exampleId={exampleId}
+                  focusOnMount={composerRevision > 0}
+                  onClear={clearDraft}
+                  onReviewerChange={(value) => {
+                    if (value !== reviewer) submission.current = null;
+                    setReviewer(value);
+                  }}
+                  onPayloadChange={(value) => {
+                    if (value !== payload) submission.current = null;
+                    setPayload(value);
+                  }}
                   onSubmit={(event) => void create(event)}
                 />
-                {profile.capabilities.manualTests ? (
+                {!profile.panels?.testTools && profile.capabilities.manualTests ? (
                   <section className="card" aria-label="Synthetic manual tests">
                     <h2>Synthetic manual tests</h2>
                     <p>Unavailable: application-supplied test code is not isolated from real systems.</p>
@@ -302,6 +397,9 @@ export function StudioShell({
                 ) : null}
               </div>
             </div>
+            {profile.panels?.testTools && (
+              <TestTools catalog={profile.useCaseCatalog} client={client} disabled={busy} onLoad={loadTestInput} />
+            )}
             {newRun ? (
               <details className="card case-lookup">
                 <summary>{profile.labels.openCase}</summary>
@@ -322,12 +420,6 @@ export function StudioShell({
                     {status}
                   </span>
                 </div>
-                <section className="run-outcome" aria-labelledby="output-heading">
-                  <p className="eyebrow">From the case record</p>
-                  <h3 id="output-heading">Deterministic outcome</h3>
-                  <p>{outcome}</p>
-                  <p className="hint">This summary is not a response transcript or independent evidence of external effects.</p>
-                </section>
                 {record.failure_code && (
                   <p className="alert">Recovery or action failed. Check the case before retrying.</p>
                 )}
@@ -337,9 +429,13 @@ export function StudioShell({
                     client={client}
                     profile={profile}
                     refreshKey={activityRefresh}
+                    onAuthorizationDenied={() => {
+                      setRecord(null);
+                      setRefreshError("Step observations are no longer authorized.");
+                    }}
                   />
                 )}
-                <ProtocolContextPanel key={record.id} record={record} profile={profile} />
+                {profile.panels?.protocol !== false && <ProtocolContextPanel key={record.id} record={record} profile={profile} />}
                 <details className="case-lookup">
                   <summary>Open another case by ID</summary>
                   <form onSubmit={open}>
@@ -363,23 +459,30 @@ export function StudioShell({
           <aside className="review-rail" id="review-panel" aria-label="Workflow review" tabIndex={-1}>
             {record && status ? (
               <>
+                <LatestOutput view={view} loading={studioLoading} legacySummary={outcome} />
+                {studioError && <p role="alert" className="alert">{studioError}</p>}
                 <section className="card">
+                  <p className="eyebrow">Human-in-the-loop</p>
                   <ApprovalPanel
                     record={record}
                     approvalRequired={approvalRequired}
-                    pending={canDecide}
+                    authoritative={studioEnabled}
+                    pending={authorizedToDecide}
                     busy={busy}
                     profile={profile}
                     onDecide={(value) => void decide(value)}
                   />
+                  {studioEnabled && view && !view.decision_availability.allowed && (
+                    <p className="hint">Decision availability: {view.decision_availability.reason.replaceAll("_", " ")}.</p>
+                  )}
                 </section>
                 <section className="card">
                   <CaseSummaryPanel record={record} profile={profile} />
                 </section>
-                <section className="card">
+                {profile.panels?.metadata !== false && <section className="card">
                   <CaseMetadataPanel record={record} status={status} decision={decision} />
-                </section>
-                {profile.capabilities.evidence && profile.projectEvidence ? (
+                </section>}
+                {profile.panels?.evidence === false ? null : profile.capabilities.evidence && profile.projectEvidence ? (
                   <section className="card"><EvidencePanel record={record} project={profile.projectEvidence} /></section>
                 ) : (
                   <section className="card evidence-unavailable">
@@ -389,10 +492,16 @@ export function StudioShell({
                 )}
               </>
             ) : (
+              <>
+              <section className="card">
+                <h2>Latest Output</h2>
+                <p>Select a workflow to inspect its output. No execution receipt is available.</p>
+              </section>
               <section className="card approval-empty">
                 <h2>Human-in-the-loop</h2>
                 <p>Select a workflow to view its approval state.</p>
               </section>
+              </>
             )}
           </aside>
         </div>

@@ -42,7 +42,7 @@ describe("order resolution case", () => {
         signOut={vi.fn()}
       />,
     );
-    expect(screen.getByRole("heading", { name: /^(New request|New order issue)$/ })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Start Workflow" })).toBeVisible();
     await userEvent.type(screen.getByLabelText("Reviewer object ID"), id);
     await userEvent.click(screen.getByText("Advanced: edit request JSON"));
     expect(screen.getByLabelText(/^(Request data|Order issue data) \(JSON\)$/)).toBeVisible();

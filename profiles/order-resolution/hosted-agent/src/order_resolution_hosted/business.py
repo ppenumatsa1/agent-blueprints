@@ -159,6 +159,24 @@ class HttpHostedBusinessStore:
     def prewarm(self) -> None:
         self._token_provider.prewarm()
 
+    def append_observations(self, case_id: UUID, batch: dict[str, Any]) -> None:
+        from azure.core.exceptions import AzureError
+
+        from .observations import ObservationDeliveryError
+
+        try:
+            receipt = self._request_json("POST", f"/cases/{case_id}/observations", payload=batch)
+        except (AzureError, RuntimeError, httpx.HTTPError, OSError, TimeoutError):
+            raise ObservationDeliveryError("Observation append failed.") from None
+        if (
+            set(receipt) != {"schema_version", "batch_id", "accepted"}
+            or receipt["schema_version"] != "workflow-step-receipt/1"
+            or receipt["batch_id"] != batch["batch_id"]
+            or type(receipt["accepted"]) is not int
+            or receipt["accepted"] != len(batch["events"])
+        ):
+            raise ObservationDeliveryError("Observation receipt is invalid.")
+
     @classmethod
     def from_environment(cls) -> "HttpHostedBusinessStore":
         endpoint = os.environ.get("ORDER_RESOLUTION_API_ENDPOINT", "").strip()

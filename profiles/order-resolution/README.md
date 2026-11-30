@@ -111,6 +111,46 @@ needs, then rerun the same operation with `--require-active` without creating
 another version. The API remains the sole PostgreSQL owner and performs the
 idempotent prepare/decision/action/completion operations.
 
+## Workflow Studio and isolated Test Tools
+
+Order Resolution shows Workflow History, an always-visible structured Start
+Workflow, Test Tools, real step timeline, Latest Output and caller-authorized
+HITL. RAG Evidence, Run Metadata and protocol-debug panels are absent. History
+search covers loaded rows only; selecting a case preserves an unsent draft.
+New Run creates a fresh draft/idempotency key; failed submit retries reuse their
+key. Current proposals and verified applied actions are distinct.
+
+Protected versioned reads live under `/api/studio`: `cases` returns
+`workflow-history/2`, `cases/{id}` returns `workflow-studio/1`, and
+`cases/{id}/steps` returns `workflow-steps/1`. Existing v1 reads remain valid.
+Step capture uses existing semantic spans and the case-bound internal
+`observations` route. Migration `0006_order_resolution_observations.sql`
+stores append-only events separately from business state and checkpoints.
+Display order is not a commit watermark; late commits are rescanned/deduplicated.
+Legacy lifecycle records and incomplete capture are explicitly labeled.
+SSE carries refresh signals, with bounded polling fallback, not stage payloads.
+
+`GET /api/studio/tests` loads the generated data-only rules catalog;
+`POST /api/studio/tests/{case_id}/run` runs pure isolated proposal rules.
+It requires existing bearer authentication and `workflow.read`, takes no
+caller-supplied execution body and never calls ordinary submit/decide, Foundry
+or business persistence. Eight fixture rows cover rules only; ORS-004/005/009
+remain not covered. An approval-rule pass is not real distinct-actor approval.
+These results are not live workflow output or Azure E2E evidence.
+
+Observation delivery is frozen, bounded and idempotent; it never repairs missing
+events by repeating an effect. Exact receipt counts are required. Fully captured
+business failures remain failed with complete capture. Retry state is
+process-memory-only and may be lost on restart. Native AgentServer/MAF
+instrumentation and the one-executor graph remain intact; no reference agents,
+edges or model calls are fabricated. The transaction query under
+`verification/queries` is an unexecuted inspection aid, not a privacy fix.
+
+This reference-parity candidate is locally implemented, not deployed. Candidate
+checks are tracked on [PR #62](https://github.com/ppenumatsa1/agent-blueprints/pull/62);
+live authenticated UI, causal-chain/export destination verification and the SDK
+privacy gap remain separate. Keep #65/#66 and **Approved / Not Validated**.
+
 ## Independent local verification
 
 From the generated `backend`, use a disposable PostgreSQL database and select

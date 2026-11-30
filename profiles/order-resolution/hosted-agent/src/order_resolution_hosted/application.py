@@ -290,6 +290,9 @@ class GeneratedOrderResolutionApplication:
             capture_trace_link,
             workflow_business_stage,
         )
+        from .observations import bind_invocation, flush_invocation
+
+        bind_invocation(self._store, case_id, conversation_id, "start")
 
         with workflow_business_stage(
             "authorization",
@@ -352,6 +355,7 @@ class GeneratedOrderResolutionApplication:
                         "The hosted business store did not bind the native request identity."
                     )
                 workflow_input["request_id"] = request_id
+        flush_invocation()
         return workflow_input
 
     def authorize_resume(
@@ -369,12 +373,14 @@ class GeneratedOrderResolutionApplication:
         )
         from app.order_resolution.workflow import OrderResolutionDecision
         from app.order_resolution.observability import workflow_business_stage
+        from .observations import bind_invocation, flush_invocation
 
         response = (
             value
             if isinstance(value, OrderResolutionDecision)
             else OrderResolutionDecision.model_validate(value)
         )
+        bind_invocation(self._store, response.case_id, conversation_id, "resume")
         if response.handle != request_id:
             raise PermissionError(
                 "The approval handle does not match the pending workflow request."
@@ -443,6 +449,7 @@ class GeneratedOrderResolutionApplication:
                     command,
                     now=datetime.now(timezone.utc),
                 )
+        flush_invocation()
         return response
 
 

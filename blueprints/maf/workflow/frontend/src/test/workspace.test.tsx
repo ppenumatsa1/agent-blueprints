@@ -331,7 +331,7 @@ describe("workflow workspace", () => {
     expect(screen.getByText(/recovery or action failed/i)).toBeVisible();
     expect(screen.getByRole("heading", { name: "Workflow history" })).toBeVisible();
     expect(screen.getByText("Activity: Polling")).toBeVisible();
-    expect(screen.getByRole("region", { name: "Deterministic outcome" })).toHaveTextContent("The workflow reported a failure.");
+    expect(screen.getByRole("region", { name: "Latest Output" })).toHaveTextContent("The workflow reported a failure.");
     expect(screen.getByText("Evidence is not available for this workflow.")).toBeVisible();
     expect(screen.queryByText(/Manual tests:/)).not.toBeInTheDocument();
     expect(screen.queryByText(/AG-UI:/)).not.toBeInTheDocument();

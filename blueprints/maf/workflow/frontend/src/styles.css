@@ -46,6 +46,15 @@ input, textarea, select { width: 100%; padding: 0.7rem; border: 1px solid var(--
 .case-lookup { padding: 0.85rem 1rem; }
 .case-lookup form { margin-top: 0.85rem; }
 .composer-dock { display: grid; gap: 0.5rem; min-width: 0; }
+.test-tools summary { cursor: pointer; font-weight: 700; font-size: 1.25rem; }
+.test-case-list { display: grid; gap: 0.75rem; list-style: none; padding: 0; }
+.test-case-list li { border-top: 1px solid var(--cp-border); padding-top: 0.75rem; overflow-wrap: anywhere; }
+.stage-list { display: grid; gap: 0.75rem; list-style: none; margin: 0; padding: 0; }
+.stage-card { border: 1px solid var(--cp-border); border-radius: 0.625rem; padding: 0.75rem; min-width: 0; background: var(--cp-surface-soft); }
+.stage-card h4 { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0; }
+.stage-card ul { padding-inline-start: 1.25rem; }
+.stage-failed .status-badge { color: var(--cp-danger-text, var(--cp-danger)); }
+.history-input-summary { font-weight: 500; overflow-wrap: anywhere; }
 .composer-toggle { justify-self: start; }
 .run-workspace { display: grid; gap: 1rem; }
 .run-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem; }

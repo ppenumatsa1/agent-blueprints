@@ -74,7 +74,7 @@ test("live generated frontend enforces separate owner and reviewer identities", 
   try {
     const ownerPage = await ownerContext.newPage();
     await ownerPage.goto("/");
-    await expect(ownerPage.getByRole("heading", { name: /^(New request|New order issue)$/ })).toBeVisible();
+    await expect(ownerPage.getByRole("heading", { name: /^(New request|Start Workflow)$/ })).toBeVisible();
     await expect(ownerPage.getByRole("button", { name: "Sign in" })).toHaveCount(0);
     await ownerPage.getByLabel("Reviewer object ID").fill(process.env.E2E_REVIEWER_ID!);
     await ownerPage.getByLabel(/^(Request data|Order issue data) \(JSON\)$/).fill(JSON.stringify(payload));

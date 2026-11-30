@@ -4,6 +4,40 @@ This log records significant implementation and deployment corrections together
 with their evidence and remaining validation gaps. An entry does not change a
 plan or release status unless the corresponding validation is complete.
 
+## PR #62 - Reference Studio and real stage observations
+
+Implemented the source-grounded reference delta without copying the reference
+runtime or replacing our structured workflow. The requested six Studio surfaces
+now use authorized versioned projections; Order Resolution omits RAG, metadata
+and protocol-debug panels. Isolated Test Tools exposes expected/observed
+proposal-rule checks and explicitly uncovered integration cases.
+
+Added separate observation storage/migration and bounded event-only capture from
+the existing six spans. Review corrections require exact receipts, restore
+contexts on exceptions, distinguish business failure from capture loss, isolate
+old-event retry transactions, preserve microsecond ordering and avoid duplicate
+legacy SSE ownership. Async profile/managed-identity reads retain existing
+authorization, TLS, cancellation and admission limits. Retries remain
+process-memory-only; the semantic query does not remove raw SDK traffic.
+
+Evidence: isolated root discovery ran 117 tests with two existing optional
+skips; focused producer, PostgreSQL, streaming and UI regressions passed.
+Fresh generated full hosted SDK discovery passed 114 tests using the documented
+hosted-first module path; placing the minimal API bridge first shadows the
+full package and is not a product-code failure.
+After restoring isolated native PostgreSQL, default backend discovery passed
+187 tests and generated profile discovery ran 341 tests with one intentional
+real-provider skip. The profile run emitted psycopg unclosed-connection
+`ResourceWarning`s; their origin has not been determined.
+Fresh generated frontend checks passed 121 default and 131 profile unit tests,
+both builds/CSP, and 7 default plus 20 profile Playwright checks, including 13
+responsive/axe checks. The existing large-chunk warning is retained; no live
+UI verification was performed. Exact-head CI is tracked on
+[PR #62](https://github.com/ppenumatsa1/agent-blueprints/pull/62).
+No new deployment or Azure verification occurred. Next: verify CI and obtain
+separate rollout authorization. Keep the existing
+POC's partial evidence, #65/#66, PR draft and **Approved / Not Validated**.
+
 ## 2026-11-29 - Corrected hosted route and telemetry privacy
 
 | Time (US Central) | Status | Task | Completed details | PR |

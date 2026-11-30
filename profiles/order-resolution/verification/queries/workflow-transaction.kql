@@ -1,0 +1,35 @@
+// Set an observed operation ID and its UTC invocation window before executing.
+// Empty operationId deliberately returns no records, never an unscoped search.
+let operationId = "";
+let windowStart = ago(1h);
+let windowEnd = now();
+union
+    (AppRequests | extend spanKind = "request", dependencyType = ""),
+    (AppDependencies | extend spanKind = "dependency", dependencyType = Type)
+| where TimeGenerated between (windowStart .. windowEnd)
+| where isnotempty(operationId) and OperationId == operationId
+| extend stageName = case(
+    Name startswith "workflow.stage.authorization", "Authorization",
+    Name startswith "workflow.stage.policy", "Policy/proposal validation",
+    Name startswith "workflow.stage.proposal", "Proposal binding",
+    Name startswith "workflow.stage.approval", "Approval routing",
+    Name startswith "workflow.stage.effect", "Apply synthetic effect",
+    Name startswith "workflow.stage.persistence", "Persist completion",
+    Name startswith "invoke_agent" or Name endswith "/invoke_agent", "Agent invocation",
+    Name startswith "invoke_workflow", "Native workflow",
+    Name startswith "executor.process", "Native executor",
+    Name startswith "workflow.run", "Application execution phase",
+    Name startswith "foundry.invoke", "Foundry dispatch",
+    "")
+| extend primary = isnotempty(stageName),
+    failed = Success == false,
+    slow = DurationMs >= 1000
+| extend displayName = case(
+    primary, stageName,
+    spanKind == "request", "API request",
+    "Transport/internal dependency")
+// Keep every row and its actual parent: prioritization is not sampling/redaction.
+// Inspect failed/slow dependencies even when using a workflow-focused view.
+| project TimeGenerated, OperationId, Id, ParentId, AppRoleName, displayName,
+    primary, failed, slow, spanKind, dependencyType, ResultCode, DurationMs
+| order by primary desc, failed desc, slow desc, TimeGenerated asc

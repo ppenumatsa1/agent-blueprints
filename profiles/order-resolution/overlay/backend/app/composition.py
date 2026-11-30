@@ -8,6 +8,8 @@ from fastapi import FastAPI
 from app.api.app import create_api_app
 from app.api.routes.hosted_service import router as hosted_service_router
 from app.api.routes.acceptance import router as acceptance_router
+from app.api.routes.studio import router as studio_router
+from app.api.routes.isolated_tests import router as isolated_tests_router
 from app.application import ApplicationComponents
 from app.config import Settings
 from app.domain.errors import HostedWorkflowError
@@ -156,6 +158,7 @@ def create_app(
             lifespan,
             telemetry,
             additional_routers=(hosted_service_router, acceptance_router),
+            public_routers=(studio_router, isolated_tests_router) if order_resolution else (),
         )
     except BaseException:
         telemetry.shutdown()

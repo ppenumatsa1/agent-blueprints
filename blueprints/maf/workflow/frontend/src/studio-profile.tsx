@@ -84,6 +84,15 @@ export interface WorkflowStudioProfile {
     events: Record<ActivityType, string>;
   };
   capabilities: Record<StudioCapability, boolean>;
+  /** Opt in to the separately versioned, authorized Studio read endpoints. */
+  studio?: boolean;
+  /** Presentation policy is independent of service capabilities. Omitted panels keep shared defaults. */
+  panels?: {
+    metadata?: boolean;
+    evidence?: boolean;
+    protocol?: boolean;
+    testTools?: boolean;
+  };
   projectPayload(payload: Record<string, unknown>, record: WorkflowCase): PayloadProjection;
   renderPayload?(projection: PayloadProjection, record: WorkflowCase): ReactNode;
   decisionBinding?(record: WorkflowCase): DecisionBinding | undefined;

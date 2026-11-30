@@ -25,6 +25,7 @@ from app.order_resolution.effects import (
     Observation,
 )
 from app.order_resolution.poc import decision_allowed, operator_allowed
+from app.order_resolution.studio_store import StudioStore
 
 
 _CASE_FOR_UPDATE = """
@@ -116,7 +117,7 @@ def _effect(row) -> EffectLedgerRecord:
     )
 
 
-class OrderResolutionStore(PostgresStore):
+class OrderResolutionStore(StudioStore, PostgresStore):
     """PostgreSQL business state correlated with, but separate from, MAF checkpoints."""
 
     acceptance_faults = None

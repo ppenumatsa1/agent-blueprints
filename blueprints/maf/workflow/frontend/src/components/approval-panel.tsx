@@ -6,6 +6,7 @@ export function ApprovalPanel({
   record,
   pending,
   approvalRequired,
+  authoritative = false,
   busy,
   profile,
   onDecide,
@@ -13,11 +14,12 @@ export function ApprovalPanel({
   record: Pick<WorkflowCase, "decision" | "status">;
   pending: boolean;
   approvalRequired?: boolean;
+  authoritative?: boolean;
   busy: boolean;
   profile: WorkflowStudioProfile;
   onDecide(decision: "approved" | "rejected"): void;
 }) {
-  const label = decisionLabel(record, approvalRequired);
+  const label = decisionLabel(record, approvalRequired, authoritative);
   return (
     <section className="approval-panel" aria-labelledby="approval-heading">
       <h2 id="approval-heading">Approval</h2>

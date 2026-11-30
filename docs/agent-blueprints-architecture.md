@@ -8,6 +8,40 @@ contracts and documented engineering patterns where they have demonstrated
 value; do not hide MAF, LangGraph, or a harness behind a universal runtime.
 Generated projects must not import this repository at runtime.
 
+## Order Resolution Studio observation boundary
+
+The reference-aligned Studio uses authorized, versioned `/api/studio` projections
+for history previews, step events, current output and decision availability.
+V1 case/audit contracts remain unchanged. The UI keeps structured Start
+Workflow visible and distinguishes proposals from verified effect records.
+Order Resolution does not mount RAG, metadata or protocol-debug panels.
+
+Step capture reuses the six existing semantic spans on the deterministic
+one-executor graph. An authenticated event-only callback appends bounded,
+case/conversation-bound batches to separate PostgreSQL observation tables.
+Idempotent event append cannot replay an acknowledged business effect or
+replace Foundry checkpoints. Started/terminal pairs use actual stage-instance
+and trace/span identifiers. Pagination is display order, not a commit watermark;
+clients rescan/deduplicate late commits and preserve fractional timestamp
+precision. Historical cases remain explicitly lifecycle-only.
+
+Capture completeness describes observations, not business success. Delivery
+failures retain bounded process-memory retries and safe failure signals, not
+restart-durable telemetry. Retrying old observations creates a separate real
+operation linked to its original anchor, never a child of a new invocation.
+The refresh-signal SSE path uses explicitly supported profile capabilities and
+bounded cancellable managed-identity reads; it does not push stage payloads.
+
+Isolated Test Tools calls only pure proposal rules using generated synthetic
+fixtures. It neither creates live cases nor verifies identity, HITL, checkpoint
+recovery, Foundry execution or Azure telemetry. Real step capture and native
+SDK tests are local evidence; the transaction inspection query is unexecuted.
+The full raw transaction remains available: semantic prioritization does not
+reduce SDK spans or solve the unresolved privacy issue #66. See
+[profile guidance](../profiles/order-resolution/README.md#workflow-studio-and-isolated-test-tools)
+and [hosting guidance](azure-foundry/hosting.md#workflow-stage-observations).
+This follow-up is not deployed; rollout requires separate authorization.
+
 ## Development POC execution
 
 Prioritize the smallest authorized synthetic end-to-end cycle on the current

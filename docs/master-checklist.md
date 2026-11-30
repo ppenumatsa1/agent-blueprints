@@ -11,7 +11,47 @@ The original [interactive architecture](software-factory.html) is a preserved
 historical source; this checklist records current status. The 2–3 hour
 prototype objective has not yet been measured.
 
-## Approved telemetry and Workflow Studio follow-up in PR #62
+## Reference-aligned Studio and stage capture in PR #62
+
+**Status: Implemented; local verification passed and candidate CI pending.
+Not deployed.** Acceptance: visible Workflow History, structured Start Workflow,
+isolated Test Tools, real step timeline, authoritative Latest Output and
+caller-authorized HITL; no Order Resolution RAG Evidence, Run Metadata or
+protocol-debug panels. The reference is design evidence at
+`maf-monorepo@45430753c5f3e75716ea3822d2b2b52fbb4f1c34`, not copied runtime code.
+
+Implemented versioned, authorized Studio projections and a separate append-only
+observation migration. Existing stage spans produce paired events; frozen
+event-only batches retry without repeating effects. Capture completeness is
+independent of business success. Retry storage is bounded process memory, not
+restart-durable. Managed-identity async activity reads preserve TLS, bounded
+admission/deadlines and per-tick authorization; SSE is a refresh signal, not
+pushed stage data. Full timestamp precision and single-owner legacy fallback
+are regression-tested.
+
+Evidence: the isolated repository suite ran 117 tests with two existing optional
+skips; hosted observation regressions passed, including real native MAF spans
+and validation against the backend batch model. The fresh generated full hosted
+SDK suite passed 114 tests with the documented hosted-first module path.
+Fresh generated frontends passed
+121 default and 131 profile unit tests, both builds/CSP checks, and 7 default
+plus 20 profile Playwright checks (including 13 responsive/axe checks).
+These are local fixture checks, not Azure or authenticated live UI evidence.
+The default PostgreSQL backend suite passed 187 tests; the freshly generated
+profile suite ran 341 with one intentional real-provider skip. The profile run
+emitted psycopg unclosed-connection `ResourceWarning`s during tests; their
+origin is not established by this run. Exact-head checks are tracked on
+[PR #62](https://github.com/ppenumatsa1/agent-blueprints/pull/62).
+Test Tools reports rules-only results: eight covered fixtures and three
+not-covered integration cases are not Azure scenario passes.
+
+Next: verify exact-head CI; obtain separate rollout
+authorization before migration/image publication or live verification.
+Keep PR draft, self-approval disabled, the plan **Approved / Not Validated**,
+nine Policy findings in #65 and SDK privacy in #66 unresolved. The existing
+POC remains deployed with partial validation; this candidate changes neither.
+
+## Historical approved telemetry and Workflow Studio follow-up in PR #62
 
 **Status: Development POC deployed; validation partial.** Acceptance: reduce
 successful fast polling and SDK noise while retaining errors, slow requests,

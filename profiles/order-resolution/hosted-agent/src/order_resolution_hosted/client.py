@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json as json_module
+import re
 import threading
 from dataclasses import dataclass, replace
 from enum import Enum
@@ -10,6 +11,8 @@ from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
+from opentelemetry import trace
+from opentelemetry.trace import SpanKind, Status, StatusCode
 from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
 
 from .credentials import application_credential, application_credential_prewarm
@@ -274,14 +277,35 @@ class ResponsesClient:
             "Authorization": authorization,
             "Content-Type": "application/json",
         }
-        _propagator.inject(headers)
         try:
-            response = self._post(
-                endpoint,
-                headers=headers,
-                json=payload,
-                timeout=self._timeout_seconds,
-            )
+            with trace.get_tracer("agent-blueprints.order-resolution.client").start_as_current_span(
+                "foundry.invoke" if response_create else "foundry.conversation.create",
+                kind=SpanKind.CLIENT,
+                record_exception=False,
+                set_status_on_exception=False,
+            ) as span:
+                _propagator.inject(headers)
+                try:
+                    response = self._post(
+                        endpoint,
+                        headers=headers,
+                        json=payload,
+                        timeout=self._timeout_seconds,
+                    )
+                except BaseException as error:
+                    error_type = type(error).__name__
+                    span.set_attribute(
+                        "error.type",
+                        error_type
+                        if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.]{0,127}", error_type)
+                        else "Error",
+                    )
+                    span.set_status(Status(StatusCode.ERROR))
+                    raise
+                span.set_attribute("http.response.status_code", response.status_code)
+                if response.status_code >= 300:
+                    span.set_attribute("error.type", str(response.status_code))
+                    span.set_status(Status(StatusCode.ERROR))
         except Exception:
             self._journal.update(replace(record, status=OperationStatus.UNKNOWN))
             raise AmbiguousCreate("The create acknowledgment was lost; do not retry.") from None

@@ -6,6 +6,22 @@ Plan status: **Approved / Not Validated**
 
 Deployment status: **Development POC Deployed / Validation Partial**
 
+Reference-parity follow-up: **Implemented / Local Verification Passed /
+Not Deployed**. This follow-up's approval covers code and local checks only;
+the historical deployment authorization below does not authorize rollout of
+this new candidate. It adds authorized Studio projections, isolated rules-only
+Test Tools, a separate observation migration and bounded real-stage capture,
+without replacing native MAF/AgentServer or enabling self-approval.
+Candidate verification and exact-head CI are tracked on
+[PR #62](https://github.com/ppenumatsa1/agent-blueprints/pull/62).
+Next: verify exact-head CI, then obtain separate
+authorization before applying the observation migration, publishing images or
+submitting live cases through
+`.github/skills/azure-poc-deploy/SKILL.md`.
+Keep all nine Policy findings in #65 and SDK privacy in #66 unresolved.
+Local rules passes are not Azure E2E results; the new transaction query is
+unexecuted and bounded process-memory retries are not restart-durable.
+
 Current follow-up: baseline PR commit
 `f2bab49eb10141af175844be4b7b48f2a1730b5c` passed exact-head CI 8/8 in
 [run 46055707335](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46055707335).

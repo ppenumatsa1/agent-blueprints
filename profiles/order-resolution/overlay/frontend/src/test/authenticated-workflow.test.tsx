@@ -29,7 +29,7 @@ it("runs a synthetic authenticated UI flow with server-gated decisions", async (
     clientId: "20000000-0000-4000-8000-000000000002",
     scopes: { read: "read", write: "write", approve: "approve" },
   };
-  const proposal = { version: 3, action: "manual_review", destination_id: "synthetic", approval_required: true };
+  const proposal = { version: 3, action: "partial_refund_10", destination_id: "synthetic", approval_required: true };
   const record = {
     id, correlation_id: id, status: "pending", decision: "pending",
     payload: { proposal }, decision_handle: null, decision_channel: "api",
@@ -50,12 +50,13 @@ it("runs a synthetic authenticated UI flow with server-gated decisions", async (
       submitted = true;
       return Response.json(record);
     }
-    if (path.startsWith("/api/cases?")) {
+    if (path.startsWith("/api/studio/cases?")) {
       expect(headers.Authorization).toBe("Bearer token-read");
       return Response.json({
-        schema_version: "workflow-history/1",
+        schema_version: "workflow-history/2",
         items: submitted ? [{
-          id, status: "pending", decision: "pending",
+          id, status: "pending", decision: null,
+          input_summary: "Synthetic order issue", execution_complete: false, approval_required: true,
           created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z",
         }] : [],
         next_cursor: null,
@@ -64,6 +65,18 @@ it("runs a synthetic authenticated UI flow with server-gated decisions", async (
     if (path === `/api/cases/${id}`) {
       expect(headers.Authorization).toBe("Bearer token-read");
       return Response.json(bound);
+    }
+    if (path === `/api/studio/cases/${id}`) {
+      return Response.json({
+        schema_version: "workflow-studio/1", case_id: id, approval_required: true,
+        latest_output: { state: "awaiting_review", proposal: { version: 3, action: "partial_refund_10", amount: "9.10", currency: "USD" }, verified_actions: [], failure_code: null },
+        decision_availability: { allowed: true, reason: "eligible" },
+      });
+    }
+    if (path.startsWith(`/api/studio/cases/${id}/steps?`)) {
+      return Response.json({
+        schema_version: "workflow-steps/1", items: [], next_cursor: null, completeness: "legacy_lifecycle_only",
+      });
     }
     if (path.startsWith(`/api/cases/${id}/activity?`)) {
       expect(headers.Authorization).toBe("Bearer token-read");
@@ -106,11 +119,13 @@ it("runs a synthetic authenticated UI flow with server-gated decisions", async (
   await userEvent.click(await screen.findByRole("button", { name: new RegExp(id) }));
   await userEvent.click(await screen.findByRole("button", { name: "Approve" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("You are not authorized for this record.");
-  expect(screen.getByRole("status", { name: "Case status: pending" })).toBeVisible();
-  await userEvent.click(screen.getByRole("button", { name: "Reject" }));
+  expect(screen.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Reject" })).not.toBeInTheDocument();
+  await userEvent.click(await screen.findByRole("button", { name: new RegExp(id) }));
+  await userEvent.click(await screen.findByRole("button", { name: "Reject" }));
   expect(await screen.findByRole("status", { name: "Case status: rejected" })).toBeVisible();
   expect(decisionRequests).toEqual(["approved", "rejected"].map((decision) => ({
-    decision, proposal_version: 3, action: "manual_review", destination_id: "synthetic",
+    decision, proposal_version: 3, action: "partial_refund_10", destination_id: "synthetic",
     handle: "synthetic-handle", channel: "api",
   })));
   await waitFor(() => expect(instance.acquireTokenSilent).toHaveBeenCalledWith({ account, scopes: ["approve"] }));

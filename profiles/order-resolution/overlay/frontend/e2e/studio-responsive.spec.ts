@@ -32,17 +32,14 @@ test("history and details distinguish automatic completion from pending review",
   const automatic = page.getByRole("button", { name: new RegExp(automaticId) });
   const review = page.getByRole("button", { name: /90000000-0000-4000-8000-000000000009/ });
   const search = page.getByLabel("Search loaded history");
-  const metadata = page.getByLabel("Case metadata");
   const approval = page.getByRole("region", { name: "Approval" });
 
   await search.fill("not applicable");
   await expect(automatic).toContainText(/Decision: Not applicable/i);
   await expect(review).toHaveCount(0);
   await automatic.click();
-  await expect(metadata.getByText("Not applicable", { exact: true })).toBeVisible();
-  await expect(metadata.getByText("Case ID", { exact: true })).toBeVisible();
-  await expect(metadata.getByText(automaticId, { exact: true })).toHaveCount(1);
-  await expect(metadata.getByText("Correlation ID", { exact: true })).toHaveCount(0);
+  await expect(page.getByLabel("Case metadata")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Evidence" })).toHaveCount(0);
   await expect(approval.getByText("Approval not required.")).toBeVisible();
   await expect(approval.getByRole("button")).toHaveCount(0);
 
@@ -50,26 +47,21 @@ test("history and details distinguish automatic completion from pending review",
   await expect(automatic).toHaveCount(0);
   await expect(review).toContainText(/Decision: pending/i);
   await review.click();
-  await expect(metadata.getByText("pending", { exact: true })).toHaveCount(2);
   await expect(approval.getByText("Decision: pending")).toBeVisible();
   await expect(approval.getByRole("button")).toHaveCount(0);
 });
 
-test("studio panels reflow and a keyboard-collapsed draft survives selecting a case", async ({ page }) => {
+test("studio panels reflow and the always-visible draft survives selecting a case", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/e2e/studio-fixture.html");
   await page.getByLabel("Synthetic use case").selectOption("ORS-001");
   await page.getByRole("button", { name: "Load use case" }).click();
   await page.getByLabel("order amount").fill("91.00");
-  const toggle = page.getByRole("button", { name: /request composer/ });
-  await toggle.focus();
-  await page.keyboard.press("Enter");
-  await expect(toggle).toHaveAttribute("aria-expanded", "false");
-  await expect(page.getByLabel("order amount")).toBeHidden();
-
   await page.getByRole("button", { name: /80000000-0000-4000-8000-000000000008/ }).click();
-  const outcome = page.getByRole("region", { name: "Deterministic outcome" });
+  await expect(page.getByRole("heading", { name: "Start Workflow" })).toBeVisible();
+  await expect(page.getByLabel("order amount")).toHaveValue("91.00");
+  const outcome = page.getByRole("region", { name: "Latest Output" });
   await expect(outcome).toContainText("The case record confirms workflow completion.");
   await expect(outcome).toContainText("not a response transcript or independent evidence");
   const events = page.getByRole("region", { name: "Event Timeline" });
@@ -104,8 +96,82 @@ test("studio panels reflow and a keyboard-collapsed draft survives selecting a c
   await page.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
   expect(await page.evaluate(async () => (await window.axe.run()).violations)).toEqual([]);
 
-  await toggle.focus();
+  await page.getByRole("button", { name: "New Run" }).focus();
   await page.keyboard.press("Enter");
-  await expect(toggle).toHaveAttribute("aria-expanded", "true");
-  await expect(page.getByLabel("order amount")).toHaveValue("91.00");
+  await expect(page.getByRole("heading", { name: "Start Workflow" })).toBeFocused();
+  await expect(page.getByLabel("Synthetic use case")).toHaveValue("");
+  await expect(page.getByLabel("order amount")).toHaveCount(0);
+  await expect(page.getByRole("status", { name: "Case status: completed" })).toHaveCount(0);
 });
+
+for (const colorScheme of ["light", "dark"] as const) {
+  for (const width of [390, 960, 1440]) {
+    test(`six surfaces, keyboard and axe: ${colorScheme} at ${width}px`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme });
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/e2e/studio-fixture.html");
+      await page.getByRole("button", { name: /80000000-0000-4000-8000-000000000008/ }).click();
+      await expect(page.getByRole("heading", { name: "Start Workflow" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Workflow history" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Latest Output" })).toBeVisible();
+      await expect(page.getByRole("region", { name: "Approval" })).toBeVisible();
+      await expect(page.getByRole("region", { name: "Event Timeline" })).toBeVisible();
+      const summary = page.locator("#test-tools > summary");
+      await summary.focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByText(/Runner unavailable/)).toBeVisible();
+      await expect(page.getByRole("button", { name: "Run all" })).toBeDisabled();
+      await page.getByRole("button", { name: "Load input ORS-001", exact: true }).click();
+      await expect(page.getByLabel("order amount")).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Start Workflow" })).toBeFocused();
+      await page.getByRole("button", { name: "Clear", exact: true }).click();
+      await expect(page.getByLabel("Synthetic use case")).toHaveValue("");
+      await expect(page.getByRole("status", { name: "Case status: completed" })).toBeVisible();
+      await expect(page.getByLabel("Case metadata")).toHaveCount(0);
+      await expect(page.locator(".evidence-unavailable")).toHaveCount(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      await page.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
+      expect(await page.evaluate(async () => (await window.axe.run()).violations)).toEqual([]);
+    });
+  }
+}
+
+  for (const colorScheme of ["light", "dark"] as const) {
+    for (const width of [390, 1440]) {
+      test(`rich producer mocks, isolation and axe: ${colorScheme} at ${width}px`, async ({ page }) => {
+        await page.emulateMedia({ colorScheme });
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto("/e2e/studio-fixture.html?rich");
+        const run = page.getByRole("button", { name: /80000000-0000-4000-8000-000000000008/ });
+        await expect(run).toContainText("Damaged item");
+        await expect(run).toContainText("Not applicable");
+        await run.click();
+        await expect(page.getByRole("region", { name: "Latest Output" }).getByRole("heading", { name: "Applied", exact: true })).toBeVisible();
+        await expect(page.getByRole("region", { name: "Verified applied actions" })).toBeVisible();
+        const stages = page.getByRole("list", { name: "Actual workflow stages" });
+        await expect(stages.getByRole("heading", { level: 4 })).toHaveCount(6);
+        await expect(page.getByRole("region", { name: "Lifecycle audit" }).getByText("Workflow finished")).toBeVisible();
+        await expect(page.getByRole("button", { name: "Approve", exact: true })).toHaveCount(0);
+        await page.locator("#test-tools > summary").focus();
+        await page.keyboard.press("Enter");
+        await expect(page.getByRole("button", { name: "Run all" })).toBeEnabled();
+        await expect(page.getByRole("button", { name: "Run case ORS-004" })).toBeDisabled();
+        await page.getByRole("button", { name: "Run all" }).click();
+        await expect(page.getByText("Rules passed", { exact: true })).toBeVisible();
+        await expect(page.getByText("Not covered", { exact: true })).toBeVisible();
+        await page.getByRole("button", { name: "View result ORS-001" }).click();
+        await expect(page.getByText("Expected", { exact: true })).toBeVisible();
+        await expect(page.getByText("Observed", { exact: true })).toBeVisible();
+        await expect(page.getByText(/not a full scenario pass/)).toBeVisible();
+        expect(await page.evaluate(() => (window as unknown as {
+          studioFixtureCalls: { submit: number; decide: number; isolated: string[] };
+        }).studioFixtureCalls)).toEqual({ submit: 0, decide: 0, isolated: ["ORS-001"] });
+        await expect(page.getByRole("region", { name: "Verified applied actions" })).toBeVisible();
+        await expect(page.getByLabel("Case metadata")).toHaveCount(0);
+        await expect(page.locator(".evidence-unavailable")).toHaveCount(0);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+        await page.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
+        expect(await page.evaluate(async () => (await window.axe.run()).violations)).toEqual([]);
+      });
+    }
+}

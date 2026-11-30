@@ -387,7 +387,7 @@ describe("workflow activity timeline", () => {
         <ActivityTimeline caseId={firstId} client={api} profile={defaultWorkflowStudioProfile} />,
       );
       await act(async () => { await vi.advanceTimersByTimeAsync(0); });
-      expect(screen.getByText("Activity: Live stream")).toBeVisible();
+      expect(screen.getByText("Activity: Live stream (refresh signals)")).toBeVisible();
       await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
       expect(screen.getByText("Activity: Reconnecting")).toBeVisible();
       await act(async () => { await vi.advanceTimersByTimeAsync(95_000); });

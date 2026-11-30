@@ -1,6 +1,60 @@
 # Phased implementation plan
 
-## Approved observability and Workflow Studio follow-up in PR #62
+## Reference parity implementation in PR #62
+
+**Implemented; local verification passed and exact-head CI pending. No new
+deployment authorization.** The approved code-only follow-up replaces the
+previous UI-only approach with explicit data contracts, real observations and
+isolated rules testing. It preserves the structured deterministic workflow,
+native AgentServer/MAF instrumentation and existing security/state boundaries.
+
+The shell keeps Start Workflow visible, preserves unsent drafts on history
+selection and retry idempotency, and presents history previews, real stage
+cards, Latest Output and authorized HITL. Order Resolution unmounts RAG,
+metadata and protocol-debug panels; other profiles retain compatible defaults.
+Loaded-history search is explicitly not global search.
+
+Public `/api/studio` reads use versioned history, step, output and isolated-test
+contracts. Case authorization precedes projection/pagination. Migration
+`0006_order_resolution_observations.sql` stores append-only observations,
+separate from business effects, approval and Foundry checkpoints. The
+authenticated internal event route binds case/conversation/invocation and
+deduplicates frozen batches. Exact receipts are required before retry removal.
+Old-event retries use a separate operation with a causal Link, not a new
+workflow's parent. Cleanup preserves context even when lifecycle errors surface.
+
+Test Tools runs only the generated `proposal_rules` catalog: no ordinary
+submit/decide, business persistence or Foundry calls. ORS-004/005/009 remain
+not covered; rules passes for approval cases do not prove real HITL.
+The real six-stage helper supplies existing span IDs without creating another
+stage span. A failed business stage can have complete capture; delivery loss
+is separately incomplete. Bounded in-memory retries do not survive restarts.
+The one-executor graph still has zero native edges/message-send spans.
+The new transaction KQL is an unexecuted inspection aid, not live evidence or
+physical SDK span reduction.
+
+Local evidence and final candidate checks are recorded on
+[PR #62](https://github.com/ppenumatsa1/agent-blueprints/pull/62).
+The isolated root suite ran 117 tests with two existing optional skips.
+Fresh generated full hosted SDK discovery passed 114 tests; the full hosted
+source must precede the deliberately minimal API bridge on `PYTHONPATH`.
+Fresh generated frontend verification passed 121 default and 131 profile unit
+tests, both production builds and CSP checks, and 7 default plus 20 profile
+isolated Playwright checks. The profile includes 13 responsive/axe checks in
+both themes; no live or user-tab tests were run. The existing large-chunk build
+warning remains non-blocking local evidence, not production acceptance.
+Local authenticated PostgreSQL verification passed 187 default backend tests
+and ran 341 generated profile tests with one intentional real-provider skip.
+The profile run emitted psycopg unclosed-connection `ResourceWarning`s during
+tests; this evidence does not establish their origin or a live runtime leak.
+Next: verify exact-head CI, then request separate
+deployment authorization. Do not apply Azure migrations, publish images,
+change identities/secrets or submit live cases during this follow-up.
+Preserve #65/#66, pending live UI/distinct-reviewer and ORS-004 evidence, and
+**Approved / Not Validated**. Historical rollout evidence below is not
+validation of this candidate.
+
+## Historical approved observability and Workflow Studio follow-up in PR #62
 
 **Approved; development POC deployed, validation partial.**
 Reduce credential and fast successful polling noise while retaining errors,

@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
 
 import { WorkflowClientError, type WorkflowActivityItem, type WorkflowClient } from "../api";
 import type { WorkflowStudioProfile } from "../studio-profile";
+import { StageTimeline } from "./stage-timeline";
 
 const pageSize = 20;
 const reconcileIntervalMs = 15_000;
@@ -10,7 +11,7 @@ const eventTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", time
 type Connection = "connecting" | "live" | "reconnecting" | "polling" | "unavailable";
 const connectionLabel: Record<Connection, string> = {
   connecting: "Connecting",
-  live: "Live stream",
+  live: "Live stream (refresh signals)",
   reconnecting: "Reconnecting",
   polling: "Polling",
   unavailable: "Unavailable",
@@ -23,9 +24,18 @@ export interface ActivityTimelineProps {
   client: WorkflowClient;
   profile: WorkflowStudioProfile;
   refreshKey?: number;
+  onAuthorizationDenied?(): void;
+  /** Status from an external single live owner that refreshes this audit snapshot. */
+  refreshStatus?: string;
 }
 
-export function ActivityTimeline({ caseId, client, profile, refreshKey = 0 }: ActivityTimelineProps) {
+export function ActivityTimeline(props: ActivityTimelineProps) {
+  return props.profile.studio && props.client.steps ? <StageTimeline {...props} /> : <LegacyActivityTimeline {...props} />;
+}
+
+export function LegacyActivityTimeline({ caseId, client, profile, refreshKey = 0, onAuthorizationDenied, refreshStatus }: ActivityTimelineProps) {
+  const headingId = useId();
+  const notifyDenied = useEffectEvent(() => onAuthorizationDenied?.());
   const [items, setItems] = useState<WorkflowActivityItem[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -62,8 +72,11 @@ export function ActivityTimeline({ caseId, client, profile, refreshKey = 0 }: Ac
         setItems(page.items);
         setCursor(page.next_cursor);
       }
-    }).catch(() => {
-      if (active && generation.current === requestGeneration) setError("history");
+    }).catch((reason: unknown) => {
+      if (active && generation.current === requestGeneration) {
+        setError("history");
+        if (reason instanceof WorkflowClientError && reason.authorizationFailure) notifyDenied();
+      }
     }).finally(() => {
       if (active && generation.current === requestGeneration) {
         ready.current = true;
@@ -96,6 +109,7 @@ export function ActivityTimeline({ caseId, client, profile, refreshKey = 0 }: Ac
         setConnection("unavailable");
         controller.abort();
         scan?.abort();
+        notifyDenied();
         return true;
       }
       return false;
@@ -241,8 +255,11 @@ export function ActivityTimeline({ caseId, client, profile, refreshKey = 0 }: Ac
         setCursor(page.next_cursor);
         setVisibleCount((count) => count + pageSize);
       }
-    } catch {
-      if (generation.current === requestGeneration) setError("history");
+    } catch (reason) {
+      if (generation.current === requestGeneration) {
+        setError("history");
+        if (reason instanceof WorkflowClientError && reason.authorizationFailure) onAuthorizationDenied?.();
+      }
     } finally {
       if (loadMoreController.current === controller) {
         loadingMoreRef.current = false;
@@ -254,11 +271,11 @@ export function ActivityTimeline({ caseId, client, profile, refreshKey = 0 }: Ac
 
   const mode = stale ? "connecting" : connection;
   return (
-    <section className="activity-timeline" aria-labelledby="activity-heading" aria-busy={loading || loadingMore}>
+    <section className="activity-timeline" aria-labelledby={headingId} aria-busy={loading || loadingMore}>
       <div className="history-heading">
-        <h3 id="activity-heading">{profile.history.activityHeading}</h3>
+        <h3 id={headingId}>{profile.history.activityHeading}</h3>
         <p className={`connection-badge connection-${mode}`} role="status">
-          Activity: {profile.capabilities.liveActivity ? connectionLabel[mode] : "Manual refresh"}
+          Activity: {refreshStatus ?? (profile.capabilities.liveActivity ? connectionLabel[mode] : "Manual refresh")}
         </p>
       </div>
       <p className="hint">Activity may not include every workflow event. Event times are shown in your browser’s time zone.</p>

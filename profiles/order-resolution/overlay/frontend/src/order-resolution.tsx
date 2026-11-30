@@ -58,7 +58,7 @@ export const orderResolutionProfile: WorkflowStudioProfile = {
   description: "Resolve synthetic order issues with deterministic policy and authorized review.",
   eyebrow: "Order resolution workflow",
   labels: {
-    newRequest: "New order issue",
+    newRequest: "Start Workflow",
     requestGuidance: "Review the input before submitting. Some resolutions require an authorized reviewer.",
     reviewer: "Reviewer object ID",
     payload: "Order issue data (JSON)",
@@ -70,6 +70,8 @@ export const orderResolutionProfile: WorkflowStudioProfile = {
     reject: "Reject",
   },
   history: defaultWorkflowStudioProfile.history,
+  studio: true,
+  panels: { metadata: false, evidence: false, protocol: false, testTools: true },
   capabilities: {
     history: true,
     liveActivity: true,

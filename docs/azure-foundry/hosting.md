@@ -9,6 +9,36 @@ hosted API application role. A human-authorized live continuation is still
 unverified: the 2026-11-23 operator lacked hosted session-create permission
 and delegated API consent, and no reviewed live fault adapter was available.
 
+## Workflow stage observations
+
+The reference-parity follow-up captures the existing six semantic stage spans;
+it does not replace AgentServer initialization, native MAF tracing or Foundry
+checkpoints. Each invocation buffers bounded paired events and freezes
+event-only batches for the authenticated case-bound API observation route.
+The persistence-success event is delivered after business completion through
+this separate route, never by replaying an effect/completion operation.
+
+Receipts must match the entire request event count, including duplicate
+delivery. Capture completeness is independent of business status: a fully
+observed failed stage remains failed with complete capture. Expected delivery
+errors retain safe diagnostics and a bounded retry buffer; unexpected lifecycle
+errors surface while context cleanup still runs. Retrying old events uses a
+separate real operation with a causal Link to the original anchor, not stale
+parenting or a new workflow's stage observer.
+
+Retries are process-memory-only, not restart-durable. Missing capture remains
+incomplete; historical cases remain lifecycle-only. The real Responses dispatch
+has one `foundry.invoke` client span; acknowledged journal reuse is not another
+remote call. The deterministic graph still contains one executor and no native
+edges/message-send. The safe invocation query retains actual parentage and all
+rows while prioritizing semantic/failed/slow signals; it has not been executed
+as live candidate evidence and does not physically filter SDK traffic.
+
+Local native SDK/transport regressions validate batch contracts and stage
+parentage. Complete Azure hop/destination/duplicate-export evidence, authenticated
+live UI and privacy issue #66 remain unresolved. This candidate is not deployed;
+publishing, migration and live verification require separate authorization.
+
 ## Runtime and state boundary
 
 The hosted AgentServer retains ownership of its telemetry providers and

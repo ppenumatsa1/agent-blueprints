@@ -229,6 +229,90 @@ def _relative_sibling_modules(path: Path) -> set[str]:
     return modules
 
 
+def _order_resolution_test_catalog(contract_path: Path, cases_path: Path) -> dict:
+    """Export fixture rule oracles, never workflow commands or execution claims."""
+    unavailable = {
+        "schema_version": "workflow-isolated-tests/1",
+        "status": "unavailable",
+        "scope": "proposal_rules",
+        "scenario_set": ORDER_RESOLUTION_SCENARIO_SET,
+        "cases": [],
+    }
+    inputs = _order_resolution_catalog(contract_path, cases_path)
+    if inputs["status"] != "available":
+        return unavailable
+    try:
+        golden = json.loads(cases_path.read_text(encoding="utf-8"))
+        expectations = {}
+        for item in golden["cases"]:
+            outcome = item["expected"]["business_outcome"]
+            action = outcome["proposed_action"]
+            projected_action = None
+            if action is not None:
+                kind = action["type"]
+                if kind == "partial_refund_10":
+                    amount = action["amount"]
+                    if (
+                        action["currency"] != "USD"
+                        or not isinstance(amount, str)
+                        or not re.fullmatch(r"[0-9]{1,9}\.[0-9]{2}", amount)
+                    ):
+                        raise ValueError("Invalid isolated refund expectation.")
+                    projected_action = {"type": kind, "currency": "USD", "amount": amount}
+                elif (
+                    kind == "replacement_shipment"
+                    and type(action["quantity"]) is int
+                    and action["quantity"] == 1
+                ):
+                    projected_action = {"type": kind, "quantity": 1}
+                else:
+                    raise ValueError("Unsupported isolated action expectation.")
+            approval = outcome["approval_required"]
+            authoritative = outcome["proposal_authoritative"]
+            if (approval is not None and not isinstance(approval, bool)) or not isinstance(
+                authoritative, bool
+            ):
+                raise ValueError("Invalid isolated proposal expectation.")
+            failure = outcome.get("error") if not authoritative else None
+            if failure not in (
+                None, "policy_evidence_missing", "policy_evidence_conflict",
+                "policy_evidence_invalid",
+            ):
+                raise ValueError("Unsupported isolated policy expectation.")
+            expectations[item["id"]] = {
+                "proposal_authoritative": authoritative,
+                "proposed_action": projected_action,
+                "approval_required": approval,
+                "failure_code": failure,
+            }
+        cases = []
+        for item in inputs["cases"]:
+            scenario_id = item["id"][:7]
+            not_covered = ["Foundry/Azure execution", "durable effects and terminal events"]
+            runnable = scenario_id not in ("ORS-004", "ORS-005", "ORS-009")
+            if scenario_id in ("ORS-002", "ORS-003"):
+                not_covered.append("native HITL and distinct-actor decisions")
+            if not runnable:
+                not_covered.append({
+                    "ORS-004": "nonterminal replay and idempotency",
+                    "ORS-005": "worker restart and native continuation",
+                    "ORS-009": "authenticated decision authorization",
+                }[scenario_id])
+            cases.append({
+                **item,
+                "expected": expectations[scenario_id],
+                "runnable": runnable,
+                "not_covered": not_covered,
+            })
+        return {
+            **unavailable,
+            "status": "available",
+            "cases": cases,
+        }
+    except (OSError, UnicodeError, json.JSONDecodeError, KeyError, TypeError, ValueError):
+        return unavailable
+
+
 def _order_resolution_api_bridge_files(source: Path) -> tuple[str, ...]:
     pending = [ORDER_RESOLUTION_API_BRIDGE_ENTRYPOINT]
     required: set[str] = set()
@@ -428,6 +512,15 @@ def instantiate(
         catalog.write_text(
             json.dumps(_order_resolution_catalog(contract, cases), ensure_ascii=True, indent=2)
             + "\n",
+            encoding="utf-8",
+        )
+        isolated_catalog = (
+            destination / "backend" / "app" / "order_resolution" / "isolated_cases.json"
+        )
+        isolated_catalog.write_text(
+            json.dumps(
+                _order_resolution_test_catalog(contract, cases), ensure_ascii=True, indent=2
+            ) + "\n",
             encoding="utf-8",
         )
         _merge_order_resolution_verification(verification)

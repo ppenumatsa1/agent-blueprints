@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import type { WorkflowStudioProfile } from "../studio-profile";
 import { UseCaseEditor } from "./use-case-editor";
@@ -8,6 +8,9 @@ interface RequestComposerProps {
   reviewer: string;
   payload: string;
   busy: boolean;
+  exampleId?: string;
+  focusOnMount?: boolean;
+  onClear(): void;
   onReviewerChange(value: string): void;
   onPayloadChange(value: string): void;
   onSubmit(event: FormEvent): void;
@@ -18,13 +21,23 @@ export function RequestComposer({
   reviewer,
   payload,
   busy,
+  exampleId = "",
+  focusOnMount = false,
+  onClear,
   onReviewerChange,
   onPayloadChange,
   onSubmit,
 }: RequestComposerProps) {
-  const [selectedId, setSelectedId] = useState("");
-  const [loadedId, setLoadedId] = useState("");
-  const [editorValue, setEditorValue] = useState<Record<string, unknown>>({});
+  const initialExample = profile.useCaseCatalog?.cases.find((item) => item.id === exampleId);
+  const [selectedId, setSelectedId] = useState(exampleId);
+  const [loadedId, setLoadedId] = useState(exampleId);
+  const [editorValue, setEditorValue] = useState<Record<string, unknown>>(
+    initialExample ? structuredClone(initialExample.payload) : {},
+  );
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (focusOnMount) heading.current?.focus();
+  }, [focusOnMount]);
   const catalog = profile.useCaseCatalog;
   const cases = catalog?.status === "available" ? catalog.cases : [];
   const selected = cases.find((item) => item.id === selectedId);
@@ -33,7 +46,7 @@ export function RequestComposer({
   function loadUseCase() {
     if (!selected) return;
     onPayloadChange(JSON.stringify(selected.payload, null, 2));
-    setEditorValue({ ...selected.payload });
+    setEditorValue(structuredClone(selected.payload));
     setLoadedId(selected.id);
   }
 
@@ -56,7 +69,7 @@ export function RequestComposer({
 
   return (
     <section className="card request-composer" aria-labelledby="request-heading">
-      <h2 id="request-heading">{profile.labels.newRequest}</h2>
+      <h2 id="request-heading" tabIndex={-1} ref={heading}>{profile.labels.newRequest}</h2>
       <p>{profile.labels.requestGuidance}</p>
       <form onSubmit={onSubmit}>
         {catalog?.status === "available" && (
@@ -101,7 +114,10 @@ export function RequestComposer({
           disabled={busy}
         />
         {payloadControl}
-        <button type="submit" disabled={busy}>{profile.labels.submit}</button>
+        <div className="actions">
+          <button type="submit" disabled={busy}>{profile.labels.submit}</button>
+          <button type="button" className="secondary" disabled={busy} onClick={onClear}>Clear</button>
+        </div>
         {busy && <p role="status">Working…</p>}
       </form>
     </section>

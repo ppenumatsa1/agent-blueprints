@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import re
 from contextlib import contextmanager
-from typing import Any, Iterator
-from uuid import UUID
+from contextvars import ContextVar
+from datetime import datetime, timezone
+from typing import Any, Callable, Iterator
+from uuid import UUID, uuid4
 
 from opentelemetry import trace
 from opentelemetry.trace import (
@@ -24,6 +26,9 @@ _MARKERS = frozenset({"resolution_submit", "hitl_waiting", "hitl_resume"})
 _PHASES = frozenset({"start", "resume"})
 _OUTCOMES = frozenset({"automatic", "approved", "rejected", "pending"})
 _ERROR_TYPE = re.compile(r"^[A-Za-z_][A-Za-z0-9_.]{0,127}$")
+stage_observer: ContextVar[Callable[..., None] | None] = ContextVar(
+    "order_resolution_stage_observer", default=None
+)
 
 
 def capture_trace_link() -> dict[str, str] | None:
@@ -112,6 +117,23 @@ def _signal_span(
         record_exception=False,
         set_status_on_exception=False,
     ) as span:
+        observer = stage_observer.get() if stage_name is not None else None
+        instance_id = uuid4() if observer is not None else None
+
+        def notify(state: str, error_type: str | None = None) -> None:
+            if observer is not None:
+                observer(
+                    case_id=case_id,
+                    conversation_id=conversation_id,
+                    stage=stage_name,
+                    stage_instance_id=instance_id,
+                    state=state,
+                    created_at=datetime.now(timezone.utc),
+                    span_context=span.get_span_context(),
+                    error_type=error_type,
+                )
+
+        notify("started")
         try:
             yield
         except BaseException as exc:
@@ -124,11 +146,13 @@ def _signal_span(
                 error_type if _ERROR_TYPE.fullmatch(error_type) else "Error",
             )
             span.set_status(Status(StatusCode.ERROR))
+            notify("failed", error_type if _ERROR_TYPE.fullmatch(error_type) else "Error")
             raise
         else:
             if stage_name is not None:
                 span.update_name(f"workflow.stage.{stage_name}.succeeded")
             span.set_attribute("blueprint.workflow.status", "succeeded")
+            notify("succeeded")
 
 
 @contextmanager

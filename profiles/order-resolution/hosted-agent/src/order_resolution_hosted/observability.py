@@ -2,13 +2,19 @@
 
 from __future__ import annotations
 
+import logging
 import os
+import re
+import threading
+from collections import deque
 from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any, Mapping
 
 from opentelemetry import context, trace
 from opentelemetry.trace import Span, SpanKind, Status, StatusCode
+
+from .observations import InvocationObservations
 
 _INSTRUMENTATION_SCOPE = "agent-blueprints.order-resolution.hosted"
 _ANCHOR_TYPE = "app-owned-invoke-agent"
@@ -53,6 +59,7 @@ async def sanitize_async_httpx_url(span: Span, request: Any) -> None:
 class _ActiveAnchor:
     span: Span
     context_token: object | None = None
+    observations: InvocationObservations | None = None
 
 
 class InvokeAgentSpanHook:
@@ -64,8 +71,11 @@ class InvokeAgentSpanHook:
             "order_resolution_invoke_agent_anchors",
             default=(),
         )
+        self._pending: deque[InvocationObservations] = deque()
+        self._pending_lock = threading.RLock()
 
     def on_span_start(self, name: str, tags: dict[str, Any]) -> None:
+        self.retry_observations(limit=1)
         parent = trace.get_current_span().get_span_context()
         attributes = self._safe_attributes(tags)
         attributes.update(
@@ -92,7 +102,12 @@ class InvokeAgentSpanHook:
         active = _ActiveAnchor(span=span)
         current = self._active.get()
         self._active.set((*current, active))
-        active.context_token = context.attach(trace.set_span_in_context(span))
+        try:
+            active.context_token = context.attach(trace.set_span_in_context(span))
+            active.observations = InvocationObservations()
+        except BaseException:
+            self._close_anchor(active, current)
+            raise
 
     def on_span_end(
         self,
@@ -104,18 +119,73 @@ class InvokeAgentSpanHook:
         if not current:
             return
         active = current[-1]
-        for key, value in self._safe_attributes(tags).items():
-            active.span.set_attribute(key, value)
-        agent_version = self._safe_text(tags.get("gen_ai.agent.version"))
-        if agent_version is not None:
-            active.span.set_attribute("blueprint.agent.version", agent_version)
-        if error is not None:
-            active.span.set_attribute("error.type", type(error).__name__)
+        try:
+            for key, value in self._safe_attributes(tags).items():
+                active.span.set_attribute(key, value)
+            agent_version = self._safe_text(tags.get("gen_ai.agent.version"))
+            if agent_version is not None:
+                active.span.set_attribute("blueprint.agent.version", agent_version)
+            if error is not None:
+                error_type = type(error).__name__
+                active.span.set_attribute(
+                    "error.type",
+                    error_type
+                    if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.]{0,127}", error_type)
+                    else "Error",
+                )
+                active.span.set_status(Status(StatusCode.ERROR))
+            if active.observations is not None:
+                delivered = active.observations.finish(error)
+                active.span.set_attribute(
+                    "blueprint.workflow.observations",
+                    "unavailable"
+                    if active.observations.case_id is None
+                    else (
+                        "incomplete"
+                        if not delivered or active.observations.incomplete
+                        else "complete"
+                    ),
+                )
+                if not delivered:
+                    with self._pending_lock:
+                        if len(self._pending) < 32:
+                            self._pending.append(active.observations)
+                        else:
+                            logging.getLogger(__name__).warning("workflow_observations_retry_full")
+        except BaseException as failure:
+            failure_type = type(failure).__name__
+            active.span.set_attribute(
+                "error.type",
+                failure_type
+                if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.]{0,127}", failure_type)
+                else "Error",
+            )
+            active.span.set_attribute("blueprint.workflow.observations", "incomplete")
             active.span.set_status(Status(StatusCode.ERROR))
-        if active.context_token is not None:
-            context.detach(active.context_token)
-        self._active.set(current[:-1])
-        active.span.end()
+            raise
+        finally:
+            self._close_anchor(active, current[:-1])
+
+    def _close_anchor(self, active: _ActiveAnchor, previous: tuple[_ActiveAnchor, ...]) -> None:
+        try:
+            if active.observations is not None:
+                active.observations.close()
+        finally:
+            try:
+                if active.context_token is not None:
+                    context.detach(active.context_token)
+            finally:
+                self._active.set(previous)
+                active.span.end()
+
+    def retry_observations(self, *, limit: int = 32) -> int:
+        """Retry only frozen event appends, never a business operation or create."""
+        with self._pending_lock:
+            for _ in range(min(limit, len(self._pending))):
+                if not self._pending[0].retry_isolated():
+                    break
+                self._pending.popleft()
+            return len(self._pending)
 
     @classmethod
     def _safe_attributes(cls, tags: Mapping[str, Any]) -> dict[str, Any]:
