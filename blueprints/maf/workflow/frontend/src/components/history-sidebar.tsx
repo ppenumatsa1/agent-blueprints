@@ -138,27 +138,30 @@ export function HistorySidebar({
       )}
       {!loading && !stale && !error && visibleItems.length > 0 && (
         <ul className="history-list">
-          {visibleItems.map((item) => (
-            <li key={item.id}>
-              <button
-                type="button"
-                className={`history-item${selectedId === item.id ? " selected" : ""}`}
-                aria-pressed={selectedId === item.id}
-                disabled={disabled}
-                onClick={() => onSelect(item.id)}
-              >
-                <span className="history-item-heading">
-                  <strong>{"execution_complete" in item && item.status === "completed" && !item.execution_complete ? "recovering" : item.status}</strong>
-                  <time dateTime={item.updated_at}>
-                    {new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(item.updated_at))}
-                  </time>
-                </span>
-                {"input_summary" in item && item.input_summary && <span className="history-input-summary">{item.input_summary}</span>}
-                <span className="history-item-decision">Decision: {historyDecision(item)}</span>
-                <span className="identifier" title={item.id} translate="no">{item.id}</span>
-              </button>
-            </li>
-          ))}
+          {visibleItems.map((item) => {
+            const itemStatus = "execution_complete" in item && item.status === "completed" && !item.execution_complete ? "recovering" : item.status;
+            return (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  className={`history-item${selectedId === item.id ? " selected" : ""}`}
+                  aria-pressed={selectedId === item.id}
+                  disabled={disabled}
+                  onClick={() => onSelect(item.id)}
+                >
+                  <span className="history-item-heading">
+                    <strong className={`status-badge status-${itemStatus}`}>{itemStatus}</strong>
+                    <time dateTime={item.updated_at}>
+                      {new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(item.updated_at))}
+                    </time>
+                  </span>
+                  {"input_summary" in item && item.input_summary && <span className="history-input-summary">{item.input_summary}</span>}
+                  <span className="history-item-decision">Decision: {historyDecision(item)}</span>
+                  <span className="identifier" title={item.id} translate="no">{item.id}</span>
+                </button>
+              </li>
+            );
+          })}
         </ul>
       )}
       {!loading && !stale && !error && cursor && (

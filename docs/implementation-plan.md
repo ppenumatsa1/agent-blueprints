@@ -1,10 +1,10 @@
 # Phased implementation plan
 
-## Software Factory playbook (`AGENTS.md`), Wave 1 POC cycle, and Wave 2 triage
+## Software Factory playbook (`AGENTS.md`), Wave 1 POC cycle, Wave 2 triage, and trace/UI polish
 
 **Playbook implemented, Wave 1 local + live Azure POC cycle completed, and Wave 2
-triage fixes verified locally; exact-head CI and Wave 2 Azure re-verification
-next.** Added root [`AGENTS.md`](../AGENTS.md) (linked from
+triage + trace-readability / visual-only Studio polish verified locally;
+exact-head CI and authorized Azure POC re-deployment next.** Added root [`AGENTS.md`](../AGENTS.md) (linked from
 [`README.md`](../README.md)) to codify the repeatable Software Factory
 lifecycle: spec intake → framework-native implementation and full local-stack
 testing → validation and security review → separately authorized deployment and
@@ -58,11 +58,13 @@ hosted container smoke (`--network none`, `uid=10001`). Local generated
 `infra-validation`). Non-blocking triage items recorded in
 `docs/issues-fixes-changes.md`.
 
-Next: run exact-head CI (`Readiness validation`) for the Wave 2 update on draft
-PR `#62`, then promote the CI-verified candidate to the existing Azure POC
-resources to verify live `ORS-001` (`12/12` events, `completeness="complete"`),
-web proxy TLS depth, DB effects, and App Insights traces before scheduling the
-native graph and durable event replay PRs.
+Next: run exact-head CI (`Readiness validation`) for the Wave 2 + trace/UI
+polish update on draft PR `#62`, then execute the authorized existing-resource
+Azure POC deployment (`azure-poc-deploy`) to verify live `ORS-001` (`12/12`
+events, `completeness="complete"`), route-templated API spans and
+`blueprint.callback.operation` labels in App Insights, web proxy TLS depth, DB
+effects, and signed-out Playwright smoke before scheduling the native graph and
+durable event replay PRs.
 
 ## Reference parity implementation in PR #62
 

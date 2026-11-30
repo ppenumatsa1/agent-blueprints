@@ -211,3 +211,107 @@ finally:
             for metric in scope.metrics
         }
         self.assertTrue(names & {"http.client.duration", "http.client.request.duration"})
+
+    def test_allowlisted_hosted_callbacks_label_route_template_without_leaking_case_id(self):
+        class Handler(BaseHTTPRequestHandler):
+            def do_POST(self):
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b"{}")
+
+            def do_GET(self):
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b"{}")
+
+            def log_message(self, *_args):
+                pass
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(thread.join)
+        self.addCleanup(server.shutdown)
+        provider = TracerProvider()
+        exporter = InMemorySpanExporter()
+        provider.add_span_processor(SimpleSpanProcessor(exporter))
+        self.addCleanup(provider.shutdown)
+        instrumentor = HTTPXClientInstrumentor()
+        self.addCleanup(instrumentor.uninstrument)
+        instrumentor.instrument(
+            tracer_provider=provider,
+            request_hook=sanitize_httpx_url,
+            async_request_hook=sanitize_async_httpx_url,
+        )
+        base = f"http://127.0.0.1:{server.server_port}"
+        case_uuid = "052fd45d-d4bd-4f59-9cd5-e22650f1a982"
+        query_canary = "synthetic-query-canary"
+        unknown_canary = "synthetic-unknown-segment"
+
+        with httpx.Client(trust_env=False) as client:
+            self.assertEqual(
+                client.post(
+                    f"{base}/api/internal/hosted/v1/cases/{case_uuid}/finish?token={query_canary}"
+                ).status_code,
+                200,
+            )
+            self.assertEqual(
+                client.post(
+                    f"{base}/api/internal/hosted/v1/cases/{case_uuid}/observations?q={query_canary}"
+                ).status_code,
+                200,
+            )
+            self.assertEqual(
+                client.post(
+                    f"{base}/api/internal/hosted/v1/cases/{case_uuid}/{unknown_canary}"
+                ).status_code,
+                200,
+            )
+            self.assertEqual(
+                client.get(f"{base}/api/internal/hosted/v1/cases/{case_uuid}/finish").status_code,
+                200,
+            )
+
+        spans = exporter.get_finished_spans()
+        self.assertEqual(len(spans), 4)
+        finish_span, obs_span, unknown_span, get_span = spans
+
+        self.assertEqual(finish_span.name, "POST /api/internal/hosted/v1/cases/{case_id}/finish")
+        self.assertEqual(
+            finish_span.attributes["http.route"],
+            "/api/internal/hosted/v1/cases/{case_id}/finish",
+        )
+        self.assertEqual(finish_span.attributes["blueprint.callback.operation"], "hosted.finish")
+        self.assertEqual(finish_span.attributes["http.url"], f"{base}/")
+        self.assertEqual(finish_span.attributes["url.full"], f"{base}/")
+
+        self.assertEqual(obs_span.name, "POST /api/internal/hosted/v1/cases/{case_id}/observations")
+        self.assertEqual(
+            obs_span.attributes["blueprint.callback.operation"],
+            "hosted.observations.append",
+        )
+        self.assertEqual(obs_span.attributes["http.url"], f"{base}/")
+
+        self.assertEqual(unknown_span.name, "POST")
+        self.assertNotIn("http.route", unknown_span.attributes)
+        self.assertNotIn("blueprint.callback.operation", unknown_span.attributes)
+        self.assertEqual(unknown_span.attributes["http.url"], f"{base}/")
+
+        self.assertEqual(get_span.name, "GET")
+        self.assertNotIn("http.route", get_span.attributes)
+        self.assertNotIn("blueprint.callback.operation", get_span.attributes)
+        self.assertEqual(get_span.attributes["http.url"], f"{base}/")
+
+        for span in spans:
+            envelope = _convert_span_to_envelope(span)
+            for canary in (case_uuid, query_canary, unknown_canary):
+                self.assertNotIn(canary, str(envelope))
+                self.assertNotIn(canary, span.to_json())
+                self.assertNotIn(canary.encode(), encode_spans([span]).SerializeToString())
+        finish_envelope = _convert_span_to_envelope(finish_span)
+        self.assertEqual(finish_envelope.data.base_data.data, f"{base}/")
+        self.assertEqual(
+            finish_envelope.data.base_data.properties["blueprint.callback.operation"],
+            "hosted.finish",
+        )

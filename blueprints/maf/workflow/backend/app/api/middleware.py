@@ -4,6 +4,7 @@ from uuid import uuid4
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from opentelemetry.trace import SpanKind, Status, StatusCode
+from starlette.routing import Route
 
 from app.infrastructure.telemetry import Telemetry
 
@@ -48,9 +49,10 @@ def install_request_middleware(app: FastAPI, telemetry: Telemetry | None = None)
                         span.set_attribute("blueprint.case.id", case_id)
                     span.set_attribute("http.response.status_code", response.status_code)
                     route = request.scope.get("route")
-                    span.quiet_success = (
-                        request.method == "GET" and getattr(route, "path", None) in _POLL_ROUTES
-                    )
+                    route_path = route.path if isinstance(route, Route) else None
+                    if route_path is not None:
+                        span.set_http_route(route_path)
+                    span.quiet_success = request.method == "GET" and route_path in _POLL_ROUTES
                     if response.status_code >= 500 and not failed:
                         span.set_status(Status(StatusCode.ERROR))
                     response_traceparent = span.traceparent()

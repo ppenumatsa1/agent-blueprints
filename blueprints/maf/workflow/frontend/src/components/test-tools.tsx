@@ -158,14 +158,14 @@ export function TestTools({ catalog, client, disabled, onLoad }: TestToolsProps)
                 {value && <button type="button" className="secondary" onClick={() => setSelected(item.id)}
                   aria-label={`View result ${item.id}`}>View result</button>}
               </div>
-              {fixture && !fixture.runnable && <p>Not covered — integration-only scenario; execution disabled.</p>}
-              {fixture?.runnable && !value && running !== item.id && <p>Not run.</p>}
-              {value && <p role="status">{"result" in value ? statusLabel[value.result.status] : value.error}</p>}
+              {fixture && !fixture.runnable && <p className="hint">Not covered — integration-only scenario; execution disabled.</p>}
+              {fixture?.runnable && !value && running !== item.id && <p className="hint">Not run.</p>}
+              {value && <p role="status" className={"result" in value ? `status-badge test-status-${value.result.status}` : "alert"}>{"result" in value ? statusLabel[value.result.status] : value.error}</p>}
             </li>;
           })}
         </ul>
       )}
-      {viewed && <section aria-labelledby="isolated-result-heading">
+      {viewed && <section className="test-result-panel" aria-labelledby="isolated-result-heading">
         <h3 id="isolated-result-heading">Isolated result: {selected}</h3>
         {"error" in viewed ? <p role="alert">{viewed.error}</p> : <>
           <p>{statusLabel[viewed.result.status]} — proposal rules only, not a full scenario pass.</p>

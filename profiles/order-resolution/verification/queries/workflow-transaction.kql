@@ -3,11 +3,14 @@
 let operationId = "";
 let windowStart = ago(1h);
 let windowEnd = now();
-union
+let scoped = union
     (AppRequests | extend spanKind = "request", dependencyType = ""),
     (AppDependencies | extend spanKind = "dependency", dependencyType = Type)
 | where TimeGenerated between (windowStart .. windowEnd)
 | where isnotempty(operationId) and OperationId == operationId
+| extend callbackOperation = tostring(Properties["blueprint.callback.operation"]),
+    retryCount = toint(Properties["blueprint.retry.count"]),
+    statusCode = toint(ResultCode)
 | extend stageName = case(
     Name startswith "workflow.stage.authorization", "Authorization",
     Name startswith "workflow.stage.policy", "Policy/proposal validation",
@@ -18,18 +21,28 @@ union
     Name startswith "invoke_agent" or Name endswith "/invoke_agent", "Agent invocation",
     Name startswith "invoke_workflow", "Native workflow",
     Name startswith "executor.process", "Native executor",
-    Name startswith "workflow.run", "Application execution phase",
+    Name startswith "workflow.run" or Name startswith "order_resolution.workflow.", "Application execution phase",
     Name startswith "foundry.invoke", "Foundry dispatch",
+    isnotempty(callbackOperation), strcat("Hosted callback: ", callbackOperation),
     "")
-| extend primary = isnotempty(stageName),
-    failed = Success == false,
+| extend primary = isnotempty(stageName) or spanKind == "request",
+    failed = Success == false or statusCode >= 400,
+    retried = retryCount > 0,
     slow = DurationMs >= 1000
 | extend displayName = case(
-    primary, stageName,
+    isnotempty(stageName), stageName,
+    spanKind == "request" and Name != "http.request", Name,
     spanKind == "request", "API request",
-    "Transport/internal dependency")
+    "Transport/internal dependency");
+let highlightedParents = scoped
+| where primary or failed or retried or slow
+| where isnotempty(ParentId)
+| distinct ParentId;
 // Keep every row and its actual parent: prioritization is not sampling/redaction.
-// Inspect failed/slow dependencies even when using a workflow-focused view.
+// Inspect failed (including 4xx/5xx), retried, and slow dependencies even when using a workflow-focused view.
+scoped
+| extend isHighlightedParent = Id in (highlightedParents)
 | project TimeGenerated, OperationId, Id, ParentId, AppRoleName, displayName,
-    primary, failed, slow, spanKind, dependencyType, ResultCode, DurationMs
-| order by primary desc, failed desc, slow desc, TimeGenerated asc
+    Name, callbackOperation, primary, failed, retried, slow,
+    isHighlightedParent, spanKind, dependencyType, ResultCode, DurationMs
+| order by primary desc, failed desc, retried desc, slow desc, isHighlightedParent desc, TimeGenerated asc

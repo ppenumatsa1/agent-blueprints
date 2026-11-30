@@ -4,6 +4,64 @@ This log records significant implementation and deployment corrections together
 with their evidence and remaining validation gaps. An entry does not change a
 plan or release status unless the corresponding validation is complete.
 
+## PR #62 - Trace readability (matched routes & callback labels) and Workflow Studio visual polish
+
+Follow-up hardening addressing Application Insights / Foundry trace readability
+and visual-only polish of Workflow Studio (zero new UI features, routes, or
+controls; preserving all native MAF/AgentServer instrumentation and security
+boundaries):
+
+- **API server span route-template naming (`blueprints/maf/workflow/backend/app/infrastructure/telemetry.py`, `app/api/middleware.py`):**
+  - After `call_next` completes, when FastAPI resolves a matched route template
+    (`route.path` on `request.scope["route"]`), record `http.route` and call
+    `span.update_name(f"{method} {route_path}")` on the server span while
+    keeping metric/log `operation="http.request"` and fallback span name
+    `"http.request"` for unmatched routes (preventing raw path/UUID/query
+    cardinality leaks on 404 probes).
+  - Verified against `azure-monitor-opentelemetry-exporter==1.0.0b59` that
+    `SpanKind.SERVER` HTTP spans export both `RequestData.name` and
+    `envelope.tags["ai.operation.name"]` as `f"{method} {route_path}"`.
+- **Hosted callback allowlisted labeling (`profiles/order-resolution/hosted-agent/src/order_resolution_hosted/observability.py`):**
+  - Extended `OriginOnlyHttpSpanProcessor` to match outgoing API callback URLs
+    against a static allowlist of 10 case-bound `/api/internal/hosted/v1/...`
+    templates, setting `http.route` and `blueprint.callback.operation` (e.g.
+    `hosted.bindings.start`, `hosted.finish`, `hosted.events.append`) and
+    renaming the OTel span while keeping `http.url`/`url.full` strictly
+    origin-only (`https://<host>/`).
+  - Verified against `azure-monitor-opentelemetry-exporter==1.0.0b59` that
+    client HTTPX spans still keep `RemoteDependencyData.data` strictly
+    origin-only and strip standard `http.*` attributes, while exporting
+    `blueprint.callback.operation` into `RemoteDependencyData.properties` for
+    unambiguous KQL and Foundry trace inspection without leaking case IDs.
+- **Diagnostic KQL upgrade (`profiles/order-resolution/verification/queries/workflow-transaction.kql`):**
+  - Surfaces route-templated API `requests`, `blueprint.callback.operation` on
+    hosted callback dependencies, workflow stage and native MAF/AgentServer
+    spans, and failed/retried/slow dependencies without sampling away rows.
+- **Visual-only Workflow Studio polish (`blueprints/maf/workflow/frontend/src/styles.css` and presentation-only class hooks in `latest-output.tsx`, `history-sidebar.tsx`, `test-tools.tsx`):**
+  - Refined typography, elevation hierarchy, balanced 3-column desktop layout,
+    2-column responsive structured form fieldsets, semantic status/connection
+    pills, left-accented stage timeline cards, clearer proposal vs
+    verified-applied separation in Latest Output, and collapsible Test Tools
+    styling across light and dark themes.
+  - Preserved all ARIA semantics, CSP inline theme script hash, and existing
+    profile defaults.
+- **Local verification (isolated disposable environments, cleaned up after run):**
+  - Default backend full suite against disposable PostgreSQL 17: `187/187` OK;
+    Order Resolution backend full suite: `341` OK (`2` skips).
+  - Hosted-agent full suite: `119/119` OK (incl. `test_httpx_privacy.py`
+    exporter verification); root contract suite: `118` OK (`2` expected
+    optional adapter skips, incl. `test_app_insights_correlation.py` `9/9`).
+  - Default frontend: `121/121` Vitest, build, CSP, Playwright `studio-shell`
+    `1/1`; Order Resolution frontend: `131/131` Vitest, build, CSP, Playwright
+    `studio-responsive` `13/13` (light + dark at `390px`/`960px`/`1440px`,
+    axe-core `0` violations, zero horizontal overflow) and `studio-shell` `1/1`.
+  - Ruff lint and format clean across default backend (`64` files), Order
+    Resolution backend (`112` files), and edited hosted/root test files.
+  - Next: push to draft PR `#62`, verify exact-head CI `8/8`, and execute the
+    authorized existing-resource Azure POC deployment (`azure-poc-deploy`)
+    followed by live `ORS-001`, DB, App Insights KQL, and signed-out Playwright
+    verification.
+
 ## PR #62 - Wave 2 triage fixes: background observation flush and nginx TLS depth
 
 Follow-up fixes for the two concrete defects surfaced by the authorized Wave 1

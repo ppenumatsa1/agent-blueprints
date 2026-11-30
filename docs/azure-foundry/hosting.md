@@ -630,6 +630,23 @@ fields had zero query, UUID, or callback-path markers; the v14 baseline
 had 90 query markers. No failed request or exception rows were observed,
 but 14 logs still matched a query-bearing URL pattern.
 
+Trace-readability hardening (verified locally against
+`azure-monitor-opentelemetry-exporter==1.0.0b59`, pending live re-verification):
+- API server spans record `http.route` and rename the span to
+  `f"{method} {route_path}"` only when FastAPI matches a route template
+  (preserving `"http.request"` for unmatched paths and logs/metrics); the
+  Azure Monitor exporter populates both `RequestData.name` and
+  `envelope.tags["ai.operation.name"]` from this route template.
+- Hosted HTTPX callback spans retain strictly origin-only `http.url`/`url.full`
+  (`https://<host>/`), while `OriginOnlyHttpSpanProcessor` attaches allowlisted
+  `http.route` and `blueprint.callback.operation` attributes (`hosted.bindings.start`,
+  `hosted.finish`, `hosted.events.append`, etc.). Because the Azure Monitor
+  exporter strips standard `http.*` attributes from `RemoteDependencyData.properties`
+  and derives `RemoteDependencyData.name` from the origin-only path,
+  `blueprint.callback.operation` is the authoritative privacy-safe callback
+  label in Application Insights custom dimensions (surfaced by
+  `profiles/order-resolution/verification/queries/workflow-transaction.kql`).
+
 These observations are limited to the collected rows and checked fields.
 Privacy across all fields, metric preservation, full parentage, and Foundry
 portal visibility remain unverified. Continue investigating these gaps via

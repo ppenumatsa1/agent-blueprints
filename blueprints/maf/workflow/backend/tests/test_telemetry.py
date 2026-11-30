@@ -89,21 +89,40 @@ class TelemetryTests(unittest.TestCase):
         self.assertIn(unavailable.headers["X-Correlation-ID"], str(records))
         self.assertIn(error.headers["X-Correlation-ID"], str(records))
         self.assertIn(missing.headers["X-Correlation-ID"], str(records))
-        spans = [span for span in exporter.get_finished_spans() if span.name == "http.request"]
+        spans = [
+            span
+            for span in exporter.get_finished_spans()
+            if span.instrumentation_scope.name == "blueprint.manual"
+        ]
         ok_span = next(
             span
             for span in spans
             if span.attributes["blueprint.request.id"] == ok.headers["X-Correlation-ID"]
         )
+        self.assertEqual(ok_span.name, "GET /api/cases/{case_id}")
+        self.assertEqual(ok_span.attributes["http.route"], "/api/cases/{case_id}")
         self.assertIn(f"{ok_span.context.span_id:016x}", ok.headers["traceparent"])
         self.assertEqual(ok_span.context.trace_id, int("1234567890abcdef1234567890abcdef", 16))
         self.assertEqual(ok_span.parent.span_id, int("1234567890abcdef", 16))
-        self.assertNotIn(CANARY, str(_convert_span_to_envelope(ok_span)))
+        ok_envelope = _convert_span_to_envelope(ok_span)
+        self.assertEqual(ok_envelope.data.base_data.name, "GET /api/cases/{case_id}")
+        self.assertNotIn(CANARY, str(ok_envelope))
+        missing_span = next(
+            span
+            for span in spans
+            if span.attributes["blueprint.request.id"] == missing.headers["X-Correlation-ID"]
+        )
+        self.assertEqual(missing_span.name, "http.request")
+        self.assertNotIn("http.route", missing_span.attributes)
+        self.assertEqual(
+            _convert_span_to_envelope(missing_span).data.base_data.name, "http.request"
+        )
         error_span = next(
             span
             for span in spans
             if span.attributes["blueprint.request.id"] == error.headers["X-Correlation-ID"]
         )
+        self.assertEqual(error_span.name, "GET /api/cases/{case_id}")
         self.assertEqual(error_span.attributes["error.type"], "RuntimeError")
         self.assertNotIn(CANARY, error_span.to_json() + str(_convert_span_to_envelope(error_span)))
         data = reader.get_metrics_data()
@@ -115,6 +134,7 @@ class TelemetryTests(unittest.TestCase):
             if metric.name == "blueprint.operations"
         ]
         points = metrics[0].data.data_points
+        self.assertEqual({point.attributes["operation"] for point in points}, {"http.request"})
         self.assertEqual(
             {point.attributes["outcome"]: point.value for point in points},
             {"success": 1, "client_error": 2, "error": 2},
@@ -242,9 +262,19 @@ class TelemetryTests(unittest.TestCase):
         spans = [
             span
             for span in exporter.get_finished_spans()
-            if span.name in {"http.request", "workflow.resume"}
+            if span.instrumentation_scope.name == "blueprint.manual"
         ]
         self.assertEqual(len(spans), 5)
+        self.assertEqual(
+            {span.name for span in spans},
+            {
+                "GET /test-error",
+                "GET /test-child",
+                "workflow.resume",
+                "GET /nested/healthz",
+                "GET /cases/{case_id}",
+            },
+        )
         self.assertFalse(
             any(
                 span.attributes.get("blueprint.request.id")
@@ -293,23 +323,41 @@ class TelemetryTests(unittest.TestCase):
                 f"/test-denied?ignored={CANARY}",
                 headers={"X-Ignored-Secret": CANARY},
             )
+            unmatched = client.get(
+                f"/unknown/{CANARY}?ignored={CANARY}",
+                headers={"X-Ignored-Secret": CANARY},
+            )
 
         self.assertEqual(response.status_code, 403)
+        self.assertEqual(unmatched.status_code, 404)
         span = next(
             span
             for span in exporter.get_finished_spans()
-            if span.name == "http.request"
-            and span.attributes.get("blueprint.request.id") == response.headers["X-Correlation-ID"]
+            if span.attributes.get("blueprint.request.id") == response.headers["X-Correlation-ID"]
         )
+        self.assertEqual(span.name, "GET /test-denied")
         self.assertEqual(span.attributes["http.request.method"], "GET")
+        self.assertEqual(span.attributes["http.route"], "/test-denied")
         self.assertEqual(span.attributes["http.response.status_code"], 403)
 
         envelope = _convert_span_to_envelope(span)
         self.assertEqual(envelope.data.base_type, "RequestData")
         self.assertEqual(envelope.data.base_data.response_code, "403")
         self.assertFalse(envelope.data.base_data.success)
-        self.assertEqual(envelope.data.base_data.name, "http.request")
+        self.assertEqual(envelope.data.base_data.name, "GET /test-denied")
+        self.assertEqual(envelope.tags["ai.operation.name"], "GET /test-denied")
         self.assertNotIn(CANARY, str(envelope))
+
+        unmatched_span = next(
+            span
+            for span in exporter.get_finished_spans()
+            if span.attributes.get("blueprint.request.id") == unmatched.headers["X-Correlation-ID"]
+        )
+        self.assertEqual(unmatched_span.name, "http.request")
+        self.assertNotIn("http.route", unmatched_span.attributes)
+        unmatched_envelope = _convert_span_to_envelope(unmatched_span)
+        self.assertEqual(unmatched_envelope.data.base_data.name, "http.request")
+        self.assertNotIn(CANARY, str(unmatched_envelope))
 
     def test_end_to_end_correlation_usage_retries_and_business_outcomes_are_distinct(self):
         telemetry = Telemetry(
@@ -610,7 +658,7 @@ class TelemetryTests(unittest.TestCase):
 
                 spans = manual_exporter.get_finished_spans()
                 names = [span.name for span in spans]
-                assert names.count("http.request") == 2, names
+                assert "GET /private" in names and "GET /failure" in names, names
                 assert sum(name.startswith("invoke_workflow") for name in names) == 2, names
                 assert names.count("executor.process passthrough") == 2, names
                 assert all(
@@ -626,7 +674,7 @@ class TelemetryTests(unittest.TestCase):
                     for span in spans
                 )
                 global_spans = global_trace_exporter.get_finished_spans()
-                assert "http.request" in {span.name for span in global_spans}
+                assert {"GET /private", "GET /failure"} <= {span.name for span in global_spans}
                 assert any(
                     span.name.startswith("invoke_workflow") for span in global_spans
                 ), [

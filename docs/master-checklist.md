@@ -11,15 +11,16 @@ The original [interactive architecture](software-factory.html) is a preserved
 historical source; this checklist records current status. The 2–3 hour
 prototype objective has not yet been measured.
 
-## Software Factory playbook (`AGENTS.md`), Wave 1 POC cycle, and Wave 2 triage
+## Software Factory playbook (`AGENTS.md`), Wave 1 POC cycle, Wave 2 triage, and trace/UI polish
 
 **Status: In Progress — playbook implemented, Wave 1 local + live Azure POC
-cycle completed, Wave 2 fixes verified locally; exact-head CI and Wave 2
-live Azure re-verification pending.** Acceptance: add a concise root `AGENTS.md`
+cycle completed, Wave 2 fixes and trace-readability / visual-only Studio polish
+verified locally; exact-head CI and authorized Azure POC re-deployment next.** Acceptance: add a concise root `AGENTS.md`
 aligned with `.github/copilot-instructions.md`, complete local full-stack
 verification, run an explicitly authorized existing-resource Azure POC cycle
 (`azure-poc-deploy`), triage observed defects without weakening security
-safeguards, and prove fixes with regression tests, exact-head CI, and live
+safeguards, improve trace readability and Studio visual clarity without adding
+UI features, and prove fixes with regression tests, exact-head CI, and live
 re-verification.
 
 Wave 1 live Azure POC evidence (existing resources only, `8efb33127f9bbabeb9718fb2b0e7b026c9085b5c`,
@@ -33,14 +34,30 @@ for Wave 2: (1) missing stages 4–6 observation flush under AgentServer
 `resilient_background=True` (`completeness="incomplete"`, `6/12` events), and
 (2) missing `proxy_ssl_verify_depth 4;` in `scripts/azure/deploy.ps1`.
 
-Wave 2 fix evidence (local, pending exact-head CI and authorized Azure re-run):
-fixed background-task observation finalization via `stage_completion_observer`
-and detached-task `InvocationObservations` handling (preserving native
-MAF/AgentServer spans with zero extra spans), persisted `proxy_ssl_verify_depth 4;`
-in `scripts/azure/deploy.ps1`, and verified `118/118` hosted-agent tests (incl.
-4 new background-mode flush/retry regression tests), `117/117` root
-contract/instantiation tests (`2` expected optional adapter skips), and Ruff
-lint/format clean.
+Wave 2 + trace/UI polish evidence (local, pending exact-head CI and authorized
+Azure re-run):
+- Fixed background-task observation finalization via `stage_completion_observer`
+  and detached-task `InvocationObservations` handling (preserving native
+  MAF/AgentServer spans with zero extra spans) and persisted
+  `proxy_ssl_verify_depth 4;` in `scripts/azure/deploy.ps1`.
+- Added safe matched FastAPI route-template span naming (`http.route` +
+  `span.update_name(f"{method} {route_path}")`) on API server spans while
+  keeping fallback `"http.request"` for unmatched routes, added static
+  allowlisted `blueprint.callback.operation` / `http.route` labeling on
+  origin-only hosted callback spans (verified with
+  `azure-monitor-opentelemetry-exporter==1.0.0b59`), and upgraded
+  `profiles/order-resolution/verification/queries/workflow-transaction.kql` to
+  surface API routes, callback ops, workflow stages, and failures without
+  sampling away rows.
+- Applied CSS-first visual-only polish to Workflow Studio (light/dark WCAG AA,
+  zero new features/controls, CSP inline script preserved).
+- Verified locally in isolated disposable environments (cleaned up after run):
+  default backend `187/187`, Order Resolution backend `341` (`2` skips),
+  hosted-agent `119/119`, root contract/instantiation `118` (`2` expected
+  optional adapter skips), default frontend `121/121` + build/CSP + Playwright
+  `studio-shell` `1/1`, Order Resolution frontend `131/131` + build/CSP +
+  Playwright `studio-responsive` `13/13` (axe `0` violations) + `studio-shell`
+  `1/1`, and Ruff lint/format clean.
 
 Wave 1 local full-stack evidence (instantiated outside the repository against
 disposable PostgreSQL/Compose stacks, ephemeral in-memory test credentials,
