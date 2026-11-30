@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
 
 import { WorkflowClientError, type WorkflowActivityItem, type WorkflowClient } from "../api";
 import type { WorkflowStudioProfile } from "../studio-profile";
+import { DurableEventTimeline } from "./durable-event-timeline";
 import { StageTimeline } from "./stage-timeline";
 
 const pageSize = 20;
@@ -25,11 +26,15 @@ export interface ActivityTimelineProps {
   profile: WorkflowStudioProfile;
   refreshKey?: number;
   onAuthorizationDenied?(): void;
+  onWorkflowChange?(): void;
   /** Status from an external single live owner that refreshes this audit snapshot. */
   refreshStatus?: string;
 }
 
 export function ActivityTimeline(props: ActivityTimelineProps) {
+  if (props.profile.durableEvents && props.client.events && props.client.eventStream) {
+    return <DurableEventTimeline {...props} />;
+  }
   return props.profile.studio && props.client.steps ? <StageTimeline {...props} /> : <LegacyActivityTimeline {...props} />;
 }
 

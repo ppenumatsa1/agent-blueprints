@@ -1,14 +1,14 @@
 import hashlib
 import json
 from datetime import datetime
-from typing import Annotated, Callable, Literal, TypeVar
+from typing import Annotated, Any, Callable, Literal, TypeVar
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.dependencies import current_service_identity, workflow_service
-from app.api.studio_schemas import ObservationBatch, ObservationReceipt
+from app.api.studio_schemas import ObservationBatch, ObservationBatchV2, ObservationReceipt
 from app.domain.errors import HostedWorkflowError, InvalidInput
 from app.domain.models import Principal
 from app.infrastructure.identity import AuthenticatedRequest
@@ -28,7 +28,7 @@ ResultT = TypeVar("ResultT")
 @router.post("/cases/{case_id}/observations", response_model=ObservationReceipt)
 def append_observations(
     case_id: UUID,
-    body: ObservationBatch,
+    body: ObservationBatch | ObservationBatchV2,
     _: Annotated[AuthenticatedRequest, Depends(current_service_identity)],
     service: Annotated[WorkflowService, Depends(workflow_service)],
 ) -> ObservationReceipt:
@@ -48,6 +48,10 @@ class BindingInput(BaseModel):
 
 class BoundReadInput(BindingInput):
     principal_kind: Literal["owner", "reviewer"]
+
+
+class CommitResolutionInput(BindingInput):
+    candidate: dict[str, Any]
 
 
 class PrepareApprovalInput(BindingInput):
@@ -324,6 +328,35 @@ def read_proposal(
     store = _store(service)
     _authorize_binding(store, case_id, body, body.principal_kind)
     return _proposal(store.get_current_proposal(str(case_id)))
+
+
+@router.post("/cases/{case_id}/resolution/commit", response_model=HostedCaseOutput)
+def commit_resolution(
+    case_id: UUID,
+    body: CommitResolutionInput,
+    idempotency_key: Annotated[str, Header(alias="Idempotency-Key")],
+    _: Annotated[AuthenticatedRequest, Depends(current_service_identity)],
+    service: Annotated[WorkflowService, Depends(workflow_service)],
+) -> HostedCaseOutput:
+    store = _store(service)
+    _authorize_binding(store, case_id, body, "owner")
+    return _idempotent(
+        store,
+        case_id,
+        idempotency_key,
+        "start",
+        "commit-resolution",
+        body,
+        lambda: _case(
+            store.commit_resolution(
+                case_id,
+                body.candidate,
+                hosted=True,
+                conversation_id=body.conversation_id,
+                channel=body.channel,
+            )
+        ),
+    )
 
 
 @router.post("/cases/{case_id}/approvals/prepare", response_model=ProposalOutput)

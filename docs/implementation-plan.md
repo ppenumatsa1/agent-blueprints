@@ -1,5 +1,45 @@
 # Phased implementation plan
 
+## Current PR #62 distinct-identity development POC
+
+**In progress.** The current user-authorized scope is a real native MAF graph,
+authorized durable replay, Studio protocol/presentation work, privacy-preserving
+telemetry and synthetic acceptance using a separate reusable development
+reviewer. Self-decision remains disabled. The prior optional single-user path
+is not selected and its security review produced no verdict. `ORS-005` remains
+blocked until an actual hosted recovery boundary is observed.
+
+Graph/replay/UI integration, browser-to-API tracing, AG-UI interoperability,
+exact-head CI, and live execution remain pending. A local opt-in Graph
+desired-state reconciler prepares the generic reviewer and exact API approver
+assignment without creating a new app registration. Its live behavior and
+environment isolation remain unverified. Twenty-two mock-Graph and local journal
+regressions passed in the source overlay and generated profile; an offline
+conditional preview was produced. Independent review, exact-head CI and
+live permissions remain pending. No live Entra or Azure changes are authorized
+by the current request. Keep Azure Policy #65 and SDK privacy #66 open.
+
+The general-purpose synthetic nine-case adapter and deterministic
+business/technical evaluation passed locally; model, browser and provenance
+evidence remain unverified, and the independent release result is blocked.
+These fixtures are not live distinct-identity or hosted-recovery evidence.
+
+The user explicitly permits abandoning old development checkpoints. A local
+old-graph checkpoint fails to restore under the new graph without applying an
+effect; preserving or draining those disposable sessions is not a rollout
+prerequisite. Continue to enforce authorization and idempotency, and stop for
+an actual uncontrolled unauthorized or duplicate effect risk.
+
+For hosted policy failures, an authorized, case-bound acknowledged Responses
+operation and matching completed failure output support reconciliation of
+execution completion. Local API tests passed 52/52 with an SDK-shaped
+fixture, and separately installed SDK/client tests passed 23/23. A completed
+response is not proof of a durable terminal checkpoint: a pinned-SDK fault
+test observed a stale checkpoint. Live Foundry retrieval and `ORS-005`
+recovery remain unverified.
+
+The sections below preserve earlier implementation snapshots.
+
 ## Software Factory playbook (`AGENTS.md`), Wave 1 POC cycle, Wave 2 triage, and trace/UI polish
 
 **Playbook implemented, Wave 1 local + live Azure POC cycle completed, and Wave 2
@@ -274,8 +314,9 @@ The live producer accepts an explicit `case_ids` list. It preserves default
 all-nine behavior, source/deployment parity, and the ORS-005 fail-closed oracle.
 Unselected canonical cases remain in the result as `status: not_run`, never
 as normalized business success. Invalid or unsupported selection fails before
-constructing a live client. ORS-009 requires distinct actors and is refused
-when same-identity POC owner-database mode is configured.
+constructing a live client. The canonical distinct-actor ORS-009 oracle
+remains separate from the subsequent single-user POC variant, which checks
+denial without an exact grant; see the current acceptance requirements above.
 
 Evidence: three isolated generated-backend selection/guard tests passed on
 the change based on `28b7da3`. A generated API test reproduced HTTP 422 for

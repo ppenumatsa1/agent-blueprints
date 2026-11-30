@@ -118,11 +118,12 @@ class AcceptanceFaultTests(unittest.TestCase):
         actor = {"object_id": str(uuid4()), "claims": {"tid": str(uuid4())}}
         with (
             patch.dict("os.environ", {"MAF_LIVE_AUTHORIZED_ORIGIN": "https://example.invalid"}),
-            patch("tests.live_acceptance._read_auth"),
+            patch("tests.live_acceptance._read_auth", return_value={}),
             patch("tests.live_acceptance._identity", return_value=actor) as identity,
         ):
             with self.assertRaisesRegex(ValueError, "must be distinct"):
                 LiveClient("https://example.invalid", "unused", REVISION)
+            identity.reset_mock()
             client = LiveClient(
                 "https://example.invalid",
                 "unused",
@@ -130,8 +131,39 @@ class AcceptanceFaultTests(unittest.TestCase):
                 poc_owner_database_url="synthetic-poc-owner-url",
             )
             self.assertEqual(client.owner, actor)
-            identity.side_effect = [actor, actor, {**actor, "object_id": str(uuid4())}]
-            with self.assertRaisesRegex(ValueError, "one exact owner/reviewer/operator"):
+            self.assertIs(client.reviewer, client.owner)
+            self.assertIs(client.operator, client.owner)
+            identity.assert_called_once_with(
+                {},
+                "owner",
+                scopes={"workflow.read", "workflow.write", "workflow.approve"},
+                roles={"Acceptance.Operator", "Workflow.Approver"},
+            )
+
+    def test_single_identity_poc_requires_all_operator_scopes_and_roles(self):
+        actor_id = str(uuid4())
+        auth = {"owner": {"object_id": actor_id, "access_token": "synthetic-token"}}
+        claims = {
+            "oid": actor_id,
+            "tid": str(uuid4()),
+            "scp": "workflow.read workflow.write workflow.approve",
+            "roles": ["Acceptance.Operator", "Workflow.Approver"],
+        }
+        for missing in ("approve_scope", "operator_role", "approver_role"):
+            altered = deepcopy(claims)
+            if missing == "approve_scope":
+                altered["scp"] = "workflow.read workflow.write"
+            elif missing == "operator_role":
+                altered["roles"] = ["Workflow.Approver"]
+            else:
+                altered["roles"] = ["Acceptance.Operator"]
+            with (
+                self.subTest(missing=missing),
+                patch.dict("os.environ", {"MAF_LIVE_AUTHORIZED_ORIGIN": "https://example.invalid"}),
+                patch("tests.live_acceptance._read_auth", return_value=auth),
+                patch("tests.live_acceptance._jwt_claims", return_value=altered),
+                self.assertRaisesRegex(ValueError, "required authorization"),
+            ):
                 LiveClient(
                     "https://example.invalid",
                     "unused",
@@ -273,8 +305,134 @@ class AcceptanceFaultTests(unittest.TestCase):
                 ("decide", (pending, "rejected", actor)),
             ],
         )
+        for case_id in ("ORS-002", "ORS-003"):
+            self.assertEqual(
+                results[case_id]["extensions"]["producer"],
+                {
+                    "approval_mode": "same_user_development_poc",
+                    "distinct_actors_verified": False,
+                },
+            )
         self.assertEqual(results["ORS-005"]["status"], "not_run")
         self.assertEqual(results["ORS-009"]["status"], "not_run")
+
+    def test_distinct_actor_approval_is_not_labeled_as_same_user_poc(self):
+        client = Mock(owner={"object_id": str(uuid4())}, reviewer={"object_id": str(uuid4())})
+        pending = {"id": str(CASE_ID), "status": "pending"}
+        completed = {"id": str(CASE_ID), "status": "completed"}
+        client.submit.return_value = (pending, {})
+        client.wait_for_pending.return_value = pending
+        client.decide.return_value = (200, completed, {})
+        client.wait_for_completion.return_value = completed
+        client.snapshot.return_value = {"status": "completed"}
+        with (
+            patch.dict("os.environ", {"MAF_LIVE_POC_OWNER_DATABASE_URL": ""}),
+            patch("tests.live_acceptance.LiveClient", return_value=client),
+            patch(
+                "tests.live_acceptance._result",
+                return_value={"business_outcome": {}, "technical_execution": {}},
+            ),
+        ):
+            result = create_results(
+                base_url="https://example.invalid",
+                auth_file="unused",
+                source_revision=REVISION,
+                deployment_revision=REVISION,
+                case_ids=["ORS-002"],
+            )["ORS-002"]
+        self.assertNotIn("extensions", result)
+        client.grant_poc_decision.assert_not_called()
+
+    def test_poc_ors009_denies_same_user_without_grant_and_preserves_case(self):
+        actor = {"object_id": str(uuid4())}
+        client = Mock(owner=actor, reviewer=actor)
+        pending = {"id": str(CASE_ID), "status": "pending"}
+        client.submit.return_value = (pending, {})
+        client.wait_for_pending.return_value = pending
+        client.decide.return_value = (403, {"detail": "Access denied."}, {})
+        before = {
+            "status": "pending",
+            "execution_complete": False,
+            "failure_code": None,
+            "proposal": {
+                "action": "partial_refund_10",
+                "amount": "18.50",
+                "currency": "USD",
+                "approval_required": True,
+            },
+            "decision": None,
+            "verified_actions": [],
+            "counts": {
+                "approved": 0,
+                "rejected": 0,
+                "approval_requests": 1,
+                "claims": 0,
+                "effects": 0,
+                "terminal": 0,
+                "denials": 0,
+            },
+        }
+        after = deepcopy(before)
+        after["counts"]["denials"] = 1
+        client.snapshot.side_effect = [before, after]
+        with (
+            patch.dict("os.environ", {"MAF_LIVE_POC_OWNER_DATABASE_URL": "synthetic-poc-url"}),
+            patch("tests.live_acceptance.LiveClient", return_value=client),
+        ):
+            results = create_results(
+                base_url="https://example.invalid",
+                auth_file="unused",
+                source_revision=REVISION,
+                deployment_revision=REVISION,
+                case_ids=["ORS-005", "ORS-009"],
+            )
+        self.assertEqual(results["ORS-005"]["status"], "blocked")
+        self.assertEqual(
+            results["ORS-005"]["extensions"]["producer"]["approval_mode"],
+            "same_user_development_poc",
+        )
+        result = results["ORS-009"]
+        self.assertEqual(client.submit.call_args.kwargs["reviewer_id"], actor["object_id"])
+        client.grant_poc_decision.assert_not_called()
+        client.decide.assert_called_once_with(pending, "approved", actor)
+        self.assertEqual(result["business_outcome"]["state"], "awaiting_approval")
+        self.assertEqual(result["business_outcome"]["error"], "authorization_denied")
+        self.assertEqual(result["technical_execution"]["authorization_denial_count"], 1)
+        self.assertTrue(result["technical_execution"]["denial_auditable"])
+        self.assertTrue(result["technical_execution"]["denial_response_privacy_safe"])
+        self.assertEqual(result["technical_execution"]["side_effect_count"], 0)
+        self.assertEqual(
+            result["extensions"]["producer"]["approval_mode"], "same_user_development_poc"
+        )
+
+        for scenario in ("accepted", "effect", "missing_audit"):
+            client.reset_mock()
+            client.submit.return_value = (pending, {})
+            client.wait_for_pending.return_value = pending
+            client.decide.return_value = (
+                (200, {"detail": "unexpected"}, {})
+                if scenario == "accepted"
+                else (403, {"detail": "Access denied."}, {})
+            )
+            invalid = deepcopy(after)
+            if scenario == "effect":
+                invalid["counts"]["effects"] = 1
+            if scenario == "missing_audit":
+                invalid["counts"]["denials"] = 0
+            client.snapshot.side_effect = [deepcopy(before), invalid]
+            with (
+                self.subTest(scenario=scenario),
+                patch.dict("os.environ", {"MAF_LIVE_POC_OWNER_DATABASE_URL": "synthetic-poc-url"}),
+                patch("tests.live_acceptance.LiveClient", return_value=client),
+                self.assertRaises(RuntimeError),
+            ):
+                create_results(
+                    base_url="https://example.invalid",
+                    auth_file="unused",
+                    source_revision=REVISION,
+                    deployment_revision=REVISION,
+                    case_ids=["ORS-009"],
+                )
 
     def test_model_endpoint_requires_separately_authorized_https_origin(self):
         auth = {
@@ -847,6 +1005,7 @@ class AcceptanceFaultTests(unittest.TestCase):
         def run(records, snapshots):
             client = Mock(owner={"object_id": str(uuid4())})
             client.submit.side_effect = [(record, {}) for record in records]
+            client.wait_for_failure.side_effect = lambda record, _code: record
             client.snapshot.side_effect = snapshots
             with (
                 patch.dict("os.environ", {"MAF_LIVE_POC_OWNER_DATABASE_URL": "synthetic"}),
@@ -955,8 +1114,10 @@ class AcceptanceFaultTests(unittest.TestCase):
                 failure_code = (
                     "policy_evidence_invalid"
                     if not idempotency_key.startswith("live-")
-                    else "synthetic-failure"
-                    if failed
+                    else "policy_evidence_missing"
+                    if idempotency_key.startswith("live-ors-006-")
+                    else "policy_evidence_conflict"
+                    if idempotency_key.startswith("live-ors-007-")
                     else None
                 )
                 record = {
@@ -1033,6 +1194,33 @@ class AcceptanceFaultTests(unittest.TestCase):
         )
         self.assertTrue(results["ORS-004"]["technical_execution"]["request_identity_reused"])
 
+    def test_wait_for_expected_policy_failure_after_async_dispatch(self):
+        case_id = str(CASE_ID)
+        client = object.__new__(LiveClient)
+        created = {"id": case_id, "status": "created", "execution_complete": False}
+        failed = {
+            "id": case_id,
+            "status": "failed",
+            "execution_complete": True,
+            "failure_code": "policy_evidence_missing",
+        }
+        client._read_for_poll = AsyncMock(return_value=failed)
+        with patch("tests.live_acceptance.CASE_POLL_INTERVAL_SECONDS", 0):
+            self.assertEqual(client.wait_for_failure(created, "policy_evidence_missing"), failed)
+        client._read_for_poll.assert_awaited_once_with(case_id)
+        with self.assertRaises(RuntimeError):
+            client.wait_for_failure(failed, "policy_evidence_invalid")
+        with self.assertRaises(RuntimeError):
+            client.wait_for_pending(
+                {
+                    "id": case_id,
+                    "status": "pending",
+                    "failure_code": "hosted_response_failed",
+                    "decision_handle": "synthetic-handle",
+                    "decision_channel": "foundry-responses",
+                }
+            )
+
     def test_invalid_or_blocked_subset_fails_before_constructing_live_client(self):
         selections = ([], ["ORS-010"], ["ORS-001", "ORS-001"], ["ORS-001", "ORS-005"])
         for selected in selections:
@@ -1049,19 +1237,6 @@ class AcceptanceFaultTests(unittest.TestCase):
                     case_ids=selected,
                 )
             client.assert_not_called()
-        with (
-            patch.dict("os.environ", {"MAF_LIVE_POC_OWNER_DATABASE_URL": "unused"}),
-            patch("tests.live_acceptance.LiveClient") as client,
-            self.assertRaisesRegex(UnsupportedScenario, "distinct actor identities"),
-        ):
-            create_results(
-                base_url="https://example.invalid",
-                auth_file="unused",
-                source_revision=REVISION,
-                deployment_revision=REVISION,
-                case_ids=["ORS-001", "ORS-009"],
-            )
-        client.assert_not_called()
 
     def test_wait_for_pending_rejects_mismatched_cases_and_unusable_handles(self):
         case_id = str(CASE_ID)

@@ -1,10 +1,11 @@
-import type { WorkflowCase } from "../api";
+import type { DecisionOutcome, WorkflowCase } from "../api";
 import { decisionLabel } from "../decision-label";
 import type { WorkflowStudioProfile } from "../studio-profile";
 
 export function ApprovalPanel({
   record,
   pending,
+  allowedDecisions,
   approvalRequired,
   authoritative = false,
   busy,
@@ -13,6 +14,7 @@ export function ApprovalPanel({
 }: {
   record: Pick<WorkflowCase, "decision" | "status">;
   pending: boolean;
+  allowedDecisions: readonly DecisionOutcome[];
   approvalRequired?: boolean;
   authoritative?: boolean;
   busy: boolean;
@@ -28,11 +30,14 @@ export function ApprovalPanel({
           <p>Decision: <strong>{label}</strong></p>
           <p className="hint">Only the authorized reviewer can decide. Review the request details before approving or rejecting.</p>
           <div className="actions">
-            <button type="button" disabled={busy} onClick={() => onDecide("approved")}>{profile.labels.approve}</button>
-            <button type="button" className="secondary" disabled={busy} onClick={() => onDecide("rejected")}>
+            <button type="button" disabled={busy || !allowedDecisions.includes("approved")}
+              onClick={() => onDecide("approved")}>{profile.labels.approve}</button>
+            <button type="button" className="secondary" disabled={busy || !allowedDecisions.includes("rejected")}
+              onClick={() => onDecide("rejected")}>
               {profile.labels.reject}
             </button>
           </div>
+          {allowedDecisions.length === 1 && <p className="hint">Only the currently authorized decision is enabled; the service checks it again on submission.</p>}
         </>
       ) : label === "Not applicable" ? (
         <p>Approval not required.</p>

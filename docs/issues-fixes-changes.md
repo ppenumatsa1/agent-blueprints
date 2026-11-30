@@ -4,6 +4,90 @@ This log records significant implementation and deployment corrections together
 with their evidence and remaining validation gaps. An entry does not change a
 plan or release status unless the corresponding validation is complete.
 
+## PR #62 - Generic development reviewer (in progress)
+
+- The user selected separate requester/reviewer identities and a reusable
+  generic development reviewer. Self-decision remains disabled.
+- Existing ARM Bicep does not create Entra users. Microsoft Graph Bicep
+  documents users as existing-only and does not support Graph what-if.
+  Graph Terraform's ordinary user request body is not write-only; placing an
+  initial password there would persist it in state. The opt-in desired-state
+  Graph reconciler uses existing Azure CLI authentication and Python instead.
+- The reviewer specification is disabled by default, targets only the
+  existing API's `Workflow.Approver` role and does not change the app
+  registration. The private journal records only hashes and operation status;
+  the initial password is entered interactively and sent only in memory.
+  Twenty-two offline tests passed in the source overlay and an independently
+  generated profile, including an isolated Python run outside the checkout.
+  They cover safe reruns, ambiguous writes, role and tenant guards, and
+  secret-free state. The default generated blueprint excludes the provisioner.
+  Independent review and exact-head CI are pending; no live Entra or Azure
+  changes have been made.
+
+Next: independently review the local reconciler and verify the actual
+nonproduction tenant, Graph permissions and MFA policy. Live provisioning
+requires separate authorization.
+
+## PR #62 - Earlier single-user POC graph, replay, and telemetry
+
+The self-decision variant below is retained as historical local work and is
+not selected for the current distinct-identity POC.
+
+- Integration review reproduced early failure completion and a near-limit
+  invalid-input case stranded before execution. Local fixes preserve native
+  recovery and validate the eventual failure payload before persistence.
+  An intermediate hosted test failed while terminal-checkpoint proof was
+  unavailable; the unchanged integration assertion now passes after
+  case-bound completed-response reconciliation. The PostgreSQL API class
+  passed 52/52 and SDK/client tests passed 23/23. A pinned-SDK fault test
+  showed that response completion does not prove a terminal checkpoint was
+  saved; live retrieval and recovery remain unverified.
+- A later clean, locked generated-backend run had one error in 404 tests:
+  the graph integration test imported the hosted SDK before CI installs it.
+  The optional real-provider test was also skipped. The backend test now uses
+  an SDK-shaped response fixture, while the actual pinned-SDK fault test
+  remains in the separately installed hosted suite. A fresh clean generated
+  run executed 404 tests with one optional real-provider skip and no failures;
+  the hosted suite passed 132 tests. The failed run remains recorded. Psycopg
+  emitted local connection ResourceWarnings; exact-head CI remains pending.
+- The general-purpose synthetic nine-case adapter and deterministic
+  business/technical evaluation passed locally. Model, browser and provenance
+  evidence remain unverified, and the independent release result is blocked;
+  these results do not prove live distinct-identity approval or recovery.
+- Added an explicit `isolated-development` scope guard around the existing
+  default-off self-decision flag. The journaled hosted publisher preserves the
+  opt-in in its publication identity; the database-owner grant, expiry,
+  authenticated roles, audit and synthetic-effect protections remain.
+- Added POC-only result labels and a canonical-evaluation guard. POC `ORS-009`
+  verifies an ungranted same-user decision is denied and audited without
+  changing the pending case or effects. POC `ORS-005` is reported blocked,
+  not passed, until an actual hosted recovery is observed.
+- A bounded prior synthetic trace correlated four 404 dependency spans with
+  state-store lookup warnings and one with a task-store lookup warning. The
+  pinned SDK handles some missing lookups; their spans remain failures.
+  Allowlisted state/task operation labels retain origin-only URLs, status and
+  parentage in focused local tests. The native portal may still display generic
+  HTTP names because the exporter derives them from the sanitized URL.
+- Local evidence so far: 54 acceptance/configuration/evaluation tests and 20
+  journaled publisher tests passed; the new telemetry label/bootstrap tests
+  passed. Graph, replay, AG-UI, browser tracing, full local checks, exact-head
+  CI, live deployment and live scenario evidence remain in progress or
+  unverified. Policy #65 and SDK privacy #66 remain open.
+- A new publisher regression initially failed in the credential-free CI
+  environment because it imported the optional Azure SDK. The offline test
+  now uses a model stub: all 20 publisher tests pass with only
+  `requirements-dev.txt`, and the actual installed SDK model separately
+  preserved the POC flag, scope and image.
+- The user explicitly authorized abandoning old development checkpoints.
+  Local compatibility tests show the new graph rejects an old checkpoint
+  without an effect; preserving or draining disposable sessions is not a
+  rollout prerequisite. Authentication, authorization and idempotency remain
+  required, and live Foundry behavior is unverified.
+
+The earlier proposed self-mode activation was not reviewed or deployed. The
+current request selects the distinct-identity flow and stops before live
+Entra or Azure changes; the scope marker alone does not establish isolation.
+
 ## PR #62 - Trace readability (matched routes & callback labels) and Workflow Studio visual polish
 
 Follow-up hardening addressing Application Insights / Foundry trace readability

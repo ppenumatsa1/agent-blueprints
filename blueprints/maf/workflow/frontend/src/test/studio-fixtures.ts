@@ -7,7 +7,7 @@ export const fixtureRecord: WorkflowCase = {
   id: caseId, correlation_id: caseId, status: "pending", decision: "pending",
   payload: {}, execution_complete: false, failure_code: null,
 };
-export const fixtureView: StudioView = {
+export const fixtureView: Extract<StudioView, { schema_version: "workflow-studio/1" }> = {
   schema_version: "workflow-studio/1", case_id: caseId, approval_required: true,
   latest_output: { state: "awaiting_review", proposal: { version: 1, action: "partial_refund_10", amount: "9.10", currency: "USD" },
     verified_actions: [], failure_code: null },

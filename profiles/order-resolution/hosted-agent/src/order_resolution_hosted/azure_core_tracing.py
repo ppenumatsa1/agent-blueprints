@@ -15,6 +15,7 @@ import logging
 import math
 import re
 from collections.abc import Iterable
+from dataclasses import dataclass
 from importlib.metadata import version
 from types import FunctionType
 from typing import Any
@@ -68,7 +69,17 @@ _SAFE_AZURE_NAMESPACES = frozenset(
         "Microsoft.Storage",
     }
 )
+
+
+@dataclass(frozen=True)
+class _FoundryDependencyScope:
+    origin: tuple[str, str, int | None]
+    storage_path: str
+    task_path: str
+
+
 _allowed_hosts: frozenset[str] = frozenset()
+_foundry_dependency_scope: _FoundryDependencyScope | None = None
 _STORAGE_LOGGER = "azure.ai.agentserver"
 _STORAGE_START = "Foundry storage %s %s starting (x-ms-client-request-id=%s, traceparent=%s)"
 _STORAGE_ERROR = (
@@ -113,6 +124,63 @@ def _safe_url(value: Any, allowed_hosts: frozenset[str]) -> str | None:
         return None
     host_text = f"[{host}]" if ":" in host else host
     return f"{parsed.scheme}://{host_text}{f':{port}' if port is not None else ''}/"
+
+
+def _make_foundry_dependency_scope(
+    endpoint: str | None, allowed_hosts: frozenset[str]
+) -> _FoundryDependencyScope | None:
+    if not endpoint:
+        return None
+    try:
+        parsed = urlsplit(endpoint)
+        host = _normalize_host(parsed.hostname)
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError("The Foundry project endpoint is invalid.") from exc
+    if (
+        parsed.scheme not in ("http", "https")
+        or host is None
+        or host not in allowed_hosts
+        or parsed.username is not None
+        or parsed.password is not None
+        or parsed.query
+        or parsed.fragment
+    ):
+        raise ValueError("The Foundry project endpoint must be a trusted HTTP(S) endpoint.")
+    path = parsed.path.rstrip("/")
+    storage_path = f"{path}/" if path.endswith("/storage") else f"{path}/storage/"
+    return _FoundryDependencyScope((parsed.scheme, host, port), storage_path, f"{path}/tasks")
+
+
+def _foundry_dependency_operation(value: Any, scope: _FoundryDependencyScope | None) -> str | None:
+    if not isinstance(value, str) or scope is None:
+        return None
+    try:
+        parsed = urlsplit(value)
+        origin = (parsed.scheme, _normalize_host(parsed.hostname), parsed.port)
+    except ValueError:
+        return None
+    if origin != scope.origin or parsed.username is not None or parsed.password is not None:
+        return None
+    if parsed.path == scope.task_path:
+        return "foundry.task.collection"
+    if parsed.path.startswith(f"{scope.task_path}/"):
+        task_id = parsed.path[len(scope.task_path) + 1 :]
+        if task_id and "/" not in task_id:
+            return "foundry.task.item"
+    if not parsed.path.startswith(scope.storage_path):
+        return None
+    parts = parsed.path[len(scope.storage_path) :].split("/")
+    if parts[0] == "state_stores":
+        if len(parts) == 1 or (len(parts) == 2 and parts[1]):
+            return "foundry.storage.state_store"
+        if len(parts) == 4 and parts[1] and parts[2] == "items" and parts[3]:
+            return "foundry.storage.state_item"
+        if len(parts) == 3 and parts[1] and parts[2] == "items:keys":
+            return "foundry.storage.state_item_list"
+    if parts[0] in ("responses", "history", "items"):
+        return f"foundry.storage.{parts[0]}"
+    return None
 
 
 def _safe_error_type(exception_type: Any) -> str:
@@ -336,6 +404,7 @@ class PrivacyAzureSpan(OpenTelemetrySpan):
     ) -> None:
         self._http_span = kind == SpanKind.CLIENT and name in _HTTP_METHODS
         self._allowed_hosts = _allowed_hosts
+        self._foundry_dependency_scope = _foundry_dependency_scope
         attributes = kwargs.pop("attributes", None)
         super().__init__(span=span, name=name, kind=kind, links=links, **kwargs)
         if attributes:
@@ -393,6 +462,11 @@ class PrivacyAzureSpan(OpenTelemetrySpan):
         self.add_attribute("component", "http")
         self.add_attribute("http.method", request.method)
         self.add_attribute("http.url", request.url)
+        operation = _foundry_dependency_operation(request.url, self._foundry_dependency_scope)
+        if operation is not None:
+            method = request.method if request.method in _HTTP_METHODS else "_OTHER"
+            self.span_instance.set_attribute("blueprint.dependency.operation", operation)
+            self.span_instance.update_name(f"{method} {operation}")
         try:
             parsed = urlsplit(request.url)
             self.add_attribute("net.peer.name", parsed.hostname)
@@ -427,9 +501,13 @@ def assert_azure_core_tracing_privacy_installed() -> None:
         raise RuntimeError("Azure Core privacy tracing is not installed.")
 
 
-def install_azure_core_tracing_privacy(*, allowed_hosts: Iterable[str] = ()) -> None:
+def install_azure_core_tracing_privacy(
+    *,
+    allowed_hosts: Iterable[str] = (),
+    foundry_project_endpoint: str | None = None,
+) -> None:
     """Install after AgentServer setup with only explicitly trusted service hosts."""
-    global _allowed_hosts
+    global _allowed_hosts, _foundry_dependency_scope
     if not isinstance(trace.get_tracer_provider(), TracerProvider):
         raise RuntimeError(
             "Initialize AgentServer observability before Azure Core privacy tracing."
@@ -439,8 +517,10 @@ def install_azure_core_tracing_privacy(*, allowed_hosts: Iterable[str] = ()) -> 
     hosts = [_normalize_host(host) for host in allowed_hosts]
     if any(host is None for host in hosts):
         raise ValueError("allowed_hosts must contain only exact valid hostnames.")
-    previous_hosts = _allowed_hosts
-    _allowed_hosts = frozenset(host for host in hosts if host is not None)
+    hosts_set = frozenset(host for host in hosts if host is not None)
+    dependency_scope = _make_foundry_dependency_scope(foundry_project_endpoint, hosts_set)
+    previous_hosts, previous_scope = _allowed_hosts, _foundry_dependency_scope
+    _allowed_hosts, _foundry_dependency_scope = hosts_set, dependency_scope
     installed = False
     try:
         settings.tracing_implementation = PrivacyAzureSpan
@@ -448,4 +528,4 @@ def install_azure_core_tracing_privacy(*, allowed_hosts: Iterable[str] = ()) -> 
         installed = True
     finally:
         if not installed:
-            _allowed_hosts = previous_hosts
+            _allowed_hosts, _foundry_dependency_scope = previous_hosts, previous_scope

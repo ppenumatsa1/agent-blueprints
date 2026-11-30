@@ -1,10 +1,21 @@
 import os
+from collections.abc import Mapping
 from uuid import UUID
 
 from azure.identity import ManagedIdentityCredential
 from psycopg import Connection
 
 from app.domain.models import Principal
+
+
+def poc_self_decision_enabled(environ: Mapping[str, str] | None = None) -> bool:
+    values = os.environ if environ is None else environ
+    enabled = values.get("ORDER_RESOLUTION_POC_SELF_DECISION", "false")
+    if enabled not in ("true", "false"):
+        raise ValueError("ORDER_RESOLUTION_POC_SELF_DECISION must be true or false.")
+    if enabled == "true" and values.get("ORDER_RESOLUTION_POC_SCOPE") != "isolated-development":
+        raise ValueError("POC self-decisions require isolated-development scope.")
+    return enabled == "true"
 
 
 class ManagedIdentityOnly:

@@ -35,6 +35,7 @@ it("clears record data and ignores stale active accounts when the signed-in user
   const id = "80000000-0000-4000-8000-000000000008";
   let streamSignal: AbortSignal | undefined;
   vi.stubGlobal("fetch", vi.fn((path: string, options: RequestInit) => {
+    if (path.includes("/events?")) return Promise.resolve(new Response(null, { status: 404 }));
     if (path.endsWith("/activity/stream")) {
       streamSignal = options.signal ?? undefined;
       return new Promise<Response>((_resolve, reject) => {

@@ -264,6 +264,20 @@ def build_group_payloads(
         technical = {}
         for scenario_id in group.scenario_ids:
             result = _require_mapping(scenario_results[scenario_id], "Scenario result")
+            extensions = result.get("extensions")
+            if extensions is not None:
+                extensions = _require_mapping(extensions, "Scenario result extensions")
+                producer = extensions.get("producer")
+                if producer is not None:
+                    producer = _require_mapping(producer, "Scenario result producer extensions")
+                    if scenario_id in {"ORS-002", "ORS-003", "ORS-005", "ORS-009"} and (
+                        producer.get("approval_mode") == "same_user_development_poc"
+                        or producer.get("distinct_actors_verified") is False
+                    ):
+                        raise ValueError(
+                            "POC-only same-user approval cannot satisfy canonical "
+                            "distinct-actor evaluation."
+                        )
             business[scenario_id] = _require_mapping(
                 result.get("business_outcome"), "Business outcome"
             )

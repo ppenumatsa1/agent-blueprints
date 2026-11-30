@@ -1,9 +1,16 @@
 # Synthetic POC self-decision
 
+**Not selected for the current POC.** Use a distinct requester and reviewer;
+keep self-decision disabled. This document describes the earlier optional
+path and does not authorize its activation.
+
 This is not a production feature or permission to deploy. In the generated
 hosted profile, both the API and Agent A default
 `ORDER_RESOLUTION_POC_SELF_DECISION` to off. Leave it off outside the reviewed,
-dedicated synthetic POC. Do not copy its `ors_poc` schema to another database.
+dedicated synthetic POC. Enabling it also requires
+`ORDER_RESOLUTION_POC_SCOPE=isolated-development` in each workload; the marker
+is not independent proof of nonproduction isolation. Do not copy its `ors_poc`
+schema to another database.
 
 ## Database owner setup
 
@@ -55,12 +62,16 @@ command. Then submit the matching authenticated API decision. The API's
 operator; these checks are not satisfied by the PostgreSQL token.
 
 The golden live driver uses this grant path only when
-`MAF_LIVE_POC_OWNER_DATABASE_URL` is explicitly set. ORS-002 and ORS-003 take
-the same-identity path; cases not needing a decision use a reserved reviewer
-nil UUID that is not an Entra user. The driver rejects a collision with the
-operator and reuses the same placeholder for idempotent submissions. It does
-not grant approval authority. Do not claim a case requiring multiple distinct
-principals from this single-identity mode.
+`MAF_LIVE_POC_OWNER_DATABASE_URL` is explicitly set. It accepts one `owner`
+authentication entry with all required scopes and roles; separate reviewer and
+operator entries are unnecessary. ORS-002 and ORS-003 take the same-identity
+path, and the POC ORS-009 attempts the same decision without a grant and
+verifies denial, audit, and no effect. Cases not needing a decision use a
+reserved reviewer nil UUID that is not an Entra user. The driver rejects a
+collision with the operator and reuses the same placeholder for idempotent
+submissions. It does not grant approval authority. Same-user results are
+labeled POC-only and do not establish distinct-actor evidence. ORS-005 remains
+blocked until its native recovery boundary can be independently verified.
 
 Inspect `ors_poc.decision_audit` as the database owner. The protected audit
 append and durable decision are atomic. An approved effect is restricted to

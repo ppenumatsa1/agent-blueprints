@@ -91,7 +91,13 @@ class ProfileManagedIdentityIntegrationTests(unittest.TestCase):
             deployment_revision="a" * 40,
         )
         with (
-            patch.dict(os.environ, {"ORDER_RESOLUTION_POC_SELF_DECISION": "true"}),
+            patch.dict(
+                os.environ,
+                {
+                    "ORDER_RESOLUTION_POC_SELF_DECISION": "true",
+                    "ORDER_RESOLUTION_POC_SCOPE": "isolated-development",
+                },
+            ),
             patch("app.order_resolution.poc.ManagedIdentityOnly") as synchronous,
             patch("app.composition._build_hosted_workflow_host", return_value=Mock()),
             patch("psycopg.connect") as database,

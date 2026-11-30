@@ -1,5 +1,38 @@
 # Azure/Foundry Workstream A: native MAF hosting
 
+## Current PR #62 development POC follow-up
+
+Native graph, durable replay, distinct-identity POC acceptance and telemetry
+changes are in progress locally; the previously deployed candidate is not
+evidence for the new code. Self-decision stays disabled. The requested generic
+reviewer and API approver-role assignment are prepared locally only; no Entra
+user, assignment or Azure resource has been changed.
+
+In a bounded prior synthetic trace, four 404 spans matched nearby state-store
+lookup logs and one matched a task-store lookup log. The pinned SDK handles
+some missing lookups, but these spans retain their error status. New allowlisted
+operation labels have local privacy/parentage/status tests; live rendering and
+browser-to-API tracing are unverified. The exporter can still show `GET /`
+when URLs are origin-only. SDK privacy #66 and Azure Policy #65 remain open.
+
+Run integrated local checks and exact-head CI before any separately authorized
+existing-resource deployment. The current request explicitly stops before
+live Entra or Azure changes. The historical sections below are not
+current-candidate evidence.
+
+The user explicitly permits abandoning old development checkpoints. Local
+tests show the new graph rejects a legacy checkpoint without an effect; their
+preservation or drain is not a prerequisite. Preserve authorization and
+idempotency and stop for a concrete uncontrolled side-effect risk. Live
+Foundry checkpoint behavior remains unverified.
+
+For hosted policy failures, the API reconciles completion only against the
+case-bound acknowledged Responses operation and matching completed failure
+output. Local API and pinned-SDK tests distinguish completed graph execution
+from durable terminal checkpoint storage: a forced terminal-save failure left
+an earlier checkpoint despite a completed response. The live Foundry retrieval
+route and hosted recovery remain unverified.
+
 Status date: 2026-11-23
 
 This report covers the source and compatibility work for the generated Order

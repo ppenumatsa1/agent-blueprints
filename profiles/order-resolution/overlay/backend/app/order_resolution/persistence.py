@@ -1,15 +1,23 @@
 import hashlib
+import json
 import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import psycopg
 from psycopg.types.json import Jsonb
 
-from app.domain.errors import AccessDenied, ActionError, Conflict, NotFound
+from app.domain.errors import (
+    AccessDenied,
+    ActionError,
+    Conflict,
+    InvalidInput,
+    NotFound,
+)
 from app.domain.models import Principal, TransactionalAction
 from app.infrastructure.store import PostgresStore, _case
+from app.infrastructure.telemetry import instrumented
 from app.order_resolution.durability import (
     Decision,
     DecisionCommand,
@@ -23,6 +31,13 @@ from app.order_resolution.effects import (
     EffectRequest,
     EffectStatus,
     Observation,
+)
+from app.order_resolution.events import (
+    append_case_created,
+    append_case_status,
+    append_decision,
+    append_decision_denied,
+    append_effect,
 )
 from app.order_resolution.poc import decision_allowed, operator_allowed
 from app.order_resolution.studio_store import StudioStore
@@ -39,6 +54,10 @@ _DIGEST = re.compile(r"[0-9a-f]{64}")
 DECISION_TTL = timedelta(minutes=15)
 SYNTHETIC_TOOL_IDENTITY = "order-resolution-synthetic-tool-v1"
 HOSTED_CHANNEL = "foundry-responses"
+
+
+class IdempotencyDigestConflict(Conflict):
+    """A verified existing idempotency key has a different request digest."""
 
 
 @dataclass(frozen=True)
@@ -156,11 +175,34 @@ class OrderResolutionStore(StudioStore, PostgresStore):
             require_audit=True,
         )
 
+    def recoverable(self) -> list[tuple[UUID, str]]:
+        from app.order_resolution.rules import POLICY_FAILURE_CODES
+
+        cases = super().recoverable()
+        with self.connect() as connection:
+            failures = connection.execute(
+                """
+                SELECT c.id, c.status FROM wf_cases AS c
+                WHERE c.status = 'failed' AND NOT c.execution_complete
+                    AND c.failure_code = ANY(%s) AND c.checkpoint_id IS NULL
+                    AND c.payload ->> 'resolution_failure' = c.failure_code
+                    AND c.payload -> 'proposal' = 'null'::jsonb
+                    AND NOT EXISTS (SELECT 1 FROM wf_decisions AS d WHERE d.case_id = c.id)
+                    AND NOT EXISTS (
+                        SELECT 1 FROM order_resolution_hosted_bindings AS b WHERE b.case_id = c.id
+                    )
+                ORDER BY c.created_at, c.id
+                """,
+                (sorted(POLICY_FAILURE_CODES),),
+            ).fetchall()
+        return cases + [(row["id"], row["status"]) for row in failures]
+
     def connect(self):
         if self.acceptance_faults is not None and self.acceptance_faults.postgres_transient():
             raise RuntimeError("Injected synthetic PostgreSQL transient failure.")
         return super().connect()
 
+    @instrumented("database.create")
     def create(
         self,
         actor: Principal,
@@ -169,7 +211,49 @@ class OrderResolutionStore(StudioStore, PostgresStore):
         idempotency_key: str,
         input_digest: str,
     ):
-        case = super().create(actor, reviewer_id, payload, idempotency_key, input_digest)
+        case_id = uuid4()
+        with self.connect() as connection:
+            inserted = connection.execute(
+                """
+                INSERT INTO wf_cases
+                    (id, tenant_id, owner_id, reviewer_id, payload,
+                     idempotency_key, input_digest, status)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, 'created')
+                ON CONFLICT (tenant_id, owner_id, idempotency_key) DO NOTHING
+                RETURNING id
+                """,
+                (
+                    case_id,
+                    actor.tenant_id,
+                    actor.subject,
+                    reviewer_id,
+                    Jsonb(payload),
+                    idempotency_key,
+                    input_digest,
+                ),
+            ).fetchone()
+            if inserted:
+                connection.execute(
+                    "INSERT INTO wf_audit (case_id, event, actor_id) VALUES (%s, 'created', %s)",
+                    (case_id, actor.subject),
+                )
+                append_case_created(connection, case_id)
+            else:
+                existing = connection.execute(
+                    """
+                    SELECT id, input_digest FROM wf_cases
+                    WHERE tenant_id = %s AND owner_id = %s AND idempotency_key = %s
+                    """,
+                    (actor.tenant_id, actor.subject, idempotency_key),
+                ).fetchone()
+                if existing is None:
+                    raise Conflict("The idempotency key was already used for a different request.")
+                if existing["input_digest"] != input_digest:
+                    raise IdempotencyDigestConflict(
+                        "The idempotency key was already used for a different request."
+                    )
+                case_id = existing["id"]
+        case = self.get(case_id)
         claim = RequestClaim(
             actor.tenant_id,
             actor.subject,
@@ -217,11 +301,119 @@ class OrderResolutionStore(StudioStore, PostgresStore):
             str(row["case_id"]),
         )
 
+    def save_pending(self, case_id: UUID, checkpoint_id: str, request_id: str) -> None:
+        with self.connect() as connection:
+            row = connection.execute(
+                "SELECT status, checkpoint_id, request_id FROM wf_cases WHERE id = %s FOR UPDATE",
+                (case_id,),
+            ).fetchone()
+            if row is None:
+                raise NotFound("Record not found.")
+            if row["status"] != "created":
+                if row["checkpoint_id"] == checkpoint_id and row["request_id"] == request_id:
+                    return
+                raise Conflict("The workflow already has a pending request.")
+            connection.execute(
+                """
+                UPDATE wf_cases SET status = 'pending', checkpoint_id = %s, request_id = %s,
+                    failure_code = NULL, updated_at = now() WHERE id = %s
+                """,
+                (checkpoint_id, request_id, case_id),
+            )
+            audit = connection.execute(
+                """
+                INSERT INTO wf_audit (case_id, event)
+                VALUES (%s, 'checkpoint_saved') RETURNING id
+                """,
+                (case_id,),
+            ).fetchone()
+            append_case_status(connection, case_id, f"audit:{audit['id']}")
+
+    def mark_action_failed(self, case_id: UUID) -> None:
+        with self.connect() as connection:
+            before = connection.execute(
+                "SELECT status, failure_code FROM wf_cases WHERE id = %s FOR UPDATE",
+                (case_id,),
+            ).fetchone()
+            result = connection.execute(
+                """
+                UPDATE wf_cases SET status = 'failed', failure_code = 'action_failed',
+                    updated_at = now()
+                WHERE id = %s AND status IN ('approved', 'failed')
+                """,
+                (case_id,),
+            )
+            if result.rowcount:
+                audit = connection.execute(
+                    """
+                    INSERT INTO wf_audit (case_id, event)
+                    VALUES (%s, 'action_failed') RETURNING id
+                    """,
+                    (case_id,),
+                ).fetchone()
+                if before["status"] != "failed" or before["failure_code"] != "action_failed":
+                    append_case_status(connection, case_id, f"audit:{audit['id']}")
+
+    @instrumented("database.finish")
+    def finish(self, case_id: UUID, terminal_checkpoint_id: str) -> None:
+        with self.connect() as connection:
+            before = connection.execute(
+                """
+                SELECT execution_complete, failure_code FROM wf_cases WHERE id = %s FOR UPDATE
+                """,
+                (case_id,),
+            ).fetchone()
+            result = connection.execute(
+                """
+                UPDATE wf_cases SET execution_complete = TRUE, terminal_checkpoint_id = %s,
+                    failure_code = NULL, updated_at = now()
+                WHERE id = %s AND status IN ('completed', 'rejected')
+                """,
+                (terminal_checkpoint_id, case_id),
+            )
+            if result.rowcount != 1:
+                raise Conflict("The workflow finished without a matching business outcome.")
+            audit = connection.execute(
+                """
+                INSERT INTO wf_audit (case_id, event)
+                VALUES (%s, 'workflow_finished') RETURNING id
+                """,
+                (case_id,),
+            ).fetchone()
+            if not before["execution_complete"] or before["failure_code"] is not None:
+                append_case_status(connection, case_id, f"audit:{audit['id']}")
+
+    def mark_recovery_failed(self, case_id: UUID, code: str) -> None:
+        with self.connect() as connection:
+            before = connection.execute(
+                "SELECT failure_code FROM wf_cases WHERE id = %s FOR UPDATE", (case_id,)
+            ).fetchone()
+            result = connection.execute(
+                "UPDATE wf_cases SET failure_code = %s, updated_at = now() WHERE id = %s",
+                (code, case_id),
+            )
+            if result.rowcount != 1:
+                raise NotFound("Record not found.")
+            audit = connection.execute(
+                """
+                INSERT INTO wf_audit (case_id, event)
+                VALUES (%s, 'recovery_failed') RETURNING id
+                """,
+                (case_id,),
+            ).fetchone()
+            if before["failure_code"] != code:
+                append_case_status(connection, case_id, f"audit:{audit['id']}")
+
     def persist_proposal(self, case_id: UUID) -> Proposal:
         case = self.get(case_id)
         value = case.payload.get("proposal")
         if not isinstance(value, dict):
             raise Conflict("An authoritative proposal is required.")
+        with self.connect() as connection:
+            return self._persist_proposal(connection, case, value)
+
+    @staticmethod
+    def _persist_proposal(connection, case, value: dict, *, insert: bool = True) -> Proposal:
         requested = Proposal(
             case_id=str(case.id),
             proposal_version=value["version"],
@@ -239,7 +431,7 @@ class OrderResolutionStore(StudioStore, PostgresStore):
             decision_expires_at=None,
             decision_channel=None,
         )
-        with self.connect() as connection:
+        if insert:
             connection.execute(
                 """
                 INSERT INTO order_resolution_proposals
@@ -250,7 +442,7 @@ class OrderResolutionStore(StudioStore, PostgresStore):
                 ON CONFLICT DO NOTHING
                 """,
                 (
-                    case_id,
+                    case.id,
                     requested.proposal_version,
                     requested.tenant_id,
                     requested.owner_id,
@@ -264,20 +456,268 @@ class OrderResolutionStore(StudioStore, PostgresStore):
                     Jsonb(list(requested.reason_codes)),
                 ),
             )
-            current = connection.execute(
+        current = connection.execute(
+            """
+            SELECT * FROM order_resolution_proposals
+            WHERE case_id = %s AND is_current
+            FOR UPDATE
+            """,
+            (case.id,),
+        ).fetchone()
+        if current is None:
+            raise Conflict("The current proposal could not be verified.")
+        recorded = _proposal(current)
+        if recorded.submission_identity != requested.submission_identity:
+            raise Conflict("The current proposal conflicts with the submitted request.")
+        return recorded
+
+    def commit_resolution(
+        self,
+        case_id: UUID,
+        candidate: dict,
+        *,
+        hosted: bool,
+        conversation_id: str | None = None,
+        channel: str | None = None,
+    ):
+        from app.order_resolution.rules import OrderResolutionRules
+
+        if type(hosted) is not bool or not isinstance(candidate, dict):
+            raise InvalidInput("The resolution candidate is invalid.")
+        if hosted:
+            if channel != HOSTED_CHANNEL or not conversation_id:
+                raise AccessDenied("The hosted resolution binding is not authorized.")
+            conversation_id = self._hosted_value(conversation_id, "Hosted conversation identity")
+        elif conversation_id is not None or channel is not None:
+            raise AccessDenied("A local resolution cannot use a hosted binding.")
+        try:
+            candidate_json = json.dumps(
+                candidate,
+                sort_keys=True,
+                ensure_ascii=False,
+                separators=(",", ":"),
+                allow_nan=False,
+            )
+        except (TypeError, ValueError):
+            raise InvalidInput("The resolution candidate is invalid.") from None
+        if len(candidate_json.encode()) > 16_384:
+            raise InvalidInput("The resolution candidate is invalid.")
+
+        with self.connect() as connection:
+            row = connection.execute(_CASE_FOR_UPDATE, (case_id,)).fetchone()
+            if row is None:
+                raise NotFound("Record not found.")
+            case = _case(row)
+            binding = connection.execute(
                 """
-                SELECT * FROM order_resolution_proposals
-                WHERE case_id = %s AND is_current
-                FOR UPDATE
+                SELECT tenant_id, subject_id, scopes, principal_kind, conversation_id, channel
+                FROM order_resolution_hosted_bindings WHERE case_id = %s FOR UPDATE
                 """,
                 (case_id,),
             ).fetchone()
-            if current is None:
-                raise Conflict("The current proposal could not be verified.")
-            recorded = _proposal(current)
-            if recorded.submission_identity != requested.submission_identity:
-                raise Conflict("The current proposal conflicts with the submitted request.")
-            return recorded
+            if hosted:
+                if (
+                    binding is None
+                    or binding["tenant_id"] != case.tenant_id
+                    or binding["subject_id"] != case.owner_id
+                    or "workflow.read" not in binding["scopes"]
+                    or binding["principal_kind"] != "owner"
+                    or binding["conversation_id"] != conversation_id
+                    or binding["channel"] != channel
+                ):
+                    raise AccessDenied("The hosted resolution binding is not authorized.")
+            elif binding is not None:
+                raise AccessDenied("A hosted case requires its owner binding.")
+            payload = case.payload
+            if not isinstance(payload, dict):
+                raise Conflict("The stored resolution input is invalid.")
+            source = {
+                "order": payload.get("order"),
+                "policy_evidence": payload.get("policy_evidence"),
+            }
+            try:
+                expected = OrderResolutionRules().validate(source)
+            except InvalidInput:
+                raise Conflict("The stored resolution input is invalid.") from None
+            expected_json = json.dumps(
+                expected,
+                sort_keys=True,
+                ensure_ascii=False,
+                separators=(",", ":"),
+                allow_nan=False,
+            )
+            if candidate_json != expected_json:
+                raise Conflict("The resolution candidate conflicts with the stored input.")
+            stored_json = json.dumps(
+                payload,
+                sort_keys=True,
+                ensure_ascii=False,
+                separators=(",", ":"),
+                allow_nan=False,
+            )
+            if stored_json != expected_json and set(payload) != {
+                "order",
+                "policy_evidence",
+            }:
+                raise Conflict("The stored resolution conflicts with the candidate.")
+            if expected["proposal"] is not None:
+                if case.status != "created" or case.execution_complete or case.decision is not None:
+                    if stored_json != expected_json:
+                        raise Conflict("The record is not ready for resolution.")
+                    self._persist_proposal(connection, case, expected["proposal"], insert=False)
+                else:
+                    if stored_json != expected_json:
+                        connection.execute(
+                            "UPDATE wf_cases SET payload = %s, updated_at = now() WHERE id = %s",
+                            (Jsonb(expected), case_id),
+                        )
+                    self._persist_proposal(connection, case, expected["proposal"])
+            else:
+                code = expected["resolution_failure"]
+                proposal_exists = connection.execute(
+                    "SELECT 1 FROM order_resolution_proposals WHERE case_id = %s LIMIT 1",
+                    (case_id,),
+                ).fetchone()
+                if proposal_exists is not None or case.decision is not None:
+                    raise Conflict("The resolution failure conflicts with business state.")
+                if case.status == "failed":
+                    if stored_json != expected_json or case.failure_code != code:
+                        raise Conflict("The resolution failure conflicts with the stored record.")
+                elif (
+                    case.status != "created" or case.execution_complete or case.decision is not None
+                ):
+                    raise Conflict("The record is not ready for resolution.")
+                else:
+                    connection.execute(
+                        """
+                        UPDATE wf_cases SET payload = %s, status = 'failed',
+                            failure_code = %s, updated_at = now()
+                        WHERE id = %s
+                        """,
+                        (Jsonb(expected), code, case_id),
+                    )
+                    audit = connection.execute(
+                        """
+                        INSERT INTO wf_audit (case_id, event)
+                        VALUES (%s, 'resolution_failed') RETURNING id
+                        """,
+                        (case_id,),
+                    ).fetchone()
+                    append_case_status(connection, case_id, f"audit:{audit['id']}")
+        return self.get(case_id)
+
+    def finish_resolution_failure(self, case_id: UUID, terminal_checkpoint_id: str) -> None:
+        from app.order_resolution.rules import POLICY_FAILURE_CODES
+
+        if not isinstance(terminal_checkpoint_id, str) or not terminal_checkpoint_id:
+            raise InvalidInput("The terminal workflow checkpoint is required.")
+        with self.connect() as connection:
+            row = connection.execute(_CASE_FOR_UPDATE, (case_id,)).fetchone()
+            if row is None:
+                raise NotFound("Record not found.")
+            case = _case(row)
+            binding = connection.execute(
+                "SELECT 1 FROM order_resolution_hosted_bindings WHERE case_id = %s",
+                (case_id,),
+            ).fetchone()
+            if (
+                binding is not None
+                or case.status != "failed"
+                or case.decision is not None
+                or case.failure_code not in POLICY_FAILURE_CODES
+                or case.payload.get("proposal", "missing") is not None
+                or case.payload.get("resolution_failure") != case.failure_code
+            ):
+                raise Conflict("The workflow failure conflicts with business state.")
+            if case.execution_complete:
+                if case.terminal_checkpoint_id != terminal_checkpoint_id:
+                    raise Conflict("The workflow failure has a different terminal checkpoint.")
+                return
+            if case.terminal_checkpoint_id is not None:
+                raise Conflict("The workflow failure checkpoint is inconsistent.")
+            connection.execute(
+                """
+                UPDATE wf_cases SET execution_complete = TRUE, terminal_checkpoint_id = %s,
+                    updated_at = now() WHERE id = %s
+                """,
+                (terminal_checkpoint_id, case_id),
+            )
+            append_case_status(connection, case_id, "resolution:failure-completed")
+
+    def finish_hosted_policy_failure(
+        self, case_id: UUID, conversation_id: str, response_id: str
+    ) -> None:
+        from app.order_resolution.rules import POLICY_FAILURE_CODES
+
+        with self.connect() as connection:
+            row = connection.execute(_CASE_FOR_UPDATE, (case_id,)).fetchone()
+            if row is None:
+                raise NotFound("Record not found.")
+            case = _case(row)
+            binding = connection.execute(
+                """
+                SELECT tenant_id, subject_id, scopes, principal_kind, conversation_id, channel,
+                    hosted_status
+                FROM order_resolution_hosted_bindings WHERE case_id = %s FOR UPDATE
+                """,
+                (case_id,),
+            ).fetchone()
+            operation = connection.execute(
+                """
+                SELECT status, remote_id FROM order_resolution_hosted_operations
+                WHERE case_id = %s AND operation_id = %s AND operation_kind = 'start'
+                """,
+                (case_id, f"case:{case_id}:start"),
+            ).fetchone()
+            conflicting = connection.execute(
+                """
+                SELECT
+                    EXISTS (SELECT 1 FROM order_resolution_proposals WHERE case_id = %s)
+                    OR EXISTS (SELECT 1 FROM order_resolution_effects WHERE case_id = %s)
+                    AS present
+                """,
+                (case_id, case_id),
+            ).fetchone()
+            if (
+                binding is None
+                or binding["tenant_id"] != case.tenant_id
+                or binding["subject_id"] != case.owner_id
+                or "workflow.read" not in binding["scopes"]
+                or binding["principal_kind"] != "owner"
+                or binding["conversation_id"] != conversation_id
+                or binding["channel"] != HOSTED_CHANNEL
+                or operation is None
+                or operation["status"] != "acknowledged"
+                or operation["remote_id"] != response_id
+                or case.status != "failed"
+                or case.failure_code not in POLICY_FAILURE_CODES
+                or case.payload.get("proposal", "missing") is not None
+                or case.payload.get("resolution_failure") != case.failure_code
+                or case.decision is not None
+                or case.checkpoint_id is not None
+                or case.terminal_checkpoint_id is not None
+                or conflicting["present"]
+            ):
+                raise Conflict("The hosted failure completion conflicts with business state.")
+            if case.execution_complete:
+                if binding["hosted_status"] != "completed":
+                    raise Conflict("The hosted completion state is inconsistent.")
+                return
+            if binding["hosted_status"] != "bound":
+                raise Conflict("The hosted workflow is not ready to complete.")
+            connection.execute(
+                "UPDATE wf_cases SET execution_complete = TRUE, updated_at = now() WHERE id = %s",
+                (case_id,),
+            )
+            connection.execute(
+                """
+                UPDATE order_resolution_hosted_bindings
+                SET hosted_status = 'completed', updated_at = now()
+                WHERE case_id = %s
+                """,
+                (case_id,),
+            )
+            append_case_status(connection, case_id, "resolution:hosted-failure-completed")
 
     def bind_decision_handle(
         self,
@@ -367,6 +807,10 @@ class OrderResolutionStore(StudioStore, PostgresStore):
     def claim_decision(self, decision: DecisionRecord, *, hosted: bool = False) -> DecisionRecord:
         case_id = UUID(decision.case_id)
         with self.connect() as connection:
+            case = connection.execute(
+                "SELECT status, checkpoint_id, request_id FROM wf_cases WHERE id = %s FOR UPDATE",
+                (case_id,),
+            ).fetchone()
             proposal = connection.execute(
                 """
                 SELECT * FROM order_resolution_proposals
@@ -422,10 +866,6 @@ class OrderResolutionStore(StudioStore, PostgresStore):
                 raise Conflict("The decision claim could not be verified.")
             recorded = _decision(row)
             if recorded == decision:
-                case = connection.execute(
-                    "SELECT status, checkpoint_id, request_id FROM wf_cases WHERE id = %s FOR UPDATE",
-                    (case_id,),
-                ).fetchone()
                 hosted = connection.execute(
                     """
                     SELECT hosted_status, pending_request_id, channel
@@ -464,13 +904,13 @@ class OrderResolutionStore(StudioStore, PostgresStore):
                         "UPDATE wf_cases SET status = %s, updated_at = now() WHERE id = %s",
                         (decision.decision.value, case_id),
                     )
-                    connection.execute(
+                    audit = connection.execute(
                         """
                         INSERT INTO wf_audit (case_id, event, actor_id)
-                        VALUES (%s, 'decision_recorded', %s)
+                        VALUES (%s, 'decision_recorded', %s) RETURNING id
                         """,
                         (case_id, decision.actor_id),
-                    )
+                    ).fetchone()
                     if hosted_pending:
                         connection.execute(
                             """
@@ -480,6 +920,13 @@ class OrderResolutionStore(StudioStore, PostgresStore):
                             """,
                             (case_id,),
                         )
+                    append_decision(
+                        connection,
+                        case_id,
+                        decision.proposal_version,
+                        decision.decision.value,
+                    )
+                    append_case_status(connection, case_id, f"audit:{audit['id']}")
                 elif (
                     existing["decision"] != decision.decision.value
                     or existing["actor_id"] != decision.actor_id
@@ -489,14 +936,16 @@ class OrderResolutionStore(StudioStore, PostgresStore):
 
     def audit_authorization_denial(self, case_id: UUID, actor_id: str) -> None:
         with self.connect() as connection:
-            connection.execute(
+            audit = connection.execute(
                 """
                 INSERT INTO order_resolution_audit
                     (case_id, event, actor_id, reason_code)
                 VALUES (%s, 'decision_denied', %s, 'authorization_denied')
+                RETURNING id
                 """,
                 (case_id, actor_id),
-            )
+            ).fetchone()
+            append_decision_denied(connection, case_id, audit["id"])
 
     def claim_hosted_operation(
         self,
@@ -602,21 +1051,24 @@ class OrderResolutionStore(StudioStore, PostgresStore):
                 (status, remote_id, operation_id),
             )
             if status == "failed" and current.operation_kind in ("start", "resume"):
-                connection.execute(
+                changed = connection.execute(
                     """
                     UPDATE wf_cases SET failure_code = 'hosted_response_failed', updated_at = now()
                     WHERE id = %s AND NOT execution_complete AND failure_code IS NULL
+                    RETURNING id
                     """,
                     (current.case_id,),
-                )
-                connection.execute(
+                ).fetchone()
+                audit = connection.execute(
                     """
                     INSERT INTO wf_audit (case_id, event)
                     SELECT id, 'hosted_response_failed' FROM wf_cases
-                    WHERE id = %s AND NOT execution_complete
+                    WHERE id = %s AND NOT execution_complete RETURNING id
                     """,
                     (current.case_id,),
-                )
+                ).fetchone()
+                if changed is not None and audit is not None:
+                    append_case_status(connection, current.case_id, f"audit:{audit['id']}")
         operation = self.get_hosted_operation(operation_id)
         if operation is None:
             raise Conflict("The hosted operation update could not be verified.")
@@ -1217,19 +1669,21 @@ class OrderResolutionStore(StudioStore, PostgresStore):
                 """,
                 (request_id, case_id),
             )
-            connection.execute(
+            audit = connection.execute(
                 """
                 INSERT INTO wf_audit (case_id, event)
-                VALUES (%s, 'hosted_request_saved')
+                VALUES (%s, 'hosted_request_saved') RETURNING id
                 """,
                 (case_id,),
-            )
-            return self._bind_decision_handle(
+            ).fetchone()
+            proposal = self._bind_decision_handle(
                 connection,
                 case_id,
                 request_id,
                 channel=channel,
             )
+            append_case_status(connection, case_id, f"audit:{audit['id']}")
+            return proposal
 
     def claim_hosted_decision(self, decision: DecisionRecord) -> DecisionRecord:
         case_id = UUID(decision.case_id)
@@ -1320,23 +1774,25 @@ class OrderResolutionStore(StudioStore, PostgresStore):
                 """,
                 (case_id,),
             )
-            connection.execute(
+            audit = connection.execute(
                 """
                 INSERT INTO wf_audit (case_id, event)
-                VALUES (%s, 'hosted_workflow_finished')
+                VALUES (%s, 'hosted_workflow_finished') RETURNING id
                 """,
                 (case_id,),
-            )
+            ).fetchone()
+            append_case_status(connection, case_id, f"audit:{audit['id']}")
 
     def claim_effect(self, request: EffectRequest) -> EffectLedgerRecord:
         with self.connect() as connection:
-            connection.execute(
+            inserted = connection.execute(
                 """
                 INSERT INTO order_resolution_effects
                     (case_id, proposal_version, action, destination_id, effect_key,
                      request_digest, request_body, status)
                 VALUES (%s, %s, %s, %s, %s, %s, %s, 'claimed')
                 ON CONFLICT DO NOTHING
+                RETURNING effect_key
                 """,
                 (
                     UUID(request.identity.case_id),
@@ -1347,7 +1803,7 @@ class OrderResolutionStore(StudioStore, PostgresStore):
                     request.digest,
                     request.body,
                 ),
-            )
+            ).fetchone()
             row = connection.execute(
                 """
                 SELECT * FROM order_resolution_effects
@@ -1361,12 +1817,34 @@ class OrderResolutionStore(StudioStore, PostgresStore):
                     request.identity.destination_id,
                 ),
             ).fetchone()
+            if inserted is not None:
+                append_effect(connection, request, "claimed")
         if row is None:
             raise Conflict("The effect claim could not be verified.")
         return _effect(row)
 
     def mark_effect_unknown(self, request: EffectRequest) -> None:
         with self.connect() as connection:
+            previous = connection.execute(
+                """
+                SELECT status FROM order_resolution_effects
+                WHERE case_id = %s AND proposal_version = %s AND action = %s
+                    AND destination_id = %s AND effect_key = %s
+                    AND request_digest = %s AND request_body = %s
+                FOR UPDATE
+                """,
+                (
+                    UUID(request.identity.case_id),
+                    request.identity.proposal_version,
+                    request.identity.action,
+                    request.identity.destination_id,
+                    request.key,
+                    request.digest,
+                    request.body,
+                ),
+            ).fetchone()
+            if previous is None:
+                raise Conflict("The unknown effect outcome conflicts with the ledger.")
             result = connection.execute(
                 """
                 UPDATE order_resolution_effects
@@ -1388,6 +1866,8 @@ class OrderResolutionStore(StudioStore, PostgresStore):
             )
             if result.rowcount != 1:
                 raise Conflict("The unknown effect outcome conflicts with the ledger.")
+            if previous["status"] == "claimed":
+                append_effect(connection, request, "unknown")
 
     def mark_effect_verified(self, request: EffectRequest, result_digest: str) -> None:
         if not _DIGEST.fullmatch(result_digest):
@@ -1426,6 +1906,8 @@ class OrderResolutionStore(StudioStore, PostgresStore):
                     request.identity.destination_id,
                 ),
             )
+            if row["status"] != "verified":
+                append_effect(connection, request, "verified")
 
     def fail_resolution(self, case_id: UUID, code: str) -> None:
         if code not in (
@@ -1445,10 +1927,14 @@ class OrderResolutionStore(StudioStore, PostgresStore):
             )
             if result.rowcount != 1:
                 raise Conflict("The record is not ready for resolution failure.")
-            connection.execute(
-                "INSERT INTO wf_audit (case_id, event) VALUES (%s, 'resolution_failed')",
+            audit = connection.execute(
+                """
+                INSERT INTO wf_audit (case_id, event)
+                VALUES (%s, 'resolution_failed') RETURNING id
+                """,
                 (case_id,),
-            )
+            ).fetchone()
+            append_case_status(connection, case_id, f"audit:{audit['id']}")
 
     def _apply(self, case_id: UUID, action: TransactionalAction, *, automatic: bool) -> None:
         with self.connect() as connection:
@@ -1509,13 +1995,14 @@ class OrderResolutionStore(StudioStore, PostgresStore):
                 """,
                 (case_id,),
             )
-            connection.execute(
-                "INSERT INTO wf_audit (case_id, event) VALUES (%s, %s)",
+            audit = connection.execute(
+                "INSERT INTO wf_audit (case_id, event) VALUES (%s, %s) RETURNING id",
                 (
                     case_id,
                     "automatic_action_applied" if automatic else "action_applied",
                 ),
-            )
+            ).fetchone()
+            append_case_status(connection, case_id, f"audit:{audit['id']}")
 
     def apply_automatic(self, case_id: UUID, action: TransactionalAction) -> None:
         self._apply(case_id, action, automatic=True)
@@ -1530,6 +2017,12 @@ class OrderResolutionStore(StudioStore, PostgresStore):
 
     def finish_automatic(self, case_id: UUID, terminal_checkpoint_id: str) -> None:
         with self.connect() as connection:
+            before = connection.execute(
+                """
+                SELECT execution_complete, failure_code FROM wf_cases WHERE id = %s FOR UPDATE
+                """,
+                (case_id,),
+            ).fetchone()
             result = connection.execute(
                 """
                 UPDATE wf_cases SET execution_complete = TRUE, terminal_checkpoint_id = %s,
@@ -1543,10 +2036,15 @@ class OrderResolutionStore(StudioStore, PostgresStore):
                 raise Conflict(
                     "The automatic workflow finished without a matching business outcome."
                 )
-            connection.execute(
-                "INSERT INTO wf_audit (case_id, event) VALUES (%s, 'workflow_finished')",
+            audit = connection.execute(
+                """
+                INSERT INTO wf_audit (case_id, event)
+                VALUES (%s, 'workflow_finished') RETURNING id
+                """,
                 (case_id,),
-            )
+            ).fetchone()
+            if not before["execution_complete"] or before["failure_code"] is not None:
+                append_case_status(connection, case_id, f"audit:{audit['id']}")
 
 
 class PostgresSyntheticDestination:

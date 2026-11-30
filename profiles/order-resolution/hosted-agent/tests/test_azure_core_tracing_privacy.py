@@ -442,7 +442,10 @@ headers = []
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         headers.append(self.headers.get("traceparent"))
-        self.send_response(503 if "/failure/" in self.path else 200)
+        self.send_response(
+            404 if "/storage/state_stores/" in self.path or "/tasks/" in self.path
+            else 503 if "/failure/" in self.path else 200
+        )
         self.end_headers()
 
     def log_message(self, *_args):
@@ -466,14 +469,22 @@ exporter = InMemorySpanExporter()
 provider.add_span_processor(SimpleSpanProcessor(exporter))
 trace.set_tracer_provider(provider)
 settings.tracing_enabled = True
-install_azure_core_tracing_privacy(allowed_hosts=("127.0.0.1",))
 base = f"http://127.0.0.1:{server.server_port}"
+install_azure_core_tracing_privacy(
+    allowed_hosts=("127.0.0.1",), foundry_project_endpoint=base
+)
 try:
     with patch.object(requests.Session, "send", send):
         with provider.get_tracer("test").start_as_current_span("parent") as parent:
             with RequestsTransport() as transport:
                 pipeline = Pipeline(transport=transport, policies=[DistributedTracingPolicy()])
                 assert pipeline.run(HttpRequest("GET", f"{base}/ok/{canary}?q={canary}")).http_response.status_code == 200
+                assert pipeline.run(HttpRequest(
+                    "GET", f"{base}/storage/state_stores/{canary}/items/{canary}?q={canary}"
+                )).http_response.status_code == 404
+                assert pipeline.run(HttpRequest(
+                    "GET", f"{base}/tasks/{canary}?q={canary}"
+                )).http_response.status_code == 404
                 assert pipeline.run(HttpRequest("GET", f"{base}/failure/{canary}?q={canary}")).http_response.status_code == 503
                 try:
                     pipeline.run(HttpRequest("GET", f"{base}/throw/{canary}?q={canary}"))
@@ -495,8 +506,9 @@ try:
             canary in span.to_json() or canary in str(_convert_span_to_envelope(span))
             for span in clients
         ),
+        "labels": [span.attributes.get("blueprint.dependency.operation") for span in clients],
         "parents": all(span.parent and span.parent.span_id == parent_id for span in clients),
-        "traceparent_matches": len(headers) == 2 and all(
+        "traceparent_matches": len(headers) == 4 and all(
             header and any(f"{span.context.span_id:016x}" in header for span in clients)
             for header in headers
         ),
@@ -1068,6 +1080,98 @@ class AzureCoreTracingPrivacyTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         return json.loads(result.stdout)
 
+    def test_foundry_storage_labels_preserve_origin_status_and_parent(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        from azure.core.tracing import SpanKind as AzureSpanKind
+        from azure.monitor.opentelemetry.exporter.export.trace._exporter import (
+            _convert_span_to_envelope,
+        )
+        from opentelemetry.sdk.trace import TracerProvider
+        from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+        from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+        from opentelemetry.trace import SpanKind, StatusCode
+
+        import order_resolution_hosted.azure_core_tracing as privacy
+
+        provider = TracerProvider()
+        exporter = InMemorySpanExporter()
+        provider.add_span_processor(SimpleSpanProcessor(exporter))
+        self.addCleanup(provider.shutdown)
+        hosts = frozenset({"foundry.example.test"})
+        scope = privacy._make_foundry_dependency_scope(
+            "https://foundry.example.test/api/projects/project-canary", hosts
+        )
+        for endpoint in (
+            "https://untrusted.example.test/project",
+            "https://user:password@foundry.example.test/project",
+            "https://foundry.example.test/project?token=private",
+        ):
+            with self.subTest(endpoint=endpoint), self.assertRaises(ValueError):
+                privacy._make_foundry_dependency_scope(endpoint, hosts)
+        base = "https://foundry.example.test/api/projects/project-canary/storage"
+        cases = (
+            (f"{base}/state_stores/store-canary?query=query-canary", "foundry.storage.state_store"),
+            (
+                f"{base}/state_stores/store-canary/items/key-canary?query=query-canary",
+                "foundry.storage.state_item",
+            ),
+            (
+                f"{base}/state_stores/store-canary/items:keys?query=query-canary",
+                "foundry.storage.state_item_list",
+            ),
+            (
+                "https://foundry.example.test/api/projects/project-canary/tasks/task-canary"
+                "?query=query-canary",
+                "foundry.task.item",
+            ),
+            (
+                "https://foundry.example.test/api/projects/project-canary/tasks?query=query-canary",
+                "foundry.task.collection",
+            ),
+            ("https://foundry.example.test/other/storage/state_stores/store-canary", None),
+            ("https://untrusted.example.test/storage/state_stores/store-canary", None),
+        )
+        tracer = provider.get_tracer("test")
+        with (
+            patch.object(privacy, "_allowed_hosts", hosts),
+            patch.object(privacy, "_foundry_dependency_scope", scope),
+            tracer.start_as_current_span("parent") as parent,
+        ):
+            parent_id = parent.get_span_context().span_id
+            for url, _ in cases:
+                with tracer.start_as_current_span("GET", kind=SpanKind.CLIENT) as span:
+                    wrapped = privacy.PrivacyAzureSpan(
+                        span=span, name="GET", kind=AzureSpanKind.CLIENT
+                    )
+                    wrapped.set_http_attributes(
+                        SimpleNamespace(method="GET", url=url),
+                        SimpleNamespace(status_code=404),
+                    )
+
+        spans = [span for span in exporter.get_finished_spans() if span.kind == SpanKind.CLIENT]
+        self.assertEqual(len(spans), len(cases))
+        for span, (url, expected) in zip(spans, cases):
+            envelope = _convert_span_to_envelope(span)
+            self.assertEqual(span.parent.span_id, parent_id)
+            self.assertEqual(span.status.status_code, StatusCode.ERROR)
+            self.assertEqual(envelope.data.base_data.result_code, "404")
+            self.assertEqual(span.attributes.get("blueprint.dependency.operation"), expected)
+            self.assertEqual(
+                envelope.data.base_data.properties.get("blueprint.dependency.operation"), expected
+            )
+            if url.startswith("https://foundry.example.test/"):
+                self.assertEqual(envelope.data.base_data.data, "https://foundry.example.test/")
+            for canary in (
+                "project-canary",
+                "store-canary",
+                "key-canary",
+                "task-canary",
+                "query-canary",
+            ):
+                self.assertNotIn(canary, str(envelope))
+
     def test_storage_log_filter_preserves_diagnostics_and_scope(self):
         import logging
         from unittest.mock import patch
@@ -1358,9 +1462,15 @@ class AzureCoreTracingPrivacyTests(unittest.TestCase):
             result["statuses"],
             [
                 [200, None, "UNSET"],
+                [404, "404", "ERROR"],
+                [404, "404", "ERROR"],
                 [503, "503", "ERROR"],
                 [None, "ServiceRequestError", "ERROR"],
             ],
+        )
+        self.assertEqual(
+            result["labels"],
+            [None, "foundry.storage.state_item", "foundry.task.item", None, None],
         )
         self.assertFalse(result["canary"])
         self.assertTrue(result["parents"])

@@ -86,6 +86,10 @@ export interface WorkflowStudioProfile {
   capabilities: Record<StudioCapability, boolean>;
   /** Opt in to the separately versioned, authorized Studio read endpoints. */
   studio?: boolean;
+  /** Request decision-specific availability; older servers may return their v1 view. */
+  studioViewVersion?: 2;
+  /** Opt in to the profile's separately authorized durable event protocol. */
+  durableEvents?: boolean;
   /** Presentation policy is independent of service capabilities. Omitted panels keep shared defaults. */
   panels?: {
     metadata?: boolean;

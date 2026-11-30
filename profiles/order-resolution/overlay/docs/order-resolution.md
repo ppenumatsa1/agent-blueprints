@@ -52,6 +52,145 @@ self-approval is also rejected at the effect boundary. These tests use
 synthetic identities and a disposable database; they do not prove downstream
 transport or cloud isolation.
 
+## Optional generic development reviewer
+
+The current POC requires distinct requester and reviewer identities. Leave
+`ORDER_RESOLUTION_POC_SELF_DECISION` disabled on both workloads. The generic
+reviewer may be reused across isolated nonproduction projects, but this
+profile's setup adds only the existing Order Resolution API
+`Workflow.Approver` app role. It neither creates an app registration nor
+changes other projects' assignments. A member can still have tenant-default,
+group-derived, or previously granted permissions elsewhere; review those
+separately rather than treating this assignment as a tenant-wide sandbox.
+
+The disabled-by-default `scripts/identity/reviewer.json` is the desired-state
+specification. `scripts/identity/reconcile_reviewer.py` uses Python's standard
+library and the existing signed-in Azure CLI to reconcile it with Microsoft
+Graph in Azure public cloud; it is not an ARM deployment or a full Terraform
+provider. A signed-in user is required; application-only credentials and
+sovereign clouds are not supported. Existing ARM
+Bicep cannot create Entra users, and the Graph Bicep user type is
+[existing-only](https://learn.microsoft.com/graph/templates/bicep/reference/users?view=graph-bicep-1.0).
+The Graph extension supports app-role assignments, but adding it solely for
+that step would still require a separate user-creation path and would not
+provide an end-to-end preview. Graph Bicep resources do not support
+[what-if](https://learn.microsoft.com/graph/templates/bicep/limitations#unsupported-deployment-features).
+The preview [Graph Terraform provider](https://registry.terraform.io/providers/microsoft/msgraph/latest/docs/resources/resource)
+accepts the user password in an ordinary request body, while Terraform
+[stores ordinary sensitive values in state](https://developer.hashicorp.com/terraform/language/manage-sensitive-data).
+It is therefore not used for initial password creation.
+
+Run this credential-free conditional preview from the generated project:
+
+```sh
+python3 scripts/identity/reconcile_reviewer.py --enable
+```
+
+It does not contact Graph or show actual tenant drift. All connected inspection
+and apply operations require a separately authorized operator. Supply the
+tenant ID, existing API application **client ID**, requester's Entra **object
+ID**, and a generic reviewer UPN such as `reviewer@<tenant>.onmicrosoft.com`
+at runtime; do not put those values in this public repository. The UPN must
+belong to a verified managed domain. The tool checks the selected tenant,
+single-tenant app and enterprise application,
+the enabled user-assignable `Workflow.Approver` role, and that requester and
+reviewer are distinct. An existing reviewer must be an enabled, cloud-only
+member; it is never modified or given a new password. Before adopting one,
+independently confirm it is a test identity without privileged directory
+roles; the tool does not establish that fact.
+
+For a future read-only inspection, after separately signing in to Azure CLI:
+
+```sh
+python3 scripts/identity/reconcile_reviewer.py --enable --inspect \
+  --confirm-isolated-development \
+  --tenant-id "$DEVELOPMENT_TENANT_ID" \
+  --api-client-id "$ORDER_RESOLUTION_API_CLIENT_ID" \
+  --requester-id "$REQUESTER_OBJECT_ID" \
+  --reviewer-upn "$REVIEWER_UPN" --show-reviewer-id
+```
+
+Before any connected inspection or later apply, independently verify this is
+an isolated **nonproduction** tenant and the selected API is the development
+POC. Matching IDs and the `--confirm-isolated-development` flag are safeguards,
+not proof that a tenant is nonproduction. Provisioning needs separately
+approved delegated Graph permissions for `User.Read`, `User.Create`, `User.Read.All`,
+`Application.Read.All`, and `AppRoleAssignment.ReadWrite.All`, plus an
+appropriate Entra directory role, such as User Administrator for a nonadmin
+member and this application-role assignment. Existing tenant policies and
+admin-consent requirements may impose additional restrictions; the tool
+does not grant these permissions or alter those policies. Microsoft documents
+`User.EnableDisableAccount.All` together with `User.Read.All` for reading and
+writing `accountEnabled`; if the tenant requires it for these reads, review
+that broader permission separately. The tool never updates `accountEnabled`
+on an existing user. `AppRoleAssignment.ReadWrite.All` itself is tenant-wide
+and powerful even though this tool limits its own write to one API role.
+See the Graph [create-user](https://learn.microsoft.com/graph/api/user-post-users?view=graph-rest-1.0#permissions)
+and [app-role assignment](https://learn.microsoft.com/graph/api/serviceprincipal-post-approleassignedto?view=graph-rest-1.0#permissions)
+permission references.
+
+After review and explicit authorization, use a private, operator-owned
+directory outside the checkout for the journal. POSIX permissions are
+checked; on Windows, use `py -3` and separately verify the directory's
+private ACL.
+
+```sh
+mkdir -p -m 700 "$HOME/.local/state/agent-blueprints/reviewer"
+python3 scripts/identity/reconcile_reviewer.py --enable --apply \
+  --confirm-isolated-development \
+  --tenant-id "$DEVELOPMENT_TENANT_ID" \
+  --api-client-id "$ORDER_RESOLUTION_API_CLIENT_ID" \
+  --requester-id "$REQUESTER_OBJECT_ID" --reviewer-upn "$REVIEWER_UPN" \
+  --journal "$HOME/.local/state/agent-blueprints/reviewer/order-resolution.json" \
+  --show-reviewer-id
+```
+
+For an existing reviewer, add `--expected-reviewer-id` with its independently
+verified object ID. Use the same private journal for every attempt against
+this target and coordinate a single writer; use a different journal for a
+different project's API or reviewer. The journal binds the tenant, API and
+reviewer UPN and contains only target/binding hashes and operation status, not
+passwords or tokens; the hashes are not anonymization, so keep it private.
+A pending
+ambiguous write is never automatically repeated: inspect the actual user and
+assignment first, and do not discard the journal until its outcome is
+independently reconciled. User creation and role assignment are separate
+Graph calls, so a failed assignment can leave a created user without the
+role; it is not automatically deleted. If a crash leaves the journal's
+`.lock` directory, verify no writer remains and reconcile the journal before
+removing that exact lock directory. The tool never deletes users, removes
+other roles, updates app registrations, resets an existing password, or changes
+tenant authentication policies. Microsoft Graph replication, cross-machine
+concurrency, and live behavior are not verified by local tests. After an
+authorized apply, verify the corresponding Entra audit events without
+committing private identity details.
+
+For a new account only, the tool prompts twice in an interactive terminal for
+an initial password and requests a password change at first sign-in. It does
+not put that password in arguments, source, journal, outputs, or logs. Avoid
+terminal recording, transcripts, or debug HTTP logging; the password exists
+in process memory and the TLS request. Use an approved secure channel or
+password manager for first use, then change it and register an allowed MFA
+method in the reviewer's separate browser profile. If tenant policy requires
+an administrator-issued Temporary Access Pass, use the existing approved
+policy and an authorized Authentication Administrator; see
+[Temporary Access Pass guidance](https://learn.microsoft.com/entra/identity/authentication/howto-authentication-temporary-access-pass).
+Do not enable or change the policy as part of this setup. Verify MFA and
+Conditional Access before using the reviewer. Two accounts controlled by the
+same person are distinct identities, not independent human oversight.
+
+For a later authorized test, sign in with the existing requester in one browser
+profile, create a fresh synthetic approval-required case, and enter the
+reviewer's object ID as the reviewer. Sign in as the reviewer in a separate
+browser profile, open the assigned case and approve it. Verify the persisted
+decision, one synthetic effect, and terminal outcome. The reviewer needs the
+existing delegated `workflow.read` and `workflow.approve` scopes as well as
+the app role. The current SPA requests `workflow.write` too; an app-role
+assignment alone does not remove that delegated scope. Existing SPA access,
+delegated consent and tenant policies must also permit the reviewer; this
+setup does not change them. Do not claim a live approval, MFA or downstream
+effect until independently observed.
+
 An immediate failed hosted start or resume records the operation outcome,
 case failure, and audit event atomically. Existing failures are preserved,
 the failed operation is not replayed, and a new hosted decision is denied

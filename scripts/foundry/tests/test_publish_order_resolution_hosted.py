@@ -6,7 +6,7 @@ import threading
 import unittest
 import zipfile
 from pathlib import Path
-from types import SimpleNamespace
+from types import ModuleType, SimpleNamespace
 from unittest.mock import patch
 
 
@@ -1116,6 +1116,74 @@ class PublisherTests(unittest.TestCase):
         )
         self.assertFalse(
             publisher.PLATFORM_RESERVED_IMAGE_ENVIRONMENT & set(environment)
+        )
+
+    def test_poc_self_decision_requires_explicit_scope_and_changes_publication_identity(
+        self,
+    ):
+        base = runtime_environment()
+        self.assertNotIn(
+            "ORDER_RESOLUTION_POC_SELF_DECISION",
+            publisher.hosted_runtime_environment(base),
+        )
+        for changes in (
+            {"ORDER_RESOLUTION_POC_SELF_DECISION": "true"},
+            {
+                "ORDER_RESOLUTION_POC_SELF_DECISION": "true",
+                "ORDER_RESOLUTION_POC_SCOPE": "production",
+            },
+            {
+                "ORDER_RESOLUTION_POC_SELF_DECISION": "yes",
+                "ORDER_RESOLUTION_POC_SCOPE": "isolated-development",
+            },
+        ):
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                publisher.hosted_runtime_environment(runtime_environment(**changes))
+        poc = runtime_environment(
+            ORDER_RESOLUTION_POC_SELF_DECISION="true",
+            ORDER_RESOLUTION_POC_SCOPE="isolated-development",
+        )
+        environment = publisher.image_runtime_environment(poc)
+        self.assertEqual(environment["ORDER_RESOLUTION_POC_SELF_DECISION"], "true")
+        self.assertEqual(
+            environment["ORDER_RESOLUTION_POC_SCOPE"], "isolated-development"
+        )
+        models = ModuleType("azure.ai.projects.models")
+        for name in (
+            "CodeConfiguration",
+            "ContainerConfiguration",
+            "HostedAgentDefinition",
+            "ProtocolVersionRecord",
+        ):
+            setattr(models, name, SimpleNamespace)
+        with patch.dict(sys.modules, {"azure.ai.projects.models": models}):
+            definition = publisher.build_definition(poc, image_reference=IMAGE)
+        self.assertEqual(definition.container_configuration.image, IMAGE)
+        self.assertEqual(
+            definition.environment_variables["ORDER_RESOLUTION_POC_SELF_DECISION"],
+            "true",
+        )
+        self.assertEqual(
+            definition.environment_variables["ORDER_RESOLUTION_POC_SCOPE"],
+            "isolated-development",
+        )
+        arguments = {
+            "project_endpoint": "https://project.example.test",
+            "project_id": PROJECT_ID,
+            "agent_name": "order-resolution",
+            "archive_sha256": "a" * 64,
+        }
+        ordinary = publisher.publication_identity(**arguments, runtime_environment=base)
+        approved = publisher.publication_identity(**arguments, runtime_environment=poc)
+        self.assertNotEqual(
+            publisher.publication_digest(ordinary),
+            publisher.publication_digest(approved),
+        )
+        self.assertEqual(
+            approved["hosted_definition"]["environment"][
+                "ORDER_RESOLUTION_POC_SELF_DECISION"
+            ],
+            "true",
         )
 
 

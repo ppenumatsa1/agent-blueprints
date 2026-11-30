@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from app.api.schemas import CaseStatus
 
 Stage = Literal["authorization", "policy", "proposal", "approval", "effect", "persistence"]
+ExecutorId = Literal["triage", "policy", "resolution", "hitl"]
 Phase = Literal["start", "resume"]
 CaptureStatus = Literal["recording", "complete", "incomplete"]
 Action = Literal["partial_refund_10", "replacement_shipment"]
@@ -77,12 +78,31 @@ class DecisionAvailability(StudioModel):
     ]
 
 
+class DecisionAvailabilityV2(DecisionAvailability):
+    allowed_decisions: Annotated[list[Literal["approved", "rejected"]], Field(max_length=2)]
+
+    @model_validator(mode="after")
+    def consistent_decisions(self):
+        if (
+            self.allowed != bool(self.allowed_decisions)
+            or self.allowed != (self.reason == "eligible")
+            or len(self.allowed_decisions) != len(set(self.allowed_decisions))
+        ):
+            raise ValueError("The decision availability is inconsistent.")
+        return self
+
+
 class StudioViewOutput(StudioModel):
     schema_version: Literal["workflow-studio/1"] = "workflow-studio/1"
     case_id: UUID
     approval_required: bool | None
     latest_output: LatestOutput
     decision_availability: DecisionAvailability
+
+
+class StudioViewOutputV2(StudioViewOutput):
+    schema_version: Literal["workflow-studio/2"] = "workflow-studio/2"
+    decision_availability: DecisionAvailabilityV2
 
 
 class StepEvent(StudioModel):
@@ -117,6 +137,11 @@ class StepEvent(StudioModel):
         return self
 
 
+class ExecutorObservation(StepEvent):
+    kind: Literal["executor"]
+    stage: ExecutorId
+
+
 class ObservationBatch(StudioModel):
     schema_version: Literal["workflow-step-batch/1"] = "workflow-step-batch/1"
     batch_id: UUID
@@ -139,6 +164,11 @@ class ObservationBatch(StudioModel):
         return self
 
 
+class ObservationBatchV2(ObservationBatch):
+    schema_version: Literal["workflow-step-batch/2"] = "workflow-step-batch/2"
+    events: Annotated[list[StepEvent | ExecutorObservation], Field(max_length=64)]
+
+
 class ObservationReceipt(StudioModel):
     schema_version: Literal["workflow-step-receipt/1"] = "workflow-step-receipt/1"
     batch_id: UUID
@@ -150,3 +180,145 @@ class StepsOutput(StudioModel):
     items: list[StepEvent]
     next_cursor: str | None
     completeness: Literal["complete", "incomplete", "legacy_lifecycle_only"]
+
+
+class CaseCreatedEventData(StudioModel):
+    status: Literal["created"] = "created"
+    execution_complete: Literal[False] = False
+
+
+class CaseStatusEventData(StudioModel):
+    status: CaseStatus
+    execution_complete: bool
+    failure_code: (
+        Literal[
+            "policy_evidence_missing",
+            "policy_evidence_invalid",
+            "policy_evidence_conflict",
+            "action_failed",
+            "workflow_failed",
+        ]
+        | None
+    )
+
+
+class DecisionEventData(StudioModel):
+    decision: Literal["approved", "rejected"]
+
+
+class DecisionDeniedEventData(StudioModel):
+    operation: Literal["decision"] = "decision"
+    reason: Literal["authorization_denied"] = "authorization_denied"
+
+
+class EffectEventData(StudioModel):
+    status: Literal["claimed", "unknown", "verified"]
+    action: Action
+    proposal_version: int = Field(ge=1)
+
+
+class StepObservedEventData(StudioModel):
+    phase: Phase
+    stage: Stage
+    state: Literal["started", "succeeded", "failed"]
+    invocation_id: UUID
+    stage_instance_id: UUID
+    observed_at: datetime
+
+    @field_validator("observed_at")
+    @classmethod
+    def aware_timestamp(cls, value: datetime) -> datetime:
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("A timezone-aware observation timestamp is required.")
+        return value.astimezone(timezone.utc)
+
+
+class ExecutorObservedEventData(StudioModel):
+    executor_id: ExecutorId
+    phase: Phase
+    state: Literal["started", "succeeded", "failed"]
+    invocation_id: UUID
+    executor_instance_id: UUID
+    observed_at: datetime
+    provenance: Literal["executor_callback"] = "executor_callback"
+
+    @field_validator("observed_at")
+    @classmethod
+    def aware_timestamp(cls, value: datetime) -> datetime:
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("A timezone-aware observation timestamp is required.")
+        return value.astimezone(timezone.utc)
+
+
+EventData = (
+    CaseCreatedEventData
+    | CaseStatusEventData
+    | DecisionEventData
+    | EffectEventData
+    | StepObservedEventData
+)
+EventDataV2 = (
+    CaseCreatedEventData
+    | CaseStatusEventData
+    | DecisionEventData
+    | DecisionDeniedEventData
+    | EffectEventData
+    | StepObservedEventData
+    | ExecutorObservedEventData
+)
+EventType = Literal[
+    "case.created", "case.status", "decision.recorded", "effect.status", "step.observed"
+]
+EventTypeV2 = EventType | Literal["executor.observed", "decision.denied"]
+EVENT_DATA_TYPES = {
+    "case.created": CaseCreatedEventData,
+    "case.status": CaseStatusEventData,
+    "decision.recorded": DecisionEventData,
+    "effect.status": EffectEventData,
+    "step.observed": StepObservedEventData,
+}
+EVENT_DATA_TYPES_V2 = {
+    **EVENT_DATA_TYPES,
+    "executor.observed": ExecutorObservedEventData,
+    "decision.denied": DecisionDeniedEventData,
+}
+
+
+class WorkflowEvent(StudioModel):
+    schema_version: Literal["workflow-event/1"] = "workflow-event/1"
+    case_id: UUID
+    event_id: UUID
+    cursor: str = Field(min_length=1, max_length=128)
+    type: EventType
+    recorded_at: datetime
+    data: EventData
+
+    @model_validator(mode="after")
+    def matching_type(self):
+        data_types = (
+            EVENT_DATA_TYPES_V2 if self.schema_version == "workflow-event/2" else EVENT_DATA_TYPES
+        )
+        if type(self.data) is not data_types[self.type]:
+            raise ValueError("The workflow event data does not match its type.")
+        return self
+
+
+class WorkflowEventV2(WorkflowEvent):
+    schema_version: Literal["workflow-event/2"] = "workflow-event/2"
+    type: EventTypeV2
+    data: EventDataV2
+
+
+class WorkflowEventsOutput(StudioModel):
+    schema_version: Literal["workflow-events/1"] = "workflow-events/1"
+    case_id: UUID
+    items: list[WorkflowEvent]
+    next_cursor: str | None
+    has_more: bool
+    history_coverage: Literal["since_enabled", "legacy"]
+    step_completeness: Literal["complete", "incomplete", "legacy_lifecycle_only"]
+
+
+class WorkflowEventsOutputV2(WorkflowEventsOutput):
+    schema_version: Literal["workflow-events/2"] = "workflow-events/2"
+    items: list[WorkflowEventV2]

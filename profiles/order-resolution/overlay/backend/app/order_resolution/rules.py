@@ -5,6 +5,14 @@ from typing import Any
 
 from app.domain.errors import InvalidInput
 
+_POLICY_BY_ISSUE = {
+    "late_delivery": "POLICY-LATE@1",
+    "damaged_item": "POLICY-DAMAGED@1",
+}
+POLICY_FAILURE_CODES = frozenset(
+    {"policy_evidence_missing", "policy_evidence_conflict", "policy_evidence_invalid"}
+)
+
 
 def _canonical(value: object) -> bytes:
     return json.dumps(
@@ -22,10 +30,31 @@ def _required_string(value: object, name: str) -> str:
     return value
 
 
-class OrderResolutionRules:
-    """Validate synthetic inputs and calculate one authoritative proposal."""
+def _valid_policy_evidence(evidence: list[Any], policy_id: str) -> list[dict[str, object]] | None:
+    if len(evidence) != 1 or not isinstance(evidence[0], dict):
+        return None
+    item = evidence[0]
+    if (
+        item.get("policy") != policy_id
+        or item.get("current") is not True
+        or item.get("applicable") is not True
+        or item.get("digest_valid") is not True
+    ):
+        return None
+    return [
+        {
+            "policy": policy_id,
+            "current": True,
+            "applicable": True,
+            "digest_valid": True,
+        }
+    ]
 
-    def validate(self, payload: dict[str, Any]) -> dict[str, Any]:
+
+class OrderResolutionRules:
+    """Evaluate the deterministic synthetic profile in distinct workflow stages."""
+
+    def normalize_input(self, payload: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(payload, dict):
             raise InvalidInput("The payload must be a JSON object.")
         order = payload.get("order")
@@ -54,22 +83,10 @@ class OrderResolutionRules:
             delay_days = order.get("delay_days")
             if not isinstance(delay_days, int) or isinstance(delay_days, bool) or delay_days <= 3:
                 raise InvalidInput("late_delivery requires an integer delay_days greater than 3.")
-            policy_id = "POLICY-LATE@1"
-            action = "partial_refund_10"
-            action_amount = (amount * Decimal("0.10")).quantize(
-                Decimal("0.01"), rounding=ROUND_HALF_UP
-            )
-            approval_required = amount >= Decimal("100.00")
-            reason_codes = ["late_delivery_over_3_days"]
         elif issue == "damaged_item":
             if "delay_days" in order:
                 raise InvalidInput("damaged_item does not accept delay_days.")
             delay_days = None
-            policy_id = "POLICY-DAMAGED@1"
-            action = "replacement_shipment"
-            action_amount = None
-            approval_required = True
-            reason_codes = ["damaged_item"]
         else:
             raise InvalidInput("The issue is not supported by this Order Resolution profile.")
 
@@ -81,53 +98,101 @@ class OrderResolutionRules:
         }
         if delay_days is not None:
             normalized_order["delay_days"] = delay_days
+        normalized = {"order": normalized_order, "policy_evidence": evidence}
+        encoded = _canonical(normalized)
+        if len(encoded) > 16_384:
+            raise InvalidInput("The payload exceeds the 16 KiB limit.")
+        return json.loads(encoded)
+
+    def request_identity(self, source: dict[str, Any]) -> dict[str, Any]:
+        """Ignore only extras on one valid item; graph stages still evaluate the source."""
+        policy_id = _POLICY_BY_ISSUE[source["order"]["issue"]]
+        evidence = _valid_policy_evidence(source["policy_evidence"], policy_id)
+        if evidence is None:
+            return source
+        return {**source, "policy_evidence": evidence}
+
+    def triage(self, source: dict[str, Any]) -> dict[str, str]:
+        issue = source["order"]["issue"]
+        if issue == "late_delivery":
+            return {
+                "policy_id": _POLICY_BY_ISSUE[issue],
+                "reason_code": "late_delivery_over_3_days",
+            }
+        if issue == "damaged_item":
+            return {"policy_id": _POLICY_BY_ISSUE[issue], "reason_code": "damaged_item"}
+        raise InvalidInput("The issue is not supported by this Order Resolution profile.")
+
+    def evaluate_policy(self, source: dict[str, Any], triage: dict[str, str]) -> dict[str, Any]:
+        if triage != self.triage(source):
+            raise InvalidInput("The triage result does not match the stored order.")
+        evidence = source["policy_evidence"]
         if not evidence:
-            return self._failure(normalized_order, [], "policy_evidence_missing")
+            return {"failure": "policy_evidence_missing"}
         if len(evidence) != 1:
-            return self._failure(normalized_order, evidence, "policy_evidence_conflict")
-        item = evidence[0]
-        if not isinstance(item, dict):
-            return self._failure(normalized_order, evidence, "policy_evidence_invalid")
-        if (
-            item.get("policy") != policy_id
-            or item.get("current") is not True
-            or item.get("applicable") is not True
-            or item.get("digest_valid") is not True
-        ):
-            return self._failure(normalized_order, evidence, "policy_evidence_invalid")
-        normalized_evidence = {
-            "policy": policy_id,
-            "current": True,
-            "applicable": True,
-            "digest_valid": True,
+            return {"failure": "policy_evidence_conflict"}
+        normalized_evidence = _valid_policy_evidence(evidence, triage["policy_id"])
+        if normalized_evidence is None:
+            return {"failure": "policy_evidence_invalid"}
+        return {
+            "evidence": normalized_evidence,
+            "digest": hashlib.sha256(_canonical(normalized_evidence)).hexdigest(),
         }
-        policy_evidence_digest = hashlib.sha256(_canonical([normalized_evidence])).hexdigest()
+
+    def resolve(
+        self, source: dict[str, Any], triage: dict[str, str], policy: dict[str, Any]
+    ) -> dict[str, Any]:
+        if policy != self.evaluate_policy(source, triage):
+            raise InvalidInput("The policy result does not match the stored evidence.")
+        order = source["order"]
+        if "failure" in policy:
+            return self._failure(order, source["policy_evidence"], policy["failure"])
+
+        amount = Decimal(order["amount"])
+        if order["issue"] == "late_delivery":
+            action = "partial_refund_10"
+            action_amount = (amount * Decimal("0.10")).quantize(
+                Decimal("0.01"), rounding=ROUND_HALF_UP
+            )
+            approval_required = amount >= Decimal("100.00")
+        else:
+            action = "replacement_shipment"
+            action_amount = None
+            approval_required = True
+
+        evidence = policy["evidence"]
         input_digest = hashlib.sha256(
-            _canonical({"order": normalized_order, "policy_evidence": [normalized_evidence]})
+            _canonical({"order": order, "policy_evidence": evidence})
         ).hexdigest()
         proposal: dict[str, object] = {
             "version": 1,
             "input_digest": input_digest,
-            "policy_id": policy_id,
-            "policy_evidence_digest": policy_evidence_digest,
+            "policy_id": triage["policy_id"],
+            "policy_evidence_digest": policy["digest"],
             "action": action,
             "destination_id": (
                 "synthetic-refund" if action == "partial_refund_10" else "synthetic-fulfillment"
             ),
             "approval_required": approval_required,
-            "reason_codes": reason_codes,
+            "reason_codes": [triage["reason_code"]],
         }
         if action_amount is not None:
             proposal["amount"] = f"{action_amount:.2f}"
-            proposal["currency"] = currency
+            proposal["currency"] = order["currency"]
         normalized = {
-            "order": normalized_order,
-            "policy_evidence": [normalized_evidence],
+            "order": order,
+            "policy_evidence": evidence,
             "proposal": proposal,
         }
         if len(_canonical(normalized)) > 16_384:
             raise InvalidInput("The payload exceeds the 16 KiB limit.")
         return normalized
+
+    def validate(self, payload: dict[str, Any]) -> dict[str, Any]:
+        source = self.normalize_input(payload)
+        triage = self.triage(source)
+        policy = self.evaluate_policy(source, triage)
+        return self.resolve(source, triage, policy)
 
     @staticmethod
     def _failure(order: dict[str, object], evidence: list[object], code: str) -> dict[str, Any]:

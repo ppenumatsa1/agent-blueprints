@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
-import { WorkflowClientError, type StudioView, type WorkflowCase, type WorkflowClient } from "../api";
+import { isStudioView, WorkflowClientError, type DecisionOutcome, type StudioView, type WorkflowCase, type WorkflowClient } from "../api";
+import { abortableRead } from "../abortable-read";
 import { decisionLabel } from "../decision-label";
 import type { StudioUseCase, WorkflowStudioProfile } from "../studio-profile";
 import { ApprovalPanel } from "./approval-panel";
@@ -49,12 +50,17 @@ export function StudioShell({
   const [refreshError, setRefreshError] = useState("");
   const [historyRefresh, setHistoryRefresh] = useState(0);
   const [activityRefresh, setActivityRefresh] = useState(0);
+  const [eventRefresh, setEventRefresh] = useState(0);
   const submission = useRef<{ fingerprint: string; key: string } | null>(null);
   const recordRequest = useRef(0);
+  const projectionGeneration = useRef(0);
+  const verifiedProjectionGeneration = useRef(0);
+  const eventRefreshTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [studio, setStudio] = useState<StudioView | null>(null);
   const [studioLoading, setStudioLoading] = useState(false);
   const [studioError, setStudioError] = useState("");
-  const studioEnabled = !!profile.studio && !!client.studioView;
+  const studioViewVersion = profile.studioViewVersion;
+  const studioEnabled = !!profile.studio && (!!client.studioView || studioViewVersion === 2);
   const selectedCaseId = record?.id;
   const view = studio?.case_id === selectedCaseId ? studio : null;
 
@@ -65,12 +71,18 @@ export function StudioShell({
       setStudioLoading(false);
       return;
     }
+    if (!client.studioView) {
+      setStudioLoading(false);
+      setStudioError("Authoritative decision availability is unavailable.");
+      return;
+    }
     let active = true;
     let timer: ReturnType<typeof setTimeout>;
     let controller: AbortController | undefined;
     let timeout: ReturnType<typeof setTimeout>;
     async function read() {
       const request = new AbortController();
+      const requestGeneration = projectionGeneration.current;
       controller = request;
       setStudioLoading(true);
       const expired = new Promise<never>((_, reject) => {
@@ -80,14 +92,20 @@ export function StudioShell({
         }, 15_000);
       });
       try {
-        const result = await Promise.race([client.studioView!(selectedCaseId!, { signal: request.signal }), expired]);
-        if (result.case_id !== selectedCaseId) throw new WorkflowClientError("Mismatched Studio case.");
-        if (active) {
+        const result = await Promise.race([client.studioView!(selectedCaseId!, {
+          signal: request.signal, ...(studioViewVersion === 2 ? { schemaVersion: 2 as const } : {}),
+        }), expired]);
+        if (!isStudioView(result) || result.case_id !== selectedCaseId
+          || (studioViewVersion !== 2 && result.schema_version !== "workflow-studio/1")) {
+          throw new WorkflowClientError("The service returned an invalid Studio response.");
+        }
+        if (active && projectionGeneration.current === requestGeneration) {
+          verifiedProjectionGeneration.current = requestGeneration;
           setStudio(result);
           setStudioError("");
         }
       } catch (reason) {
-        if (active) {
+        if (active && projectionGeneration.current === requestGeneration) {
           setStudio(null);
           setStudioError(message(reason));
           if (reason instanceof WorkflowClientError && reason.authorizationFailure) {
@@ -98,7 +116,7 @@ export function StudioShell({
         }
       } finally {
         clearTimeout(timeout);
-        if (active) setStudioLoading(false);
+        if (active && projectionGeneration.current === requestGeneration) setStudioLoading(false);
       }
       if (active) timer = setTimeout(() => void read(), 5_000);
     }
@@ -109,7 +127,35 @@ export function StudioShell({
       clearTimeout(timeout);
       controller?.abort();
     };
-  }, [selectedCaseId, signedIn, studioEnabled, client, activityRefresh]);
+  }, [selectedCaseId, signedIn, studioEnabled, studioViewVersion, client, activityRefresh, eventRefresh]);
+
+  useEffect(() => () => {
+    clearTimeout(eventRefreshTimer.current);
+    eventRefreshTimer.current = undefined;
+  }, [selectedCaseId, signedIn, client]);
+
+  useEffect(() => {
+    if (!eventRefresh || !signedIn || !selectedCaseId) return;
+    const request = new AbortController();
+    const requestNumber = recordRequest.current;
+    let active = true;
+    const timeout = setTimeout(() => request.abort(), 15_000);
+    void abortableRead(client.read(selectedCaseId, { signal: request.signal }), request.signal).then((updated) => {
+      if (!active || request.signal.aborted || recordRequest.current !== requestNumber) return;
+      if (updated.id !== selectedCaseId) throw new WorkflowClientError("The service returned a mismatched case.");
+      setRecord(updated);
+      setRefreshError("");
+    }).catch((reason: unknown) => {
+      if (!active || recordRequest.current !== requestNumber) return;
+      if (reason instanceof WorkflowClientError && reason.authorizationFailure) setRecord(null);
+      setRefreshError(request.signal.aborted ? "Case refresh timed out." : message(reason));
+    }).finally(() => clearTimeout(timeout));
+    return () => {
+      active = false;
+      clearTimeout(timeout);
+      request.abort();
+    };
+  }, [eventRefresh, selectedCaseId, signedIn, client]);
 
   useEffect(() => {
     if (!signedIn || busy || !record || record.execution_complete) return;
@@ -236,7 +282,8 @@ export function StudioShell({
   }
 
   async function decide(decision: "approved" | "rejected") {
-    if (!record || !authorizedToDecide) return;
+    if (!record || !authorizedToDecide || !allowedDecisions.includes(decision)
+      || (studioEnabled && verifiedProjectionGeneration.current !== projectionGeneration.current)) return;
     recordRequest.current += 1;
     const binding = profile.decisionBinding?.(record);
     await run(async () => {
@@ -294,6 +341,20 @@ export function StudioShell({
     });
   }
 
+  function workflowChanged() {
+    if (studioEnabled) {
+      projectionGeneration.current += 1;
+      setStudio(null);
+      setStudioLoading(true);
+    }
+    if (eventRefreshTimer.current) return;
+    eventRefreshTimer.current = setTimeout(() => {
+      eventRefreshTimer.current = undefined;
+      setEventRefresh((value) => value + 1);
+      setHistoryRefresh((value) => value + 1);
+    }, 200);
+  }
+
   const status = record?.status === "completed" && !record.execution_complete ? "recovering" : record?.status;
   const approvalRequired = studioEnabled ? view?.approval_required ?? undefined : record ? profile.approvalRequired?.(record) : undefined;
   const decision = record ? decisionLabel(record, approvalRequired, studioEnabled) : "";
@@ -307,6 +368,9 @@ export function StudioShell({
   const authorizedToDecide = canDecide && (!studioEnabled || (
     !studioLoading && !!view?.decision_availability.allowed && view.decision_availability.reason === "eligible"
   ));
+  const allowedDecisions: readonly DecisionOutcome[] = !authorizedToDecide ? []
+    : view?.schema_version === "workflow-studio/2" ? view.decision_availability.allowed_decisions
+      : ["approved", "rejected"];
   const outcome = record?.failure_code || status === "failed"
     ? "The workflow reported a failure. Review the case before retrying."
     : status === "recovering"
@@ -420,6 +484,11 @@ export function StudioShell({
                     {status}
                   </span>
                 </div>
+                <dl className="run-overview" aria-label="Run overview">
+                  <div><dt>Case ID</dt><dd className="identifier" translate="no">{record.id}</dd></div>
+                  <div><dt>Decision</dt><dd>{decision}</dd></div>
+                  <div><dt>Execution record</dt><dd>{record.execution_complete ? "Complete" : "Not confirmed"}</dd></div>
+                </dl>
                 {record.failure_code && (
                   <p className="alert">Recovery or action failed. Check the case before retrying.</p>
                 )}
@@ -429,6 +498,7 @@ export function StudioShell({
                     client={client}
                     profile={profile}
                     refreshKey={activityRefresh}
+                    onWorkflowChange={workflowChanged}
                     onAuthorizationDenied={() => {
                       setRecord(null);
                       setRefreshError("Step observations are no longer authorized.");
@@ -468,6 +538,7 @@ export function StudioShell({
                     approvalRequired={approvalRequired}
                     authoritative={studioEnabled}
                     pending={authorizedToDecide}
+                    allowedDecisions={allowedDecisions}
                     busy={busy}
                     profile={profile}
                     onDecide={(value) => void decide(value)}

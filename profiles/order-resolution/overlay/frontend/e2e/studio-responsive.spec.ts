@@ -26,7 +26,7 @@ test("synthetic launcher is accessible and responsive without executing a case",
   expect(await page.evaluate(async () => (await window.axe.run()).violations)).toEqual([]);
 });
 
-test("history and details distinguish automatic completion from pending review", async ({ page }) => {
+test("history distinguishes automatic completion while unavailable decisions fail closed", async ({ page }) => {
   await page.goto("/e2e/studio-fixture.html");
   const automaticId = "80000000-0000-4000-8000-000000000008";
   const automatic = page.getByRole("button", { name: new RegExp(automaticId) });
@@ -40,16 +40,69 @@ test("history and details distinguish automatic completion from pending review",
   await automatic.click();
   await expect(page.getByLabel("Case metadata")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Evidence" })).toHaveCount(0);
-  await expect(approval.getByText("Approval not required.")).toBeVisible();
+  await expect(approval.getByText("Approval requirement is unavailable.")).toBeVisible();
   await expect(approval.getByRole("button")).toHaveCount(0);
 
   await search.fill("pending");
   await expect(automatic).toHaveCount(0);
   await expect(review).toContainText(/Decision: pending/i);
   await review.click();
-  await expect(approval.getByText("Decision: pending")).toBeVisible();
+  await expect(approval.getByText("Approval requirement is unavailable.")).toBeVisible();
   await expect(approval.getByRole("button")).toHaveCount(0);
 });
+
+test("durable timeline coexists with profile output, structured input and isolated tests", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/e2e/studio-fixture.html?rich&durable");
+  await page.getByLabel("Synthetic use case").selectOption("ORS-001");
+  await page.getByRole("button", { name: "Load use case" }).click();
+  await page.getByRole("button", { name: /80000000-0000-4000-8000-000000000008/ }).click();
+  const timeline = page.getByRole("list", { name: "Recorded workflow events" });
+  await expect(timeline.getByText("Case created", { exact: true })).toBeVisible();
+  await expect(timeline.getByText("Policy", { exact: true })).toBeVisible();
+  for (const name of ["Triage", "Policy", "Resolution", "HITL"]) {
+    await expect(timeline.getByRole("heading", { name: `${name} executor` })).toBeVisible();
+  }
+  await expect(timeline.getByRole("heading", { name: "Approval", exact: true })).toHaveCount(0);
+  await expect(page.getByText("Activity: AG-UI observer connected")).toBeVisible();
+  await expect(page.getByText(/observer lifecycle describes this read-only subscription, not workflow execution/)).toBeVisible();
+  await expect(page.getByRole("region", { name: "Latest Output" }).getByRole("heading", { name: "Applied", exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Approval" }).getByText("Approval not required.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Approve", exact: true })).toHaveCount(0);
+  await expect(page.getByLabel("order amount")).toBeVisible();
+  await page.locator("#test-tools > summary").click();
+  await expect(page.getByRole("button", { name: "Run all" })).toBeEnabled();
+  expect(await page.evaluate(() => (window as unknown as {
+    studioFixtureCalls: { submit: number; decide: number; isolated: string[] };
+  }).studioFixtureCalls)).toEqual({ submit: 0, decide: 0, isolated: [] });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
+  expect(await page.evaluate(async () => (await window.axe.run()).violations)).toEqual([]);
+});
+
+for (const grant of ["approved", "rejected", "none"] as const) {
+  test(`only the synthetic ${grant} grant enables its decision`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/e2e/studio-fixture.html?rich&grant=${grant}`);
+    await page.getByRole("button", { name: /90000000-0000-4000-8000-000000000009/ }).click();
+    const approval = page.getByRole("region", { name: "Approval" });
+    if (grant === "none") {
+      await expect(page.getByText("Decision availability: not authorized.")).toBeVisible();
+      await expect(approval.getByRole("button")).toHaveCount(0);
+    } else {
+      const allowed = grant === "approved" ? "Approve" : "Reject";
+      const denied = grant === "approved" ? "Reject" : "Approve";
+      await expect(approval.getByRole("button", { name: allowed })).toBeEnabled();
+      await expect(approval.getByRole("button", { name: denied })).toBeDisabled();
+      await expect(approval.getByText(/service checks it again/)).toBeVisible();
+    }
+    expect(await page.evaluate(() => (window as unknown as {
+      studioFixtureCalls: { submit: number; decide: number; isolated: string[] };
+    }).studioFixtureCalls)).toEqual({ submit: 0, decide: 0, isolated: [] });
+    await page.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
+    expect(await page.evaluate(async () => (await window.axe.run()).violations)).toEqual([]);
+  });
+}
 
 test("studio panels reflow and the always-visible draft survives selecting a case", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });

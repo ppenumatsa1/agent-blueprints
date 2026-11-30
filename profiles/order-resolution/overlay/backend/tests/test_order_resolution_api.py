@@ -1,6 +1,7 @@
 import asyncio
 import hashlib
 import importlib
+import json
 import os
 import shutil
 import socket
@@ -11,19 +12,21 @@ import threading
 import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
 from uuid import UUID, uuid4
 
 import psycopg
+from agent_framework import FileCheckpointStorage
 from fastapi.testclient import TestClient
 from psycopg import sql
 
 from app.composition import create_app
 from app.config import Settings
 from app.infrastructure.identity import EntraIdentity
-from app.domain.errors import AccessDenied, ActionError, Conflict, NotFound
+from app.domain.errors import AccessDenied, ActionError, CheckpointError, Conflict, NotFound
 from app.domain.models import Principal
 from app.order_resolution.action import RecordOrderResolutionAction
 from app.order_resolution.application import build_application
@@ -36,7 +39,11 @@ from app.order_resolution.durability import (
 from app.order_resolution.effects import EffectIdentity
 from app.order_resolution.host import OrderResolutionWorkflowHost
 from app.order_resolution.hosted_authority import PostgresHostedAuthorityBindings
-from app.order_resolution.migrations import OrderResolutionSchemaError, upgrade, validate_connection
+from app.order_resolution.migrations import (
+    OrderResolutionSchemaError,
+    upgrade,
+    validate_connection,
+)
 from app.order_resolution.persistence import (
     HOSTED_CHANNEL,
     OrderResolutionStore,
@@ -44,7 +51,10 @@ from app.order_resolution.persistence import (
 )
 from app.order_resolution.rules import OrderResolutionRules
 from app.order_resolution.service import OrderResolutionService
-from app.order_resolution.workflow import build_order_resolution_workflow
+from app.order_resolution.workflow import (
+    POLICY_FAILURE_OUTPUT_STATE,
+    build_order_resolution_workflow,
+)
 from tests.test_security import API, OWNER, REVIEWER, TENANT, TokenFixture, scoped_url
 
 HOSTED_SERVICE = "60000000-0000-4000-8000-000000000006"
@@ -184,7 +194,11 @@ class OrderResolutionApiTests(unittest.TestCase):
             service = client.app.state.service
             self.assertIsInstance(service, OrderResolutionService)
             case_id = record["id"]
-            paths = ("/api/cases", f"/api/cases/{case_id}", f"/api/cases/{case_id}/activity")
+            paths = (
+                "/api/cases",
+                f"/api/cases/{case_id}",
+                f"/api/cases/{case_id}/activity",
+            )
             self.assertEqual(
                 client.get(
                     paths[2] + "/stream", headers=self.headers(self.owner_token)
@@ -421,12 +435,16 @@ class OrderResolutionApiTests(unittest.TestCase):
         body = payload("ORDER-DUPLICATE", "79.00", 4, [late_policy()])
         key = str(uuid4())
 
-        def submit_duplicate(_: int):
+        def submit_duplicate(index: int):
+            candidate = {
+                **body,
+                "policy_evidence": [{**body["policy_evidence"][0], "note": f"ignored-{index}"}],
+            }
             with self.client() as client:
                 return client.post(
                     "/api/cases",
                     headers=self.headers(self.owner_token, key),
-                    json={"reviewer_id": REVIEWER, "payload": body},
+                    json={"reviewer_id": REVIEWER, "payload": candidate},
                 )
 
         with ThreadPoolExecutor(max_workers=2) as pool:
@@ -482,6 +500,356 @@ class OrderResolutionApiTests(unittest.TestCase):
         self.assertIsNotNone(proposal.decision_handle_digest)
         self.assertIsNotNone(proposal.decision_expires_at)
         self.assertEqual(proposal.decision_channel, "api")
+
+    def test_valid_evidence_extras_replay_one_graph_result_and_effect(self):
+        body = payload("ORDER-EXTRA-IDENTITY", "79.00", 4, [{**late_policy(), "note": "first"}])
+        body["proposal"] = {"action": "untrusted"}
+        revised = payload(
+            "ORDER-EXTRA-IDENTITY", "79.00", 4, [{**late_policy(), "note": {"other": True}}]
+        )
+        without_extra = payload("ORDER-EXTRA-IDENTITY", "79.00", 4, [late_policy()])
+        invalid = payload(
+            "ORDER-EXTRA-IDENTITY",
+            "79.00",
+            4,
+            [{**late_policy(), "current": False, "note": "first"}],
+        )
+        oversized = payload(
+            "ORDER-EXTRA-IDENTITY", "79.00", 4, [{**late_policy(), "note": "x" * 16_384}]
+        )
+        key = str(uuid4())
+
+        with self.client() as client:
+            with patch.object(self.store, "create", wraps=self.store.create) as create:
+                first = client.post(
+                    "/api/cases",
+                    headers=self.headers(self.owner_token, key),
+                    json={"reviewer_id": REVIEWER, "payload": body},
+                )
+            created_source = create.call_args.args[2]
+            replay = client.post(
+                "/api/cases",
+                headers=self.headers(self.owner_token, key),
+                json={"reviewer_id": REVIEWER, "payload": revised},
+            )
+            replay_without_extra = client.post(
+                "/api/cases",
+                headers=self.headers(self.owner_token, key),
+                json={"reviewer_id": REVIEWER, "payload": without_extra},
+            )
+            changed_evidence = client.post(
+                "/api/cases",
+                headers=self.headers(self.owner_token, key),
+                json={"reviewer_id": REVIEWER, "payload": invalid},
+            )
+            changed_reviewer = client.post(
+                "/api/cases",
+                headers=self.headers(self.owner_token, key),
+                json={"reviewer_id": str(uuid4()), "payload": revised},
+            )
+            excessive = client.post(
+                "/api/cases",
+                headers=self.headers(self.owner_token, key),
+                json={"reviewer_id": REVIEWER, "payload": oversized},
+            )
+
+        self.assertEqual(first.status_code, 200, first.text)
+        self.assertEqual(first.json()["status"], "completed")
+        self.assertNotIn("proposal", created_source)
+        self.assertEqual(created_source["policy_evidence"][0]["note"], "first")
+        self.assertEqual(first.json()["payload"], OrderResolutionRules().validate(without_extra))
+        for response in (replay, replay_without_extra):
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(response.json(), first.json())
+        self.assertEqual(changed_evidence.status_code, 409, changed_evidence.text)
+        self.assertEqual(changed_reviewer.status_code, 409, changed_reviewer.text)
+        self.assertEqual(excessive.status_code, 422, excessive.text)
+        case_id = UUID(first.json()["id"])
+        self.assertEqual(self.database_counts(case_id)["actions"], 1)
+        self.assertEqual(self.durability_counts(case_id)["effect_claims"], 1)
+        self.assertEqual(self.durability_counts(case_id)["synthetic_effects"], 1)
+        with self.store.connect() as connection:
+            claim_count = connection.execute(
+                "SELECT count(*) AS count FROM order_resolution_requests WHERE case_id = %s",
+                (case_id,),
+            ).fetchone()["count"]
+        self.assertEqual(claim_count, 1)
+
+    def test_damaged_evidence_extras_replay_pending_and_approved_case(self):
+        body = {
+            "order": {
+                "id": "ORDER-DAMAGED-EXTRA",
+                "amount": "79.00",
+                "currency": "USD",
+                "issue": "damaged_item",
+            },
+            "policy_evidence": [{**late_policy(), "policy": "POLICY-DAMAGED@1", "note": "first"}],
+        }
+        revised = {
+            "order": dict(body["order"]),
+            "policy_evidence": [{**body["policy_evidence"][0], "note": "revised"}],
+        }
+        key = str(uuid4())
+        with self.client() as client:
+            first = client.post(
+                "/api/cases",
+                headers=self.headers(self.owner_token, key),
+                json={"reviewer_id": REVIEWER, "payload": body},
+            )
+            replay = client.post(
+                "/api/cases",
+                headers=self.headers(self.owner_token, key),
+                json={"reviewer_id": REVIEWER, "payload": revised},
+            )
+            self.assertEqual(first.status_code, 200, first.text)
+            self.assertEqual(first.json()["status"], "pending")
+            self.assertEqual(replay.status_code, 200, replay.text)
+            self.assertEqual(replay.json(), first.json())
+            case_id = UUID(first.json()["id"])
+            self.assertEqual(self.durability_counts(case_id)["effect_claims"], 0)
+            self.assertEqual(
+                self.store.acceptance_snapshot(case_id)["counts"]["approval_requests"], 1
+            )
+
+            decided = client.post(
+                f"/api/cases/{case_id}/decision",
+                headers=self.headers(self.reviewer_token),
+                json=self.decision_body(first.json(), "approved"),
+            )
+            after_decision = client.post(
+                "/api/cases",
+                headers=self.headers(self.owner_token, key),
+                json={"reviewer_id": REVIEWER, "payload": revised},
+            )
+        self.assertEqual(decided.status_code, 200, decided.text)
+        self.assertEqual(decided.json()["status"], "completed")
+        self.assertEqual(after_decision.status_code, 200, after_decision.text)
+        self.assertEqual(after_decision.json(), decided.json())
+        self.assertEqual(self.database_counts(case_id)["actions"], 1)
+        self.assertEqual(self.durability_counts(case_id)["proposal_decisions"], 1)
+        self.assertEqual(self.durability_counts(case_id)["effect_claims"], 1)
+        self.assertEqual(self.durability_counts(case_id)["synthetic_effects"], 1)
+
+    def test_invalid_and_conflicting_evidence_extras_are_not_equivalent(self):
+        cases = (
+            ([{**late_policy(), "current": False, "note": "first"}], "policy_evidence_invalid"),
+            ([{**late_policy(), "current": 1, "note": "first"}], "policy_evidence_invalid"),
+            (
+                [{**late_policy(), "policy": "POLICY-WRONG@1", "note": "first"}],
+                "policy_evidence_invalid",
+            ),
+            ([late_policy(), {**late_policy(), "note": "first"}], "policy_evidence_conflict"),
+        )
+        with self.client() as client:
+            for index, (evidence, failure) in enumerate(cases):
+                with self.subTest(failure=failure, evidence=evidence):
+                    key = str(uuid4())
+                    body = payload(f"ORDER-EXTRA-INVALID-{index}", "79.00", 4, evidence)
+                    changed = payload(
+                        f"ORDER-EXTRA-INVALID-{index}",
+                        "79.00",
+                        4,
+                        [
+                            {**item, "note": "changed"} if item.get("note") else item
+                            for item in evidence
+                        ],
+                    )
+                    first = client.post(
+                        "/api/cases",
+                        headers=self.headers(self.owner_token, key),
+                        json={"reviewer_id": REVIEWER, "payload": body},
+                    )
+                    replay = client.post(
+                        "/api/cases",
+                        headers=self.headers(self.owner_token, key),
+                        json={"reviewer_id": REVIEWER, "payload": body},
+                    )
+                    conflict = client.post(
+                        "/api/cases",
+                        headers=self.headers(self.owner_token, key),
+                        json={"reviewer_id": REVIEWER, "payload": changed},
+                    )
+                    self.assertEqual(first.status_code, 200, first.text)
+                    self.assertEqual(first.json()["status"], "failed")
+                    self.assertEqual(first.json()["failure_code"], failure)
+                    self.assertEqual(replay.status_code, 200, replay.text)
+                    self.assertEqual(replay.json(), first.json())
+                    self.assertEqual(conflict.status_code, 409, conflict.text)
+                    case_id = UUID(first.json()["id"])
+                    self.assertEqual(self.database_counts(case_id)["actions"], 0)
+                    self.assertEqual(self.durability_counts(case_id)["effect_claims"], 0)
+                    self.assertEqual(self.durability_counts(case_id)["synthetic_effects"], 0)
+                    self.assertIsNone(self.store.get(case_id).payload["proposal"])
+
+    def test_legacy_invalid_and_conflicting_evidence_extras_remain_distinct(self):
+        cases = (
+            ([{**late_policy(), "applicable": False, "note": "first"}], "policy_evidence_invalid"),
+            ([late_policy(), {**late_policy(), "note": "first"}], "policy_evidence_conflict"),
+        )
+        owner = Principal(TENANT, OWNER, frozenset({"workflow.read"}), frozenset())
+        with self.client() as client:
+            for index, (evidence, failure) in enumerate(cases):
+                with self.subTest(failure=failure):
+                    body = payload(f"ORDER-LEGACY-EXTRA-{index}", "79.00", 4, evidence)
+                    changed = payload(
+                        f"ORDER-LEGACY-EXTRA-{index}",
+                        "79.00",
+                        4,
+                        [
+                            {**item, "note": "changed"} if item.get("note") else item
+                            for item in evidence
+                        ],
+                    )
+                    legacy = OrderResolutionRules().validate(body)
+                    digest = hashlib.sha256(
+                        json.dumps(
+                            {"reviewer_id": REVIEWER, "payload": legacy},
+                            ensure_ascii=False,
+                            sort_keys=True,
+                            separators=(",", ":"),
+                            allow_nan=False,
+                        ).encode()
+                    ).hexdigest()
+                    key = str(uuid4())
+                    case = self.store.create(owner, REVIEWER, legacy, key, digest)
+                    self.store.fail_resolution(case.id, failure)
+                    replay = client.post(
+                        "/api/cases",
+                        headers=self.headers(self.owner_token, key),
+                        json={"reviewer_id": REVIEWER, "payload": body},
+                    )
+                    conflict = client.post(
+                        "/api/cases",
+                        headers=self.headers(self.owner_token, key),
+                        json={"reviewer_id": REVIEWER, "payload": changed},
+                    )
+                    self.assertEqual(replay.status_code, 200, replay.text)
+                    self.assertEqual(replay.json()["id"], str(case.id))
+                    self.assertEqual(replay.json()["failure_code"], failure)
+                    self.assertEqual(conflict.status_code, 409, conflict.text)
+                    self.assertEqual(self.database_counts(case.id)["actions"], 0)
+                    self.assertEqual(self.durability_counts(case.id)["effect_claims"], 0)
+                    self.assertEqual(self.durability_counts(case.id)["synthetic_effects"], 0)
+
+    def test_exact_replay_of_previous_source_digest_remains_usable(self):
+        body = payload("ORDER-SOURCE-DIGEST", "79.00", 4, [{**late_policy(), "note": "first"}])
+        source = OrderResolutionRules().normalize_input(body)
+        digest = hashlib.sha256(
+            json.dumps(
+                {"reviewer_id": REVIEWER, "payload": source},
+                ensure_ascii=False,
+                sort_keys=True,
+                separators=(",", ":"),
+                allow_nan=False,
+            ).encode()
+        ).hexdigest()
+        key = str(uuid4())
+        owner = Principal(TENANT, OWNER, frozenset({"workflow.read"}), frozenset())
+        case = self.store.create(owner, REVIEWER, source, key, digest)
+        self.assertNotIn("proposal", case.payload)
+
+        with self.client() as client:
+            first = client.post(
+                "/api/cases",
+                headers=self.headers(self.owner_token, key),
+                json={"reviewer_id": REVIEWER, "payload": body},
+            )
+            replay = client.post(
+                "/api/cases",
+                headers=self.headers(self.owner_token, key),
+                json={"reviewer_id": REVIEWER, "payload": body},
+            )
+        self.assertEqual(first.status_code, 200, first.text)
+        self.assertEqual(replay.status_code, 200, replay.text)
+        self.assertEqual(first.json()["id"], str(case.id))
+        self.assertEqual(replay.json(), first.json())
+        self.assertEqual(first.json()["status"], "completed")
+        self.assertEqual(self.durability_counts(case.id)["effect_claims"], 1)
+        self.assertEqual(self.durability_counts(case.id)["synthetic_effects"], 1)
+
+    def test_durable_request_claim_conflict_is_not_retried(self):
+        body = payload("ORDER-CLAIM-CONFLICT", "79.00", 4, [{**late_policy(), "note": "first"}])
+        rules = OrderResolutionRules()
+        source = rules.normalize_input(body)
+        digest = hashlib.sha256(
+            json.dumps(
+                {"reviewer_id": REVIEWER, "payload": rules.request_identity(source)},
+                ensure_ascii=False,
+                sort_keys=True,
+                separators=(",", ":"),
+                allow_nan=False,
+            ).encode()
+        ).hexdigest()
+        key = str(uuid4())
+        owner = Principal(TENANT, OWNER, frozenset({"workflow.read"}), frozenset())
+        with self.client() as client:
+            case = self.store.create(owner, REVIEWER, source, key, digest)
+            with self.store.connect() as connection:
+                connection.execute(
+                    "UPDATE order_resolution_requests SET request_digest = %s WHERE case_id = %s",
+                    ("0" * 64, case.id),
+                )
+            with patch.object(self.store, "create", wraps=self.store.create) as create:
+                response = client.post(
+                    "/api/cases",
+                    headers=self.headers(self.owner_token, key),
+                    json={"reviewer_id": REVIEWER, "payload": body},
+                )
+        self.assertEqual(response.status_code, 409, response.text)
+        self.assertEqual(create.call_count, 1)
+        self.assertEqual(self.store.get(case.id).status, "created")
+        self.assertEqual(self.database_counts(case.id)["actions"], 0)
+        self.assertEqual(self.durability_counts(case.id)["effect_claims"], 0)
+
+    def test_legacy_request_replay_and_pending_checkpoint_remain_usable(self):
+        from app.order_resolution.workflow import build_legacy_order_resolution_workflow
+
+        body = payload("ORDER-LEGACY-GRAPH", "185.00", 5, [{**late_policy(), "note": "original"}])
+        replay_body = payload(
+            "ORDER-LEGACY-GRAPH", "185.00", 5, [{**late_policy(), "note": "revised"}]
+        )
+        validated = OrderResolutionRules().validate(body)
+        key = str(uuid4())
+        digest = hashlib.sha256(
+            json.dumps(
+                {"reviewer_id": REVIEWER, "payload": validated},
+                ensure_ascii=False,
+                sort_keys=True,
+                separators=(",", ":"),
+                allow_nan=False,
+            ).encode()
+        ).hexdigest()
+        owner = Principal(TENANT, OWNER, frozenset({"workflow.read"}), frozenset())
+        case = self.store.create(owner, REVIEWER, validated, key, digest)
+        self.store.persist_proposal(case.id)
+        legacy_host = OrderResolutionWorkflowHost(
+            self.store,
+            RecordOrderResolutionAction().bind(self.store),
+            self.settings.checkpoint_root,
+            build_legacy_order_resolution_workflow,
+        )
+        asyncio.run(legacy_host.start(case.id, owner))
+        checkpoint_id = self.store.get(case.id).checkpoint_id
+        self.assertIsNotNone(checkpoint_id)
+
+        with self.client() as client:
+            replay = client.post(
+                "/api/cases",
+                headers=self.headers(self.owner_token, key),
+                json={"reviewer_id": REVIEWER, "payload": replay_body},
+            )
+            self.assertEqual(replay.status_code, 200, replay.text)
+            self.assertEqual(replay.json()["id"], str(case.id))
+            self.assertEqual(self.store.get(case.id).checkpoint_id, checkpoint_id)
+            decided = client.post(
+                f"/api/cases/{case.id}/decision",
+                headers=self.headers(self.reviewer_token),
+                json=self.decision_body(replay.json(), "approved"),
+            )
+            self.assertEqual(decided.status_code, 200, decided.text)
+        self.assertEqual(decided.json()["status"], "completed")
+        self.assertEqual(self.durability_counts(case.id)["effect_claims"], 1)
+        self.assertEqual(self.durability_counts(case.id)["synthetic_effects"], 1)
 
     def test_hosted_pending_transition_and_decision_handle_are_atomic(self):
         owner, case, _ = self.hosted_case("ORDER-HOSTED-ATOMIC-PENDING", "185.00")
@@ -738,10 +1106,14 @@ class OrderResolutionApiTests(unittest.TestCase):
         }
         with TestClient(app) as client:
             first = client.post(
-                "/api/cases", headers=self.headers(self.owner_token, "claim-replay"), json=body
+                "/api/cases",
+                headers=self.headers(self.owner_token, "claim-replay"),
+                json=body,
             )
             replay = client.post(
-                "/api/cases", headers=self.headers(self.owner_token, "claim-replay"), json=body
+                "/api/cases",
+                headers=self.headers(self.owner_token, "claim-replay"),
+                json=body,
             )
             self.assertEqual(first.status_code, 200, first.text)
             self.assertEqual(replay.status_code, 200, replay.text)
@@ -753,7 +1125,8 @@ class OrderResolutionApiTests(unittest.TestCase):
                 f"/api/internal/hosted/v1/acceptance/cases/{case_id}?deployment_revision={revision}"
             )
             self.assertEqual(
-                client.get(control_path, headers=self.headers(self.owner_token)).status_code, 403
+                client.get(control_path, headers=self.headers(self.owner_token)).status_code,
+                403,
             )
             control = client.get(control_path, headers=self.headers(operator_token))
             self.assertEqual(control.status_code, 200, control.text)
@@ -769,7 +1142,9 @@ class OrderResolutionApiTests(unittest.TestCase):
                     (f"case:{case_id}:start",),
                 )
             legacy = client.post(
-                "/api/cases", headers=self.headers(self.owner_token, "claim-replay"), json=body
+                "/api/cases",
+                headers=self.headers(self.owner_token, "claim-replay"),
+                json=body,
             )
             self.assertEqual(legacy.status_code, 200, legacy.text)
             control = client.get(control_path, headers=self.headers(operator_token))
@@ -912,11 +1287,16 @@ class OrderResolutionApiTests(unittest.TestCase):
         self.assertEqual(self.store.get_hosted_operation(operation_id).status, "pending")
         self.assertIsNone(self.store.get(case.id).failure_code)
 
-    def test_delayed_pending_callback_does_not_clear_failed_response_or_allow_decision(self):
+    def test_delayed_pending_callback_does_not_clear_failed_response_or_allow_decision(
+        self,
+    ):
         owner, case, proposal = self.hosted_case("ORDER-FAILED-PENDING", "185.00")
         authority = PostgresHostedAuthorityBindings(self.store)
         authority.bind_start(
-            case.id, owner, conversation_id="conversation-failed", channel=HOSTED_CHANNEL
+            case.id,
+            owner,
+            conversation_id="conversation-failed",
+            channel=HOSTED_CHANNEL,
         )
         operation_id = f"case:{case.id}:start"
         self.store.claim_hosted_operation(case.id, operation_id, "start", "a" * 64)
@@ -950,15 +1330,21 @@ class OrderResolutionApiTests(unittest.TestCase):
             )
         self.assertIsNone(self.store.get_decision(case.id))
 
-    def test_existing_failure_survives_failed_response_and_delayed_pending_callback(self):
+    def test_existing_failure_survives_failed_response_and_delayed_pending_callback(
+        self,
+    ):
         owner, case, proposal = self.hosted_case("ORDER-EXISTING-FAILURE", "185.00")
         authority = PostgresHostedAuthorityBindings(self.store)
         authority.bind_start(
-            case.id, owner, conversation_id="conversation-existing-failure", channel=HOSTED_CHANNEL
+            case.id,
+            owner,
+            conversation_id="conversation-existing-failure",
+            channel=HOSTED_CHANNEL,
         )
         with self.store.connect() as connection:
             connection.execute(
-                "UPDATE wf_cases SET failure_code = 'recovery_failed' WHERE id = %s", (case.id,)
+                "UPDATE wf_cases SET failure_code = 'recovery_failed' WHERE id = %s",
+                (case.id,),
             )
         operation_id = f"case:{case.id}:start"
         self.store.claim_hosted_operation(case.id, operation_id, "start", "a" * 64)
@@ -1079,7 +1465,8 @@ class OrderResolutionApiTests(unittest.TestCase):
         self.addCleanup(restarted.close)
         record = PostgresOperationJournal(restarted).get(operation_id)
         self.assertEqual(
-            (record.status, record.remote_id), (OperationStatus.FAILED, "response-failed")
+            (record.status, record.remote_id),
+            (OperationStatus.FAILED, "response-failed"),
         )
         case_after_restart = restarted.get(case.id)
         self.assertEqual(case_after_restart.status, "created")
@@ -1304,6 +1691,707 @@ class OrderResolutionApiTests(unittest.TestCase):
                 (case.id,),
             ).fetchone()["count"]
         self.assertEqual(events, 0)
+
+    def test_hosted_graph_commit_requires_auth_and_authoritative_exact_result(self):
+        source = OrderResolutionRules().normalize_input(
+            payload("ORDER-GRAPH-COMMIT", "185.00", 5, [late_policy()])
+        )
+        owner = Principal(TENANT, OWNER, frozenset({"workflow.read"}), frozenset())
+        case = self.store.create(
+            owner,
+            REVIEWER,
+            source,
+            "graph-commit",
+            hashlib.sha256(b"graph-commit").hexdigest(),
+        )
+        conversation_id = "conversation-graph-commit"
+        PostgresHostedAuthorityBindings(self.store).bind_start(
+            case.id, owner, conversation_id=conversation_id, channel=HOSTED_CHANNEL
+        )
+        candidate = OrderResolutionRules().validate(source)
+        binding = {
+            "platform_user_id": "synthetic-platform-user",
+            "platform_session_id": "synthetic-platform-session",
+            "platform_call_id": "synthetic-platform-call",
+            "conversation_id": conversation_id,
+            "channel": HOSTED_CHANNEL,
+        }
+        url = f"/api/internal/hosted/v1/cases/{case.id}/resolution/commit"
+        headers = self.headers(self.service_token, f"case:{case.id}:resolution")
+        with self.client() as client:
+            unauthenticated = client.post(
+                url,
+                headers=self.headers(self.owner_token, f"case:{case.id}:resolution"),
+                json={**binding, "candidate": candidate},
+            )
+            self.assertEqual(unauthenticated.status_code, 401, unauthenticated.text)
+            wrong_binding = client.post(
+                url,
+                headers=headers,
+                json={**binding, "conversation_id": "other", "candidate": candidate},
+            )
+            self.assertEqual(wrong_binding.status_code, 403, wrong_binding.text)
+            altered = {
+                **candidate,
+                "proposal": {**candidate["proposal"], "approval_required": False},
+            }
+            tampered = client.post(
+                url,
+                headers=self.headers(self.service_token, f"case:{case.id}:tampered"),
+                json={**binding, "candidate": altered},
+            )
+            self.assertEqual(tampered.status_code, 409, tampered.text)
+            committed = client.post(url, headers=headers, json={**binding, "candidate": candidate})
+            replay = client.post(url, headers=headers, json={**binding, "candidate": candidate})
+            self.assertEqual(committed.status_code, 200, committed.text)
+            self.assertEqual(replay.status_code, 200, replay.text)
+            self.assertEqual(committed.json(), replay.json())
+            self.assertEqual(committed.json()["payload"], candidate)
+            conflict = client.post(url, headers=headers, json={**binding, "candidate": altered})
+            self.assertEqual(conflict.status_code, 409, conflict.text)
+        self.assertTrue(self.store.get_current_proposal(str(case.id)).approval_required)
+        self.assertEqual(self.durability_counts(case.id)["effect_claims"], 0)
+        self.assertEqual(self.durability_counts(case.id)["synthetic_effects"], 0)
+
+    def test_hosted_graph_failure_commits_without_approval_or_effect(self):
+        source = OrderResolutionRules().normalize_input(payload("ORDER-GRAPH-FAIL", "79.00", 4, []))
+        owner = Principal(TENANT, OWNER, frozenset({"workflow.read"}), frozenset())
+        case = self.store.create(
+            owner,
+            REVIEWER,
+            source,
+            "graph-failure",
+            hashlib.sha256(b"graph-failure").hexdigest(),
+        )
+        conversation_id = "conversation-graph-failure"
+        PostgresHostedAuthorityBindings(self.store).bind_start(
+            case.id, owner, conversation_id=conversation_id, channel=HOSTED_CHANNEL
+        )
+        body = {
+            "platform_user_id": "synthetic-platform-user",
+            "platform_session_id": "synthetic-platform-session",
+            "platform_call_id": "synthetic-platform-call",
+            "conversation_id": conversation_id,
+            "channel": HOSTED_CHANNEL,
+            "candidate": OrderResolutionRules().validate(source),
+        }
+        url = f"/api/internal/hosted/v1/cases/{case.id}/resolution/commit"
+        headers = self.headers(self.service_token, f"case:{case.id}:resolution")
+        with self.client() as client:
+            result = client.post(url, headers=headers, json=body)
+            replay = client.post(url, headers=headers, json=body)
+        self.assertEqual(result.status_code, 200, result.text)
+        self.assertEqual(replay.status_code, 200, replay.text)
+        self.assertEqual(result.json()["failure_code"], "policy_evidence_missing")
+        self.assertEqual(result.json()["status"], "failed")
+        self.assertEqual(self.durability_counts(case.id)["effect_claims"], 0)
+        self.assertEqual(self.durability_counts(case.id)["synthetic_effects"], 0)
+        self.assertIsNone(self.store.get(case.id).request_id)
+
+    def test_hosted_native_graph_over_authenticated_api_and_postgres(self):
+        from urllib.parse import urlsplit
+
+        from agent_framework import InMemoryCheckpointStorage
+
+        from app.domain.policy import CaseAccessPolicy
+        from app.order_resolution.events import decode_event_cursor
+        from app.order_resolution.hosted_journal import PostgresOperationJournal
+        from app.order_resolution.workflow import OrderResolutionDecision
+        from order_resolution_hosted.bridge import ResponsesWorkflowHost
+        from order_resolution_hosted.client import ConversationBinding, ResponsesClient
+
+        configured_source = os.environ.get("ORDER_RESOLUTION_AGENT_A_SOURCE")
+        candidates = (
+            [Path(configured_source)]
+            if configured_source
+            else [
+                Path(__file__).resolve().parents[2] / "hosted-agent" / "src",
+                Path(__file__).resolve().parents[3] / "hosted-agent" / "src",
+            ]
+        )
+        source = next(
+            (
+                path / "order_resolution_hosted"
+                for path in candidates
+                if (path / "order_resolution_hosted" / "application.py").is_file()
+            ),
+            None,
+        )
+        self.assertIsNotNone(source, "The hosted-agent source is required for this graph test.")
+        name = f"_hosted_graph_test_{uuid4().hex}"
+        spec = importlib.util.spec_from_file_location(
+            name,
+            source / "__init__.py",
+            submodule_search_locations=[str(source)],
+        )
+        self.assertIsNotNone(spec)
+        package = importlib.util.module_from_spec(spec)
+        sys.modules[name] = package
+
+        def unload_hosted_test_package():
+            for module in list(sys.modules):
+                if module == name or module.startswith(name + "."):
+                    del sys.modules[module]
+
+        self.addCleanup(unload_hosted_test_package)
+        spec.loader.exec_module(package)
+        application_module = importlib.import_module(f"{name}.application")
+        business_module = importlib.import_module(f"{name}.business")
+        observability_module = importlib.import_module(f"{name}.observability")
+        observations_module = importlib.import_module(f"{name}.observations")
+        CallerContext = application_module.CallerContext
+        GeneratedOrderResolutionApplication = application_module.GeneratedOrderResolutionApplication
+        HttpHostedBusinessStore = business_module.HttpHostedBusinessStore
+
+        owner = Principal(TENANT, OWNER, frozenset({"workflow.read"}), frozenset())
+        reviewer = Principal(
+            TENANT,
+            REVIEWER,
+            frozenset({"workflow.read", "workflow.approve"}),
+            frozenset({"Workflow.Approver"}),
+        )
+        token = self.service_token
+
+        class StaticTokenProvider:
+            @staticmethod
+            def authorization_header():
+                return f"Bearer {token}"
+
+        async def collect(stream):
+            return [event async for event in stream]
+
+        with self.client() as client:
+
+            def request(method, url, *, headers, json, timeout):
+                return client.request(method, urlsplit(url).path, headers=headers, json=json)
+
+            with self.store.connect() as connection:
+                connection.execute(
+                    """
+                    CREATE TABLE test_graph_projection_transactions (
+                        case_id uuid NOT NULL, kind text NOT NULL, transaction_id bigint NOT NULL
+                    )
+                    """
+                )
+                connection.execute(
+                    """
+                    CREATE FUNCTION test_capture_graph_projection_transaction()
+                    RETURNS trigger LANGUAGE plpgsql AS $$
+                    DECLARE kind text;
+                    BEGIN
+                        IF TG_TABLE_NAME = 'order_resolution_decisions' THEN
+                            kind := 'decision:row';
+                        ELSIF TG_TABLE_NAME = 'order_resolution_effects' THEN
+                            kind := 'effect:row:' || NEW.status;
+                        ELSIF NEW.event_type = 'decision.recorded' THEN
+                            kind := 'decision:event';
+                        ELSIF NEW.event_type = 'effect.status' THEN
+                            kind := 'effect:event:' || (NEW.body->>'status');
+                        END IF;
+                        IF kind IS NOT NULL THEN
+                            INSERT INTO test_graph_projection_transactions
+                            VALUES (NEW.case_id, kind, txid_current());
+                        END IF;
+                        RETURN NEW;
+                    END;
+                    $$
+                    """
+                )
+                for statement in (
+                    """
+                    CREATE TRIGGER test_graph_decision_transaction
+                    AFTER INSERT ON order_resolution_decisions
+                    FOR EACH ROW EXECUTE FUNCTION test_capture_graph_projection_transaction()
+                    """,
+                    """
+                    CREATE TRIGGER test_graph_effect_insert_transaction
+                    AFTER INSERT ON order_resolution_effects
+                    FOR EACH ROW EXECUTE FUNCTION test_capture_graph_projection_transaction()
+                    """,
+                    """
+                    CREATE TRIGGER test_graph_effect_update_transaction
+                    AFTER UPDATE OF status ON order_resolution_effects
+                    FOR EACH ROW WHEN (OLD.status IS DISTINCT FROM NEW.status)
+                    EXECUTE FUNCTION test_capture_graph_projection_transaction()
+                    """,
+                    """
+                    CREATE TRIGGER test_graph_event_transaction
+                    AFTER INSERT ON order_resolution_events
+                    FOR EACH ROW EXECUTE FUNCTION test_capture_graph_projection_transaction()
+                    """,
+                ):
+                    connection.execute(statement)
+
+            previous_cursor = None
+            stranger_token = self.tokens.token(subject=str(uuid4()), scopes="workflow.read")
+            failure_evidence = {
+                "failed": ([], "policy_evidence_missing"),
+                "failed_conflict": ([late_policy(), late_policy()], "policy_evidence_conflict"),
+                "failed_invalid": (
+                    [{**late_policy(), "current": False}],
+                    "policy_evidence_invalid",
+                ),
+            }
+            for outcome in (
+                "automatic",
+                "approved",
+                "rejected",
+                "failed",
+                "failed_conflict",
+                "failed_invalid",
+            ):
+                with self.subTest(outcome=outcome):
+                    failed = outcome in failure_evidence
+                    source = OrderResolutionRules().normalize_input(
+                        payload(
+                            f"ORDER-HOSTED-GRAPH-{outcome.upper()}",
+                            "79.00" if outcome == "automatic" or failed else "185.00",
+                            4,
+                            failure_evidence[outcome][0] if failed else [late_policy()],
+                        )
+                    )
+                    case = self.store.create(
+                        owner,
+                        REVIEWER,
+                        source,
+                        f"hosted-graph-{outcome}",
+                        hashlib.sha256(outcome.encode()).hexdigest(),
+                    )
+                    conversation_id = f"synthetic-conversation-{outcome}"
+                    authority = PostgresHostedAuthorityBindings(self.store)
+                    authority.bind_start(
+                        case.id,
+                        owner,
+                        conversation_id=conversation_id,
+                        channel=HOSTED_CHANNEL,
+                    )
+                    storage = InMemoryCheckpointStorage()
+                    api = HttpHostedBusinessStore(
+                        "http://127.0.0.1/api/internal/hosted/v1",
+                        StaticTokenProvider(),
+                        request=request,
+                    )
+                    app = GeneratedOrderResolutionApplication(
+                        store=api,
+                        action=object(),
+                        policy=CaseAccessPolicy(),
+                        identity_bindings=api,
+                        workflow_factory=lambda store, action, _: (
+                            build_order_resolution_workflow(store, action, storage)
+                        ),
+                    )
+                    caller = CallerContext("synthetic-workload", "session", "start")
+                    workflow = app.build_workflow(caller, conversation_id)
+                    hook = observability_module.InvokeAgentSpanHook({})
+
+                    @contextmanager
+                    def observe_invocation():
+                        hook.on_span_start("create_response", {})
+                        try:
+                            yield
+                        except BaseException as error:
+                            hook.on_span_end("create_response", {}, error)
+                            raise
+                        else:
+                            hook.on_span_end("create_response", {}, None)
+
+                    with observe_invocation():
+                        message = app.authorize_start(caller, conversation_id, case.id)
+                        events = asyncio.run(collect(workflow.run(message, stream=True)))
+                    invoked = [
+                        event.executor_id for event in events if event.type == "executor_invoked"
+                    ]
+                    self.assertEqual(
+                        invoked,
+                        ["triage", "policy", "resolution"] + ([] if failed else ["hitl"]),
+                    )
+                    requests = [event for event in events if event.type == "request_info"]
+
+                    pending_cursor = None
+                    if outcome in ("approved", "rejected"):
+                        self.assertEqual(len(requests), 1)
+                        request_id = requests[0].request_id
+                        checkpoint_id = workflow.get_last_checkpoint_id()
+                        self.assertEqual(self.store.get(case.id).status, "pending")
+                        self.assertEqual(self.durability_counts(case.id)["effect_claims"], 0)
+                        pending = client.get(
+                            f"/api/studio/cases/{case.id}/events",
+                            headers=self.headers(self.owner_token),
+                            params={"schema_version": 2},
+                        )
+                        self.assertEqual(pending.status_code, 200, pending.text)
+                        pending_body = pending.json()
+                        self.assertFalse(pending_body["has_more"])
+                        pending_cursor = pending_body["next_cursor"]
+                        self.assertIsNotNone(pending_cursor)
+                        self.assertFalse(
+                            any(
+                                event["type"] in ("decision.recorded", "effect.status")
+                                for event in pending_body["items"]
+                            )
+                        )
+                        self.assertEqual(
+                            [
+                                event["data"]["status"]
+                                for event in pending_body["items"]
+                                if event["type"] == "case.status"
+                            ][-1],
+                            "pending",
+                        )
+                        proposal = self.store.get_current_proposal(str(case.id))
+                        command = DecisionCommand(
+                            case_id=str(case.id),
+                            proposal_version=proposal.proposal_version,
+                            action=proposal.action,
+                            destination_id=proposal.destination_id,
+                            handle=request_id,
+                            decision=Decision(outcome),
+                            scope="workflow.approve",
+                            channel=HOSTED_CHANNEL,
+                        )
+                        authority.bind_resume(
+                            case.id,
+                            reviewer,
+                            conversation_id=conversation_id,
+                            channel=HOSTED_CHANNEL,
+                            decision_command=command,
+                        )
+                        resume_caller = CallerContext("synthetic-workload", "session", "resume")
+                        response = OrderResolutionDecision(
+                            case_id=case.id,
+                            proposal_version=proposal.proposal_version,
+                            action=proposal.action,
+                            destination_id=proposal.destination_id,
+                            handle=request_id,
+                            channel=HOSTED_CHANNEL,
+                            decision=outcome,
+                            conversation_id=conversation_id,
+                            session_id=resume_caller.session_id,
+                        )
+                        with self.assertRaises(PermissionError), observe_invocation():
+                            authorized = app.authorize_resume(
+                                resume_caller, conversation_id, request_id, response
+                            )
+                            restored = app.build_workflow(resume_caller, conversation_id)
+                            restored_events = asyncio.run(
+                                collect(restored.run(checkpoint_id=checkpoint_id, stream=True))
+                            )
+                            self.assertEqual(
+                                [
+                                    event.request_id
+                                    for event in restored_events
+                                    if event.type == "request_info"
+                                ],
+                                [request_id],
+                            )
+                            invalid = authorized.model_copy(
+                                update={"destination_id": "different-destination"}
+                            )
+                            asyncio.run(
+                                collect(restored.run(responses={request_id: invalid}, stream=True))
+                            )
+                        self.assertEqual(self.durability_counts(case.id)["effect_claims"], 0)
+                        for attempt in range(2):
+                            with observe_invocation():
+                                if attempt == 0:
+                                    authorized = app.authorize_resume(
+                                        resume_caller, conversation_id, request_id, response
+                                    )
+                                else:
+                                    observations_module.bind_invocation(
+                                        api, case.id, conversation_id, "resume"
+                                    )
+                                restored = app.build_workflow(resume_caller, conversation_id)
+                                asyncio.run(
+                                    collect(restored.run(checkpoint_id=checkpoint_id, stream=True))
+                                )
+                                resumed = asyncio.run(
+                                    collect(
+                                        restored.run(
+                                            responses={request_id: authorized}, stream=True
+                                        )
+                                    )
+                                )
+                            self.assertEqual(
+                                [
+                                    event.executor_id
+                                    for event in resumed
+                                    if event.type == "executor_invoked"
+                                ],
+                                ["hitl"],
+                            )
+                    else:
+                        self.assertEqual(requests, [])
+
+                    if failed:
+                        operation_id = f"case:{case.id}:start"
+                        response_id = f"resp_synthetic_graph_{outcome}"
+                        outputs = [event.data for event in events if event.type == "output"]
+                        self.assertEqual(
+                            outputs,
+                            [
+                                {
+                                    "case_id": str(case.id),
+                                    "decision": "failed",
+                                    "failure_code": failure_evidence[outcome][1],
+                                }
+                            ],
+                        )
+                        self.assertFalse(self.store.get(case.id).execution_complete)
+                        # The pinned hosted SDK suite verifies this response envelope separately.
+                        response_body = {
+                            "id": response_id,
+                            "status": "completed",
+                            "conversation": {"id": conversation_id},
+                            "metadata": {"operation_id": operation_id},
+                            "output": [{"type": "structured_outputs", "output": outputs[0]}],
+                        }
+
+                        class Response:
+                            status_code = 200
+
+                            def __init__(self, value):
+                                self.value = value
+
+                            def json(self):
+                                return self.value
+
+                        responses = ResponsesClient(
+                            "https://example.test/agents/order/endpoint/responses?api-version=v1",
+                            PostgresOperationJournal(self.store),
+                            token_provider=StaticTokenProvider(),
+                            post=lambda *_args, **_kwargs: Response({"id": response_id}),
+                            get=lambda *_args, **_kwargs: Response(response_body),
+                        )
+                        responses.start(
+                            operation_id=operation_id,
+                            binding=ConversationBinding(conversation_id),
+                            case_id=str(case.id),
+                        )
+                        client.app.state.service = OrderResolutionService(
+                            self.store,
+                            ResponsesWorkflowHost(responses, authority),
+                            OrderResolutionRules(),
+                            CaseAccessPolicy(),
+                            hosted_mode=True,
+                        )
+                        read = client.get(
+                            f"/api/cases/{case.id}", headers=self.headers(self.owner_token)
+                        )
+                        self.assertEqual(read.status_code, 200, read.text)
+                        self.assertTrue(read.json()["execution_complete"])
+
+                    stored = self.store.get(case.id)
+                    self.assertTrue(stored.execution_complete)
+                    self.assertIsNone(stored.checkpoint_id)
+                    self.assertIsNone(stored.terminal_checkpoint_id)
+                    self.assertEqual(
+                        stored.status,
+                        "completed"
+                        if outcome in ("automatic", "approved")
+                        else "failed"
+                        if failed
+                        else outcome,
+                    )
+                    if failed:
+                        self.assertEqual(stored.failure_code, failure_evidence[outcome][1])
+                    expected_effects = 1 if outcome in ("automatic", "approved") else 0
+                    counts = self.durability_counts(case.id)
+                    self.assertEqual(counts["effect_claims"], expected_effects)
+                    self.assertEqual(counts["synthetic_effects"], expected_effects)
+                    replay = client.get(
+                        f"/api/studio/cases/{case.id}/events",
+                        headers=self.headers(self.owner_token),
+                        params={"schema_version": 2},
+                    )
+                    self.assertEqual(replay.status_code, 200, replay.text)
+                    replay_body = replay.json()
+                    self.assertEqual(replay_body["schema_version"], "workflow-events/2")
+                    self.assertFalse(replay_body["has_more"])
+                    replay_items = replay_body["items"]
+                    positions = [
+                        decode_event_cursor(case.id, event["cursor"]) for event in replay_items
+                    ]
+                    self.assertEqual(positions, list(range(1, len(replay_items) + 1)))
+                    self.assertEqual(
+                        len({event["event_id"] for event in replay_items}), len(replay_items)
+                    )
+                    self.assertEqual(replay_items[0]["type"], "case.created")
+                    with self.store.connect() as connection:
+                        persisted = connection.execute(
+                            """
+                            SELECT position, event_id, event_type, body
+                            FROM order_resolution_events WHERE case_id = %s ORDER BY position
+                            """,
+                            (case.id,),
+                        ).fetchall()
+                        decisions = connection.execute(
+                            """
+                            SELECT decision FROM order_resolution_decisions WHERE case_id = %s
+                            """,
+                            (case.id,),
+                        ).fetchall()
+                        effects = connection.execute(
+                            """
+                            SELECT status, action, proposal_version
+                            FROM order_resolution_effects WHERE case_id = %s
+                            """,
+                            (case.id,),
+                        ).fetchall()
+                        transactions = connection.execute(
+                            """
+                            SELECT kind, transaction_id FROM test_graph_projection_transactions
+                            WHERE case_id = %s
+                            """,
+                            (case.id,),
+                        ).fetchall()
+                    self.assertEqual(
+                        [
+                            (position, event["event_id"], event["type"], event["data"])
+                            for position, event in zip(positions, replay_items, strict=True)
+                        ],
+                        [
+                            (row["position"], str(row["event_id"]), row["event_type"], row["body"])
+                            for row in persisted
+                        ],
+                    )
+                    expected_decisions = [outcome] if outcome in ("approved", "rejected") else []
+                    self.assertEqual([row["decision"] for row in decisions], expected_decisions)
+                    projected_decisions = [
+                        event for event in replay_items if event["type"] == "decision.recorded"
+                    ]
+                    self.assertEqual(
+                        [event["data"]["decision"] for event in projected_decisions],
+                        expected_decisions,
+                    )
+                    projected_effects = [
+                        event for event in replay_items if event["type"] == "effect.status"
+                    ]
+                    self.assertEqual(
+                        [event["data"]["status"] for event in projected_effects],
+                        ["claimed", "verified"] if expected_effects else [],
+                    )
+                    self.assertEqual(len(effects), expected_effects)
+                    if effects:
+                        self.assertEqual(projected_effects[-1]["data"], effects[0])
+                    transaction_ids = {row["kind"]: row["transaction_id"] for row in transactions}
+                    expected_pairs = []
+                    if expected_decisions:
+                        expected_pairs.append(("decision:row", "decision:event"))
+                    if expected_effects:
+                        expected_pairs.extend(
+                            [
+                                ("effect:row:claimed", "effect:event:claimed"),
+                                ("effect:row:verified", "effect:event:verified"),
+                            ]
+                        )
+                    self.assertEqual(len(transactions), len(expected_pairs) * 2)
+                    self.assertEqual(len(transaction_ids), len(transactions))
+                    for row_kind, event_kind in expected_pairs:
+                        self.assertEqual(transaction_ids[row_kind], transaction_ids[event_kind])
+                    statuses = [
+                        event["data"] for event in replay_items if event["type"] == "case.status"
+                    ]
+                    self.assertEqual(
+                        statuses[-1],
+                        {
+                            "status": stored.status,
+                            "execution_complete": stored.execution_complete,
+                            "failure_code": stored.failure_code,
+                        },
+                    )
+                    if pending_cursor is not None:
+                        pending_position = decode_event_cursor(case.id, pending_cursor)
+                        self.assertGreater(
+                            decode_event_cursor(case.id, projected_decisions[0]["cursor"]),
+                            pending_position,
+                        )
+                        if projected_effects:
+                            self.assertGreater(
+                                decode_event_cursor(case.id, projected_effects[0]["cursor"]),
+                                decode_event_cursor(case.id, projected_decisions[0]["cursor"]),
+                            )
+                        resumed_page = client.get(
+                            f"/api/studio/cases/{case.id}/events",
+                            headers=self.headers(self.owner_token),
+                            params={"schema_version": 2, "after": pending_cursor},
+                        )
+                        self.assertEqual(resumed_page.status_code, 200, resumed_page.text)
+                        self.assertEqual(
+                            resumed_page.json()["items"],
+                            [
+                                event
+                                for position, event in zip(positions, replay_items, strict=True)
+                                if position > pending_position
+                            ],
+                        )
+                    self.assertEqual(
+                        client.get(
+                            f"/api/studio/cases/{case.id}/events",
+                            params={"schema_version": 2},
+                        ).status_code,
+                        401,
+                    )
+                    self.assertEqual(
+                        client.get(
+                            f"/api/studio/cases/{case.id}/events",
+                            headers=self.headers(stranger_token),
+                            params={"schema_version": 2},
+                        ).status_code,
+                        403,
+                    )
+                    if previous_cursor is not None:
+                        self.assertEqual(
+                            client.get(
+                                f"/api/studio/cases/{case.id}/events",
+                                headers=self.headers(self.owner_token),
+                                params={"schema_version": 2, "after": previous_cursor},
+                            ).status_code,
+                            422,
+                        )
+                    previous_cursor = replay_body["next_cursor"]
+                    executor_events = [
+                        event["data"]
+                        for event in replay_body["items"]
+                        if event["type"] == "executor.observed"
+                    ]
+                    expected = [
+                        (stage, state)
+                        for stage in (
+                            ["triage", "policy", "resolution"] + ([] if failed else ["hitl"])
+                        )
+                        for state in ("started", "succeeded")
+                    ]
+                    if outcome in ("approved", "rejected"):
+                        expected += [
+                            ("hitl", "started"),
+                            ("hitl", "failed"),
+                            ("hitl", "started"),
+                            ("hitl", "succeeded"),
+                            ("hitl", "started"),
+                            ("hitl", "succeeded"),
+                        ]
+                    self.assertEqual(
+                        [(event["executor_id"], event["state"]) for event in executor_events],
+                        expected,
+                    )
+                    self.assertTrue(
+                        all(event["provenance"] == "executor_callback" for event in executor_events)
+                    )
+                    for index in range(0, len(executor_events), 2):
+                        started, finished = executor_events[index : index + 2]
+                        self.assertEqual(
+                            started["executor_instance_id"], finished["executor_instance_id"]
+                        )
+                        self.assertEqual(started["invocation_id"], finished["invocation_id"])
+                    legacy = client.get(
+                        f"/api/studio/cases/{case.id}/events",
+                        headers=self.headers(self.owner_token),
+                    )
+                    self.assertEqual(legacy.status_code, 200, legacy.text)
+                    self.assertNotIn(
+                        "executor.observed", {event["type"] for event in legacy.json()["items"]}
+                    )
 
     def test_hosted_service_endpoints_are_authorized_durable_and_idempotent(self):
         owner, case, proposal = self.hosted_case("ORDER-HOSTED-SERVICE", "185.00")
@@ -2417,12 +3505,509 @@ class OrderResolutionApiTests(unittest.TestCase):
         self.assertIsNone(record["payload"]["proposal"])
         self.assertEqual(record["payload"]["resolution_failure"], "policy_evidence_missing")
         self.assertIsNone(stored.checkpoint_id)
-        self.assertIsNone(stored.terminal_checkpoint_id)
-        self.assertFalse((self.settings.checkpoint_root / str(case_id)).exists())
+        self.assertIsNotNone(stored.terminal_checkpoint_id)
+        self.assertTrue(
+            (
+                self.settings.checkpoint_root
+                / str(case_id)
+                / f"{stored.terminal_checkpoint_id}.json"
+            ).is_file()
+        )
         self.assertEqual(
             self.database_counts(case_id),
             {"actions": 0, "claims": 0, "decisions": 0, "failures": 1},
         )
+
+    def test_policy_failure_commit_ack_loss_retries_to_a_native_terminal_checkpoint(self):
+        body = {"reviewer_id": REVIEWER, "payload": payload("ORDER-FAIL-ACK", "79.00", 4, [])}
+        key = "policy-failure-commit-ack"
+        commit = self.store.commit_resolution
+
+        def lose_acknowledgment(*args, **kwargs):
+            commit(*args, **kwargs)
+            raise RuntimeError("synthetic commit acknowledgment lost")
+
+        with self.client() as client:
+            with patch.object(self.store, "commit_resolution", side_effect=lose_acknowledgment):
+                first = client.post(
+                    "/api/cases",
+                    headers=self.headers(self.owner_token, key),
+                    json=body,
+                )
+            self.assertNotEqual(first.status_code, 200, first.text)
+
+            with self.store.connect() as connection:
+                row = connection.execute(
+                    "SELECT id FROM wf_cases WHERE idempotency_key = %s", (key,)
+                ).fetchone()
+            case_id = row["id"]
+            incomplete = self.store.get(case_id)
+            self.assertEqual(
+                (incomplete.status, incomplete.failure_code),
+                (
+                    "failed",
+                    "policy_evidence_missing",
+                ),
+            )
+            self.assertFalse(incomplete.execution_complete)
+            self.assertIsNone(incomplete.terminal_checkpoint_id)
+
+            host = client.app.state.service.host
+            collect_events = host._events
+            observed_outputs = []
+
+            async def observe_events(stream, current_case_id):
+                requests, outputs = await collect_events(stream, current_case_id)
+                observed_outputs.extend(outputs)
+                return requests, outputs
+
+            with patch.object(host, "_events", side_effect=observe_events):
+                retry = client.post(
+                    "/api/cases",
+                    headers=self.headers(self.owner_token, key),
+                    json=body,
+                )
+            replay = client.post(
+                "/api/cases",
+                headers=self.headers(self.owner_token, key),
+                json=body,
+            )
+
+        self.assertEqual(retry.status_code, 200, retry.text)
+        self.assertEqual(replay.status_code, 200, replay.text)
+        self.assertEqual(retry.json()["id"], str(case_id))
+        self.assertEqual(replay.json(), retry.json())
+        self.assertEqual(
+            observed_outputs,
+            [
+                {
+                    "case_id": str(case_id),
+                    "decision": "failed",
+                    "failure_code": "policy_evidence_missing",
+                }
+            ],
+        )
+        finished = self.store.get(case_id)
+        self.assertTrue(finished.execution_complete)
+        self.assertIsNotNone(finished.terminal_checkpoint_id)
+        storage = host._storage(case_id)
+        checkpoint = asyncio.run(storage.load(finished.terminal_checkpoint_id))
+        self.assertTrue(host._is_terminal(checkpoint, None))
+        self.assertEqual(
+            self.database_counts(case_id),
+            {"actions": 0, "claims": 0, "decisions": 0, "failures": 1},
+        )
+        with self.store.connect() as connection:
+            statuses = connection.execute(
+                """
+                SELECT body FROM order_resolution_events
+                WHERE case_id = %s AND event_type = 'case.status' ORDER BY position
+                """,
+                (case_id,),
+            ).fetchall()
+        self.assertEqual(
+            [(item["body"]["status"], item["body"]["execution_complete"]) for item in statuses],
+            [("failed", False), ("failed", True)],
+        )
+
+    def test_incomplete_policy_failures_recover_on_local_startup(self):
+        save = FileCheckpointStorage.save
+
+        async def fail_terminal_save(storage, checkpoint):
+            if POLICY_FAILURE_OUTPUT_STATE in checkpoint.state:
+                raise OSError("synthetic terminal checkpoint write failure")
+            return await save(storage, checkpoint)
+
+        keys = ("failed-checkpoint-write", "failed-completion-commit")
+        with self.client() as client:
+            with patch.object(FileCheckpointStorage, "save", new=fail_terminal_save):
+                first = client.post(
+                    "/api/cases",
+                    headers=self.headers(self.owner_token, keys[0]),
+                    json={
+                        "reviewer_id": REVIEWER,
+                        "payload": payload("ORDER-CKPT", "79.00", 4, []),
+                    },
+                )
+            with patch.object(
+                self.store,
+                "finish_resolution_failure",
+                side_effect=CheckpointError("synthetic completion commit failure"),
+            ):
+                second = client.post(
+                    "/api/cases",
+                    headers=self.headers(self.owner_token, keys[1]),
+                    json={
+                        "reviewer_id": REVIEWER,
+                        "payload": payload("ORDER-COMMIT", "79.00", 4, []),
+                    },
+                )
+            self.assertEqual((first.status_code, second.status_code), (503, 503))
+
+            with self.store.connect() as connection:
+                rows = connection.execute(
+                    "SELECT id, idempotency_key FROM wf_cases WHERE idempotency_key = ANY(%s)",
+                    (list(keys),),
+                ).fetchall()
+            case_ids = {row["idempotency_key"]: row["id"] for row in rows}
+            self.assertEqual(set(case_ids), set(keys))
+            for case_id in case_ids.values():
+                case = self.store.get(case_id)
+                self.assertEqual(
+                    (case.status, case.failure_code), ("failed", "policy_evidence_missing")
+                )
+                self.assertFalse(case.execution_complete)
+                self.assertIsNone(case.terminal_checkpoint_id)
+            self.assertTrue(
+                set(case_ids.values()).issubset(
+                    {case_id for case_id, _ in self.store.recoverable()}
+                )
+            )
+
+        with self.client() as restarted:
+            host = restarted.app.state.service.host
+            for case_id in case_ids.values():
+                case = self.store.get(case_id)
+                self.assertTrue(case.execution_complete)
+                checkpoint = asyncio.run(host._storage(case_id).load(case.terminal_checkpoint_id))
+                self.assertTrue(host._is_terminal(checkpoint, None))
+                self.assertEqual(
+                    checkpoint.state[POLICY_FAILURE_OUTPUT_STATE],
+                    {
+                        "case_id": str(case_id),
+                        "decision": "failed",
+                        "failure_code": case.failure_code,
+                    },
+                )
+                self.assertEqual(
+                    self.database_counts(case_id),
+                    {"actions": 0, "claims": 0, "decisions": 0, "failures": 1},
+                )
+
+    def test_policy_failure_completion_ack_loss_replays_without_duplicate_events(self):
+        body = {"reviewer_id": REVIEWER, "payload": payload("ORDER-FINISH-ACK", "79.00", 4, [])}
+        key = "policy-failure-finish-ack"
+        finish = self.store.finish_resolution_failure
+
+        def lose_acknowledgment(*args, **kwargs):
+            finish(*args, **kwargs)
+            raise CheckpointError("synthetic completion acknowledgment lost")
+
+        with self.client() as client:
+            with patch.object(
+                self.store, "finish_resolution_failure", side_effect=lose_acknowledgment
+            ):
+                first = client.post(
+                    "/api/cases", headers=self.headers(self.owner_token, key), json=body
+                )
+            self.assertEqual(first.status_code, 503)
+            with self.store.connect() as connection:
+                row = connection.execute(
+                    "SELECT id FROM wf_cases WHERE idempotency_key = %s", (key,)
+                ).fetchone()
+            case_id = row["id"]
+            finished = self.store.get(case_id)
+            self.assertTrue(finished.execution_complete)
+            self.assertIsNotNone(finished.terminal_checkpoint_id)
+            replay = client.post(
+                "/api/cases", headers=self.headers(self.owner_token, key), json=body
+            )
+        self.assertEqual(replay.status_code, 200, replay.text)
+        self.assertEqual(replay.json()["id"], str(case_id))
+        with self.store.connect() as connection:
+            statuses = connection.execute(
+                """
+                SELECT body FROM order_resolution_events
+                WHERE case_id = %s AND event_type = 'case.status' ORDER BY position
+                """,
+                (case_id,),
+            ).fetchall()
+        self.assertEqual(
+            [(item["body"]["status"], item["body"]["execution_complete"]) for item in statuses],
+            [("failed", False), ("failed", True)],
+        )
+        self.assertEqual(
+            self.database_counts(case_id),
+            {"actions": 0, "claims": 0, "decisions": 0, "failures": 1},
+        )
+
+    def test_hosted_policy_failure_without_completion_evidence_stays_incomplete(self):
+        source = OrderResolutionRules().normalize_input(
+            payload("ORDER-HOSTED-FAIL", "79.00", 4, [])
+        )
+        owner = Principal(TENANT, OWNER, frozenset({"workflow.read"}), frozenset())
+        case = self.store.create(
+            owner,
+            REVIEWER,
+            source,
+            "hosted-failure-unverified",
+            hashlib.sha256(b"hosted-failure-unverified").hexdigest(),
+        )
+        conversation_id = "synthetic-failure-conversation"
+        PostgresHostedAuthorityBindings(self.store).bind_start(
+            case.id, owner, conversation_id=conversation_id, channel=HOSTED_CHANNEL
+        )
+        candidate = OrderResolutionRules().validate(source)
+        for _ in range(2):
+            committed = self.store.commit_resolution(
+                case.id,
+                candidate,
+                hosted=True,
+                conversation_id=conversation_id,
+                channel=HOSTED_CHANNEL,
+            )
+            self.assertEqual(
+                (committed.status, committed.failure_code, committed.execution_complete),
+                ("failed", "policy_evidence_missing", False),
+            )
+        self.assertIsNone(committed.checkpoint_id)
+        self.assertIsNone(committed.terminal_checkpoint_id)
+        self.assertNotIn(case.id, {case_id for case_id, _ in self.store.recoverable()})
+        self.assertEqual(
+            self.database_counts(case.id),
+            {"actions": 0, "claims": 0, "decisions": 0, "failures": 1},
+        )
+        with self.client() as client:
+            owner_read = client.get(f"/api/cases/{case.id}", headers=self.headers(self.owner_token))
+            unauthorized = client.get(
+                f"/api/cases/{case.id}",
+                headers=self.headers(self.tokens.token(subject=str(uuid4()))),
+            )
+        self.assertEqual(owner_read.status_code, 200, owner_read.text)
+        self.assertFalse(owner_read.json()["execution_complete"])
+        self.assertEqual(unauthorized.status_code, 403)
+
+    def test_hosted_policy_failure_reconciles_only_exact_completed_response(self):
+        from app.domain.policy import CaseAccessPolicy
+        from app.order_resolution.hosted_journal import PostgresOperationJournal
+        from order_resolution_hosted.bridge import ResponsesWorkflowHost
+        from order_resolution_hosted.client import ConversationBinding, ResponsesClient
+
+        source = OrderResolutionRules().normalize_input(
+            payload("ORDER-HOSTED-POLL", "79.00", 4, [])
+        )
+        owner = Principal(TENANT, OWNER, frozenset({"workflow.read"}), frozenset())
+        case = self.store.create(
+            owner,
+            REVIEWER,
+            source,
+            "hosted-failure-poll",
+            hashlib.sha256(b"hosted-failure-poll").hexdigest(),
+        )
+        authority = PostgresHostedAuthorityBindings(self.store)
+        binding = ConversationBinding("synthetic-poll-conversation")
+        authority.bind_start(
+            case.id, owner, conversation_id=binding.conversation_id, channel=HOSTED_CHANNEL
+        )
+        operation_id = f"case:{case.id}:start"
+        response_body = {
+            "id": "resp_failure_1",
+            "status": "in_progress",
+            "conversation": {"id": binding.conversation_id},
+            "metadata": {"operation_id": operation_id},
+            "output": [
+                {
+                    "type": "structured_outputs",
+                    "output": {
+                        "case_id": str(case.id),
+                        "decision": "failed",
+                        "failure_code": "policy_evidence_missing",
+                    },
+                }
+            ],
+        }
+        gets = []
+        barrier = threading.Barrier(2)
+        concurrent = False
+
+        class Token:
+            @staticmethod
+            def authorization_header():
+                return "Bearer synthetic"
+
+        class Response:
+            status_code = 200
+
+            def __init__(self, value):
+                self.value = value
+
+            def json(self):
+                return self.value
+
+        def get(endpoint, **kwargs):
+            gets.append((endpoint, kwargs))
+            if concurrent:
+                barrier.wait(timeout=10)
+            return Response(response_body)
+
+        responses = ResponsesClient(
+            "https://example.test/agents/order/endpoint/responses?api-version=v1",
+            PostgresOperationJournal(self.store),
+            token_provider=Token(),
+            post=lambda *_args, **_kwargs: Response({"id": "resp_failure_1"}),
+            get=get,
+        )
+        responses.start(operation_id=operation_id, binding=binding, case_id=str(case.id))
+        self.store.commit_resolution(
+            case.id,
+            OrderResolutionRules().validate(source),
+            hosted=True,
+            conversation_id=binding.conversation_id,
+            channel=HOSTED_CHANNEL,
+        )
+        hosted = OrderResolutionService(
+            self.store,
+            ResponsesWorkflowHost(responses, authority),
+            OrderResolutionRules(),
+            CaseAccessPolicy(),
+            hosted_mode=True,
+        )
+        with self.client() as client:
+            client.app.state.service = hosted
+            unauthorized = client.get(
+                f"/api/cases/{case.id}",
+                headers=self.headers(self.tokens.token(subject=str(uuid4()))),
+            )
+            self.assertEqual(unauthorized.status_code, 403)
+            self.assertEqual(gets, [])
+            pending = client.get(f"/api/cases/{case.id}", headers=self.headers(self.owner_token))
+            self.assertFalse(pending.json()["execution_complete"])
+            response_body["status"] = "completed"
+            response_body["conversation"] = {"id": "another-conversation"}
+            mismatch = client.get(f"/api/cases/{case.id}", headers=self.headers(self.owner_token))
+            self.assertFalse(mismatch.json()["execution_complete"])
+            response_body["conversation"] = {"id": binding.conversation_id}
+            concurrent = True
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                finished, also_finished = list(
+                    pool.map(
+                        lambda _: client.get(
+                            f"/api/cases/{case.id}", headers=self.headers(self.owner_token)
+                        ),
+                        range(2),
+                    )
+                )
+            concurrent = False
+            repeated = client.get(f"/api/cases/{case.id}", headers=self.headers(self.owner_token))
+        self.assertEqual(finished.status_code, 200, finished.text)
+        self.assertEqual(also_finished.json(), finished.json())
+        self.assertEqual(repeated.json(), finished.json())
+        self.assertTrue(finished.json()["execution_complete"])
+        self.assertEqual(
+            (finished.json()["status"], finished.json()["failure_code"]),
+            (
+                "failed",
+                "policy_evidence_missing",
+            ),
+        )
+        self.assertEqual(len(gets), 4)
+        stored = self.store.get(case.id)
+        self.assertIsNone(stored.checkpoint_id)
+        self.assertIsNone(stored.terminal_checkpoint_id)
+        self.assertEqual(
+            self.database_counts(case.id),
+            {"actions": 0, "claims": 0, "decisions": 0, "failures": 1},
+        )
+        with self.store.connect() as connection:
+            statuses = connection.execute(
+                """
+                SELECT body FROM order_resolution_events
+                WHERE case_id = %s AND event_type = 'case.status' ORDER BY position
+                """,
+                (case.id,),
+            ).fetchall()
+        self.assertEqual(
+            [(item["body"]["status"], item["body"]["execution_complete"]) for item in statuses],
+            [("failed", False), ("failed", True)],
+        )
+
+    def test_derived_policy_failure_size_is_rejected_before_case_creation(self):
+        evidence = {**late_policy(), "current": False, "padding": ""}
+        source = payload("ORDER-FAIL-SIZE", "79.00", 4, [evidence])
+        rules = OrderResolutionRules()
+
+        def encoded_size(value):
+            return len(
+                json.dumps(
+                    value,
+                    ensure_ascii=False,
+                    sort_keys=True,
+                    separators=(",", ":"),
+                    allow_nan=False,
+                ).encode("utf-8")
+            )
+
+        evidence["padding"] = "x" * (16_322 - encoded_size(rules.normalize_input(source)))
+        self.assertEqual(encoded_size(rules.normalize_input(source)), 16_322)
+        key = "policy-failure-size"
+        body = {"reviewer_id": REVIEWER, "payload": source}
+        with self.client() as client:
+            rejected = client.post(
+                "/api/cases", headers=self.headers(self.owner_token, key), json=body
+            )
+            self.assertEqual(rejected.status_code, 422, rejected.text)
+            with self.store.connect() as connection:
+                row = connection.execute(
+                    "SELECT count(*) AS count FROM wf_cases WHERE idempotency_key = %s",
+                    (key,),
+                ).fetchone()
+            self.assertEqual(row["count"], 0)
+
+            evidence["padding"] = evidence["padding"][:-128]
+            accepted = client.post(
+                "/api/cases", headers=self.headers(self.owner_token, key), json=body
+            )
+            repeated = client.post(
+                "/api/cases", headers=self.headers(self.owner_token, key), json=body
+            )
+            evidence["padding"] += "changed"
+            different = client.post(
+                "/api/cases", headers=self.headers(self.owner_token, key), json=body
+            )
+        self.assertEqual(accepted.status_code, 200, accepted.text)
+        self.assertEqual(repeated.status_code, 200, repeated.text)
+        self.assertEqual(repeated.json(), accepted.json())
+        self.assertEqual(different.status_code, 409, different.text)
+        self.assertEqual(
+            (accepted.json()["status"], accepted.json()["failure_code"]),
+            ("failed", "policy_evidence_invalid"),
+        )
+        self.assertEqual(self.database_counts(UUID(accepted.json()["id"]))["actions"], 0)
+
+    def test_valid_evidence_extras_at_size_limit_remain_replayable(self):
+        evidence = {**late_policy(), "padding": ""}
+        source = payload("ORDER-VALID-SIZE", "79.00", 4, [evidence])
+        normalized = OrderResolutionRules().normalize_input(source)
+        size = len(
+            json.dumps(
+                normalized,
+                ensure_ascii=False,
+                sort_keys=True,
+                separators=(",", ":"),
+                allow_nan=False,
+            ).encode("utf-8")
+        )
+        evidence["padding"] = "x" * (16_384 - size)
+        body = {"reviewer_id": REVIEWER, "payload": source}
+        key = "valid-evidence-size"
+        with self.client() as client:
+            accepted = client.post(
+                "/api/cases", headers=self.headers(self.owner_token, key), json=body
+            )
+            evidence["padding"] = "y" + evidence["padding"][1:]
+            replay = client.post(
+                "/api/cases", headers=self.headers(self.owner_token, key), json=body
+            )
+            evidence["padding"] += "z"
+            oversized = client.post(
+                "/api/cases", headers=self.headers(self.owner_token, key), json=body
+            )
+        self.assertEqual(accepted.status_code, 200, accepted.text)
+        self.assertEqual(replay.status_code, 200, replay.text)
+        self.assertEqual(replay.json(), accepted.json())
+        self.assertEqual(oversized.status_code, 422, oversized.text)
+        self.assertEqual(accepted.json()["status"], "completed")
+        self.assertEqual(self.database_counts(UUID(accepted.json()["id"]))["actions"], 1)
 
     def test_invalid_policy_evidence_snapshot_records_failure_without_approval(self):
         for field in ("digest_valid", "current", "applicable"):

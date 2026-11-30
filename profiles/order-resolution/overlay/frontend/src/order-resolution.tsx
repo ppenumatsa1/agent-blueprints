@@ -71,6 +71,8 @@ export const orderResolutionProfile: WorkflowStudioProfile = {
   },
   history: defaultWorkflowStudioProfile.history,
   studio: true,
+  studioViewVersion: 2,
+  durableEvents: true,
   panels: { metadata: false, evidence: false, protocol: false, testTools: true },
   capabilities: {
     history: true,

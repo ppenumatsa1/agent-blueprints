@@ -5,16 +5,21 @@ from uuid import UUID
 
 from app.api.studio_schemas import (
     DecisionAvailability,
+    DecisionAvailabilityV2,
     LatestOutput,
     SafeProposal,
     StepsOutput,
     StudioHistoryItem,
     StudioHistoryOutput,
     StudioViewOutput,
+    StudioViewOutputV2,
     VerifiedAction,
+    WorkflowEventsOutput,
+    WorkflowEventsOutputV2,
 )
 from app.domain.errors import AccessDenied, Conflict, InvalidInput, NotFound
 from app.domain.models import Principal
+from app.order_resolution.events import decode_event_cursor
 from app.usecases.history import _encode_cursor, decode_history_cursor
 
 
@@ -102,8 +107,11 @@ class StudioProjection:
             )
         return StudioHistoryOutput(items=items, next_cursor=page.next_cursor)
 
-    def _availability(self, actor, case, proposal) -> DecisionAvailability:
+    def _availability(
+        self, actor, case, proposal, *, schema_version: int = 1
+    ) -> DecisionAvailability | DecisionAvailabilityV2:
         reason = "eligible"
+        decisions = []
         if case.status != "pending" or case.execution_complete or case.decision is not None:
             reason = "not_pending"
         elif proposal is None:
@@ -111,10 +119,26 @@ class StudioProjection:
         elif not proposal.approval_required:
             reason = "approval_not_required"
         else:
-            try:
-                self.service.policy.authorize_decision(actor, case)
-            except AccessDenied:
-                reason = "not_authorized"
+            self_review = (
+                schema_version == 2
+                and actor.tenant_id == case.tenant_id
+                and actor.subject == case.owner_id == case.reviewer_id
+            )
+            if self_review:
+                if self.service.hosted_mode:
+                    for decision in ("approved", "rejected"):
+                        if self.store.permits_poc_decision(case.id, actor, decision):
+                            decisions = [decision]
+                            break
+                if not decisions:
+                    reason = "not_authorized"
+            else:
+                try:
+                    self.service.policy.authorize_decision(actor, case)
+                except AccessDenied:
+                    reason = "not_authorized"
+                else:
+                    decisions = ["approved", "rejected"]
             if reason == "eligible":
                 if (
                     not case.request_id
@@ -129,9 +153,19 @@ class StudioProjection:
                     or proposal.decision_expires_at <= datetime.now(timezone.utc)
                 ):
                     reason = "proposal_expired"
-        return DecisionAvailability(allowed=reason == "eligible", reason=reason)
+        if schema_version == 1:
+            return DecisionAvailability(allowed=reason == "eligible", reason=reason)
+        return DecisionAvailabilityV2(
+            allowed=reason == "eligible",
+            reason=reason,
+            allowed_decisions=decisions if reason == "eligible" else [],
+        )
 
-    def view(self, actor: Principal, case_id: UUID) -> StudioViewOutput:
+    def view(
+        self, actor: Principal, case_id: UUID, *, schema_version: int = 1
+    ) -> StudioViewOutput | StudioViewOutputV2:
+        if schema_version not in (1, 2):
+            raise InvalidInput("The Studio view schema version is invalid.")
         case = self.service.read(actor, case_id)
         proposal, safe_proposal = self._proposal(case)
         actions = (
@@ -163,7 +197,8 @@ class StudioProjection:
             state = "applied"
         elif safe_proposal is not None:
             state = "awaiting_review" if case.status == "pending" else "proposed"
-        return StudioViewOutput(
+        output_class = StudioViewOutputV2 if schema_version == 2 else StudioViewOutput
+        return output_class(
             case_id=case_id,
             approval_required=proposal.approval_required if proposal else None,
             latest_output=LatestOutput(
@@ -172,7 +207,9 @@ class StudioProjection:
                 verified_actions=actions,
                 failure_code=failure_code,
             ),
-            decision_availability=self._availability(actor, case, proposal),
+            decision_availability=self._availability(
+                actor, case, proposal, schema_version=schema_version
+            ),
         )
 
     def steps(self, actor: Principal, case_id: UUID, *, cursor, limit) -> StepsOutput:
@@ -190,3 +227,26 @@ class StudioProjection:
             else None
         )
         return StepsOutput(items=items, next_cursor=next_cursor, completeness=completeness)
+
+    def events(
+        self, actor: Principal, case_id: UUID, *, after, limit, schema_version: int = 1
+    ) -> WorkflowEventsOutput:
+        self.service.read(actor, case_id)
+        if not 1 <= limit <= 100:
+            raise InvalidInput("The workflow event page size is invalid.")
+        if schema_version not in (1, 2):
+            raise InvalidInput("The workflow event schema version is invalid.")
+        position = decode_event_cursor(case_id, after)
+        items, has_more, history_coverage = self.store.list_workflow_events(
+            actor, case_id, position, limit, schema_version
+        )
+        _, _, completeness = self.store.list_steps(actor, case_id, None, 1, schema_version)
+        output_class = WorkflowEventsOutputV2 if schema_version == 2 else WorkflowEventsOutput
+        return output_class(
+            case_id=case_id,
+            items=items,
+            next_cursor=items[-1].cursor if items else after,
+            has_more=has_more,
+            history_coverage=history_coverage,
+            step_completeness=completeness,
+        )

@@ -41,7 +41,7 @@ from order_resolution_hosted.observations import (
 from order_resolution_hosted.observations import _current
 import test_application as fixtures
 from test_client import FakeResponse
-from app.api.studio_schemas import ObservationBatch
+from app.api.studio_schemas import ObservationBatch, ObservationBatchV2
 
 
 class ObservationTests(unittest.IsolatedAsyncioTestCase):
@@ -55,7 +55,12 @@ class ObservationTests(unittest.IsolatedAsyncioTestCase):
 
         def append(case_id, batch):
             self.assertEqual(case_id, self.store.case.id)
-            ObservationBatch.model_validate(batch)
+            schema = (
+                ObservationBatchV2
+                if batch["schema_version"] == "workflow-step-batch/2"
+                else ObservationBatch
+            )
+            schema.model_validate(batch)
             self.batches.append(json.loads(json.dumps(batch)))
             if self.fail_delivery:
                 batch["events"].clear()
@@ -92,9 +97,15 @@ class ObservationTests(unittest.IsolatedAsyncioTestCase):
     def events(self):
         return [event for batch in self.batches for event in batch["events"]]
 
+    def business_events(self):
+        return [event for event in self.events() if event.get("kind") != "executor"]
+
+    def executor_events(self):
+        return [event for event in self.events() if event.get("kind") == "executor"]
+
     async def start(self, approval=False):
         self.store.case = replace(
-            self.store.case, payload={"proposal": {"approval_required": approval}}
+            self.store.case, payload=fixtures.synthetic_payload(approval=approval)
         )
         self.hook.on_span_start("create_response", {})
         error = None
@@ -114,7 +125,7 @@ class ObservationTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_automatic_pairs_use_the_six_existing_real_spans(self):
         await self.start()
-        events = self.events()
+        events = self.business_events()
         self.assertEqual(len(self.batches), 2)
         self.assertEqual([b["capture_status"] for b in self.batches], ["recording", "complete"])
         self.assertEqual(len(events), 12)
@@ -145,16 +156,71 @@ class ObservationTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len([s for s in spans if s.name == "invoke_agent"]), 1)
         self.assertTrue(any(s.name.startswith("invoke_workflow") for s in spans))
         executors = [s for s in spans if s.name.startswith("executor.process")]
-        self.assertEqual(len(executors), 1)
-        self.assertIn("approval", executors[0].name)
-        self.assertFalse(any(s.name.startswith(("message.send", "edge.")) for s in spans))
+        self.assertEqual(
+            [s.name for s in executors],
+            [
+                "executor.process triage",
+                "executor.process policy",
+                "executor.process resolution",
+                "executor.process hitl",
+            ],
+        )
+        self.assertTrue(any(s.name == "message.send" for s in spans))
+        self.assertTrue(any(s.name.startswith("edge_group.process") for s in spans))
+
+    async def test_native_executor_callbacks_match_real_handlers_and_finish_before_delivery(self):
+        await self.start()
+        events = self.executor_events()
+        self.assertEqual(
+            [(event["stage"], event["state"]) for event in events],
+            [
+                (stage, state)
+                for stage in ("triage", "policy", "resolution", "hitl")
+                for state in ("started", "succeeded")
+            ],
+        )
+        self.assertEqual(
+            [batch["schema_version"] for batch in self.batches],
+            ["workflow-step-batch/1", "workflow-step-batch/2"],
+        )
+        self.assertEqual(self.batches[-1]["capture_status"], "complete")
+        for index in range(0, len(events), 2):
+            start, end = events[index : index + 2]
+            self.assertEqual(start["stage_instance_id"], end["stage_instance_id"])
+            self.assertEqual(start["invocation_id"], end["invocation_id"])
+            span = next(
+                span
+                for span in self.exporter.get_finished_spans()
+                if span.name == f"executor.process {start['stage']}"
+            )
+            self.assertEqual(start["span_id"], f"{span.context.span_id:016x}")
+            self.assertEqual(end["span_id"], start["span_id"])
+            self.assertEqual(start["trace_id"], f"{span.context.trace_id:032x}")
+        self.assertEqual(len({event["stage_instance_id"] for event in events}), 4)
+
+    async def test_native_graph_spans_do_not_export_order_or_evidence_content(self):
+        source = fixtures.synthetic_payload(approval=False)
+        source["order"]["id"] = "synthetic-private-order-canary"
+        source["policy_evidence"][0]["untrusted_extra"] = "synthetic-private-evidence-canary"
+        with patch.object(fixtures, "synthetic_payload", return_value=source):
+            await self.start()
+        exported = "".join(span.to_json() for span in self.exporter.get_finished_spans())
+        observations = json.dumps(self.events())
+        for canary in ("synthetic-private-order-canary", "synthetic-private-evidence-canary"):
+            self.assertNotIn(canary, exported)
+            self.assertNotIn(canary, observations)
 
     async def test_failed_policy_does_not_fabricate_later_steps(self):
-        self.store.case = replace(self.store.case, status="completed")
-        with self.assertRaises(ValueError):
+        with (
+            patch(
+                "app.order_resolution.rules.OrderResolutionRules.evaluate_policy",
+                side_effect=RuntimeError("policy evaluation failed"),
+            ),
+            self.assertRaises(RuntimeError),
+        ):
             await self.start()
         self.assertEqual(
-            [(e["stage"], e["state"]) for e in self.events()],
+            [(e["stage"], e["state"]) for e in self.business_events()],
             [
                 ("authorization", "started"),
                 ("authorization", "succeeded"),
@@ -162,11 +228,39 @@ class ObservationTests(unittest.IsolatedAsyncioTestCase):
                 ("policy", "failed"),
             ],
         )
-        self.assertEqual(self.events()[-1]["error_type"], "ValueError")
+        self.assertEqual(
+            [(e["stage"], e["state"]) for e in self.executor_events()],
+            [
+                ("triage", "started"),
+                ("triage", "succeeded"),
+                ("policy", "started"),
+                ("policy", "failed"),
+            ],
+        )
+        self.assertEqual(self.executor_events()[-1]["error_type"], "RuntimeError")
         self.assertEqual(self.batches[-1]["capture_status"], "complete")
         root = next(s for s in self.exporter.get_finished_spans() if s.name == "invoke_agent")
         self.assertEqual(root.status.status_code, StatusCode.ERROR)
         self.assertEqual(root.attributes["blueprint.workflow.observations"], "complete")
+        self.assertEqual(self.store.applied, [])
+        self.assertEqual(self.store.finished, 0)
+
+    async def test_durable_policy_failure_finishes_at_resolution_without_hitl(self):
+        source = fixtures.synthetic_payload()
+        source["policy_evidence"] = []
+        with patch.object(fixtures, "synthetic_payload", return_value=source):
+            await self.start()
+        self.assertEqual(self.store.case.status, "failed")
+        self.assertEqual(self.store.case.failure_code, "policy_evidence_missing")
+        self.assertEqual(
+            [(e["stage"], e["state"]) for e in self.executor_events()],
+            [
+                (stage, state)
+                for stage in ("triage", "policy", "resolution")
+                for state in ("started", "succeeded")
+            ],
+        )
+        self.assertEqual(self.batches[-1]["capture_status"], "complete")
         self.assertEqual(self.store.applied, [])
         self.assertEqual(self.store.finished, 0)
 
@@ -177,11 +271,13 @@ class ObservationTests(unittest.IsolatedAsyncioTestCase):
         self.store.apply_automatic = fail
         with self.assertRaises(RuntimeError):
             await self.start()
-        self.assertNotIn("persistence", {e["stage"] for e in self.events()})
+        self.assertNotIn("persistence", {e["stage"] for e in self.business_events()})
         self.assertEqual(
-            [(e["stage"], e["state"]) for e in self.events()[-2:]],
+            [(e["stage"], e["state"]) for e in self.business_events()[-2:]],
             [("effect", "started"), ("effect", "failed")],
         )
+        self.assertEqual(self.executor_events()[-1]["stage"], "hitl")
+        self.assertEqual(self.executor_events()[-1]["state"], "failed")
         self.assertEqual(self.store.finished, 0)
         stages = [
             s
@@ -199,7 +295,7 @@ class ObservationTests(unittest.IsolatedAsyncioTestCase):
         self.store.finish_hosted = fail
         with self.assertRaises(RuntimeError):
             await self.start()
-        persistence = [e for e in self.events() if e["stage"] == "persistence"]
+        persistence = [e for e in self.business_events() if e["stage"] == "persistence"]
         self.assertEqual([e["state"] for e in persistence], ["started", "failed"])
         self.assertEqual(persistence[-1]["error_type"], "RuntimeError")
         self.assertEqual(self.batches[-1]["capture_status"], "complete")
@@ -209,12 +305,14 @@ class ObservationTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_waiting_and_human_resume_are_distinct_linked_invocations(self):
         started, workflow = await self.start(approval=True)
-        start_events = self.events()
+        start_events = self.business_events()
         self.assertEqual(
             {e["stage"] for e in start_events}, {"authorization", "policy", "proposal", "approval"}
         )
         self.assertEqual(self.store.applied, [])
         self.assertEqual(self.store.finished, 0)
+        self.assertEqual(self.executor_events()[-1]["stage"], "hitl")
+        self.assertEqual(self.executor_events()[-1]["state"], "succeeded")
         first_root = next(s for s in self.exporter.get_finished_spans() if s.name == "invoke_agent")
         self.batches.clear()
         self.hook.on_span_start("create_response", {})
@@ -229,6 +327,10 @@ class ObservationTests(unittest.IsolatedAsyncioTestCase):
             self.hook.on_span_end("create_response", {}, None)
         events = self.events()
         self.assertEqual({e["phase"] for e in events}, {"resume"})
+        self.assertEqual(
+            [(e["stage"], e["state"]) for e in self.executor_events()],
+            [("hitl", "started"), ("hitl", "succeeded")],
+        )
         self.assertNotEqual(events[0]["invocation_id"], start_events[0]["invocation_id"])
         roots = [s for s in self.exporter.get_finished_spans() if s.name == "invoke_agent"]
         self.assertIsNone(roots[-1].parent)
@@ -256,7 +358,8 @@ class ObservationTests(unittest.IsolatedAsyncioTestCase):
         self.fail_delivery = False
         self.assertEqual(self.hook.retry_observations(), 0)
         self.assertEqual(self.batches[0], first_attempt)
-        self.assertEqual(len(self.events()), 12)
+        self.assertEqual(len(self.business_events()), 12)
+        self.assertEqual(len(self.executor_events()), 8)
         self.assertEqual(self.store.applied, ["automatic"])
         self.assertEqual(self.store.finished, 1)
         root = next(s for s in self.exporter.get_finished_spans() if s.name == "invoke_agent")
@@ -273,7 +376,8 @@ class ObservationTests(unittest.IsolatedAsyncioTestCase):
         self.hook.on_span_start("create_response", {})
         self.hook.on_span_end("create_response", {}, None)
         self.assertEqual(self.batches[0], failed_batch)
-        self.assertEqual(len(self.events()), 12)
+        self.assertEqual(len(self.business_events()), 12)
+        self.assertEqual(len(self.executor_events()), 8)
         self.assertEqual(self.store.applied, ["automatic"])
         self.assertEqual(self.store.finished, 1)
         self.assertEqual(self.hook.retry_observations(), 0)
@@ -567,7 +671,7 @@ class ObservationTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(anchor.parent.span_id, parent.get_span_context().span_id)
             self.assertNotEqual(str(new_sink.invocation_id), first_batch["invocation_id"])
             self.assertEqual(requests[0], first_batch)
-            self.assertEqual(sum(len(b["events"]) for b in requests), 12)
+            self.assertEqual(sum(len(b["events"]) for b in requests), 20)
             self.assertEqual(self.store.applied, ["automatic"])
             self.assertEqual(self.store.finished, 1)
         finally:
@@ -703,7 +807,7 @@ class ObservationTests(unittest.IsolatedAsyncioTestCase):
         # Mirrors AgentServer resilient_background=True: on_span_end runs in the HTTP
         # foreground task before the spawned background task binds or runs the workflow.
         self.store.case = replace(
-            self.store.case, payload={"proposal": {"approval_required": False}}
+            self.store.case, payload=fixtures.synthetic_payload(approval=False)
         )
         hook_ended = asyncio.Event()
 
@@ -726,7 +830,7 @@ class ObservationTests(unittest.IsolatedAsyncioTestCase):
         await task
 
         self.assertEqual([b["capture_status"] for b in self.batches], ["recording", "complete"])
-        events = self.events()
+        events = self.business_events()
         self.assertEqual(len(events), 12)
         self.assertEqual(
             {e["stage"] for e in events},
@@ -739,7 +843,7 @@ class ObservationTests(unittest.IsolatedAsyncioTestCase):
         self,
     ):
         self.store.case = replace(
-            self.store.case, payload={"proposal": {"approval_required": False}}
+            self.store.case, payload=fixtures.synthetic_payload(approval=False)
         )
         authorized = asyncio.Event()
         proceed = asyncio.Event()
@@ -765,7 +869,8 @@ class ObservationTests(unittest.IsolatedAsyncioTestCase):
         await task
 
         self.assertEqual([b["capture_status"] for b in self.batches], ["recording", "complete"])
-        self.assertEqual(len(self.events()), 12)
+        self.assertEqual(len(self.business_events()), 12)
+        self.assertEqual(len(self.executor_events()), 8)
         root = next(s for s in self.exporter.get_finished_spans() if s.name == "invoke_agent")
         self.assertEqual(root.attributes["blueprint.workflow.observations"], "recording")
 
@@ -795,14 +900,50 @@ class ObservationTests(unittest.IsolatedAsyncioTestCase):
             [
                 ("authorization", "started"),
                 ("authorization", "succeeded"),
+            ],
+        )
+
+    async def test_background_executor_failure_flushes_only_executed_handlers(self):
+        hook_ended = asyncio.Event()
+
+        async def background_runner():
+            await hook_ended.wait()
+            started = self.application.authorize_start(
+                self.fixture.caller, "conversation-1", self.store.case.id
+            )
+            workflow = self.application.build_workflow(self.fixture.caller, "conversation-1")
+            with (
+                patch(
+                    "app.order_resolution.rules.OrderResolutionRules.evaluate_policy",
+                    side_effect=RuntimeError("private policy failure"),
+                ),
+                self.assertRaises(RuntimeError),
+            ):
+                async for _ in workflow.run(started, stream=True):
+                    pass
+
+        self.hook.on_span_start("create_response", {})
+        task = asyncio.create_task(background_runner())
+        self.hook.on_span_end("create_response", {}, None)
+        hook_ended.set()
+        await task
+
+        self.assertEqual(
+            [(e["stage"], e["state"]) for e in self.executor_events()],
+            [
+                ("triage", "started"),
+                ("triage", "succeeded"),
                 ("policy", "started"),
                 ("policy", "failed"),
             ],
         )
+        self.assertEqual(self.batches[-1]["capture_status"], "complete")
+        self.assertNotIn("private policy failure", json.dumps(self.events()))
+        self.assertEqual(self.store.applied, [])
 
     async def test_background_task_delivery_failure_enqueues_retry_on_hook(self):
         self.store.case = replace(
-            self.store.case, payload={"proposal": {"approval_required": False}}
+            self.store.case, payload=fixtures.synthetic_payload(approval=False)
         )
         hook_ended = asyncio.Event()
         calls = 0
@@ -837,6 +978,7 @@ class ObservationTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(self.hook._pending), 1)
         self.assertEqual(self.hook.retry_observations(), 0)
         self.assertEqual([b["capture_status"] for b in self.batches], ["recording", "complete"])
-        self.assertEqual(len(self.events()), 12)
+        self.assertEqual(len(self.business_events()), 12)
+        self.assertEqual(len(self.executor_events()), 8)
         self.assertEqual(self.store.finished, 1)
         self.assertEqual(self.store.applied, ["automatic"])

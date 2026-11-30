@@ -1,8 +1,16 @@
+import hashlib
 import unittest
+from dataclasses import replace
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock
 from uuid import uuid4
 
-from app.domain.models import Case
+from app.domain.errors import Conflict
+from app.domain.models import Case, Principal
+from app.domain.policy import CaseAccessPolicy
+from app.order_resolution.persistence import IdempotencyDigestConflict
 from app.order_resolution.rules import OrderResolutionRules
+from app.order_resolution.service import OrderResolutionService
 from app.order_resolution.workflow import (
     OrderResolutionDecision,
     build_order_resolution_workflow,
@@ -38,9 +46,32 @@ class FakeStore:
         self.case = case
         self.automatic = 0
         self.decisions = []
+        self.proposal = None
 
     def get(self, _case_id):
         return self.case
+
+    def commit_resolution(self, _case_id, candidate, *, hosted):
+        if hosted or candidate != OrderResolutionRules().validate(self.case.payload):
+            raise ValueError("Invalid resolution candidate.")
+        self.case = replace(self.case, payload=candidate)
+        proposal = candidate["proposal"]
+        self.proposal = SimpleNamespace(
+            proposal_version=proposal["version"],
+            action=proposal["action"],
+            destination_id=proposal["destination_id"],
+            decision_handle_digest=None,
+            decision_channel=None,
+        )
+        return self.case
+
+    def bind_decision(self, handle):
+        self.case = replace(self.case, request_id=handle, status="approved", decision="approved")
+        self.proposal.decision_handle_digest = hashlib.sha256(handle.encode()).hexdigest()
+        self.proposal.decision_channel = "api"
+
+    def get_current_proposal(self, _case_id):
+        return self.proposal
 
     def apply_automatic(self, _case_id, _action):
         self.automatic += 1
@@ -104,6 +135,51 @@ class OrderResolutionRulesTests(unittest.TestCase):
                 self.assertIsNone(result["proposal"])
 
 
+class OrderResolutionServiceTests(unittest.IsolatedAsyncioTestCase):
+    async def test_unrelated_create_conflicts_do_not_trigger_fallback(self):
+        body = payload()
+        body["policy_evidence"][0]["note"] = "ignored for valid evidence"
+        actor = Principal("tenant", "owner", frozenset({"workflow.write"}), frozenset())
+        for preceding_digest_mismatch in (False, True):
+            with self.subTest(preceding_digest_mismatch=preceding_digest_mismatch):
+                store = Mock()
+                host = SimpleNamespace(start=AsyncMock())
+                fake_case = SimpleNamespace(id=uuid4(), status="completed")
+                errors = [Conflict("request claim differs"), fake_case]
+                if preceding_digest_mismatch:
+                    errors.insert(0, IdempotencyDigestConflict("request digest differs"))
+                store.create.side_effect = errors
+                store.get.return_value = fake_case
+                service = OrderResolutionService(
+                    store, host, OrderResolutionRules(), CaseAccessPolicy()
+                )
+                with self.assertRaisesRegex(Conflict, "request claim differs"):
+                    await service.submit(actor, "reviewer", body, "identity-test")
+                self.assertEqual(store.create.call_count, 2 if preceding_digest_mismatch else 1)
+                host.start.assert_not_awaited()
+
+    async def test_legacy_digest_fallback_does_not_store_a_precomputed_proposal(self):
+        body = payload()
+        body["policy_evidence"][0]["note"] = "ignored for valid evidence"
+        actor = Principal("tenant", "owner", frozenset({"workflow.write"}), frozenset())
+        store = Mock()
+        host = SimpleNamespace(start=AsyncMock())
+        fake_case = SimpleNamespace(id=uuid4(), status="created")
+        store.create.side_effect = [
+            IdempotencyDigestConflict("canonical mismatch"),
+            IdempotencyDigestConflict("source mismatch"),
+            fake_case,
+        ]
+        store.get.return_value = fake_case
+        service = OrderResolutionService(store, host, OrderResolutionRules(), CaseAccessPolicy())
+        self.assertIs(await service.submit(actor, "reviewer", body, "legacy-test"), fake_case)
+        self.assertEqual(store.create.call_count, 3)
+        for call in store.create.call_args_list:
+            self.assertNotIn("proposal", call.args[2])
+            self.assertEqual(call.args[2]["policy_evidence"], body["policy_evidence"])
+        host.start.assert_awaited_once_with(fake_case.id, actor)
+
+
 class OrderResolutionWorkflowTests(unittest.IsolatedAsyncioTestCase):
     async def test_native_workflow_auto_completes_low_risk_proposal(self):
         normalized = OrderResolutionRules().validate(payload())
@@ -157,6 +233,7 @@ class OrderResolutionWorkflowTests(unittest.IsolatedAsyncioTestCase):
             if event.type == "request_info":
                 request_id = event.request_id
         self.assertIsNotNone(request_id)
+        store.bind_decision(request_id)
         response = OrderResolutionDecision(
             case_id=case_id,
             proposal_version=1,

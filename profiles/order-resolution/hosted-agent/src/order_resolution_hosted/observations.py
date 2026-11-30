@@ -114,6 +114,8 @@ class InvocationObservations:
                 "state": values["state"],
                 "created_at": values["created_at"].isoformat(),
             }
+            if values.get("kind") == "executor":
+                event["kind"] = "executor"
             span = values["span_context"]
             if span.is_valid:
                 event.update(trace_id=f"{span.trace_id:032x}", span_id=f"{span.span_id:016x}")
@@ -137,7 +139,11 @@ class InvocationObservations:
                 _LOG.warning("workflow_observations_buffer_full")
                 return False
             batch = {
-                "schema_version": "workflow-step-batch/1",
+                "schema_version": (
+                    "workflow-step-batch/2"
+                    if any(event.get("kind") == "executor" for event in self.events)
+                    else "workflow-step-batch/1"
+                ),
                 "batch_id": str(uuid4()),
                 "conversation_id": self.conversation_id,
                 "channel": "foundry-responses",

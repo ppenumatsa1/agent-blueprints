@@ -435,6 +435,18 @@ class _BoundBusinessStore:
             )
         )
 
+    def commit_resolution(self, case_id: UUID, candidate: dict[str, Any]) -> Any:
+        if self._principal_kind != "owner":
+            raise PermissionError("Only the bound owner may commit a resolution.")
+        return self._api._case(
+            self._api._request_json(
+                "POST",
+                f"/cases/{case_id}/resolution/commit",
+                payload={**self._binding(), "candidate": candidate},
+                operation_id=f"case:{case_id}:resolution",
+            )
+        )
+
     def prepare_hosted_approval(
         self,
         case_id: UUID,

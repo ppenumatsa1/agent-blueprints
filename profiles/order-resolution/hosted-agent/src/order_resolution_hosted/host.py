@@ -132,7 +132,10 @@ def _configure_host_observability(
             enable_message_events=False,
             force=True,
         )
-        install_azure_core_tracing_privacy(allowed_hosts=_configured_azure_hosts())
+        install_azure_core_tracing_privacy(
+            allowed_hosts=_configured_azure_hosts(),
+            foundry_project_endpoint=os.environ.get("FOUNDRY_PROJECT_ENDPOINT"),
+        )
         _assert_privacy_controls()
         httpx_provider.assert_installed()
         return httpx_provider

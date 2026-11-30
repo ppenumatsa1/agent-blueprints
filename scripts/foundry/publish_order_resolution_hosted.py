@@ -343,6 +343,14 @@ def hosted_runtime_environment(source: Mapping[str, str]) -> dict[str, str]:
         ) from exc
     if timeout <= 0 or timeout > 300:
         raise ValueError("ORDER_RESOLUTION_API_TIMEOUT_SECONDS must be in (0, 300].")
+    poc_enabled = source.get("ORDER_RESOLUTION_POC_SELF_DECISION", "false")
+    if poc_enabled not in ("true", "false"):
+        raise ValueError("ORDER_RESOLUTION_POC_SELF_DECISION must be true or false.")
+    if poc_enabled == "true":
+        if source.get("ORDER_RESOLUTION_POC_SCOPE") != "isolated-development":
+            raise ValueError("POC self-decisions require isolated-development scope.")
+        environment["ORDER_RESOLUTION_POC_SELF_DECISION"] = "true"
+        environment["ORDER_RESOLUTION_POC_SCOPE"] = "isolated-development"
     environment["PYTHONNOUSERSITE"] = PYTHON_NO_USER_SITE
     environment.update(PRIVACY_RUNTIME_ENVIRONMENT)
     environment.update(OBSERVABILITY_RUNTIME_ENVIRONMENT)

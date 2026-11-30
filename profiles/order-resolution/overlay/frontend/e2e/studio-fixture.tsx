@@ -5,6 +5,7 @@ import { WorkflowWorkspace } from "../src/workspace";
 import indexHtml from "../index.html?raw";
 import "../src/styles.css";
 import { fixtureCatalog, fixtureResult, fixtureStep, fixtureView } from "../src/test/studio-fixtures";
+import type { WorkflowEvent } from "../src/workflow-events";
 
 const theme = new DOMParser().parseFromString(indexHtml, "text/html").querySelector("style");
 if (!theme) throw new Error("Missing theme.");
@@ -14,6 +15,7 @@ document.documentElement.dataset.theme = window.matchMedia("(prefers-color-schem
 const automaticId = "80000000-0000-4000-8000-000000000008";
 const reviewId = "90000000-0000-4000-8000-000000000009";
 const timestamp = "2026-01-01T00:00:00Z";
+const grant = new URLSearchParams(location.search).get("grant");
 const cases: WorkflowCase[] = [
   {
     id: automaticId,
@@ -37,6 +39,13 @@ const cases: WorkflowCase[] = [
     failure_code: null,
   },
 ];
+if (grant === "approved" || grant === "rejected" || grant === "none") {
+  cases[1] = {
+    ...cases[1],
+    payload: { proposal: { version: 1, action: "partial_refund_10", destination_id: "synthetic", approval_required: true } },
+    decision_handle: "synthetic-handle", decision_channel: "api",
+  };
+}
 
 const client: WorkflowClient = {
   submit: async () => { throw new Error("Not implemented."); },
@@ -79,15 +88,26 @@ if (new URLSearchParams(location.search).has("rich")) {
       input_summary: index === 0 ? "Damaged item" : "Late delivery · 7 days late",
     })),
   });
-  client.studioView = async (id) => ({
-    ...fixtureView, case_id: id, approval_required: id !== automaticId,
-    latest_output: {
-      ...fixtureView.latest_output,
-      state: id === automaticId ? "applied" : "awaiting_review",
-      verified_actions: id === automaticId ? [{ type: "partial_refund_10", amount: "9.10", currency: "USD", quantity: null }] : [],
-    },
-    decision_availability: { allowed: false, reason: id === automaticId ? "not_pending" : "not_authorized" },
-  });
+  client.studioView = async (id, options) => {
+    if (id === reviewId && (grant === "approved" || grant === "rejected" || grant === "none")) {
+      if (options?.schemaVersion !== 2) throw new Error("The fixture expected the v2 view.");
+      const allowed = grant === "none" ? [] : [grant];
+      return {
+        ...fixtureView, schema_version: "workflow-studio/2", case_id: id,
+        decision_availability: { allowed: allowed.length > 0, reason: allowed.length ? "eligible" : "not_authorized",
+          allowed_decisions: allowed },
+      };
+    }
+    return {
+      ...fixtureView, case_id: id, approval_required: id !== automaticId,
+      latest_output: {
+        ...fixtureView.latest_output,
+        state: id === automaticId ? "applied" : "awaiting_review",
+        verified_actions: id === automaticId ? [{ type: "partial_refund_10", amount: "9.10", currency: "USD", quantity: null }] : [],
+      },
+      decision_availability: { allowed: false, reason: id === automaticId ? "not_pending" : "not_authorized" },
+    };
+  };
   client.steps = async () => ({
     schema_version: "workflow-steps/1", next_cursor: null, completeness: "complete",
     items: (["authorization", "policy", "proposal", "approval", "effect", "persistence"] as const).flatMap((stage, index) => {
@@ -104,6 +124,48 @@ if (new URLSearchParams(location.search).has("rich")) {
   client.runIsolatedCase = async (id) => {
     calls.isolated.push(id);
     return { ...fixtureResult, case_id: id };
+  };
+}
+
+if (new URLSearchParams(location.search).has("durable")) {
+  const created = (id: string): WorkflowEvent => ({
+    schema_version: "workflow-event/2", case_id: id, event_id: "10000000-0000-4000-8000-000000000001",
+    cursor: `we1.${id}.1`, type: "case.created", recorded_at: "2026-01-01T00:00:00.789125Z",
+    data: { status: "created", execution_complete: false },
+  });
+  const observed = (id: string): WorkflowEvent => ({
+    schema_version: "workflow-event/2", case_id: id, event_id: "20000000-0000-4000-8000-000000000002",
+    cursor: `we1.${id}.2`, type: "step.observed", recorded_at: "2026-01-01T00:00:01.789125Z",
+    data: {
+      phase: "start", stage: "policy", state: "started", invocation_id: id,
+      stage_instance_id: "30000000-0000-4000-8000-000000000003", observed_at: "2026-01-01T00:00:01Z",
+    },
+  });
+  const executor = (id: string, name: "triage" | "policy" | "resolution" | "hitl", index: number): WorkflowEvent => ({
+    schema_version: "workflow-event/2", case_id: id,
+    event_id: `${index}0000000-0000-4000-8000-00000000000${index}`,
+    cursor: `we1.${id}.${index}`, type: "executor.observed", recorded_at: "2026-01-01T00:00:02Z",
+    data: {
+      phase: "start", executor_id: name, state: "started", invocation_id: id,
+      executor_instance_id: `${index}0000000-0000-4000-8000-00000000000${index}`,
+      observed_at: "2026-01-01T00:00:02Z", provenance: "executor_callback",
+    },
+  });
+  client.events = async (id, options = {}) => ({
+    schema_version: "workflow-events/2", case_id: id, items: options.after ? [] : [created(id)],
+    next_cursor: options.after ?? `we1.${id}.1`, has_more: false, history_coverage: "since_enabled",
+    step_completeness: "incomplete",
+  });
+  client.eventStream = async (id, after, signal, receive, connected) => {
+    connected?.();
+    if (after === `we1.${id}.1`) {
+      receive(observed(id));
+      (["triage", "policy", "resolution", "hitl"] as const).forEach((name, index) => receive(executor(id, name, index + 3)));
+    }
+    await new Promise<void>((resolve) => {
+      if (signal.aborted) resolve();
+      else signal.addEventListener("abort", () => resolve(), { once: true });
+    });
   };
 }
 

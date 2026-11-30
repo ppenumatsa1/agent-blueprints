@@ -1,14 +1,16 @@
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json as json_module
+import logging
 import re
 import threading
 from dataclasses import dataclass, replace
 from enum import Enum
 from typing import Any, Callable, Protocol
 from urllib.error import HTTPError
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, urlunsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from opentelemetry import trace
@@ -169,6 +171,28 @@ def _post_json(
             error.close()
 
 
+def _get_json(
+    endpoint: str,
+    *,
+    headers: dict[str, str],
+    timeout: float,
+) -> _JsonResponse:
+    request = Request(endpoint, headers=headers, method="GET")
+    try:
+        with build_opener(_RejectRedirects()).open(request, timeout=timeout) as response:
+            body = response.read(65_537)
+            if len(body) > 65_536:
+                raise ValueError("The Responses retrieval exceeded its size limit.")
+            return _JsonResponse(response.status, body)
+    except HTTPError as error:
+        try:
+            if 300 <= error.code < 400:
+                raise RuntimeError("Responses redirects are not permitted.") from None
+            return _JsonResponse(error.code, b"")
+        finally:
+            error.close()
+
+
 @dataclass(frozen=True)
 class ConversationBinding:
     conversation_id: str
@@ -194,6 +218,7 @@ class ResponsesClient:
         token_provider: TokenProvider | None = None,
         timeout_seconds: float = 60,
         post: Callable[..., Any] | None = None,
+        get: Callable[..., Any] | None = None,
     ) -> None:
         self._endpoint = self._validated_endpoint(endpoint, "Responses")
         self._conversation_endpoint = (
@@ -207,6 +232,7 @@ class ResponsesClient:
         self._token_provider = token_provider or TokenProvider()
         self._timeout_seconds = timeout_seconds
         self._post = post or _post_json
+        self._get = get or _get_json
 
     def prewarm(self) -> None:
         self._token_provider.prewarm()
@@ -368,15 +394,93 @@ class ResponsesClient:
         return self._post_once(
             self._endpoint,
             operation_id,
-            {
-                "background": True,
-                "conversation": {"id": binding.conversation_id},
-                "input": json_module.dumps({"case_id": case_id}, separators=(",", ":")),
-                "metadata": {"operation_id": operation_id},
-                "store": True,
-            },
+            self._start_payload(operation_id, binding, case_id),
             response_create=True,
         )
+
+    @staticmethod
+    def _start_payload(
+        operation_id: str, binding: ConversationBinding, case_id: str
+    ) -> dict[str, Any]:
+        return {
+            "background": True,
+            "conversation": {"id": binding.conversation_id},
+            "input": json_module.dumps({"case_id": case_id}, separators=(",", ":")),
+            "metadata": {"operation_id": operation_id},
+            "store": True,
+        }
+
+    def completed_policy_failure(
+        self,
+        *,
+        operation_id: str,
+        binding: ConversationBinding,
+        case_id: str,
+        failure_code: str,
+    ) -> str | None:
+        """Verify a completed graph response, not the durability of its terminal checkpoint."""
+        from azure.core.exceptions import AzureError
+
+        record = self._journal.get(operation_id)
+        expected_digest = self._digest(
+            self._endpoint, self._start_payload(operation_id, binding, case_id)
+        )
+        if (
+            operation_id != f"case:{case_id}:start"
+            or record is None
+            or record.status is not OperationStatus.ACKNOWLEDGED
+            or not hmac.compare_digest(record.request_digest, expected_digest)
+            or not isinstance(record.remote_id, str)
+            or re.fullmatch(r"[A-Za-z0-9_-]{1,256}", record.remote_id) is None
+        ):
+            return None
+        parsed = urlsplit(self._endpoint)
+        if parsed.fragment or not parsed.path.rstrip("/").endswith("/responses"):
+            return None
+        endpoint = urlunsplit(
+            (
+                parsed.scheme,
+                parsed.netloc,
+                f"{parsed.path.rstrip('/')}/{record.remote_id}",
+                parsed.query,
+                "",
+            )
+        )
+        try:
+            response = self._get(
+                endpoint,
+                headers={
+                    "Authorization": self._token_provider.authorization_header(),
+                    "Accept": "application/json",
+                },
+                timeout=self._timeout_seconds,
+            )
+            if response.status_code != 200:
+                return None
+            body = response.json()
+        except (AzureError, OSError, RuntimeError, TypeError, ValueError):
+            logging.getLogger(__name__).warning("Hosted response completion is unavailable.")
+            return None
+        expected = {"case_id": case_id, "decision": "failed", "failure_code": failure_code}
+        if not isinstance(body, dict) or (
+            body.get("id") != record.remote_id
+            or body.get("status") != "completed"
+            or body.get("error") is not None
+            or body.get("conversation") != {"id": binding.conversation_id}
+            or not isinstance(body.get("metadata"), dict)
+            or body["metadata"].get("operation_id") != operation_id
+        ):
+            return None
+        output = body.get("output")
+        if (
+            not isinstance(output, list)
+            or len(output) != 1
+            or not isinstance(output[0], dict)
+            or output[0].get("type") != "structured_outputs"
+            or output[0].get("output") != expected
+        ):
+            return None
+        return record.remote_id
 
     def resume(
         self,

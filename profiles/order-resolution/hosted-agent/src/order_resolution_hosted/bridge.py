@@ -112,6 +112,18 @@ class ResponsesWorkflowHost:
     def initialize(self) -> None:
         self._responses.prewarm()
 
+    def completed_policy_failure(self, case_id: UUID, failure_code: str) -> tuple[str, str] | None:
+        binding = self._authority_bindings.load_binding(case_id)
+        if not isinstance(binding, ConversationBinding):
+            raise TypeError("The hosted authority adapter returned an invalid binding.")
+        response_id = self._responses.completed_policy_failure(
+            operation_id=f"case:{case_id}:start",
+            binding=binding,
+            case_id=str(case_id),
+            failure_code=failure_code,
+        )
+        return (binding.conversation_id, response_id) if response_id is not None else None
+
     @staticmethod
     async def _dispatch(create: Callable[..., str], **values: Any) -> None:
         try:

@@ -122,6 +122,10 @@ class ProtocolTests(unittest.TestCase):
     def test_host_observability_uses_supported_builtins_with_privacy_disabled(self):
         order = []
         with (
+            patch.dict(
+                os.environ,
+                {"FOUNDRY_PROJECT_ENDPOINT": "https://trusted.example/project"},
+            ),
             patch(
                 "order_resolution_hosted.host._install_logging_privacy",
                 side_effect=lambda: order.append("logging-privacy"),
@@ -156,7 +160,10 @@ class ProtocolTests(unittest.TestCase):
                 enable_sensitive_data=True,
             )
         logging_privacy.assert_called_once_with()
-        azure_privacy.assert_called_once_with(allowed_hosts=("trusted.example",))
+        azure_privacy.assert_called_once_with(
+            allowed_hosts=("trusted.example",),
+            foundry_project_endpoint="https://trusted.example/project",
+        )
         enable.assert_called_once_with(
             enable_sensitive_data=False,
             enable_message_events=False,
@@ -209,8 +216,9 @@ class ProtocolTests(unittest.TestCase):
         )
 
     def test_agentserver_setup_prewarms_application_once_outside_request_handlers(self):
+        checkpoint_type = "app.order_resolution.workflow:OrderResolutionDecision"
         application = SimpleNamespace(
-            checkpoint_types=(),
+            checkpoint_types=(checkpoint_type,),
             prewarm=Mock(),
             build_workflow=lambda *_: object(),
         )
@@ -223,6 +231,7 @@ class ProtocolTests(unittest.TestCase):
             patch(
                 "order_resolution_hosted.host.ResponsesHostServer", side_effect=construct
             ) as server_type,
+            patch("order_resolution_hosted.host.CheckpointStoreProvider") as checkpoint_provider,
             patch("order_resolution_hosted.host._install_logging_privacy"),
             patch("order_resolution_hosted.host._assert_privacy_controls"),
             patch(
@@ -236,6 +245,7 @@ class ProtocolTests(unittest.TestCase):
             configure(connection_string="configured")
         self.assertEqual(builtins.call_count, 3)
         application.prewarm.assert_called_once_with()
+        checkpoint_provider.assert_called_once_with(allowed_checkpoint_types=[checkpoint_type])
 
     def test_swallowed_observability_failure_stops_host_startup(self):
         logger = logging.getLogger("azure.ai.agentserver")

@@ -258,6 +258,9 @@ class InstantiationTests(unittest.TestCase):
                     with self.subTest(contract=source.name):
                         self.assertEqual(source.read_bytes(), copied.read_bytes())
             self.assertTrue((target / "compose.yaml").is_file())
+            self.assertFalse(
+                (target / "scripts" / "identity" / "reviewer.json").exists()
+            )
             self.assertTrue(
                 (target / "backend" / "tests" / "order_adjustment_adapter.py").is_file()
             )
@@ -523,8 +526,11 @@ class InstantiationTests(unittest.TestCase):
             for relative in (
                 "frontend/e2e/local.spec.ts",
                 "frontend/e2e/studio-shell.spec.ts",
+                "scripts/identity/reviewer.json",
+                "scripts/identity/reconcile_reviewer.py",
+                "scripts/tests/test_reviewer_reconciliation.py",
             ):
-                with self.subTest(profile_browser_spec=relative):
+                with self.subTest(profile_overlay=relative):
                     self.assertEqual(
                         (ROOT / "profiles" / "order-resolution" / "overlay" / relative).read_bytes(),
                         (target / relative).read_bytes(),

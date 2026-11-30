@@ -1,6 +1,7 @@
 from app.domain.policy import CaseAccessPolicy
 from app.order_resolution.persistence import OrderResolutionStore
 from app.order_resolution.service import OrderResolutionService
+from app.order_resolution.studio_store import StudioStore
 
 
 def supports_activity_stream(service: object) -> bool:
@@ -12,4 +13,13 @@ def supports_activity_stream(service: object) -> bool:
         type(service) is OrderResolutionService
         and type(service.store) is OrderResolutionStore
         and type(service.policy) is CaseAccessPolicy
+    )
+
+
+def supports_replay_stream(service: object) -> bool:
+    return (
+        supports_activity_stream(service)
+        and type(service.store).next_workflow_event_for_stream
+        is StudioStore.next_workflow_event_for_stream
+        and "next_workflow_event_for_stream" not in vars(service.store)
     )

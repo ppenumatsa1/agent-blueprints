@@ -92,6 +92,7 @@ export function RequestComposer({
               <div className="use-case-preview">
                 <p role="status"><strong>Loaded: {loaded.id}</strong> — {loaded.title}</p>
                 <p className="hint">Synthetic policy inputs are not independently verified evidence.</p>
+                <h3>Request inputs</h3>
                 <UseCaseEditor template={loaded.payload} value={editorValue} disabled={busy}
                   onChange={(value) => {
                     setEditorValue(value);
@@ -112,7 +113,9 @@ export function RequestComposer({
           autoComplete="off"
           required
           disabled={busy}
+          aria-describedby="reviewer-help"
         />
+        <p id="reviewer-help" className="hint">The reviewer is authorized separately by the service.</p>
         {payloadControl}
         <div className="actions">
           <button type="submit" disabled={busy}>{profile.labels.submit}</button>

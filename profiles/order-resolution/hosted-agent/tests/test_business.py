@@ -147,7 +147,12 @@ class BusinessStoreTests(unittest.TestCase):
             return Response(200, self.serialized(self.proposal))
         if url.endswith("/decisions/claim"):
             return Response(200, self.serialized(self.decision))
-        if url.endswith("/read") or url.endswith("/effects/apply") or url.endswith("/finish"):
+        if (
+            url.endswith("/read")
+            or url.endswith("/effects/apply")
+            or url.endswith("/finish")
+            or url.endswith("/resolution/commit")
+        ):
             return Response(200, self.serialized_case())
         raise AssertionError(url)
 
@@ -163,6 +168,24 @@ class BusinessStoreTests(unittest.TestCase):
         store.prewarm()
         self.assertEqual(self.credential.scopes, ["api://order-resolution-api/.default"])
         self.assertEqual(self.calls, [])
+
+    def test_resolution_commit_uses_the_owner_binding_and_idempotency_key(self):
+        store = self.store()
+        candidate = {"order": {"id": "synthetic"}, "proposal": None}
+        owner = store.for_binding(self.caller, "conversation", "owner")
+        result = owner.commit_resolution(self.case_id, candidate)
+        url, request = self.calls[-1]
+        self.assertTrue(url.endswith(f"/cases/{self.case_id}/resolution/commit"))
+        self.assertEqual(request["json"]["candidate"], candidate)
+        self.assertEqual(request["json"]["conversation_id"], "conversation")
+        self.assertEqual(request["json"]["channel"], "foundry-responses")
+        self.assertEqual(request["headers"]["Idempotency-Key"], f"case:{self.case_id}:resolution")
+        self.assertEqual(result.id, self.case_id)
+
+        reviewer = store.for_binding(self.caller, "conversation", "reviewer")
+        with self.assertRaises(PermissionError):
+            reviewer.commit_resolution(self.case_id, candidate)
+        self.assertEqual(len(self.calls), 1)
 
     def test_write_submission_span_is_stable_and_payload_free(self):
         provider = TracerProvider()

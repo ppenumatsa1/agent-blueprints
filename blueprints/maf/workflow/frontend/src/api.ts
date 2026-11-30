@@ -1,4 +1,9 @@
+import { isEventCursor, isWorkflowEvent, isWorkflowEventsPage } from "./workflow-events";
+import type { WorkflowEvent, WorkflowEventsPage } from "./workflow-events";
+import { isLegacyWorkflowStage, type LegacyWorkflowStage } from "./workflow-stages";
+
 export type Decision = "pending" | "approved" | "rejected";
+export type DecisionOutcome = Exclude<Decision, "pending">;
 export type Scope = "read" | "write" | "approve";
 export type WorkflowStatus = "created" | "pending" | "approved" | "rejected" | "completed" | "failed";
 export type ActivityType =
@@ -73,8 +78,7 @@ export interface VerifiedAction {
   currency: "USD" | null;
   quantity: 1 | null;
 }
-export interface StudioView {
-  schema_version: "workflow-studio/1";
+interface StudioViewBase {
   case_id: string;
   approval_required: boolean | null;
   latest_output: {
@@ -83,17 +87,21 @@ export interface StudioView {
     verified_actions: VerifiedAction[];
     failure_code: "policy_evidence_missing" | "policy_evidence_invalid" | "policy_evidence_conflict" | "action_failed" | "workflow_failed" | null;
   };
-  decision_availability: {
-    allowed: boolean;
-    reason: "eligible" | "not_pending" | "approval_not_required" | "not_authorized" | "proposal_unavailable" | "proposal_binding_invalid" | "proposal_expired" | "binding_unavailable";
-  };
 }
+interface DecisionAvailability {
+  allowed: boolean;
+  reason: "eligible" | "not_pending" | "approval_not_required" | "not_authorized" | "proposal_unavailable" | "proposal_binding_invalid" | "proposal_expired" | "binding_unavailable";
+}
+export type StudioView = StudioViewBase & (
+  | { schema_version: "workflow-studio/1"; decision_availability: DecisionAvailability }
+  | { schema_version: "workflow-studio/2"; decision_availability: DecisionAvailability & { allowed_decisions: DecisionOutcome[] } }
+);
 export interface StepEvent {
   event_id: string;
   stage_instance_id: string;
   invocation_id: string;
   phase: "start" | "resume";
-  stage: "authorization" | "policy" | "proposal" | "approval" | "effect" | "persistence";
+  stage: LegacyWorkflowStage;
   state: "started" | "succeeded" | "failed";
   created_at: string;
   trace_id: string | null;
@@ -157,8 +165,13 @@ export interface WorkflowClient {
   }): Promise<WorkflowHistoryPage>;
   activity(id: string, options?: { limit?: number; cursor?: string; signal?: AbortSignal }): Promise<WorkflowActivityPage>;
   activityStream?(id: string, signal: AbortSignal, refresh: () => void, connected?: () => void): Promise<void>;
+  events?(id: string, options?: { after?: string; limit?: number; signal?: AbortSignal }): Promise<WorkflowEventsPage>;
+  eventStream?(
+    id: string, after: string | null, signal: AbortSignal,
+    receive: (event: WorkflowEvent) => void, connected?: () => void,
+  ): Promise<void>;
   studioHistory?(options?: { status?: WorkflowStatus; limit?: number; cursor?: string; signal?: AbortSignal }): Promise<StudioHistoryPage>;
-  studioView?(id: string, options?: { signal?: AbortSignal }): Promise<StudioView>;
+  studioView?(id: string, options?: { signal?: AbortSignal; schemaVersion?: 2 }): Promise<StudioView>;
   steps?(id: string, options?: { limit?: number; cursor?: string; signal?: AbortSignal }): Promise<StepsPage>;
   isolatedCatalog?(options?: { signal?: AbortSignal }): Promise<IsolatedCatalog>;
   runIsolatedCase?(id: string, options?: { signal?: AbortSignal }): Promise<IsolatedResult>;
@@ -172,6 +185,18 @@ export interface WorkflowClient {
 export class WorkflowClientError extends Error {
   constructor(message: string, readonly authorizationFailure = false) {
     super(message);
+  }
+}
+
+export class WorkflowEventsNotFoundError extends WorkflowClientError {
+  constructor() {
+    super("Durable workflow events are unavailable.");
+  }
+}
+
+export class WorkflowEventCursorError extends WorkflowClientError {
+  constructor() {
+    super("The workflow event cursor must be resynchronized.");
   }
 }
 
@@ -202,19 +227,6 @@ function waitForToken(token: Promise<string>, signal: AbortSignal): Promise<stri
     }
     signal.addEventListener("abort", aborted, { once: true });
   });
-}
-
-function newTraceparent(): string | undefined {
-  try {
-    const bytes = crypto.getRandomValues(new Uint8Array(24));
-    const hex = (part: Uint8Array) => Array.from(part, (value) => value.toString(16).padStart(2, "0")).join("");
-    const trace = hex(bytes.subarray(0, 16));
-    const parent = hex(bytes.subarray(16));
-    if (/^0+$/.test(trace) || /^0+$/.test(parent)) return undefined;
-    return `00-${trace}-${parent}-01`;
-  } catch {
-    return undefined;
-  }
 }
 
 function isWorkflowCase(value: unknown): value is WorkflowCase {
@@ -335,7 +347,8 @@ export function isStudioHistoryPage(value: unknown): value is StudioHistoryPage 
 }
 export function isStudioView(value: unknown): value is StudioView {
   if (!isRecord(value) || !hasExactKeys(value, ["schema_version", "case_id", "approval_required", "latest_output", "decision_availability"])
-    || value.schema_version !== "workflow-studio/1" || !isUuid(value.case_id) || !nullableBool(value.approval_required)) return false;
+    || !["workflow-studio/1", "workflow-studio/2"].includes(String(value.schema_version))
+    || !isUuid(value.case_id) || !nullableBool(value.approval_required)) return false;
   const output = value.latest_output;
   const availability = value.decision_availability;
   if (!isRecord(output) || !hasExactKeys(output, ["state", "proposal", "verified_actions", "failure_code"])
@@ -349,10 +362,17 @@ export function isStudioView(value: unknown): value is StudioView {
   if (proposal !== null && !(isRecord(proposal) && hasExactKeys(proposal, ["version", "action", "amount", "currency"])
     && Number.isSafeInteger(proposal.version) && Number(proposal.version) >= 1 && action(proposal.action)
     && amount(proposal.amount) && (proposal.currency === null || proposal.currency === "USD"))) return false;
-  return isRecord(availability) && hasExactKeys(availability, ["allowed", "reason"])
-    && typeof availability.allowed === "boolean"
-    && ["eligible", "not_pending", "approval_not_required", "not_authorized", "proposal_unavailable", "proposal_binding_invalid", "proposal_expired", "binding_unavailable"].includes(String(availability.reason))
-    && (availability.allowed === (availability.reason === "eligible"));
+  if (!isRecord(availability) || !hasExactKeys(availability, value.schema_version === "workflow-studio/2"
+    ? ["allowed", "reason", "allowed_decisions"] : ["allowed", "reason"])
+    || typeof availability.allowed !== "boolean"
+    || !["eligible", "not_pending", "approval_not_required", "not_authorized", "proposal_unavailable", "proposal_binding_invalid", "proposal_expired", "binding_unavailable"].includes(String(availability.reason))
+    || availability.allowed !== (availability.reason === "eligible")) return false;
+  if (value.schema_version === "workflow-studio/1") return true;
+  const decisions = availability.allowed_decisions;
+  return Array.isArray(decisions) && decisions.length <= 2
+    && decisions.every((decision) => decision === "approved" || decision === "rejected")
+    && new Set(decisions).size === decisions.length
+    && availability.allowed === (decisions.length > 0);
 }
 export function isStepsPage(value: unknown): value is StepsPage {
   return isRecord(value) && hasExactKeys(value, ["schema_version", "items", "next_cursor", "completeness"])
@@ -363,7 +383,7 @@ export function isStepsPage(value: unknown): value is StepsPage {
       && hasExactKeys(item, ["event_id", "stage_instance_id", "invocation_id", "phase", "stage", "state", "created_at", "trace_id", "span_id", "error_type"])
       && isUuid(item.event_id) && isUuid(item.stage_instance_id) && isUuid(item.invocation_id)
       && (item.phase === "start" || item.phase === "resume")
-      && ["authorization", "policy", "proposal", "approval", "effect", "persistence"].includes(String(item.stage))
+      && isLegacyWorkflowStage(item.stage)
       && ["started", "succeeded", "failed"].includes(String(item.state)) && isTimestamp(item.created_at)
       && ((item.trace_id === null && item.span_id === null) || (typeof item.trace_id === "string" && /^[0-9a-f]{32}$/.test(item.trace_id)
         && item.trace_id !== "0".repeat(32) && typeof item.span_id === "string" && /^[0-9a-f]{16}$/.test(item.span_id) && item.span_id !== "0".repeat(16)))
@@ -419,23 +439,22 @@ export class HttpWorkflowClient implements WorkflowClient {
     scope: Scope,
     path: string,
     validate: (value: unknown) => value is T,
-    options: { body?: unknown; method?: "POST"; idempotencyKey?: string; signal?: AbortSignal } = {},
+    options: { body?: unknown; method?: "POST"; idempotencyKey?: string; signal?: AbortSignal; eventRoute?: boolean; noStore?: boolean } = {},
   ): Promise<T> {
     const token = await this.token(scope, options.signal);
     let response: Response;
     try {
-      const traceparent = newTraceparent();
       response = await fetch(path, {
         method: options.method ?? (options.body === undefined ? "GET" : "POST"),
         headers: {
           Authorization: `Bearer ${token}`,
           ...(options.body === undefined ? {} : { "Content-Type": "application/json" }),
           ...(options.idempotencyKey ? { "Idempotency-Key": options.idempotencyKey } : {}),
-          ...(traceparent ? { traceparent } : {}),
         },
         body: options.body === undefined ? undefined : JSON.stringify(options.body),
         credentials: "omit",
         redirect: "error",
+        ...(options.eventRoute || options.noStore ? { cache: "no-store" } : {}),
         signal: options.signal,
       });
     } catch {
@@ -444,12 +463,23 @@ export class HttpWorkflowClient implements WorkflowClient {
     if (!response.ok) {
       if (response.status === 401) throw new WorkflowClientError("Your session is invalid or expired.", true);
       if (response.status === 403) throw new WorkflowClientError("You are not authorized for this record.", true);
+      if (response.status === 404 && options.eventRoute) throw new WorkflowEventsNotFoundError();
       if (response.status === 404) throw new WorkflowClientError("The record was not found.", true);
+      if (response.status === 422 && options.eventRoute) throw new WorkflowEventCursorError();
       if (response.status === 409) throw new WorkflowClientError("The request conflicts with the current record.");
       throw new WorkflowClientError("The request failed. Check the record before retrying.");
     }
-    const data: unknown = await response.json();
-    if (!validate(data)) throw new WorkflowClientError("The service returned an invalid response.");
+    let data: unknown;
+    try {
+      data = await response.json();
+    } catch {
+      if (options.eventRoute) throw new WorkflowEventCursorError();
+      throw new WorkflowClientError("The service returned an invalid response.");
+    }
+    if (!validate(data)) {
+      if (options.eventRoute) throw new WorkflowEventCursorError();
+      throw new WorkflowClientError("The service returned an invalid response.");
+    }
     return data;
   }
 
@@ -472,9 +502,15 @@ export class HttpWorkflowClient implements WorkflowClient {
     return this.request("read", `/api/studio/cases${query.size ? `?${query}` : ""}`, isStudioHistoryPage, options);
   }
 
-  async studioView(id: string, options: { signal?: AbortSignal } = {}): Promise<StudioView> {
-    const view = await this.request("read", `/api/studio/cases/${encodeURIComponent(id)}`, isStudioView, options);
+  async studioView(id: string, options: { signal?: AbortSignal; schemaVersion?: 2 } = {}): Promise<StudioView> {
+    const suffix = options.schemaVersion === 2 ? "?schema_version=2" : "";
+    const view = await this.request("read", `/api/studio/cases/${encodeURIComponent(id)}${suffix}`, isStudioView, {
+      signal: options.signal, noStore: options.schemaVersion === 2,
+    });
     if (view.case_id !== id) throw new WorkflowClientError("The service returned a mismatched case.");
+    if (options.schemaVersion !== 2 && view.schema_version !== "workflow-studio/1") {
+      throw new WorkflowClientError("The service returned an unsupported Studio version.");
+    }
     return view;
   }
 
@@ -483,6 +519,143 @@ export class HttpWorkflowClient implements WorkflowClient {
     if (options.limit !== undefined) query.set("limit", String(options.limit));
     if (options.cursor) query.set("cursor", options.cursor);
     return this.request("read", `/api/studio/cases/${encodeURIComponent(id)}/steps${query.size ? `?${query}` : ""}`, isStepsPage, options);
+  }
+
+  async events(id: string, options: { after?: string; limit?: number; signal?: AbortSignal } = {}): Promise<WorkflowEventsPage> {
+    if (options.after !== undefined && !isEventCursor(options.after)) throw new WorkflowEventCursorError();
+    const query = new URLSearchParams();
+    query.set("schema_version", "2");
+    if (options.after) query.set("after", options.after);
+    if (options.limit !== undefined) query.set("limit", String(options.limit));
+    const page = await this.request(
+      "read", `/api/studio/cases/${encodeURIComponent(id)}/events${query.size ? `?${query}` : ""}`,
+      isWorkflowEventsPage, { signal: options.signal, eventRoute: true },
+    );
+    if (page.case_id !== id || (!page.items.length && page.next_cursor !== (options.after ?? null))) {
+      throw new WorkflowEventCursorError();
+    }
+    return page;
+  }
+
+  async eventStream(
+    id: string, after: string | null, signal: AbortSignal,
+    receive: (event: WorkflowEvent) => void, connected?: () => void,
+  ): Promise<void> {
+    if (after !== null && !isEventCursor(after)) throw new WorkflowEventCursorError();
+    const token = await this.token("read", signal);
+    if (signal.aborted) return;
+    const connection = new AbortController();
+    const abort = () => connection.abort();
+    signal.addEventListener("abort", abort, { once: true });
+    const connectTimeout = setTimeout(abort, 15_000);
+    try {
+      const response = await fetch(`/api/studio/cases/${encodeURIComponent(id)}/events/stream?schema_version=2`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: "text/event-stream",
+          ...(after ? { "Last-Event-ID": after } : {}),
+        },
+        credentials: "omit",
+        redirect: "error",
+        cache: "no-store",
+        signal: connection.signal,
+      });
+      clearTimeout(connectTimeout);
+      if (response.status === 401 || response.status === 403) {
+        throw new WorkflowClientError("Workflow event access is no longer available.", true);
+      }
+      if (response.status === 404) throw new WorkflowEventsNotFoundError();
+      if (response.status === 422) throw new WorkflowEventCursorError();
+      if (!response.ok || !response.body || !response.headers.get("content-type")?.toLowerCase().startsWith("text/event-stream")) {
+        throw new WorkflowClientError("The workflow event stream is unavailable.");
+      }
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder("utf-8", { fatal: true });
+      let buffer = "";
+      let confirmed = false;
+      const confirm = () => {
+        if (!confirmed) {
+          confirmed = true;
+          connected?.();
+        }
+      };
+      function processFrame(frame: string) {
+        let name: string | undefined;
+        let eventId: string | undefined;
+        let data: string | undefined;
+        for (const line of frame.replace(/\r\n/g, "\n").split("\n")) {
+          if (line.startsWith(":")) continue;
+          const separator = line.indexOf(":");
+          const field = separator < 0 ? line : line.slice(0, separator);
+          let value = separator < 0 ? "" : line.slice(separator + 1);
+          if (value.startsWith(" ")) value = value.slice(1);
+          if (field === "event" && name === undefined) name = value;
+          else if (field === "id" && eventId === undefined) eventId = value;
+          else if (field === "data" && data === undefined) data = value;
+          else throw new WorkflowEventCursorError();
+        }
+        if (name === undefined && eventId === undefined && data === undefined) {
+          confirm();
+          return;
+        }
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(data ?? "");
+        } catch {
+          throw new WorkflowEventCursorError();
+        }
+        if ((name === "retry" || name === "unavailable") && eventId === undefined
+          && isRecord(parsed) && Object.keys(parsed).length === 0) {
+          if (name === "unavailable") throw new WorkflowClientError("Workflow event access is no longer available.", true);
+          throw new WorkflowClientError("The workflow event stream is temporarily unavailable.");
+        }
+        if (name !== "workflow.event" || !isWorkflowEvent(parsed) || parsed.case_id !== id
+          || parsed.cursor !== eventId) {
+          throw new WorkflowEventCursorError();
+        }
+        confirm();
+        if (!signal.aborted) receive(parsed);
+      }
+      try {
+        while (!signal.aborted) {
+          let idleTimeout: ReturnType<typeof setTimeout> | undefined;
+          const idle = new Promise<never>((_resolve, reject) => {
+            idleTimeout = setTimeout(() => {
+              connection.abort();
+              reject(new WorkflowClientError("The workflow event stream timed out."));
+            }, 20_000);
+          });
+          let part: ReadableStreamReadResult<Uint8Array>;
+          try {
+            part = await Promise.race([reader.read(), idle]);
+          } finally {
+            clearTimeout(idleTimeout);
+          }
+          if (part.done) {
+            buffer += decoder.decode();
+            if (buffer.length) throw new WorkflowClientError("The workflow event stream was interrupted.");
+            break;
+          }
+          buffer += decoder.decode(part.value, { stream: true });
+          let boundary = /\r?\n\r?\n/.exec(buffer);
+          while (boundary && !signal.aborted) {
+            const frame = buffer.slice(0, boundary.index);
+            buffer = buffer.slice(boundary.index + boundary[0].length);
+            if (frame.length > 65_536) throw new WorkflowEventCursorError();
+            processFrame(frame);
+            boundary = /\r?\n\r?\n/.exec(buffer);
+          }
+          if (signal.aborted) break;
+          if (buffer.length > 65_536) throw new WorkflowEventCursorError();
+        }
+      } finally {
+        void reader.cancel().catch(() => {});
+      }
+    } finally {
+      clearTimeout(connectTimeout);
+      signal.removeEventListener("abort", abort);
+      connection.abort();
+    }
   }
 
   isolatedCatalog(options: { signal?: AbortSignal } = {}): Promise<IsolatedCatalog> {

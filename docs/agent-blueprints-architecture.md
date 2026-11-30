@@ -8,7 +8,39 @@ contracts and documented engineering patterns where they have demonstrated
 value; do not hide MAF, LangGraph, or a harness behind a universal runtime.
 Generated projects must not import this repository at runtime.
 
+## Current PR #62 POC architecture (in progress)
+
+The development POC runs deterministic triage, policy, resolution and HITL
+in real MAF executors and edges. Foundry owns hosted checkpoints;
+PostgreSQL remains authoritative for business decisions and synthetic effects.
+A separate case-authorized event projection provides commit-order replay and
+SSE without treating telemetry or browser events as business state.
+Integration and live cutover remain unverified.
+
+The user permits abandoning incompatible old development checkpoints; local
+tests observed no effect when such a checkpoint failed to restore. This does
+not waive authorization or idempotency, or establish live Foundry behavior.
+
+Hosted failure reconciliation binds the authenticated case to its acknowledged
+Responses operation and matching completed failure output. The resulting
+`execution_complete` records observed graph execution, not proof of a durable
+terminal checkpoint. A local pinned-SDK fault test observed a completed response
+with a stale checkpoint; live retrieval and recovery remain unverified.
+
+The current POC keeps self-decision disabled and requires a separate
+authenticated reviewer identity. A disabled-by-default Graph reconciler can
+prepare a generic development reviewer and assign only the existing API
+approver role; it does not change application registrations or runtime
+configuration. Operator attestation and matching tenant identifiers do not
+independently prove nonproduction isolation. Live identity provisioning,
+approval and hosted recovery remain unverified.
+
+The following observation and rollout sections include historical snapshots.
+
 ## Order Resolution Studio observation boundary
+
+This section describes the earlier single-executor observation design; the
+current POC architecture above supersedes its graph and replay descriptions.
 
 The reference-aligned Studio uses authorized, versioned `/api/studio` projections
 for history previews, step events, current output and decision availability.
@@ -121,9 +153,12 @@ An operator can explicitly request a partial result with
 "ORS-006", "ORS-007", "ORS-008", "ORS-009"])`. Each excluded canonical case
 is retained as `status: not_run` with no fabricated business or technical
 outcome. Empty, unknown, duplicate, and unsupported selections fail before
-live client construction. Default selection still includes all nine and
-refuses ORS-005. Same-identity POC owner-database mode must also exclude
-ORS-009, whose official oracle requires distinct actor identities.
+live client construction. Default general-purpose selection still includes all nine and refuses ORS-005.
+In explicitly configured single-user POC mode, ORS-005 is returned as blocked
+until real hosted continuation is verified; independent selected scenarios can
+continue. POC ORS-009 instead checks a denied same-user decision without an
+exact grant, records its POC-only scope, and does not claim the general-purpose
+distinct-actor oracle.
 For cases without an explicit reviewer, this mode uses a stable reserved nil
 UUID and refuses an operator collision; the value does not grant approval.
 The ORS-001, 004, and 006–008 selection has a mocked driver regression that

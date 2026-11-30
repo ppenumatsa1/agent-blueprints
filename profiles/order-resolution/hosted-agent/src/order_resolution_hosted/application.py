@@ -110,6 +110,8 @@ class HostedBusinessStore(Protocol):
 
     def get(self, case_id: UUID) -> Any: ...
 
+    def commit_resolution(self, case_id: UUID, candidate: dict[str, Any]) -> Any: ...
+
     def prepare_hosted_approval(
         self,
         case_id: UUID,
@@ -141,6 +143,8 @@ class _HostedDecisionStore:
 
 
 class _HostedWorkflowStore:
+    hosted = True
+
     def __init__(
         self,
         store: HostedBusinessStore,
@@ -161,6 +165,35 @@ class _HostedWorkflowStore:
 
     def get(self, case_id: UUID) -> Any:
         return self._bound("owner").get(case_id)
+
+    def get_for_decision(self, case_id: UUID) -> Any:
+        return self._bound("reviewer").get(case_id)
+
+    def get_current_proposal(self, case_id: str) -> Any:
+        return self._bound("reviewer").get_current_proposal(case_id)
+
+    def commit_resolution(self, case_id: UUID, candidate: dict[str, Any], *, hosted: bool) -> Any:
+        if hosted is not True:
+            raise PermissionError("The hosted workflow requires its owner binding.")
+        return self._bound("owner").commit_resolution(case_id, candidate)
+
+    def prepare_workflow_approval(self, case_id: UUID, request_id: str) -> None:
+        proposal = self._bound("owner").prepare_hosted_approval(
+            case_id,
+            request_id,
+            channel=FOUNDRY_RESPONSES_CHANNEL,
+        )
+        expected_digest = hashlib.sha256(request_id.encode("utf-8")).hexdigest()
+        if (
+            not hmac.compare_digest(
+                getattr(proposal, "decision_handle_digest", "") or "",
+                expected_digest,
+            )
+            or getattr(proposal, "decision_channel", None) != FOUNDRY_RESPONSES_CHANNEL
+        ):
+            raise RuntimeError(
+                "The hosted business store did not bind the native request identity."
+            )
 
     def apply_automatic(self, case_id: UUID, action: Any) -> None:
         from app.order_resolution.observability import workflow_business_stage
@@ -310,52 +343,19 @@ class GeneratedOrderResolutionApplication:
                 store = _bound_store(self._store, caller, conversation_id, "owner")
                 case = store.get(case_id)
                 self._policy.authorize_read(principal, case)
-            with workflow_business_stage(
-                "policy",
-                case_id=case_id,
-                conversation_id=conversation_id,
-            ):
-                proposal_payload = case.payload.get("proposal")
-                if not isinstance(proposal_payload, dict):
-                    raise ValueError("The case does not contain an authoritative proposal.")
-                approval_required = proposal_payload.get("approval_required")
-                if not isinstance(approval_required, bool):
-                    raise ValueError("The proposal approval requirement is invalid.")
-                allowed_statuses = ("created", "pending") if approval_required else ("created",)
-                if case.status not in allowed_statuses:
-                    raise ValueError("The case is not eligible for a new hosted workflow run.")
+            if case.status not in ("created", "pending"):
+                raise ValueError("The case is not eligible for a new hosted workflow run.")
+            request_id = _approval_request_id(case_id, caller, conversation_id)
+            if case.status == "pending" and case.request_id != request_id:
+                raise ValueError("The pending approval belongs to a different workflow request.")
             workflow_input: dict[str, Any] = {
                 "case_id": str(case_id),
                 "conversation_id": conversation_id,
+                "request_id": request_id,
             }
             trace_link = capture_trace_link()
             if trace_link is not None:
                 workflow_input["trace_link"] = trace_link
-            with workflow_business_stage(
-                "proposal",
-                case_id=case_id,
-                conversation_id=conversation_id,
-                approval_required=approval_required,
-            ):
-                if approval_required:
-                    request_id = _approval_request_id(case_id, caller, conversation_id)
-                    proposal = store.prepare_hosted_approval(
-                        case_id,
-                        request_id,
-                        channel=FOUNDRY_RESPONSES_CHANNEL,
-                    )
-                    expected_digest = hashlib.sha256(request_id.encode("utf-8")).hexdigest()
-                    if (
-                        not hmac.compare_digest(
-                            getattr(proposal, "decision_handle_digest", "") or "",
-                            expected_digest,
-                        )
-                        or getattr(proposal, "decision_channel", None) != FOUNDRY_RESPONSES_CHANNEL
-                    ):
-                        raise RuntimeError(
-                            "The hosted business store did not bind the native request identity."
-                        )
-                    workflow_input["request_id"] = request_id
             flush_invocation()
             return workflow_input
         except BaseException as exc:
@@ -475,9 +475,17 @@ def _load_factory(specification: str) -> Any:
 
 
 def build_generated_application() -> GeneratedOrderResolutionApplication:
-    """Compose the generated app without importing or attaching its local checkpoint host."""
+    """Compose the generated app without attaching the local checkpoint host.
+
+    This hosted factory always selects the new topology; it cannot route an
+    approval-only checkpoint to the local legacy builder. Before routing traffic,
+    require a verified drain of old hosted conversations and their pending,
+    in-flight, or ambiguous work, unless authoritative per-conversation version
+    routing is implemented. No automatic drain or cutover gate is provided here.
+    """
 
     from app.domain.policy import CaseAccessPolicy
+    from app.order_resolution.poc import poc_self_decision_enabled
     from app.order_resolution.workflow import build_order_resolution_workflow
 
     from .business import HttpHostedBusinessStore
@@ -489,9 +497,7 @@ def build_generated_application() -> GeneratedOrderResolutionApplication:
         policy=CaseAccessPolicy(),
         identity_bindings=store,
         workflow_factory=build_order_resolution_workflow,
-        protected_self_decision_enabled=(
-            os.environ.get("ORDER_RESOLUTION_POC_SELF_DECISION") == "true"
-        ),
+        protected_self_decision_enabled=poc_self_decision_enabled(),
     )
 
 

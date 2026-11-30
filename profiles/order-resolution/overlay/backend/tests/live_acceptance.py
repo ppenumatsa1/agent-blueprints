@@ -165,33 +165,36 @@ class LiveClient:
         self.opener = urllib.request.build_opener(_RejectRedirects())
         self.deployment_revision = deployment_revision
         auth = _read_auth(auth_file)
-        self.owner = _identity(
-            auth,
-            "owner",
-            scopes={"workflow.read", "workflow.write"},
-        )
-        self.reviewer = _identity(
-            auth,
-            "reviewer",
-            scopes={"workflow.read", "workflow.approve"},
-            roles={"Workflow.Approver"},
-        )
-        self.operator = _identity(
-            auth,
-            "operator",
-            scopes={"workflow.read"},
-            roles={"Acceptance.Operator"},
-        )
         self.poc_owner_database_url = poc_owner_database_url
         if self.poc_owner_database_url:
-            if (
-                not self.owner["object_id"]
-                == self.reviewer["object_id"]
-                == self.operator["object_id"]
-            ):
-                raise ValueError("POC acceptance requires one exact owner/reviewer/operator.")
-        elif self.owner["object_id"] == self.reviewer["object_id"]:
-            raise ValueError("Live owner and reviewer identities must be distinct.")
+            self.owner = _identity(
+                auth,
+                "owner",
+                scopes={"workflow.read", "workflow.write", "workflow.approve"},
+                roles={"Acceptance.Operator", "Workflow.Approver"},
+            )
+            self.reviewer = self.owner
+            self.operator = self.owner
+        else:
+            self.owner = _identity(
+                auth,
+                "owner",
+                scopes={"workflow.read", "workflow.write"},
+            )
+            self.reviewer = _identity(
+                auth,
+                "reviewer",
+                scopes={"workflow.read", "workflow.approve"},
+                roles={"Workflow.Approver"},
+            )
+            self.operator = _identity(
+                auth,
+                "operator",
+                scopes={"workflow.read"},
+                roles={"Acceptance.Operator"},
+            )
+            if self.owner["object_id"] == self.reviewer["object_id"]:
+                raise ValueError("Live owner and reviewer identities must be distinct.")
         tenants = {
             identity["claims"].get("tid") for identity in (self.owner, self.reviewer, self.operator)
         }
@@ -349,7 +352,9 @@ class LiveClient:
             raise RuntimeError(f"Live read failed with HTTP {response.status_code}.")
         return record
 
-    def _wait_for_case(self, record: dict, ready, description: str) -> dict:
+    def _wait_for_case(
+        self, record: dict, ready, description: str, *, accept_failure: bool = False
+    ) -> dict:
         case_id = str(UUID(record["id"]))
 
         async def poll() -> dict:
@@ -361,6 +366,8 @@ class LiveClient:
                         if current.get("id") != case_id:
                             raise RuntimeError("The live read returned a different case.")
                         if current.get("failure_code") or current.get("status") == "failed":
+                            if accept_failure and ready(current):
+                                return current
                             raise RuntimeError("The live case reported a failure while waiting.")
                         if ready(current):
                             return current
@@ -404,6 +411,24 @@ class LiveClient:
             record,
             lambda value: value.get("status") == status and value.get("execution_complete") is True,
             f"the {status} terminal state",
+        )
+
+    def wait_for_failure(self, record: dict, failure_code: str) -> dict:
+        if failure_code not in {
+            "policy_evidence_missing",
+            "policy_evidence_conflict",
+            "policy_evidence_invalid",
+        }:
+            raise ValueError("The expected live policy failure is invalid.")
+        return self._wait_for_case(
+            record,
+            lambda value: (
+                value.get("status") == "failed"
+                and value.get("execution_complete") is True
+                and value.get("failure_code") == failure_code
+            ),
+            "the expected policy failure",
+            accept_failure=True,
         )
 
     def decide(
@@ -876,6 +901,88 @@ def _completed_business_evidence(record: dict, snapshot: dict) -> tuple:
     )
 
 
+def _mark_same_user_poc(result: dict) -> None:
+    result["extensions"] = {
+        "producer": {
+            "approval_mode": "same_user_development_poc",
+            "distinct_actors_verified": False,
+        }
+    }
+
+
+def _poc_unauthorized_decision(client: LiveClient, record: dict) -> dict:
+    case_id = record["id"]
+    before = client.snapshot(case_id)
+    fields = (
+        "status",
+        "execution_complete",
+        "failure_code",
+        "proposal",
+        "decision",
+        "verified_actions",
+    )
+    count_names = (
+        "approved",
+        "rejected",
+        "approval_requests",
+        "claims",
+        "effects",
+        "terminal",
+        "denials",
+    )
+
+    def valid_pending(snapshot: dict) -> bool:
+        if not isinstance(snapshot, dict):
+            return False
+        counts = snapshot.get("counts")
+        proposal = snapshot.get("proposal")
+        return (
+            all(field in snapshot for field in fields)
+            and snapshot["status"] == "pending"
+            and snapshot["execution_complete"] is False
+            and snapshot["failure_code"] is None
+            and snapshot["decision"] is None
+            and snapshot["verified_actions"] == []
+            and isinstance(proposal, dict)
+            and proposal.get("approval_required") is True
+            and isinstance(counts, dict)
+            and all(type(counts.get(name)) is int and counts[name] >= 0 for name in count_names)
+            and counts["approval_requests"] == 1
+            and all(
+                counts[name] == 0
+                for name in ("approved", "rejected", "claims", "effects", "terminal")
+            )
+        )
+
+    if not valid_pending(before) or before["counts"]["denials"] != 0:
+        raise RuntimeError("POC ORS-009 did not start with one clean pending approval.")
+    status, body, _ = client.decide(record, "approved", client.owner)
+    if status != 403 or body != {"detail": "Access denied."}:
+        raise RuntimeError("POC ORS-009 did not receive a privacy-safe authorization denial.")
+    after = client.snapshot(case_id)
+    if (
+        not valid_pending(after)
+        or after["counts"]["denials"] != 1
+        or any(after[field] != before[field] for field in fields)
+    ):
+        raise RuntimeError("POC ORS-009 did not preserve the pending case and denial audit.")
+    result = _result(
+        after,
+        native_pause=True,
+        extras={
+            "denied_actors": ["same_authenticated_user_without_grant"],
+            "authorization_denial_count": 1,
+            "denial_auditable": True,
+            "denial_response_privacy_safe": True,
+        },
+    )
+    result["business_outcome"]["error"] = "authorization_denied"
+    result["technical_execution"].pop("terminal_event_count")
+    result["technical_execution"].pop("authorized_decision_count")
+    _mark_same_user_poc(result)
+    return result
+
+
 def create_results(
     *,
     base_url: str,
@@ -892,14 +999,10 @@ def create_results(
         raise ValueError("Select at least one known canonical scenario.")
     if case_ids is not None and len(selected) != len(case_ids):
         raise ValueError("Canonical scenario selection must not contain duplicates.")
-    if "ORS-005" in selected:
+    poc_database_url = os.environ.get("MAF_LIVE_POC_OWNER_DATABASE_URL")
+    if "ORS-005" in selected and not poc_database_url:
         raise UnsupportedScenario(
             "ORS-005 requires independently verified native continuation evidence."
-        )
-    poc_database_url = os.environ.get("MAF_LIVE_POC_OWNER_DATABASE_URL")
-    if "ORS-009" in selected and poc_database_url:
-        raise UnsupportedScenario(
-            "ORS-009 requires distinct actor identities; same-identity POC mode cannot verify it."
         )
     client = (
         LiveClient(
@@ -917,11 +1020,20 @@ def create_results(
                 "reason": "Excluded by explicit canonical scenario selection.",
             }
             continue
+        if case_id == "ORS-005":
+            result = {
+                "status": "blocked",
+                "reason": "Native hosted interruption and continuation evidence is unavailable.",
+            }
+            _mark_same_user_poc(result)
+            results[case_id] = result
+            continue
         if case_id == "ORS-008":
             snapshots = []
             records = []
             for variant in case["input"]["policy_evidence_variants"]:
                 record, _ = client.submit(_payload(case, [variant]), str(uuid4()))
+                record = client.wait_for_failure(record, "policy_evidence_invalid")
                 snapshot = client.snapshot(record["id"])
                 counts = snapshot.get("counts")
                 names = (
@@ -989,7 +1101,7 @@ def create_results(
         key = f"live-{case_id.lower()}-{uuid4()}"
         reviewer_id = None
         if case_id == "ORS-009":
-            reviewer_id = str(uuid4())
+            reviewer_id = client.owner["object_id"] if poc_database_url else str(uuid4())
         elif poc_database_url and case_id in {"ORS-002", "ORS-003"}:
             reviewer_id = client.owner["object_id"]
         if case_id == "ORS-004":
@@ -1041,6 +1153,11 @@ def create_results(
             record = client.wait_for_pending(record)
         elif case_id == "ORS-001":
             record = client.wait_for_completion(record, "completed")
+        elif case_id in {"ORS-006", "ORS-007"}:
+            expected_failure = (
+                "policy_evidence_missing" if case_id == "ORS-006" else "policy_evidence_conflict"
+            )
+            record = client.wait_for_failure(record, expected_failure)
         pending_before = record["status"] == "pending"
         if case_id == "ORS-002":
             if poc_database_url:
@@ -1057,6 +1174,9 @@ def create_results(
                 raise RuntimeError(f"ORS-003 rejection failed with HTTP {status}.")
             record = client.wait_for_completion(record, "rejected")
         elif case_id == "ORS-009":
+            if poc_database_url:
+                results[case_id] = _poc_unauthorized_decision(client, record)
+                continue
             denied = []
             for label, identity in (
                 ("REVIEWER-B", client.owner),
@@ -1100,5 +1220,7 @@ def create_results(
             result["business_outcome"]["error"] = record.get("failure_code")
         if case_id == "ORS-003":
             result["technical_execution"].pop("authorized_decision_count")
+        if poc_database_url and case_id in {"ORS-002", "ORS-003"}:
+            _mark_same_user_poc(result)
         results[case_id] = result
     return results

@@ -27,6 +27,10 @@ HOSTED_START_CLAIM_MIGRATION_SHA256 = (
 )
 OBSERVATION_MIGRATION = ROOT / "0006_order_resolution_observations.sql"
 OBSERVATION_MIGRATION_SHA256 = "c12a189351203e912eb20214bc6f51dda8bd047964490ffbae7d2311ac6d3781"
+EVENT_MIGRATION = ROOT / "0007_order_resolution_workflow_events.sql"
+EVENT_MIGRATION_SHA256 = "7eee176ebc88f3981f9d9f373726c2eeb3aa6d0d3ee1f6da6afa1f4426350ca9"
+NATIVE_STAGES_MIGRATION = ROOT / "0008_order_resolution_native_stages.sql"
+NATIVE_STAGES_MIGRATION_SHA256 = "82cfaef455cdef1886dd036163e218acb4138c7d9d67a8ee73b76cf67ae902fb"
 TABLES = (
     "order_resolution_requests",
     "order_resolution_proposals",
@@ -41,6 +45,9 @@ TABLES = (
     "order_resolution_observations",
     "order_resolution_observation_batches",
     "order_resolution_observation_schema",
+    "order_resolution_event_schema",
+    "order_resolution_event_heads",
+    "order_resolution_events",
 )
 
 
@@ -90,6 +97,20 @@ def _observation_sql() -> str:
     return value
 
 
+def _event_sql() -> str:
+    value = EVENT_MIGRATION.read_text(encoding="utf-8")
+    if hashlib.sha256(value.encode("utf-8")).hexdigest() != EVENT_MIGRATION_SHA256:
+        raise OrderResolutionSchemaError("The workflow event migration has changed.")
+    return value
+
+
+def _native_stages_sql() -> str:
+    value = NATIVE_STAGES_MIGRATION.read_text(encoding="utf-8")
+    if hashlib.sha256(value.encode("utf-8")).hexdigest() != NATIVE_STAGES_MIGRATION_SHA256:
+        raise OrderResolutionSchemaError("The native stage migration has changed.")
+    return value
+
+
 def validate_connection(connection) -> None:
     missing = []
     for table in TABLES:
@@ -124,6 +145,42 @@ def validate_connection(connection) -> None:
         is None
     ):
         raise OrderResolutionSchemaError("The hosted start claim migration is required.")
+    if (
+        connection.execute(
+            """
+            SELECT 1 FROM order_resolution_event_schema s
+            JOIN pg_trigger t ON t.tgrelid = 'order_resolution_events'::regclass
+            WHERE s.version = 1 AND t.tgname = 'order_resolution_events_immutable'
+                AND t.tgenabled <> 'D' AND NOT t.tgisinternal
+            """
+        ).fetchone()
+        is None
+    ):
+        raise OrderResolutionSchemaError("The workflow event migration is required.")
+    if (
+        connection.execute(
+            """
+            SELECT 1 FROM pg_constraint
+            WHERE conrelid = 'order_resolution_observations'::regclass
+                AND conname = 'order_resolution_observations_stage_v2_check'
+                AND contype = 'c' AND convalidated
+            """
+        ).fetchone()
+        is None
+    ):
+        raise OrderResolutionSchemaError("The native stage migration is required.")
+    if (
+        connection.execute(
+            """
+            SELECT 1 FROM pg_constraint
+            WHERE conrelid = 'order_resolution_events'::regclass
+                AND conname = 'order_resolution_events_event_type_v2_check'
+                AND contype = 'c' AND convalidated
+            """
+        ).fetchone()
+        is None
+    ):
+        raise OrderResolutionSchemaError("The native event migration is required.")
 
 
 def upgrade(dsn: str, *, connect=None) -> None:
@@ -142,6 +199,8 @@ def upgrade(dsn: str, *, connect=None) -> None:
         connection.execute(_hosted_response_sql())
         connection.execute(_hosted_start_claim_sql())
         connection.execute(_observation_sql())
+        connection.execute(_event_sql())
+        connection.execute(_native_stages_sql())
         validate_connection(connection)
 
 

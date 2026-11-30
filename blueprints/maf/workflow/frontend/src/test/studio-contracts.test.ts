@@ -24,12 +24,68 @@ describe("separately versioned Studio contracts", () => {
       proposal: { ...fixtureView.latest_output.proposal, action: "invented_tool" } } })).toBe(false);
     expect(isStudioView({ ...fixtureView, decision_availability: { allowed: true, reason: "not_authorized" } })).toBe(false);
   });
+  it("validates v2 decision-specific permissions without weakening v1", () => {
+    const v2 = { ...fixtureView, schema_version: "workflow-studio/2",
+      decision_availability: { allowed: true, reason: "eligible", allowed_decisions: ["approved"] } };
+    expect(isStudioView(v2)).toBe(true);
+    expect(isStudioView({ ...v2, decision_availability: { ...v2.decision_availability, allowed_decisions: ["rejected"] } })).toBe(true);
+    expect(isStudioView({ ...v2, decision_availability: { ...v2.decision_availability, allowed_decisions: ["approved", "rejected"] } })).toBe(true);
+    expect(isStudioView({ ...v2, decision_availability: { ...v2.decision_availability, allowed_decisions: ["rejected", "approved"] } })).toBe(true);
+    expect(isStudioView({ ...v2, decision_availability: { allowed: false, reason: "not_authorized", allowed_decisions: [] } })).toBe(true);
+    for (const decision_availability of [
+      { allowed: true, reason: "eligible", allowed_decisions: [] },
+      { allowed: false, reason: "not_authorized", allowed_decisions: ["approved"] },
+      { allowed: true, reason: "eligible", allowed_decisions: ["approved", "approved"] },
+      { allowed: true, reason: "eligible", allowed_decisions: ["other"] },
+      { allowed: true, reason: "eligible" },
+    ]) expect(isStudioView({ ...v2, decision_availability })).toBe(false);
+    expect(isStudioView({ ...fixtureView, decision_availability: v2.decision_availability })).toBe(false);
+  });
+  it("requests v2 only when opted in and accepts a valid legacy v1 response", async () => {
+    const v2 = { ...fixtureView, schema_version: "workflow-studio/2",
+      decision_availability: { allowed: true, reason: "eligible", allowed_decisions: ["approved"] } };
+    const fetcher = vi.fn().mockResolvedValueOnce(Response.json(v2))
+      .mockResolvedValueOnce(Response.json(fixtureView)).mockResolvedValueOnce(Response.json(fixtureView));
+    vi.stubGlobal("fetch", fetcher);
+    const client = new HttpWorkflowClient(async () => "synthetic-token");
+    expect(await client.studioView(caseId, { schemaVersion: 2 })).toEqual(v2);
+    expect(await client.studioView(caseId, { schemaVersion: 2 })).toEqual(fixtureView);
+    expect(await client.studioView(caseId)).toEqual(fixtureView);
+    expect(fetcher.mock.calls.map(([path]) => path)).toEqual([
+      `/api/studio/cases/${caseId}?schema_version=2`, `/api/studio/cases/${caseId}?schema_version=2`,
+      `/api/studio/cases/${caseId}`,
+    ]);
+    expect(fetcher.mock.calls[0][1]).toMatchObject({
+      headers: { Authorization: "Bearer synthetic-token" }, cache: "no-store", credentials: "omit", redirect: "error",
+    });
+  });
+  it.each([401, 403, 422, 503])("does not downgrade a v2 request after HTTP %i", async (status) => {
+    const fetcher = vi.fn().mockResolvedValue(new Response(null, { status }));
+    vi.stubGlobal("fetch", fetcher);
+    await expect(new HttpWorkflowClient(async () => "synthetic-token").studioView(caseId, { schemaVersion: 2 }))
+      .rejects.toMatchObject({ authorizationFailure: status === 401 || status === 403 });
+    expect(fetcher).toHaveBeenCalledOnce();
+  });
+  it("does not downgrade a malformed v2 response or accept v2 without opt-in", async () => {
+    const v2 = { ...fixtureView, schema_version: "workflow-studio/2",
+      decision_availability: { allowed: true, reason: "eligible", allowed_decisions: ["approved"] } };
+    const fetcher = vi.fn().mockResolvedValueOnce(Response.json({ ...v2, private_data: "not permitted" }))
+      .mockResolvedValueOnce(Response.json(v2));
+    vi.stubGlobal("fetch", fetcher);
+    const client = new HttpWorkflowClient(async () => "synthetic-token");
+    await expect(client.studioView(caseId, { schemaVersion: 2 })).rejects.toThrow("invalid response");
+    await expect(client.studioView(caseId)).rejects.toThrow("unsupported Studio version");
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
   it.each([
     { stage: "RAG" }, { state: "completed" }, { trace_id: "0".repeat(32) }, { span_id: null },
     { error_type: "RuntimeError" }, { event_id: "unstable" }, { created_at: "2026-01-01T00:00:00" },
     { extensions: { tool: "fake" } },
   ])("rejects invalid event semantics %j", (change) => {
     expect(isStepsPage({ ...steps, items: [{ ...fixtureStep, ...change }] })).toBe(false);
+  });
+  it.each(["triage", "resolution", "hitl"])("keeps the v1 step snapshot strict for native stage %s", (stage) => {
+    expect(isStepsPage({ ...steps, items: [{ ...fixtureStep, stage }] })).toBe(false);
   });
   it("rejects duplicate catalog IDs, wrong fixture scope and invalid JSON", () => {
     expect(isIsolatedCatalog({ ...fixtureCatalog, cases: [fixtureCatalog.cases[0], fixtureCatalog.cases[0]] })).toBe(false);

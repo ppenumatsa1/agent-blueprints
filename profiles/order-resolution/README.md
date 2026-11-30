@@ -121,14 +121,19 @@ New Run creates a fresh draft/idempotency key; failed submit retries reuse their
 key. Current proposals and verified applied actions are distinct.
 
 Protected versioned reads live under `/api/studio`: `cases` returns
-`workflow-history/2`, `cases/{id}` returns `workflow-studio/1`, and
-`cases/{id}/steps` returns `workflow-steps/1`. Existing v1 reads remain valid.
-Step capture uses existing semantic spans and the case-bound internal
-`observations` route. Migration `0006_order_resolution_observations.sql`
-stores append-only events separately from business state and checkpoints.
-Display order is not a commit watermark; late commits are rescanned/deduplicated.
-Legacy lifecycle records and incomplete capture are explicitly labeled.
-SSE carries refresh signals, with bounded polling fallback, not stage payloads.
+`workflow-history/2`, `cases/{id}` defaults to `workflow-studio/1`, and
+`cases/{id}/steps` returns `workflow-steps/1`. An opt-in
+`cases/{id}?schema_version=2` view exposes the separately authorized decision
+outcomes; v1 remains unchanged. Case-authorized `events` and `events/stream`
+support versioned, commit-ordered replay and SSE reconnect. Migrations `0007`
+and `0008` add durable event and native-executor records separately from
+business state and Foundry checkpoints. Legacy coverage and incomplete stage
+capture are explicitly labeled.
+
+The Studio uses an AG-UI `AbstractAgent` as a read-only observer over the
+authorized event stream. Its lifecycle describes the subscription, not a
+workflow run; custom events contain validated durable records. It is not an
+AG-UI server or verified CopilotKit transport.
 
 `GET /api/studio/tests` loads the generated data-only rules catalog;
 `POST /api/studio/tests/{case_id}/run` runs pure isolated proposal rules.
@@ -142,14 +147,20 @@ Observation delivery is frozen, bounded and idempotent; it never repairs missing
 events by repeating an effect. Exact receipt counts are required. Fully captured
 business failures remain failed with complete capture. Retry state is
 process-memory-only and may be lost on restart. Native AgentServer/MAF
-instrumentation and the one-executor graph remain intact; no reference agents,
-edges or model calls are fabricated. The transaction query under
+instrumentation remains intact. Triage, policy, resolution and HITL run in
+real native executors; no reference agents or model calls are fabricated.
+The transaction query under
 `verification/queries` is an unexecuted inspection aid, not a privacy fix.
 
 This reference-parity candidate is locally implemented, not deployed. Candidate
 checks are tracked on [PR #62](https://github.com/ppenumatsa1/agent-blueprints/pull/62);
 live authenticated UI, causal-chain/export destination verification and the SDK
 privacy gap remain separate. Keep #65/#66 and **Approved / Not Validated**.
+
+For the optional reusable, distinct-identity development reviewer, see the
+[generated profile guidance](overlay/docs/order-resolution.md#optional-generic-development-reviewer).
+The desired state is disabled by default; no live identity changes are
+authorized by its local preview.
 
 ## Independent local verification
 

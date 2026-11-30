@@ -155,6 +155,80 @@ class ClientTests(unittest.TestCase):
         self.assertNotIn("agent_session_id", payload)
         self.assertEqual(payload["metadata"], {"operation_id": "start-1"})
 
+    def test_completed_policy_failure_requires_exact_acknowledged_response(self):
+        case_id = "c3dc94c3-7772-4249-bf63-95597591f49c"
+        operation_id = f"case:{case_id}:start"
+        output = {
+            "case_id": case_id,
+            "decision": "failed",
+            "failure_code": "policy_evidence_missing",
+        }
+        body = {
+            "id": "resp-1",
+            "status": "completed",
+            "conversation": {"id": self.binding.conversation_id},
+            "metadata": {"operation_id": operation_id},
+            "output": [{"type": "structured_outputs", "output": output}],
+        }
+        gets = []
+
+        def get(endpoint, **kwargs):
+            gets.append((endpoint, kwargs))
+            return FakeResponse(body=body)
+
+        client = ResponsesClient(
+            "https://example.test/agents/order/endpoint/responses?api-version=v1",
+            self.journal,
+            token_provider=TokenProvider(self.credential),
+            post=lambda *_args, **_kwargs: FakeResponse(),
+            get=get,
+        )
+
+        def verify(binding=self.binding):
+            return client.completed_policy_failure(
+                operation_id=operation_id,
+                binding=binding,
+                case_id=case_id,
+                failure_code="policy_evidence_missing",
+            )
+
+        self.assertIsNone(verify())
+        self.assertEqual(gets, [])
+        client.start(operation_id=operation_id, binding=self.binding, case_id=case_id)
+        self.assertEqual(verify(), "resp-1")
+        self.assertEqual(
+            gets[-1][0],
+            "https://example.test/agents/order/endpoint/responses/resp-1?api-version=v1",
+        )
+        self.assertEqual(gets[-1][1]["headers"]["Authorization"], "Bearer managed-identity-token")
+        variants = [
+            {"id": "resp-other"},
+            {"status": "in_progress"},
+            {"status": "failed"},
+            {"conversation": {"id": "other"}},
+            {"metadata": {"operation_id": "other"}},
+            {"output": []},
+            {"output": [{"type": "message", "output": output}]},
+            {"output": [{"type": "structured_outputs", "output": {**output, "case_id": "other"}}]},
+            {
+                "output": [
+                    {"type": "structured_outputs", "output": {**output, "failure_code": "other"}}
+                ]
+            },
+            {"output": [{"type": "structured_outputs", "output": output}] * 2},
+        ]
+        original = dict(body)
+        for change in variants:
+            with self.subTest(change=change):
+                body.clear()
+                body.update(original | change)
+                self.assertIsNone(verify())
+        body.clear()
+        body.update(original)
+        before = len(gets)
+        self.assertIsNone(verify(ConversationBinding("another-conversation")))
+        self.assertEqual(len(gets), before)
+
     def test_prewarm_populates_only_the_foundry_scope_without_sending_a_request(self):
         provider = TracerProvider()
         exporter = InMemorySpanExporter()

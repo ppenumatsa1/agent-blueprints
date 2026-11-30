@@ -1,15 +1,13 @@
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent, useId, useState } from "react";
 import { WorkflowClientError, type StepEvent, type StepsPage } from "../api";
 import { LegacyActivityTimeline, type ActivityTimelineProps } from "./activity-timeline";
 import { abortableRead } from "../abortable-read";
 import { compareStepEvents, observationElapsedMilliseconds, stageInstanceKey } from "../observation-time";
+import { workflowStageLabels } from "../workflow-stages";
 
-const stageLabel: Record<StepEvent["stage"], string> = {
-  authorization: "Authorization", policy: "Policy", proposal: "Proposal",
-  approval: "Approval", effect: "Effect", persistence: "Persistence",
-};
 const time = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "medium" });
 export function StageTimeline({ caseId, client, profile, refreshKey = 0, onAuthorizationDenied }: ActivityTimelineProps) {
+  const headingId = useId();
   const [events, setEvents] = useState<StepEvent[]>([]);
   const [completeness, setCompleteness] = useState<StepsPage["completeness"]>("incomplete");
   const [loading, setLoading] = useState(true);
@@ -138,9 +136,9 @@ export function StageTimeline({ caseId, client, profile, refreshKey = 0, onAutho
   }
   const cards = [...groups.entries()];
   const stale = loadedId !== caseId;
-  return <section className="activity-timeline" aria-labelledby="activity-heading" aria-busy={loading}>
+  return <section className="activity-timeline" aria-labelledby={headingId} aria-busy={loading}>
     <div className="history-heading">
-      <h3 id="activity-heading">{profile.history.activityHeading}</h3>
+      <h3 id={headingId}>{profile.history.activityHeading}</h3>
       <p className="connection-badge" role="status">Activity: {connection}</p>
     </div>
     <p className="hint">Actual stage observations only. Streaming signals trigger reads; stage data is not pushed.</p>
@@ -158,7 +156,7 @@ export function StageTimeline({ caseId, client, profile, refreshKey = 0, onAutho
         const last = terminal ?? items[items.length - 1];
         const duration = start && terminal ? observationElapsedMilliseconds(start.created_at, terminal.created_at) : null;
         return <li className={`stage-card stage-${last.state}`} key={key}>
-          <h4>{stageLabel[last.stage]} <span className="status-badge">{last.state}</span></h4>
+          <h4>{workflowStageLabels[last.stage]} <span className="status-badge">{last.state}</span></h4>
           <p className="hint">Phase: {last.phase}{duration !== null && duration >= 0 && ` · Observed duration: ${duration} ms`}</p>
           <ul>{items.map((event) => <li key={event.event_id}>
             <strong>{event.state}</strong>{" "}<time dateTime={event.created_at}>{time.format(new Date(event.created_at))}</time>

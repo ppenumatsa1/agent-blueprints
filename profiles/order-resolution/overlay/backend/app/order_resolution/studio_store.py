@@ -4,9 +4,15 @@ from uuid import UUID
 
 from psycopg.types.json import Jsonb
 
-from app.api.studio_schemas import ObservationBatch, StepEvent
-from app.domain.errors import AccessDenied, Conflict
+from app.api.studio_schemas import (
+    ExecutorObservation,
+    ObservationBatch,
+    ObservationBatchV2,
+    StepEvent,
+)
+from app.domain.errors import AccessDenied, Conflict, InvalidInput
 from app.domain.models import Principal
+from app.order_resolution.events import append_step, project_event
 from app.usecases.history import CursorPosition
 
 
@@ -19,9 +25,16 @@ def _digest(value: dict) -> str:
 class StudioStore:
     """Append-only observations and verified result reads, never effect callbacks."""
 
-    def append_observations(self, case_id: UUID, batch: ObservationBatch) -> int:
+    def append_observations(
+        self, case_id: UUID, batch: ObservationBatch | ObservationBatchV2
+    ) -> int:
         digest = _digest({"case_id": str(case_id), **batch.model_dump(mode="json")})
         with self.connect() as connection:
+            case = connection.execute(
+                "SELECT id FROM wf_cases WHERE id = %s FOR KEY SHARE", (case_id,)
+            ).fetchone()
+            if case is None:
+                raise AccessDenied("The observation conversation binding is not authorized.")
             binding = connection.execute(
                 """
                 SELECT b.conversation_id, b.channel
@@ -99,6 +112,7 @@ class StudioStore:
                         prior["invocation_id"] != event.invocation_id
                         or prior["phase"] != event.phase
                         or prior["stage"] != event.stage
+                        or prior["body"].get("kind") != body.get("kind")
                         or (
                             prior["body"].get("trace_id") is not None
                             and event.trace_id is not None
@@ -137,7 +151,7 @@ class StudioStore:
                 records.append({**body, "event_digest": event_digest, "body": body})
                 expected_digests[event.event_id] = event_digest
             if records:
-                connection.execute(
+                inserted_rows = connection.execute(
                     """
                     INSERT INTO order_resolution_observations
                         (event_id, case_id, invocation_id, stage_instance_id,
@@ -150,9 +164,10 @@ class StudioStore:
                         event_digest text, body jsonb
                     )
                     ON CONFLICT DO NOTHING
+                    RETURNING event_id
                     """,
                     (case_id, Jsonb(records)),
-                )
+                ).fetchall()
                 stored_rows = connection.execute(
                     """
                     SELECT event_id, event_digest FROM order_resolution_observations
@@ -163,17 +178,130 @@ class StudioStore:
                 stored_digests = {row["event_id"]: row["event_digest"] for row in stored_rows}
                 if stored_digests != expected_digests:
                     raise Conflict("The frozen event conflicts with an existing observation.")
+                inserted = {row["event_id"] for row in inserted_rows}
+                for event in batch.events:
+                    if event.event_id in inserted:
+                        append_step(connection, case_id, event)
         return len(batch.events)
 
+    def list_workflow_events(
+        self, actor: Principal, case_id: UUID, position: int, limit: int, schema_version: int = 1
+    ) -> tuple[list, bool, str]:
+        if "workflow.read" not in actor.scopes:
+            raise AccessDenied("Record access is not authorized.")
+        if schema_version not in (1, 2):
+            raise InvalidInput("The workflow event schema version is invalid.")
+        binding = (case_id, actor.tenant_id, actor.subject, actor.subject)
+        with self.connect() as connection:
+            coverage = connection.execute(
+                """
+                SELECT c.created_at < s.enabled_at OR NOT EXISTS (
+                    SELECT 1 FROM order_resolution_events e
+                    WHERE e.case_id = c.id AND e.source_key = 'case:created'
+                ) AS legacy
+                FROM wf_cases c CROSS JOIN order_resolution_event_schema s
+                WHERE c.id = %s AND c.tenant_id = %s
+                    AND (c.owner_id = %s OR c.reviewer_id = %s) AND s.version = 1
+                """,
+                binding,
+            ).fetchone()
+            if coverage is None:
+                raise AccessDenied("Record access is not authorized.")
+            if position:
+                valid = connection.execute(
+                    """
+                    SELECT 1 FROM order_resolution_events e JOIN wf_cases c ON c.id = e.case_id
+                    WHERE c.id = %s AND c.tenant_id = %s
+                        AND (c.owner_id = %s OR c.reviewer_id = %s) AND e.position = %s
+                    """,
+                    (*binding, position),
+                ).fetchone()
+                if valid is None:
+                    raise InvalidInput("The workflow event cursor is invalid.")
+            rows = connection.execute(
+                """
+                SELECT e.position, e.event_id, e.event_type, e.body, e.recorded_at
+                FROM order_resolution_events e JOIN wf_cases c ON c.id = e.case_id
+                WHERE c.id = %s AND c.tenant_id = %s
+                    AND (c.owner_id = %s OR c.reviewer_id = %s) AND e.position > %s
+                    AND (%s = 2 OR e.event_type NOT IN ('executor.observed', 'decision.denied'))
+                ORDER BY e.position LIMIT %s
+                """,
+                (*binding, position, schema_version, limit + 1),
+            ).fetchall()
+        return (
+            [project_event(case_id, row, schema_version) for row in rows[:limit]],
+            len(rows) > limit,
+            "legacy" if coverage["legacy"] else "since_enabled",
+        )
+
+    async def next_workflow_event_for_stream(
+        self, actor: Principal, case_id: UUID, position: int, schema_version: int = 1
+    ):
+        if "workflow.read" not in actor.scopes:
+            raise AccessDenied("Record access is not authorized.")
+        if schema_version not in (1, 2):
+            raise InvalidInput("The workflow event schema version is invalid.")
+        async with await self._connector.connect_for_activity_stream() as connection:
+            cursor = await connection.execute(
+                """
+                SELECT
+                    EXISTS (
+                        SELECT 1 FROM order_resolution_events previous
+                        WHERE previous.case_id = c.id AND previous.position = %s
+                    ) AS cursor_exists,
+                    e.position, e.event_id, e.event_type, e.body, e.recorded_at
+                FROM wf_cases c
+                LEFT JOIN LATERAL (
+                    SELECT position, event_id, event_type, body, recorded_at
+                    FROM order_resolution_events
+                    WHERE case_id = c.id AND position > %s
+                        AND (%s = 2 OR event_type NOT IN ('executor.observed', 'decision.denied'))
+                    ORDER BY position LIMIT 1
+                ) e ON TRUE
+                WHERE c.id = %s AND c.tenant_id = %s
+                    AND (c.owner_id = %s OR c.reviewer_id = %s)
+                """,
+                (
+                    position,
+                    position,
+                    schema_version,
+                    case_id,
+                    actor.tenant_id,
+                    actor.subject,
+                    actor.subject,
+                ),
+            )
+            row = await cursor.fetchone()
+        if row is None:
+            raise AccessDenied("Record access is not authorized.")
+        if position and not row["cursor_exists"]:
+            raise InvalidInput("The workflow event cursor is invalid.")
+        return project_event(case_id, row, schema_version) if row["event_id"] is not None else None
+
     def list_steps(
-        self, actor: Principal, case_id: UUID, cursor: CursorPosition | None, limit: int
-    ) -> tuple[list[StepEvent], bool, str]:
+        self,
+        actor: Principal,
+        case_id: UUID,
+        cursor: CursorPosition | None,
+        limit: int,
+        schema_version: int = 1,
+    ) -> tuple[list[StepEvent | ExecutorObservation], bool, str]:
+        if schema_version not in (1, 2):
+            raise InvalidInput("The workflow event schema version is invalid.")
         conditions = [
             "o.case_id = %s",
             "c.tenant_id = %s",
             "(c.owner_id = %s OR c.reviewer_id = %s)",
         ]
-        parameters: list[object] = [case_id, actor.tenant_id, actor.subject, actor.subject]
+        parameters: list[object] = [
+            case_id,
+            actor.tenant_id,
+            actor.subject,
+            actor.subject,
+        ]
+        if schema_version == 1:
+            conditions.append("COALESCE(o.body->>'kind', '') <> 'executor'")
         if cursor is not None:
             conditions.append("(o.created_at, o.event_id) < (%s, %s)")
             parameters.extend((cursor.created_at, cursor.row_id))
@@ -200,6 +328,8 @@ class StudioStore:
                         WHERE case_id = %s) AS captured,
                     EXISTS (SELECT 1 FROM order_resolution_observations
                         WHERE case_id = %s) AS observed,
+                    EXISTS (SELECT 1 FROM order_resolution_observations
+                        WHERE case_id = %s AND body->>'kind' = 'executor') AS native,
                     EXISTS (
                         SELECT 1 FROM order_resolution_observation_batches b
                         WHERE b.case_id = %s AND (
@@ -228,7 +358,7 @@ class StudioStore:
                         )
                     ) AS missing_resume
                 """,
-                (case_id, case_id, case_id, case_id, case_id, case_id),
+                (case_id, case_id, case_id, case_id, case_id, case_id, case_id),
             ).fetchone()
         completeness = (
             "legacy_lifecycle_only"
@@ -240,11 +370,17 @@ class StudioStore:
                 or coverage["unfinished"]
                 or coverage["unpaired"]
                 or coverage["missing_resume"]
+                or (schema_version == 1 and coverage["native"])
             )
             else "complete"
         )
         return (
-            [StepEvent.model_validate(row["body"]) for row in rows[:limit]],
+            [
+                (
+                    ExecutorObservation if row["body"].get("kind") == "executor" else StepEvent
+                ).model_validate(row["body"])
+                for row in rows[:limit]
+            ],
             len(rows) > limit,
             completeness,
         )
@@ -264,7 +400,12 @@ class StudioStore:
                     AND e.status = 'verified' AND e.result_digest IS NOT NULL
                 ORDER BY a.created_at
                 """,
-                (case_id, proposal.proposal_version, proposal.action, proposal.destination_id),
+                (
+                    case_id,
+                    proposal.proposal_version,
+                    proposal.action,
+                    proposal.destination_id,
+                ),
             ).fetchall()
         return [
             {**row, "quantity": 1 if row["type"] == "replacement_shipment" else None}

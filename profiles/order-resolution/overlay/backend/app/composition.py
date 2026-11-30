@@ -1,4 +1,3 @@
-import os
 from importlib import import_module
 from typing import cast
 from urllib.parse import parse_qs, urlsplit
@@ -25,6 +24,7 @@ from app.order_resolution.acceptance import AcceptanceFaults
 from app.order_resolution.hosted_authority import PostgresHostedAuthorityBindings
 from app.order_resolution.hosted_journal import PostgresOperationJournal
 from app.order_resolution.persistence import OrderResolutionStore
+from app.order_resolution.poc import poc_self_decision_enabled
 from app.order_resolution.rules import OrderResolutionRules
 from app.order_resolution.service import OrderResolutionService
 from app.usecases.service import WorkflowService
@@ -61,7 +61,7 @@ def create_app(
     hosted_host: WorkflowHost | None = None,
 ) -> FastAPI:
     order_resolution = isinstance(components.rules, OrderResolutionRules)
-    poc_enabled = os.environ.get("ORDER_RESOLUTION_POC_SELF_DECISION") == "true"
+    poc_enabled = poc_self_decision_enabled()
     token_provider = None
     if poc_enabled:
         database = urlsplit(settings.database_url)

@@ -8,6 +8,7 @@ import { WorkflowWorkspace } from "../workspace";
 
 
 describe("order resolution case", () => {
+  const legacyProfile = { ...orderResolutionProfile, studioViewVersion: undefined };
   function revealCaseLookup() {
     const disclosure = document.querySelector<HTMLDetailsElement>(".case-lookup");
     if (disclosure && !disclosure.open) {
@@ -37,7 +38,7 @@ describe("order resolution case", () => {
       <WorkflowWorkspace
         signedIn
         client={client}
-        profile={orderResolutionProfile}
+        profile={legacyProfile}
         signIn={vi.fn()}
         signOut={vi.fn()}
       />,
@@ -134,7 +135,7 @@ describe("order resolution case", () => {
       listHistory: vi.fn().mockResolvedValue({ schema_version: "workflow-history/1", items: [], next_cursor: null }),
       activity: vi.fn().mockResolvedValue({ schema_version: "workflow-activity/1", items: [], next_cursor: null }),
     };
-    render(<WorkflowWorkspace signedIn client={client} profile={orderResolutionProfile} signIn={vi.fn()} signOut={vi.fn()} />);
+    render(<WorkflowWorkspace signedIn client={client} profile={legacyProfile} signIn={vi.fn()} signOut={vi.fn()} />);
     revealCaseLookup();
     fireEvent.change(screen.getByLabelText("Case ID"), { target: { value: record.id } });
     fireEvent.click(screen.getByRole("button", { name: "Open" }));
@@ -198,7 +199,7 @@ describe("order resolution case", () => {
       listHistory: vi.fn().mockResolvedValue({ items: [], next_cursor: null }),
       activity: vi.fn().mockResolvedValue({ items: [], next_cursor: null }),
     };
-    render(<WorkflowWorkspace signedIn client={client} profile={orderResolutionProfile} signIn={vi.fn()} signOut={vi.fn()} />);
+    render(<WorkflowWorkspace signedIn client={client} profile={legacyProfile} signIn={vi.fn()} signOut={vi.fn()} />);
     revealCaseLookup();
     fireEvent.change(screen.getByLabelText("Case ID"), { target: { value: record.id } });
     fireEvent.click(screen.getByRole("button", { name: "Open" }));

@@ -66,12 +66,17 @@ it("runs a synthetic authenticated UI flow with server-gated decisions", async (
       expect(headers.Authorization).toBe("Bearer token-read");
       return Response.json(bound);
     }
-    if (path === `/api/studio/cases/${id}`) {
+    if (path === `/api/studio/cases/${id}?schema_version=2`) {
+      expect(headers.Authorization).toBe("Bearer token-read");
       return Response.json({
         schema_version: "workflow-studio/1", case_id: id, approval_required: true,
         latest_output: { state: "awaiting_review", proposal: { version: 3, action: "partial_refund_10", amount: "9.10", currency: "USD" }, verified_actions: [], failure_code: null },
         decision_availability: { allowed: true, reason: "eligible" },
       });
+    }
+    if (path.startsWith(`/api/studio/cases/${id}/events?`)) {
+      expect(headers.Authorization).toBe("Bearer token-read");
+      return new Response(null, { status: 404 });
     }
     if (path.startsWith(`/api/studio/cases/${id}/steps?`)) {
       return Response.json({
@@ -129,4 +134,77 @@ it("runs a synthetic authenticated UI flow with server-gated decisions", async (
     handle: "synthetic-handle", channel: "api",
   })));
   await waitFor(() => expect(instance.acquireTokenSilent).toHaveBeenCalledWith({ account, scopes: ["approve"] }));
+});
+
+it("requests v2 and submits only the outcome granted to the synthetic actor", async () => {
+  const id = "80000000-0000-4000-8000-000000000008";
+  const account = { homeAccountId: "home", tenantId: "tenant", localAccountId: "user", username: "synthetic@example.test" };
+  const instance = {
+    getActiveAccount: vi.fn().mockReturnValue(account),
+    acquireTokenSilent: vi.fn().mockImplementation(async ({ scopes }: { scopes: string[] }) => ({
+      accessToken: `token-${scopes[0]}`,
+    })),
+  };
+  useMsal.mockReturnValue({ instance, accounts: [account], inProgress: InteractionStatus.None });
+  const config = {
+    tenantId: "10000000-0000-4000-8000-000000000001",
+    clientId: "20000000-0000-4000-8000-000000000002",
+    scopes: { read: "read", write: "write", approve: "approve" },
+  };
+  const record = {
+    id, correlation_id: id, status: "pending", decision: "pending",
+    payload: { proposal: { version: 3, action: "partial_refund_10", destination_id: "synthetic", approval_required: true } },
+    decision_handle: "synthetic-handle", decision_channel: "api", execution_complete: false, failure_code: null,
+  };
+  const decisions: Array<Record<string, unknown>> = [];
+  const fetcher = vi.fn(async (path: string, options: RequestInit) => {
+    const headers = options.headers as Record<string, string>;
+    if (path.startsWith("/api/studio/cases?")) return Response.json({
+      schema_version: "workflow-history/2", next_cursor: null, items: [{
+        id, status: "pending", decision: null, input_summary: "Synthetic order issue", execution_complete: false,
+        approval_required: true, created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z",
+      }],
+    });
+    if (path === `/api/cases/${id}`) return Response.json(record);
+    if (path === `/api/studio/cases/${id}?schema_version=2`) {
+      expect(headers.Authorization).toBe("Bearer token-read");
+      expect(options.cache).toBe("no-store");
+      return Response.json({
+        schema_version: "workflow-studio/2", case_id: id, approval_required: true,
+        latest_output: { state: "awaiting_review", proposal: { version: 3, action: "partial_refund_10", amount: "9.10", currency: "USD" },
+          verified_actions: [], failure_code: null },
+        decision_availability: { allowed: true, reason: "eligible", allowed_decisions: ["approved"] },
+      });
+    }
+    if (path.startsWith(`/api/studio/cases/${id}/events?`)) return new Response(null, { status: 404 });
+    if (path.startsWith(`/api/studio/cases/${id}/steps?`)) return Response.json({
+      schema_version: "workflow-steps/1", items: [], next_cursor: null, completeness: "legacy_lifecycle_only",
+    });
+    if (path.startsWith(`/api/cases/${id}/activity?`)) return Response.json({
+      schema_version: "workflow-activity/1", items: [], next_cursor: null,
+    });
+    if (path.endsWith("/activity/stream")) return new Response(null, { status: 503 });
+    if (path === `/api/cases/${id}/decision` && options.method === "POST") {
+      expect(headers.Authorization).toBe("Bearer token-approve");
+      decisions.push(JSON.parse(String(options.body)) as Record<string, unknown>);
+      return Response.json({ ...record, status: "completed", decision: "approved", execution_complete: true });
+    }
+    throw new Error("Unexpected synthetic endpoint.");
+  });
+  vi.stubGlobal("fetch", fetcher);
+
+  render(<AuthenticatedApplication config={config} />);
+  await userEvent.click(await screen.findByRole("button", { name: new RegExp(id) }));
+  const approve = await screen.findByRole("button", { name: "Approve" });
+  const reject = screen.getByRole("button", { name: "Reject" });
+  expect(approve).toBeEnabled();
+  expect(reject).toBeDisabled();
+  await userEvent.click(reject);
+  expect(decisions).toEqual([]);
+  await userEvent.click(approve);
+  expect(await screen.findByRole("status", { name: "Case status: completed" })).toBeVisible();
+  expect(decisions).toEqual([{
+    decision: "approved", proposal_version: 3, action: "partial_refund_10", destination_id: "synthetic",
+    handle: "synthetic-handle", channel: "api",
+  }]);
 });

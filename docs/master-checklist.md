@@ -11,6 +11,56 @@ The original [interactive architecture](software-factory.html) is a preserved
 historical source; this checklist records current status. The 2–3 hour
 prototype objective has not yet been measured.
 
+## PR #62: distinct-identity development POC parity
+
+**Status: In Progress.** Acceptance: execute real MAF triage → policy →
+resolution → HITL, persist authorized commit-ordered workflow events with
+replay, retain native telemetry and URL privacy, and validate synthetic POC
+scenarios using separate authenticated requester and reviewer identities.
+
+- Graph, durable replay, and Studio integration are being verified locally;
+  final integrated, exact-head CI and live evidence are pending.
+- The user explicitly permits abandoning old development checkpoints. Local
+  compatibility tests show the new graph rejects an old checkpoint without
+  applying an effect; preserving or draining those disposable sessions is not
+  a rollout prerequisite. Authorization and idempotency remain mandatory;
+  actual Foundry behavior is unverified.
+- Hosted failure completion is reconciled only from an authorized, case-bound
+  acknowledged Responses operation with the matching completed failure output.
+  Local API tests passed 52/52 with an SDK-shaped response fixture.
+  `execution_complete` describes observed execution, not terminal checkpoint
+  durability; a separate pinned-SDK fault test reproduced a completed response
+  with a stale checkpoint. Live retrieval remains unverified.
+- The final clean generated profile ran 404 backend tests with one optional
+  real-provider skip and no failures, plus 132 passing hosted SDK tests. The
+  earlier clean-backend run failed on an unavailable hosted-test dependency;
+  the test boundary was corrected, not skipped. Local Psycopg connection
+  ResourceWarnings remain.
+- The general-purpose synthetic `ORS-001` through `ORS-009` adapter and
+  deterministic business/technical evaluation passed locally. This is not
+  evidence of live distinct-identity approval, hosted recovery or release
+  readiness; the independent readiness result remains unverified.
+- Self-decision stays disabled. A generic development reviewer is being
+  prepared through an opt-in Graph desired-state reconciler; it assigns only
+  the existing API approver role. Twenty-two offline regressions passed in both
+  the source overlay and an independently generated profile; the default
+  blueprint does not contain the provisioner. No reviewer has been created
+  or assigned, and the development scope is operator-attested, not proven.
+- The requester and reviewer can exercise `ORS-002` and `ORS-003`. A requester
+  self-decision denial is narrower than the canonical two-outsider `ORS-009`
+  oracle. `ORS-005` remains blocked until an actual hosted interruption and
+  continuation are proven.
+- A prior synthetic trace's five 404 dependencies correlated with four
+  state-store lookups and one task-store lookup. Safe operation labels have
+  focused local coverage; SDK privacy #66, Azure Policy #65, browser tracing,
+  and Foundry portal presentation remain unverified.
+- Next: validate the reviewer preparation offline and complete integrated
+  local checks. Any live Entra or Azure changes need separate authorization,
+  permissions and review. Keep the PR draft.
+
+The following sections record earlier snapshots and do not supersede this
+current status.
+
 ## Software Factory playbook (`AGENTS.md`), Wave 1 POC cycle, Wave 2 triage, and trace/UI polish
 
 **Status: In Progress — playbook implemented, Wave 1 local + live Azure POC

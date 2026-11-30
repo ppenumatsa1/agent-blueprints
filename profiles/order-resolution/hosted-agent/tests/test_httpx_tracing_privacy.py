@@ -241,11 +241,24 @@ try:
     assert workflow_span.status.status_code == StatusCode.ERROR
     assert workflow_span.parent.span_id == anchor_id
     assert query_canary not in workflow_span.to_json()
-    assert any(
-        span.name == "order_resolution.workflow.start"
-        and span.context.span_id == transport_errors[-1].parent.span_id
-        for span in spans
+    triage_span = next(
+        span for span in spans
+        if span.instrumentation_scope.name == "agent_framework"
+        and span.name == "executor.process triage"
     )
+    assert triage_span.status.status_code == StatusCode.ERROR
+    assert query_canary not in triage_span.to_json()
+    workflow_errors = [
+        span for span in transport_errors
+        if span.parent is not None and span.parent.span_id == triage_span.context.span_id
+    ]
+    assert len(workflow_errors) == 1
+    chain = (workflow_errors[0], triage_span, workflow_span, anchor_span, callback_parent)
+    for child, parent in zip(chain, chain[1:]):
+        assert child.parent is not None
+        assert child.parent.span_id == parent.context.span_id
+        assert child.context.trace_id == parent.context.trace_id
+    assert callback_parent.parent is None
     parents = [span for span in spans if span.name == "ordinary-parent"]
     assert len(parents) == 2
     assert all(query_canary in span.to_json() for span in parents)
