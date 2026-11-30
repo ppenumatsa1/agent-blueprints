@@ -4,6 +4,62 @@ This log records significant implementation and deployment corrections together
 with their evidence and remaining validation gaps. An entry does not change a
 plan or release status unless the corresponding validation is complete.
 
+## PR #62 - Wave 2 triage fixes: background observation flush and nginx TLS depth
+
+Follow-up fixes for the two concrete defects surfaced by the authorized Wave 1
+Azure development POC cycle on `8efb33127f9bbabeb9718fb2b0e7b026c9085b5c`
+(existing-resource deployment; zero secret/identity/ingress drift; `ORS-001`,
+`ORS-004` post-completion replay, `ORS-006`, `ORS-007`, and `ORS-008` all 3
+variants executed live with Studio v2, managed-identity SSE, Isolated Test
+Tools, PostgreSQL effects, signed-out Playwright smoke, and connected App
+Insights trace showing 0 duplicate spans and 0 unresolved internal hops):
+
+- **Fixed hosted observation flush for stages 4–6 under `resilient_background=True`:**
+  - *Root cause:* In `azure-ai-agentserver-responses==2.4.0`, `POST /responses`
+    with `background=True` ends the HTTP foreground `create_response` span (and
+    fires `InvokeAgentSpanHook.on_span_end`) as soon as `created`/`in_progress`
+    are yielded, before the forked background task completes `authorize_start`
+    and `workflow.run`. As a result, Batch 1 (`authorization`, `policy`,
+    `proposal`, `recording`) flushed during `authorize_start`, while Batch 2
+    (`approval`, `effect`, `persistence`, `complete`) was never flushed, leaving
+    live `ORS-001` step timelines `incomplete` (`6/12` events).
+  - *Fix:* Added `stage_completion_observer` in
+    `profiles/order-resolution/overlay/backend/app/order_resolution/observability.py`
+    invoked in `workflow_stage_span`'s `finally:` block (preserving native
+    MAF/AgentServer spans with zero extra spans and no private SDK hooks); made
+    `InvocationObservations` task-detached-aware with idempotent `finish()`,
+    safe cross-context `ContextVar` cleanup, `owns_hook_completion()` /
+    `hook_status()`, and `on_delivery_failed` retry enqueueing in
+    `profiles/order-resolution/hosted-agent/src/order_resolution_hosted/observations.py`
+    and `observability.py`; and added `finish_invocation(exc)` on exception
+    paths in `authorize_start` and `authorize_resume` in `application.py`.
+- **Persisted nginx TLS verification depth in `scripts/azure/deploy.ps1`:**
+  - Added `proxy_ssl_verify_depth 4;` alongside `proxy_ssl_verify on;` so the
+    generated web Container App proxy verifies the 4-level upstream Container
+    Apps TLS certificate chain without manual build-time patching.
+- **Regression tests and local verification:**
+  - Added 4 background-mode regression tests in
+    `profiles/order-resolution/hosted-agent/tests/test_observations.py`
+    covering early `on_span_end` before `authorize_start`, mid-flight
+    `on_span_end` after `authorize_start`, failed `authorize_start`, and
+    detached Batch 2 delivery failure enqueueing retry on `InvokeAgentSpanHook`.
+  - Extended `tests/test_instantiation.py::test_azure_web_proxy_verifies_tls_and_keeps_stream_unbuffered`
+    to require `proxy_ssl_verify_depth 4;`.
+  - Verified locally in an isolated environment: `118/118` hosted-agent tests,
+    `117/117` root contract/instantiation tests (`2` expected optional adapter
+    skips), and Ruff lint/format clean on all touched files.
+- **Unchanged governance boundaries and open items:**
+  - Preserved `ORDER_RESOLUTION_POC_SELF_DECISION=false` per
+    `.github/skills/azure-poc-deploy/SKILL.md` and `poc/README.md`; distinct
+    authenticated requester/reviewer Entra test accounts remain required for
+    live `ORS-002`/`ORS-003`/`ORS-005` and authenticated HITL Playwright checks.
+  - `ORS-004` nonterminal replay, `ORS-009` crash/recovery, live Foundry portal
+    UI visibility, Azure Policy `#65`, and SDK privacy `#66` remain open/unverified
+    and tracked separately.
+  - Next: run exact-head CI, promote the CI-verified candidate to the existing
+    Azure POC resources, and re-verify live `ORS-001` (`12/12` events,
+    `completeness="complete"`), web proxy TLS, DB effects, and App Insights traces.
+
 ## PR #62 - Root `AGENTS.md` playbook and Wave 1 local verification triage
 
 Added root [`AGENTS.md`](../AGENTS.md) and linked it from

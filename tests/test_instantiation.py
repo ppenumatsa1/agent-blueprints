@@ -68,7 +68,7 @@ class InstantiationTests(unittest.TestCase):
         source = (ROOT / "scripts" / "azure" / "deploy.ps1").read_text(encoding="utf-8")
         nginx = (ROOT / "blueprints" / "maf" / "workflow" / "frontend" / "nginx.conf").read_text(encoding="utf-8")
         dockerfile = (ROOT / "blueprints" / "maf" / "workflow" / "frontend" / "Dockerfile").read_text(encoding="utf-8")
-        for directive in ("proxy_ssl_server_name on", "proxy_ssl_name $apiFqdn", "proxy_ssl_verify on", "proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt", "proxy_set_header Host $apiFqdn", "proxy_pass https://$apiFqdn"):
+        for directive in ("proxy_ssl_server_name on", "proxy_ssl_name $apiFqdn", "proxy_ssl_verify on", "proxy_ssl_verify_depth 4;", "proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt", "proxy_set_header Host $apiFqdn", "proxy_pass https://$apiFqdn"):
             self.assertIn(directive, source)
         self.assertIn("proxy_buffering off;", nginx)
         self.assertEqual(nginx.count("proxy_pass http://api:8000;"), 3)

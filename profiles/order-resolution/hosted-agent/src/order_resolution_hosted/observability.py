@@ -104,7 +104,7 @@ class InvokeAgentSpanHook:
         self._active.set((*current, active))
         try:
             active.context_token = context.attach(trace.set_span_in_context(span))
-            active.observations = InvocationObservations()
+            active.observations = InvocationObservations(on_delivery_failed=self._enqueue_pending)
         except BaseException:
             self._close_anchor(active, current)
             raise
@@ -135,23 +135,21 @@ class InvokeAgentSpanHook:
                 )
                 active.span.set_status(Status(StatusCode.ERROR))
             if active.observations is not None:
-                delivered = active.observations.finish(error)
-                active.span.set_attribute(
-                    "blueprint.workflow.observations",
-                    "unavailable"
-                    if active.observations.case_id is None
-                    else (
+                if active.observations.owns_hook_completion():
+                    delivered = active.observations.finish(error)
+                    active.span.set_attribute(
+                        "blueprint.workflow.observations",
                         "incomplete"
                         if not delivered or active.observations.incomplete
-                        else "complete"
-                    ),
-                )
-                if not delivered:
-                    with self._pending_lock:
-                        if len(self._pending) < 32:
-                            self._pending.append(active.observations)
-                        else:
-                            logging.getLogger(__name__).warning("workflow_observations_retry_full")
+                        else "complete",
+                    )
+                    if not delivered:
+                        self._enqueue_pending(active.observations)
+                else:
+                    active.span.set_attribute(
+                        "blueprint.workflow.observations",
+                        active.observations.hook_status(),
+                    )
         except BaseException as failure:
             failure_type = type(failure).__name__
             active.span.set_attribute(
@@ -177,6 +175,15 @@ class InvokeAgentSpanHook:
             finally:
                 self._active.set(previous)
                 active.span.end()
+
+    def _enqueue_pending(self, observations: InvocationObservations) -> None:
+        with self._pending_lock:
+            if observations in self._pending:
+                return
+            if len(self._pending) < 32:
+                self._pending.append(observations)
+            else:
+                logging.getLogger(__name__).warning("workflow_observations_retry_full")
 
     def retry_observations(self, *, limit: int = 32) -> int:
         """Retry only frozen event appends, never a business operation or create."""

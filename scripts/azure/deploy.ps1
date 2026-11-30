@@ -715,7 +715,7 @@ try {
 
     $patchedNginx = $nginxSource.Replace(
         'proxy_pass http://api:8000;',
-        "proxy_ssl_server_name on;`n        proxy_ssl_name $apiFqdn;`n        proxy_ssl_verify on;`n        proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;`n        proxy_pass https://$apiFqdn;"
+        "proxy_ssl_server_name on;`n        proxy_ssl_name $apiFqdn;`n        proxy_ssl_verify on;`n        proxy_ssl_verify_depth 4;`n        proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;`n        proxy_pass https://$apiFqdn;"
     )
     $patchedNginx = $patchedNginx.Replace('proxy_set_header Host $host;', "proxy_set_header Host $apiFqdn;")
     Set-Content -LiteralPath $nginxPath -Value $patchedNginx -NoNewline

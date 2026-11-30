@@ -16,7 +16,11 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 from opentelemetry.trace import SpanKind, StatusCode
 from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
 
-from app.order_resolution.observability import stage_observer, workflow_business_stage
+from app.order_resolution.observability import (
+    stage_completion_observer,
+    stage_observer,
+    workflow_business_stage,
+)
 from app.order_resolution.workflow import build_order_resolution_workflow
 from order_resolution_hosted.application import GeneratedOrderResolutionApplication
 from order_resolution_hosted.business import HttpHostedBusinessStore
@@ -83,6 +87,7 @@ class ObservationTests(unittest.IsolatedAsyncioTestCase):
         self.patch.stop()
         self.provider.shutdown()
         self.assertIsNone(stage_observer.get())
+        self.assertIsNone(stage_completion_observer.get())
 
     def events(self):
         return [event for batch in self.batches for event in batch["events"]]
@@ -453,6 +458,7 @@ class ObservationTests(unittest.IsolatedAsyncioTestCase):
                         self.hook.on_span_end("create_response", {}, None)
                 self.assertEqual(self.hook._active.get(), ())
                 self.assertIsNone(stage_observer.get())
+                self.assertIsNone(stage_completion_observer.get())
                 self.assertIsNone(_current.get())
                 self.assertFalse(trace.get_current_span().get_span_context().is_valid)
                 root = [s for s in self.exporter.get_finished_spans() if s.name == "invoke_agent"][
@@ -692,3 +698,145 @@ class ObservationTests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(span.attributes["http.response.status_code"], status)
                 self.assertFalse(span.events)
                 self.assertNotIn("private timeout", span.to_json())
+
+    async def test_background_task_flushes_all_six_stages_after_early_hook_end(self):
+        # Mirrors AgentServer resilient_background=True: on_span_end runs in the HTTP
+        # foreground task before the spawned background task binds or runs the workflow.
+        self.store.case = replace(
+            self.store.case, payload={"proposal": {"approval_required": False}}
+        )
+        hook_ended = asyncio.Event()
+
+        async def background_runner():
+            await hook_ended.wait()
+            started = self.application.authorize_start(
+                self.fixture.caller, "conversation-1", self.store.case.id
+            )
+            workflow = self.application.build_workflow(self.fixture.caller, "conversation-1")
+            async for _ in workflow.run(started, stream=True):
+                pass
+
+        self.hook.on_span_start("create_response", {})
+        task = asyncio.create_task(background_runner())
+        self.hook.on_span_end("create_response", {}, None)
+        self.assertIsNone(stage_observer.get())
+        self.assertIsNone(stage_completion_observer.get())
+        self.assertIsNone(_current.get())
+        hook_ended.set()
+        await task
+
+        self.assertEqual([b["capture_status"] for b in self.batches], ["recording", "complete"])
+        events = self.events()
+        self.assertEqual(len(events), 12)
+        self.assertEqual(
+            {e["stage"] for e in events},
+            {"authorization", "policy", "proposal", "approval", "effect", "persistence"},
+        )
+        self.assertEqual(self.store.finished, 1)
+        self.assertEqual(self.store.applied, ["automatic"])
+
+    async def test_background_task_flushes_workflow_stages_when_hook_ends_after_authorize_start(
+        self,
+    ):
+        self.store.case = replace(
+            self.store.case, payload={"proposal": {"approval_required": False}}
+        )
+        authorized = asyncio.Event()
+        proceed = asyncio.Event()
+
+        async def background_runner():
+            started = self.application.authorize_start(
+                self.fixture.caller, "conversation-1", self.store.case.id
+            )
+            authorized.set()
+            await proceed.wait()
+            workflow = self.application.build_workflow(self.fixture.caller, "conversation-1")
+            async for _ in workflow.run(started, stream=True):
+                pass
+
+        self.hook.on_span_start("create_response", {})
+        task = asyncio.create_task(background_runner())
+        await authorized.wait()
+        self.hook.on_span_end("create_response", {}, None)
+        self.assertIsNone(stage_observer.get())
+        self.assertIsNone(stage_completion_observer.get())
+        self.assertIsNone(_current.get())
+        proceed.set()
+        await task
+
+        self.assertEqual([b["capture_status"] for b in self.batches], ["recording", "complete"])
+        self.assertEqual(len(self.events()), 12)
+        root = next(s for s in self.exporter.get_finished_spans() if s.name == "invoke_agent")
+        self.assertEqual(root.attributes["blueprint.workflow.observations"], "recording")
+
+    async def test_background_task_flushes_failed_authorize_start_and_cleans_context(self):
+        self.store.case = replace(self.store.case, status="completed")
+        hook_ended = asyncio.Event()
+
+        async def background_runner():
+            await hook_ended.wait()
+            with self.assertRaises(ValueError):
+                self.application.authorize_start(
+                    self.fixture.caller, "conversation-1", self.store.case.id
+                )
+            self.assertIsNone(stage_observer.get())
+            self.assertIsNone(stage_completion_observer.get())
+            self.assertIsNone(_current.get())
+
+        self.hook.on_span_start("create_response", {})
+        task = asyncio.create_task(background_runner())
+        self.hook.on_span_end("create_response", {}, None)
+        hook_ended.set()
+        await task
+
+        self.assertEqual([b["capture_status"] for b in self.batches], ["complete"])
+        self.assertEqual(
+            [(e["stage"], e["state"]) for e in self.events()],
+            [
+                ("authorization", "started"),
+                ("authorization", "succeeded"),
+                ("policy", "started"),
+                ("policy", "failed"),
+            ],
+        )
+
+    async def test_background_task_delivery_failure_enqueues_retry_on_hook(self):
+        self.store.case = replace(
+            self.store.case, payload={"proposal": {"approval_required": False}}
+        )
+        hook_ended = asyncio.Event()
+        calls = 0
+        original_append = self.store.append_observations
+
+        def fail_second_batch(case_id, payload):
+            nonlocal calls
+            calls += 1
+            if calls == 2:
+                raise ObservationDeliveryError("transient callback outage")
+            return original_append(case_id, payload)
+
+        self.store.append_observations = fail_second_batch
+
+        async def background_runner():
+            await hook_ended.wait()
+            started = self.application.authorize_start(
+                self.fixture.caller, "conversation-1", self.store.case.id
+            )
+            workflow = self.application.build_workflow(self.fixture.caller, "conversation-1")
+            async for _ in workflow.run(started, stream=True):
+                pass
+
+        self.hook.on_span_start("create_response", {})
+        task = asyncio.create_task(background_runner())
+        self.hook.on_span_end("create_response", {}, None)
+        hook_ended.set()
+        with self.assertLogs("order_resolution_hosted.observations", level="WARNING"):
+            await task
+
+        self.assertEqual(len(self.batches), 1)
+        self.assertEqual(len(self.hook._pending), 1)
+        self.assertEqual(self.hook.retry_observations(), 0)
+        self.assertEqual([b["capture_status"] for b in self.batches], ["recording", "complete"])
+        self.assertEqual(len(self.events()), 12)
+        self.assertEqual(self.store.finished, 1)
+        self.assertEqual(self.store.applied, ["automatic"])

@@ -290,73 +290,77 @@ class GeneratedOrderResolutionApplication:
             capture_trace_link,
             workflow_business_stage,
         )
-        from .observations import bind_invocation, flush_invocation
+        from .observations import bind_invocation, finish_invocation, flush_invocation
 
         bind_invocation(self._store, case_id, conversation_id, "start")
 
-        with workflow_business_stage(
-            "authorization",
-            case_id=case_id,
-            conversation_id=conversation_id,
-        ):
-            principal = _require_application_principal(
-                self._identity_bindings.resolve_start_principal(
-                    case_id=case_id,
-                    caller=caller,
-                    conversation_id=conversation_id,
-                )
-            )
-            store = _bound_store(self._store, caller, conversation_id, "owner")
-            case = store.get(case_id)
-            self._policy.authorize_read(principal, case)
-        with workflow_business_stage(
-            "policy",
-            case_id=case_id,
-            conversation_id=conversation_id,
-        ):
-            proposal_payload = case.payload.get("proposal")
-            if not isinstance(proposal_payload, dict):
-                raise ValueError("The case does not contain an authoritative proposal.")
-            approval_required = proposal_payload.get("approval_required")
-            if not isinstance(approval_required, bool):
-                raise ValueError("The proposal approval requirement is invalid.")
-            allowed_statuses = ("created", "pending") if approval_required else ("created",)
-            if case.status not in allowed_statuses:
-                raise ValueError("The case is not eligible for a new hosted workflow run.")
-        workflow_input: dict[str, Any] = {
-            "case_id": str(case_id),
-            "conversation_id": conversation_id,
-        }
-        trace_link = capture_trace_link()
-        if trace_link is not None:
-            workflow_input["trace_link"] = trace_link
-        with workflow_business_stage(
-            "proposal",
-            case_id=case_id,
-            conversation_id=conversation_id,
-            approval_required=approval_required,
-        ):
-            if approval_required:
-                request_id = _approval_request_id(case_id, caller, conversation_id)
-                proposal = store.prepare_hosted_approval(
-                    case_id,
-                    request_id,
-                    channel=FOUNDRY_RESPONSES_CHANNEL,
-                )
-                expected_digest = hashlib.sha256(request_id.encode("utf-8")).hexdigest()
-                if (
-                    not hmac.compare_digest(
-                        getattr(proposal, "decision_handle_digest", "") or "",
-                        expected_digest,
+        try:
+            with workflow_business_stage(
+                "authorization",
+                case_id=case_id,
+                conversation_id=conversation_id,
+            ):
+                principal = _require_application_principal(
+                    self._identity_bindings.resolve_start_principal(
+                        case_id=case_id,
+                        caller=caller,
+                        conversation_id=conversation_id,
                     )
-                    or getattr(proposal, "decision_channel", None) != FOUNDRY_RESPONSES_CHANNEL
-                ):
-                    raise RuntimeError(
-                        "The hosted business store did not bind the native request identity."
+                )
+                store = _bound_store(self._store, caller, conversation_id, "owner")
+                case = store.get(case_id)
+                self._policy.authorize_read(principal, case)
+            with workflow_business_stage(
+                "policy",
+                case_id=case_id,
+                conversation_id=conversation_id,
+            ):
+                proposal_payload = case.payload.get("proposal")
+                if not isinstance(proposal_payload, dict):
+                    raise ValueError("The case does not contain an authoritative proposal.")
+                approval_required = proposal_payload.get("approval_required")
+                if not isinstance(approval_required, bool):
+                    raise ValueError("The proposal approval requirement is invalid.")
+                allowed_statuses = ("created", "pending") if approval_required else ("created",)
+                if case.status not in allowed_statuses:
+                    raise ValueError("The case is not eligible for a new hosted workflow run.")
+            workflow_input: dict[str, Any] = {
+                "case_id": str(case_id),
+                "conversation_id": conversation_id,
+            }
+            trace_link = capture_trace_link()
+            if trace_link is not None:
+                workflow_input["trace_link"] = trace_link
+            with workflow_business_stage(
+                "proposal",
+                case_id=case_id,
+                conversation_id=conversation_id,
+                approval_required=approval_required,
+            ):
+                if approval_required:
+                    request_id = _approval_request_id(case_id, caller, conversation_id)
+                    proposal = store.prepare_hosted_approval(
+                        case_id,
+                        request_id,
+                        channel=FOUNDRY_RESPONSES_CHANNEL,
                     )
-                workflow_input["request_id"] = request_id
-        flush_invocation()
-        return workflow_input
+                    expected_digest = hashlib.sha256(request_id.encode("utf-8")).hexdigest()
+                    if (
+                        not hmac.compare_digest(
+                            getattr(proposal, "decision_handle_digest", "") or "",
+                            expected_digest,
+                        )
+                        or getattr(proposal, "decision_channel", None) != FOUNDRY_RESPONSES_CHANNEL
+                    ):
+                        raise RuntimeError(
+                            "The hosted business store did not bind the native request identity."
+                        )
+                    workflow_input["request_id"] = request_id
+            flush_invocation()
+            return workflow_input
+        except BaseException as exc:
+            finish_invocation(exc)
+            raise
 
     def authorize_resume(
         self,
@@ -373,7 +377,7 @@ class GeneratedOrderResolutionApplication:
         )
         from app.order_resolution.workflow import OrderResolutionDecision
         from app.order_resolution.observability import workflow_business_stage
-        from .observations import bind_invocation, flush_invocation
+        from .observations import bind_invocation, finish_invocation, flush_invocation
 
         response = (
             value
@@ -381,76 +385,85 @@ class GeneratedOrderResolutionApplication:
             else OrderResolutionDecision.model_validate(value)
         )
         bind_invocation(self._store, response.case_id, conversation_id, "resume")
-        if response.handle != request_id:
-            raise PermissionError(
-                "The approval handle does not match the pending workflow request."
-            )
-        if response.channel != FOUNDRY_RESPONSES_CHANNEL:
-            raise PermissionError("Cross-channel workflow resume is not authorized.")
-        if response.conversation_id != conversation_id or (
-            response.session_id is not None and response.session_id != caller.session_id
-        ):
-            raise PermissionError("The workflow resume binding does not match this conversation.")
-
-        with workflow_business_stage(
-            "authorization",
-            case_id=response.case_id,
-            conversation_id=conversation_id,
-            outcome=response.decision,
-        ):
-            principal = _require_application_principal(
-                self._identity_bindings.authorize_resume(
-                    case_id=response.case_id,
-                    caller=caller,
-                    conversation_id=conversation_id,
-                    channel=response.channel,
+        try:
+            if response.handle != request_id:
+                raise PermissionError(
+                    "The approval handle does not match the pending workflow request."
                 )
-            )
-            store = _bound_store(self._store, caller, conversation_id, "reviewer")
-            case = store.get(response.case_id)
-            from .business import _BoundBusinessStore
-
-            # Only the authenticated API callback can decide a protected self-review.
-            if not (
-                self._protected_self_decision_enabled
-                and type(store) is _BoundBusinessStore
-                and case.owner_id == case.reviewer_id == principal.subject
-                and case.tenant_id == principal.tenant_id
+            if response.channel != FOUNDRY_RESPONSES_CHANNEL:
+                raise PermissionError("Cross-channel workflow resume is not authorized.")
+            if response.conversation_id != conversation_id or (
+                response.session_id is not None and response.session_id != caller.session_id
             ):
-                self._policy.authorize_decision(principal, case)
-        command = DecisionCommand(
-            case_id=str(response.case_id),
-            proposal_version=response.proposal_version,
-            action=response.action,
-            destination_id=response.destination_id,
-            handle=response.handle,
-            decision=Decision(response.decision),
-            scope="workflow.approve",
-            channel=response.channel,
-        )
-        with workflow_business_stage(
-            "approval",
-            case_id=response.case_id,
-            conversation_id=conversation_id,
-            outcome=response.decision,
-            proposal_version=response.proposal_version,
-        ):
-            record_hosted_decision = getattr(store, "record_hosted_decision", None)
-            if callable(record_hosted_decision):
-                decision = record_hosted_decision(command)
-                _validate_hosted_decision(decision, command, principal)
-            else:
-                record_decision(
-                    _HostedDecisionStore(store),
-                    store.get_current_proposal(str(response.case_id)),
-                    Actor(
-                        principal.tenant_id, principal.subject, principal.scopes, principal.roles
-                    ),
-                    command,
-                    now=datetime.now(timezone.utc),
+                raise PermissionError(
+                    "The workflow resume binding does not match this conversation."
                 )
-        flush_invocation()
-        return response
+
+            with workflow_business_stage(
+                "authorization",
+                case_id=response.case_id,
+                conversation_id=conversation_id,
+                outcome=response.decision,
+            ):
+                principal = _require_application_principal(
+                    self._identity_bindings.authorize_resume(
+                        case_id=response.case_id,
+                        caller=caller,
+                        conversation_id=conversation_id,
+                        channel=response.channel,
+                    )
+                )
+                store = _bound_store(self._store, caller, conversation_id, "reviewer")
+                case = store.get(response.case_id)
+                from .business import _BoundBusinessStore
+
+                # Only the authenticated API callback can decide a protected self-review.
+                if not (
+                    self._protected_self_decision_enabled
+                    and type(store) is _BoundBusinessStore
+                    and case.owner_id == case.reviewer_id == principal.subject
+                    and case.tenant_id == principal.tenant_id
+                ):
+                    self._policy.authorize_decision(principal, case)
+            command = DecisionCommand(
+                case_id=str(response.case_id),
+                proposal_version=response.proposal_version,
+                action=response.action,
+                destination_id=response.destination_id,
+                handle=response.handle,
+                decision=Decision(response.decision),
+                scope="workflow.approve",
+                channel=response.channel,
+            )
+            with workflow_business_stage(
+                "approval",
+                case_id=response.case_id,
+                conversation_id=conversation_id,
+                outcome=response.decision,
+                proposal_version=response.proposal_version,
+            ):
+                record_hosted_decision = getattr(store, "record_hosted_decision", None)
+                if callable(record_hosted_decision):
+                    decision = record_hosted_decision(command)
+                    _validate_hosted_decision(decision, command, principal)
+                else:
+                    record_decision(
+                        _HostedDecisionStore(store),
+                        store.get_current_proposal(str(response.case_id)),
+                        Actor(
+                            principal.tenant_id,
+                            principal.subject,
+                            principal.scopes,
+                            principal.roles,
+                        ),
+                        command,
+                        now=datetime.now(timezone.utc),
+                    )
+            flush_invocation()
+            return response
+        except BaseException as exc:
+            finish_invocation(exc)
+            raise
 
 
 def _load_factory(specification: str) -> Any:

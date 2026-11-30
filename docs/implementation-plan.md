@@ -1,14 +1,14 @@
 # Phased implementation plan
 
-## Software Factory playbook (`AGENTS.md`) and evidence-first POC cycle
+## Software Factory playbook (`AGENTS.md`), Wave 1 POC cycle, and Wave 2 triage
 
-**Playbook implemented and Wave 1 local full-stack walkthrough passed; Azure
-POC E2E remains blocked pending separate authorization.** Added root
-[`AGENTS.md`](../AGENTS.md) (linked from [`README.md`](../README.md)) to
-codify the repeatable Software Factory lifecycle: spec intake →
-framework-native implementation and full local-stack testing → validation and
-security review → separately authorized deployment and observation →
-automation-ready reuse of existing CI, readiness, and guarded
+**Playbook implemented, Wave 1 local + live Azure POC cycle completed, and Wave 2
+triage fixes verified locally; exact-head CI and Wave 2 Azure re-verification
+next.** Added root [`AGENTS.md`](../AGENTS.md) (linked from
+[`README.md`](../README.md)) to codify the repeatable Software Factory
+lifecycle: spec intake → framework-native implementation and full local-stack
+testing → validation and security review → separately authorized deployment and
+observation → automation-ready reuse of existing CI, readiness, and guarded
 `cloud-validation.yml` workflows. The playbook keeps
 `.github/copilot-instructions.md` intact, names
 `.github/skills/azure-poc-deploy/SKILL.md` as authoritative for
@@ -16,12 +16,28 @@ existing-resource POC deployment (over generic `azd` `host: azure.ai.agent`),
 and directs contributors to native MAF/Foundry capabilities and out-of-the-box
 telemetry before custom additions.
 
-Deferred follow-up slices remain intentionally unstarted until after the first
-authorized development E2E cycle and structured issue triage: (1) pinned SDK
-capability proof (`agent-framework-core==1.26.0`, `ResponsesHostServer`),
-(2) multi-executor deterministic MAF triage/policy/resolution graph,
-(3) commit-ordered durable case event projection, (4) Studio SSE replay/tail,
-and (5) platform-first telemetry validation.
+Wave 1 authorized existing-resource Azure POC verification
+(`8efb33127f9bbabeb9718fb2b0e7b026c9085b5c`) passed live `ORS-001`, `ORS-004`
+(post-completion replay), `ORS-006`, `ORS-007`, and `ORS-008` (all 3 variants)
+with Studio v2, managed-identity SSE, Isolated Test Tools, signed-out
+Playwright smoke, and connected App Insights tracing (0 duplicates, 0
+unresolved internal hops), while surfacing two Wave 2 defects now fixed locally:
+(1) missing hosted observation flush for stages 4–6 under AgentServer
+`resilient_background=True` (fixed via `stage_completion_observer` and
+detached-task `InvocationObservations` handling with `118/118` hosted-agent
+tests passing), and (2) missing `proxy_ssl_verify_depth 4;` in
+`scripts/azure/deploy.ps1` (verified by `117/117` root contract/instantiation
+tests). Self-approval remains disabled (`ORDER_RESOLUTION_POC_SELF_DECISION=false`);
+distinct requester/reviewer Entra test accounts (`ORS-002`/`003`/`005`),
+`ORS-009` recovery, `ORS-004` nonterminal replay, Foundry UI visibility, Azure
+Policy `#65`, and SDK privacy `#66` remain open/unverified.
+
+Deferred follow-up slices remain intentionally unstarted until after Wave 2
+live re-verification: (1) pinned SDK capability proof
+(`agent-framework-core==1.26.0`, `ResponsesHostServer`), (2) multi-executor
+deterministic MAF triage/policy/resolution graph, (3) commit-ordered durable
+case event projection, (4) Studio SSE replay/tail, and (5) platform-first
+telemetry validation.
 
 Evidence: 20/20 relative links in `AGENTS.md` verified; isolated root
 verification (`requirements-dev.txt`) passed `117` contract/readiness tests
@@ -42,10 +58,11 @@ hosted container smoke (`--network none`, `uid=10001`). Local generated
 `infra-validation`). Non-blocking triage items recorded in
 `docs/issues-fixes-changes.md`.
 
-Next: run exact-head CI (`Readiness validation`) for this update on draft PR
-`#62`, then request separate Azure authorization for the first development POC
-E2E cycle and triage before scheduling the native graph and durable event
-replay PRs.
+Next: run exact-head CI (`Readiness validation`) for the Wave 2 update on draft
+PR `#62`, then promote the CI-verified candidate to the existing Azure POC
+resources to verify live `ORS-001` (`12/12` events, `completeness="complete"`),
+web proxy TLS depth, DB effects, and App Insights traces before scheduling the
+native graph and durable event replay PRs.
 
 ## Reference parity implementation in PR #62
 

@@ -11,25 +11,41 @@ The original [interactive architecture](software-factory.html) is a preserved
 historical source; this checklist records current status. The 2–3 hour
 prototype objective has not yet been measured.
 
-## Software Factory playbook (`AGENTS.md`) and Wave 1 local verification
+## Software Factory playbook (`AGENTS.md`), Wave 1 POC cycle, and Wave 2 triage
 
-**Status: Playbook implemented (`AGENTS.md`) and Wave 1 local full-stack
-verification passed; cloud cycle remains blocked pending separate Azure
-authorization.** Acceptance: add a concise root `AGENTS.md` aligned with
-`.github/copilot-instructions.md` covering spec intake, full local-stack
-verification, validation/security review, separately authorized POC deployment
-(`azure-poc-deploy` + `microsoft-foundry` / Azure diagnostics / Microsoft
-Learn), and automation-ready reuse of existing CI and readiness contracts;
-execute a credential-free local full-stack walkthrough before any authorized
-Azure E2E or optional graph/replay parity changes.
+**Status: In Progress — playbook implemented, Wave 1 local + live Azure POC
+cycle completed, Wave 2 fixes verified locally; exact-head CI and Wave 2
+live Azure re-verification pending.** Acceptance: add a concise root `AGENTS.md`
+aligned with `.github/copilot-instructions.md`, complete local full-stack
+verification, run an explicitly authorized existing-resource Azure POC cycle
+(`azure-poc-deploy`), triage observed defects without weakening security
+safeguards, and prove fixes with regression tests, exact-head CI, and live
+re-verification.
 
-Evidence: root [`AGENTS.md`](../AGENTS.md) added and linked from
-[`README.md`](../README.md) with 20/20 verified relative links. Full local
-verification ran outside the repository against freshly instantiated default
-and Order Resolution MAF projects using disposable PostgreSQL/Compose stacks,
-ephemeral in-memory test credentials, isolated Playwright contexts, and
-deterministic evaluations (all temporary workspaces, containers, and test
-images removed cleanly after verification):
+Wave 1 live Azure POC evidence (existing resources only, `8efb33127f9bbabeb9718fb2b0e7b026c9085b5c`,
+zero secret/identity/ingress drift, `ORDER_RESOLUTION_POC_SELF_DECISION=false`):
+`ORS-001`, `ORS-004` (post-completion replay), `ORS-006`, `ORS-007`, and
+`ORS-008` (all 3 variants) passed against live PostgreSQL, Foundry hosted
+agent, and Container Apps with Studio v2, managed-identity SSE, Isolated Test
+Tools, signed-out Playwright smoke, and a connected App Insights trace (0
+duplicate spans, 0 unresolved internal hops). Two concrete defects were triaged
+for Wave 2: (1) missing stages 4–6 observation flush under AgentServer
+`resilient_background=True` (`completeness="incomplete"`, `6/12` events), and
+(2) missing `proxy_ssl_verify_depth 4;` in `scripts/azure/deploy.ps1`.
+
+Wave 2 fix evidence (local, pending exact-head CI and authorized Azure re-run):
+fixed background-task observation finalization via `stage_completion_observer`
+and detached-task `InvocationObservations` handling (preserving native
+MAF/AgentServer spans with zero extra spans), persisted `proxy_ssl_verify_depth 4;`
+in `scripts/azure/deploy.ps1`, and verified `118/118` hosted-agent tests (incl.
+4 new background-mode flush/retry regression tests), `117/117` root
+contract/instantiation tests (`2` expected optional adapter skips), and Ruff
+lint/format clean.
+
+Wave 1 local full-stack evidence (instantiated outside the repository against
+disposable PostgreSQL/Compose stacks, ephemeral in-memory test credentials,
+isolated Playwright contexts, and deterministic evaluations; all temporary
+workspaces, containers, and test images removed cleanly after verification):
 - **Root contracts & publisher (isolated `requirements-dev.txt`):** `117` root
   contract/readiness tests passed (`2` expected optional adapter skips) and
   `19` hosted publisher tests passed.
@@ -64,13 +80,13 @@ images removed cleanly after verification):
   `infra-validation`); local browser fixtures, Compose smoke, and hosted SDK
   loopback remain separate seams rather than a live Azure Foundry round-trip.
 
-Next: run exact-head CI (`Readiness validation`) for this PR `#62` update,
-then request separate Azure authorization for the first development POC E2E
-cycle (`azure-poc-deploy` + `ORS-001` through the authorized matrix, live
-App Insights/Foundry trace inspection, and deterministic evals) before
-starting deferred MAF graph and durable event replay follow-ups. Keep PR #62
-draft, self-approval disabled, the deployment plan **Approved / Not Validated**,
-and issues #65 and #66 unresolved.
+Next: run exact-head CI (`Readiness validation`) for the Wave 2 PR `#62` update,
+then promote the CI-verified candidate to the existing Azure POC resources
+(`azure-poc-deploy`) to verify live `ORS-001` (`12/12` events,
+`completeness="complete"`), web proxy TLS, DB effects, and App Insights traces.
+Keep PR #62 draft, `ORDER_RESOLUTION_POC_SELF_DECISION=false` (distinct
+requester/reviewer Entra test accounts tracked separately for `ORS-002`/`003`/`005`),
+the deployment plan **Approved / Not Validated**, and issues #65 and #66 unresolved.
 
 ## Reference-aligned Studio and stage capture in PR #62
 
