@@ -14,7 +14,7 @@ Test Tools, a separate observation migration and bounded real-stage capture,
 without replacing native MAF/AgentServer or enabling self-approval.
 Candidate verification and exact-head CI are tracked on
 [PR #62](https://github.com/ppenumatsa1/agent-blueprints/pull/62).
-Next: verify exact-head CI, then obtain separate
+Next: require exact-head CI, then obtain separate
 authorization before applying the observation migration, publishing images or
 submitting live cases through
 `.github/skills/azure-poc-deploy/SKILL.md`.

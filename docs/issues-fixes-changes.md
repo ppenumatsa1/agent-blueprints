@@ -34,7 +34,7 @@ both builds/CSP, and 7 default plus 20 profile Playwright checks, including 13
 responsive/axe checks. The existing large-chunk warning is retained; no live
 UI verification was performed. Exact-head CI is tracked on
 [PR #62](https://github.com/ppenumatsa1/agent-blueprints/pull/62).
-No new deployment or Azure verification occurred. Next: verify CI and obtain
+No new deployment or Azure verification occurred. Next: require exact-head CI and obtain
 separate rollout authorization. Keep the existing
 POC's partial evidence, #65/#66, PR draft and **Approved / Not Validated**.
 

@@ -13,7 +13,7 @@ prototype objective has not yet been measured.
 
 ## Reference-aligned Studio and stage capture in PR #62
 
-**Status: Implemented; local verification passed and candidate CI pending.
+**Status: Implemented; local verification passed; candidate CI is tracked on the PR.
 Not deployed.** Acceptance: visible Workflow History, structured Start Workflow,
 isolated Test Tools, real step timeline, authoritative Latest Output and
 caller-authorized HITL; no Order Resolution RAG Evidence, Run Metadata or
@@ -45,7 +45,7 @@ origin is not established by this run. Exact-head checks are tracked on
 Test Tools reports rules-only results: eight covered fixtures and three
 not-covered integration cases are not Azure scenario passes.
 
-Next: verify exact-head CI; obtain separate rollout
+Next: require exact-head CI and obtain separate rollout
 authorization before migration/image publication or live verification.
 Keep PR draft, self-approval disabled, the plan **Approved / Not Validated**,
 nine Policy findings in #65 and SDK privacy in #66 unresolved. The existing

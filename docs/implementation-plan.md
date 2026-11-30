@@ -2,7 +2,7 @@
 
 ## Reference parity implementation in PR #62
 
-**Implemented; local verification passed and exact-head CI pending. No new
+**Implemented; local verification passed and exact-head CI tracked on the PR. No new
 deployment authorization.** The approved code-only follow-up replaces the
 previous UI-only approach with explicit data contracts, real observations and
 isolated rules testing. It preserves the structured deterministic workflow,
@@ -47,7 +47,7 @@ Local authenticated PostgreSQL verification passed 187 default backend tests
 and ran 341 generated profile tests with one intentional real-provider skip.
 The profile run emitted psycopg unclosed-connection `ResourceWarning`s during
 tests; this evidence does not establish their origin or a live runtime leak.
-Next: verify exact-head CI, then request separate
+Next: require exact-head CI, then request separate
 deployment authorization. Do not apply Azure migrations, publish images,
 change identities/secrets or submit live cases during this follow-up.
 Preserve #65/#66, pending live UI/distinct-reviewer and ORS-004 evidence, and
