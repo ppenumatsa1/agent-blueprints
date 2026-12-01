@@ -34,7 +34,12 @@ authenticated reviewer identity. A disabled-by-default Graph reconciler can
 prepare a generic development reviewer and assign only the existing API
 approver role; it does not change application registrations or runtime
 configuration. Operator attestation and matching tenant identifiers do not
-independently prove nonproduction isolation. Live identity provisioning,
+independently prove nonproduction isolation. For this synthetic POC only, a
+personal single-operator tenant owner may record an owner-attested isolation
+confirmation; read-only checks remain required before writes. Shared tenants and
+two-person workflows retain independent review. The development reconciler
+is not a production provisioning path. Separate accounts controlled by one
+person are not independent human oversight. Live identity provisioning,
 approval and hosted recovery remain unverified.
 
 The [resumable closeout](azure-foundry/hosting.md#pr-62-resumable-distinct-identity-closeout)

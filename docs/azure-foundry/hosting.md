@@ -36,8 +36,8 @@ route and hosted recovery remain unverified.
 
 The [deployment skill](../../.github/skills/azure-poc-deploy/SKILL.md) governs
 the two phases. This is a development POC, not production approval. The PR
-remains draft. Source `1bdc2456cb84816357c42ec0564576eb26cffe50` passed
-[8/8 exact-head CI checks](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46563459830);
+remains draft. Source `42bd5385bf19e74b54433f38e427598478b8644b` passed
+[8/8 exact-head CI checks on attempt 2](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46669295926);
 later commits require their own exact-head checks. Track the current candidate
 and each observed operation in a private, non-secret session checkpoint and
 the existing reviewer and publisher journals. A checkpoint does not itself
@@ -47,10 +47,15 @@ authorize or prove any operation.
 
 - Match the signed-in tenant and subscription, the API registration and
   enterprise application, the reviewer and requester, and all existing
-  resource IDs against the authorized target. Independent confirmation is
-  needed that the tenant is nonproduction; an operator flag or matching IDs
-  is not proof. Verify an enabled user-assignable `Workflow.Approver`, current
-  delegated access and active directory role. Reuse existing permissions;
+  resource IDs against the authorized target. The owner of a personal,
+  single-operator tenant may attest isolated nonproduction use for this
+  synthetic POC; record that as **owner-attested**, not independently verified.
+  Shared tenants and workflows requiring two different people retain
+  independent review and independent nonproduction verification. Production
+  provisioning is outside this runbook. An operator flag or matching IDs is
+  not proof of isolation. Verify an enabled user-assignable
+  `Workflow.Approver`, current delegated access and active directory role.
+  Reuse existing permissions;
   do not automatically grant missing scopes or roles. Broad delegated Graph
   scopes, if already present, require particular care and review.
 - Inspect the current Foundry agent's single concrete 100% route and active
@@ -61,29 +66,33 @@ authorize or prove any operation.
 - The read-only check for the current POC matched the prior tenant and
   subscription, observed the approver role, the fixed active Foundry route,
   both apps and registry, and indicated Container App write and ACR
-  source-upload/schedule actions. The current CLI user's PostgreSQL Entra
-  authentication failed; it was not the server's direct Entra administrator.
-  Group-derived or other database grants were not established. Therefore the
-  state of `0007`/`0008`, schema-owner access and runtime grants remain
-  unverified. Reviewer UPN, nonproduction isolation, effective registry push,
-  and hosted telemetry access also remain pending. The model-based security
+  source-upload/schedule actions. A later read-only check using the guest
+  administrator's full UPN succeeded: `0007` and `0008` are needed, the
+  administrator owns the observation table, and the deployed API managed
+  identity matches the database role and existing default table privileges.
+  The earlier short-email failure did not establish that the identity lacked
+  administrator access. No migration was applied. Effective registry push
+  and hosted telemetry access remain unverified. The model-based security
   review was blocked and returned no verdict. The user deferred the new
   [GitHub and application security gate](application-security.md#planned-github-and-application-security-gate)
   to the next iteration; it is not passed. Existing critical and
-  security-critical checks remain required. The reviewer preview is **offline
-  and conditional**, not an actual tenant diff. No live Entra or Azure changes
-  occurred in this preflight. A 2026-12-01 read-only check found the PostgreSQL
-  server `Ready`; the earlier database authentication failure and migration
-  state remain unresolved.
+  security-critical checks remain required. A subsequent read-only reviewer
+  preflight matched the owner-attested tenant, API and requester, found the
+  proposed reviewer absent, and inspected existing permission indicators and
+  member defaults. Actual Graph write access remains unverified. The
+  reconciler's separate offline preview is conditional, not a tenant diff.
+  No live Entra or Azure changes occurred in these preflights. The owner's
+  isolation attestation is not independent proof.
 
 ### Phase 1: reviewed reviewer and MFA handoff
 
-After independent human review of the target, reviewer and permissions,
-verification of nonproduction isolation and explicit Entra authorization,
-follow the
+After the applicable independent review or the narrow recorded owner
+attestation above, the required read-only target and permissions checks, and
+explicit Entra authorization, follow the
 [reviewer instructions](../../profiles/order-resolution/overlay/docs/order-resolution.md#optional-generic-development-reviewer).
 Inspect first, then use its private journal to create or adopt the generic
-member and assign only this API's existing `Workflow.Approver`. Reuse on any
+member and assign only this API's existing `Workflow.Approver`. Under the
+personal exception it must be a dedicated POC test reviewer. Reuse on any
 other project requires a separate explicit assignment. Keep self-approval
 disabled and preserve existing credentials. If a call is ambiguous, stop and
 inspect the actual user, assignment and journal before any retry.

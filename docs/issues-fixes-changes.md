@@ -4,6 +4,39 @@ This log records significant implementation and deployment corrections together
 with their evidence and remaining validation gaps. An entry does not change a
 plan or release status unless the corresponding validation is complete.
 
+## PR #62 - Owner-attested personal synthetic POC
+
+- The owner confirmed this is a personal, single-operator nonproduction tenant
+  and directed that the tenant and development API be recorded as
+  **owner-attested** isolated nonproduction. This is an assertion, not
+  independent verification. The narrow exception covers only this synthetic
+  Order Resolution POC; shared or production tenants and workflows requiring
+  two different people retain independent review. Production provisioning is
+  outside the development reconciler.
+- The reconciler labels this exception without changing its distinct-account,
+  existing approver-role, permission, password, MFA or no-replay boundaries.
+  A read-only tenant, API, reviewer and existing-permissions check is still
+  required before any write. The owner may operate both separate accounts;
+  that does not constitute independent human oversight.
+- A read-only Graph check found the current requester is an enabled guest.
+  The prior reconciler accepted only member requesters. The owner-attested
+  personal POC path now also accepts an enabled guest requester, while still
+  requiring a distinct cloud-only member reviewer; live sign-in and
+  authorization remain unverified.
+- Source and independently generated reviewer suites each passed 29 tests;
+  Ruff passed. The pinned isolated root suite passed 118 tests with two
+  optional skips. The read-only preflight matched the tenant, API, requester,
+  absent reviewer and approver role, and inspected existing permission
+  indicators and member defaults. The private target binding is
+  owner-attested; successful Graph writes remain unverified.
+- The guest administrator's full PostgreSQL UPN succeeded in read-only
+  inspection. Migrations `0007`/`0008` are needed; table ownership and existing
+  runtime role/default privileges were inspected. No migration or reviewer
+  creation was performed. The user already authorized the scoped live actions.
+
+Next: use the trusted-terminal reviewer handoff, pause for first sign-in and
+MFA, and verify exact-head CI before the scoped rollout.
+
 ## PR #62 - Deferred GitHub and application security gate
 
 - The user selected GitHub Advanced Security capabilities plus application
@@ -15,8 +48,9 @@ plan or release status unless the corresponding validation is complete.
   POC cycle; it is not implemented or passed. Existing critical and
   security-critical checks, distinct-actor authorization, self-decision
   denial, idempotency, privacy controls and explicit live authorization remain
-  in force. Independent human review of reviewer provisioning remains required;
-  production readiness is not implied.
+  in force. The narrow owner-attested personal POC exception above supersedes
+  the earlier independent-review prerequisite only for that case; production
+  readiness is not implied.
 - A read-only GitHub check on 2026-12-01 reported CodeQL default setup not
   configured, vulnerability alerts and Dependabot security updates disabled,
   and secret scanning and push protection enabled. No GitHub settings changed.

@@ -11,12 +11,16 @@ blocked until an actual hosted recovery boundary is observed.
 
 Graph/replay/UI integration passed local checks; browser-to-API tracing,
 AG-UI server interoperability and live execution remain unverified. The
-exact head `1bdc245` passed
-[8/8 CI checks](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46563459830);
+previous exact head `42bd538` passed
+[8/8 CI checks on attempt 2](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46669295926);
 subsequent commits require their own exact-head CI. A local opt-in Graph
-desired-state reconciler prepares the generic
-reviewer and exact API approver assignment without creating a new app
-registration. Its live behavior and environment isolation remain unverified.
+desired-state reconciler prepares the generic reviewer and exact API approver
+assignment without creating a new app
+registration. For this personal, single-operator synthetic POC, the owner
+attested that the tenant and API are isolated nonproduction; this is not
+independent verification. Shared tenants and workflows requiring two people
+retain independent review, and production provisioning remains outside this
+development tool. Its live behavior remains unverified.
 The [closeout runbook](azure-foundry/hosting.md#pr-62-resumable-distinct-identity-closeout)
 records the conditional offline preview, reviewer/MFA handoff, existing-resource
 rollout, live evidence and forward-only rollback. A correctness review found
@@ -25,11 +29,14 @@ regressions. A model security review was blocked and returned no verdict;
 it is not a prerequisite for the selected POC path. The future
 [GitHub and application security gate](azure-foundry/application-security.md#planned-github-and-application-security-gate)
 is backlog for the next iteration, not a passed check. Existing critical and
-security-critical checks and safeguards remain required. Read-only
-PostgreSQL authentication failed for the current identity, so migration state
-and database permissions are unverified. The scoped profile migration helper
-is locally tested but not live-verified. A reviewed scoped app rollout adapter
-and separate live authorization are also pending. Keep Azure Policy #65 and
+security-critical checks and safeguards remain required. Read-only PostgreSQL
+authentication succeeded using the guest administrator's full UPN; `0007`
+and `0008` are needed, and the existing owner and runtime role/default
+privileges were inspected. The scoped profile migration helper is locally
+tested but not live-verified. The user authorized the scoped live actions;
+the owner-attested reviewer/permissions preflight is complete, but reviewer
+creation, first sign-in/MFA, current-head CI and a verified scoped app
+rollout path remain pending. Keep Azure Policy #65 and
 SDK privacy #66 open.
 
 Next iteration: configure and verify the documented GitHub scanning,

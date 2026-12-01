@@ -19,9 +19,10 @@ replay, retain native telemetry and URL privacy, and validate synthetic POC
 scenarios using separate authenticated requester and reviewer identities.
 
 - Graph, durable replay, and Studio integration passed local checks. The
-  exact head `1bdc245` passed
-  [8/8 CI checks](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46563459830);
-  later commits need their own exact-head CI and live evidence remains pending.
+  previous exact head `42bd538` passed
+  [8/8 CI checks on attempt 2](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46669295926)
+  after a browser dependency-download timeout; this update requires its own
+  exact-head CI and live evidence remains pending.
 - The user explicitly permits abandoning old development checkpoints. Local
   compatibility tests show the new graph rejects an old checkpoint without
   applying an effect; preserving or draining those disposable sessions is not
@@ -54,12 +55,15 @@ scenarios using separate authenticated requester and reviewer identities.
   the public PyPI endpoint failed its TLS handshake.
 - Self-decision stays disabled. A generic development reviewer is being
   prepared through an opt-in Graph desired-state reconciler; it assigns only
-  the existing API approver role. The initial 22 offline regressions passed
-  in the source overlay and an independently generated profile; additional
-  focused tests cover the [review fixes](issues-fixes-changes.md#pr-62---reviewer-safety-and-two-phase-closeout).
+  the existing API approver role. The latest 29 offline reviewer regressions
+  passed in both the source overlay and an independently generated profile;
+  they cover the owner-attested exception and prior
+  [review fixes](issues-fixes-changes.md#pr-62---reviewer-safety-and-two-phase-closeout).
   The default blueprint does not contain the provisioner. No reviewer has
-  been created or assigned, and the development scope is not independently
-  verified.
+  been created or assigned. The owner attested that this personal,
+  single-operator tenant and API are isolated nonproduction; the attestation
+  is not independent verification. Shared tenants and two-person workflows
+  retain independent review.
 - The requester and reviewer can exercise `ORS-002` and `ORS-003`. A requester
   self-decision denial is narrower than the canonical two-outsider `ORS-009`
   oracle. `ORS-005` remains blocked until an actual hosted interruption and
@@ -68,22 +72,24 @@ scenarios using separate authenticated requester and reviewer identities.
   state-store lookups and one task-store lookup. Safe operation labels have
   focused local coverage; SDK privacy #66, Azure Policy #65, browser tracing,
   and Foundry portal presentation remain unverified.
-- The read-only preflight verified existing app/agent targets and approver
-  role, but PostgreSQL rejected the current identity; migration state and
-  owner/runtime access remain unverified. The model security review returned
-  no verdict; the user deferred the new GitHub and application security gate
-  to the next iteration. It is not passed, and existing critical and
-  security-critical checks remain required. The [two-phase runbook](azure-foundry/hosting.md#pr-62-resumable-distinct-identity-closeout)
+- Read-only preflight matched the owner-attested tenant, API, requester and
+  absent reviewer, and inspected the approver role, existing permission
+  indicators and member defaults. Effective Graph writes remain unverified.
+  PostgreSQL accepted the guest administrator's full UPN; `0007` and
+  `0008` are needed, and table ownership and the existing runtime role/default
+  privileges were inspected. No migration was applied. The model security
+  review returned no verdict; the user deferred the new GitHub and
+  application security gate to the next iteration. It is not passed, and
+  existing critical and security-critical checks remain required. The
+  [two-phase runbook](azure-foundry/hosting.md#pr-62-resumable-distinct-identity-closeout)
   records the MFA handoff, scoped rollout and forward-only rollback. Existing
   broad deployment scripts are not safe for unattended existing-resource
   rollout; a scoped app rollout adapter remains pending. A bounded profile
   migration helper has local PostgreSQL coverage but is not live-verified.
-  A 2026-12-01 read-only check found the database server `Ready`; this does
-  not resolve the earlier authentication failure.
-- Next: verify current-head CI and obtain one scoped decision covering
-  nonproduction confirmation, reviewer choice, permissions and live
-  authorization. Complete independent human review of reviewer provisioning,
-  and resolve database access and the scoped rollout path; keep the PR draft.
+  A 2026-12-01 read-only check found the database server `Ready`.
+- Next: use the trusted-terminal reviewer handoff, pause for first sign-in
+  and MFA, validate exact-head CI, and finish the scoped rollout path. Keep
+  the PR draft.
 
 ### Backlog: GitHub and application security gate
 

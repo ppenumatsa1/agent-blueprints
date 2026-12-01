@@ -549,13 +549,18 @@ def selected_path(path: str, *fields: str) -> str:
 
 
 def checked_user(
-    value: dict[str, Any], label: str, *, require_cloud_only: bool = True
+    value: dict[str, Any],
+    label: str,
+    *,
+    require_cloud_only: bool = True,
+    allow_guest: bool = False,
 ) -> tuple[str, str]:
     identifier = guid(value.get("id"), f"{label} object ID")
     upn = value.get("userPrincipalName")
     if (
         not isinstance(upn, str)
-        or value.get("userType") != "Member"
+        or value.get("userType")
+        not in (("Member", "Guest") if allow_guest else ("Member",))
         or value.get("accountEnabled") is not True
         or (
             require_cloud_only
@@ -569,7 +574,8 @@ def checked_user(
         )
     ):
         kind = "cloud-only " if require_cloud_only else ""
-        raise ReviewerError(f"{label} must be an enabled {kind}Entra member.")
+        types = "member or guest" if allow_guest else "member"
+        raise ReviewerError(f"{label} must be an enabled {kind}Entra {types}.")
     return identifier, upn
 
 
@@ -614,7 +620,11 @@ def assignments(
 
 
 def inspect_target(
-    client: GraphClient, target: Target, *, require_adoption: bool
+    client: GraphClient,
+    target: Target,
+    *,
+    require_adoption: bool,
+    allow_guest_requester: bool = False,
 ) -> Snapshot:
     organizations = client.collection("/organization?$select=id,verifiedDomains")
     if (
@@ -702,7 +712,10 @@ def inspect_target(
         )
     )
     requester_id, requester_upn = checked_user(
-        requester, "Requester", require_cloud_only=False
+        requester,
+        "Requester",
+        require_cloud_only=False,
+        allow_guest=allow_guest_requester,
     )
     if (
         requester_id != target.requester_id
@@ -765,8 +778,14 @@ def reconcile(
     sleep: Callable[[float], None] = time.sleep,
     *,
     confirm_removed_assignment: bool = False,
+    allow_guest_requester: bool = False,
 ) -> tuple[str, str, str]:
-    snapshot = inspect_target(client, target, require_adoption=True)
+    snapshot = inspect_target(
+        client,
+        target,
+        require_adoption=True,
+        allow_guest_requester=allow_guest_requester,
+    )
     reviewer_id = snapshot.reviewer_id
     user_status = "existing"
     if reviewer_id is None:
@@ -880,6 +899,14 @@ def main(argv: list[str] | None = None) -> int:
         help="Reconcile the selected development tenant.",
     )
     parser.add_argument("--confirm-isolated-development", action="store_true")
+    parser.add_argument(
+        "--owner-attested-personal-poc",
+        action="store_true",
+        help=(
+            "Label the separately recorded owner attestation for a personal, "
+            "single-operator synthetic POC; this does not verify isolation."
+        ),
+    )
     parser.add_argument("--tenant-id")
     parser.add_argument("--api-client-id")
     parser.add_argument("--requester-id")
@@ -899,6 +926,10 @@ def main(argv: list[str] | None = None) -> int:
             raise ReviewerError("Choose either read-only inspection or apply.")
         if args.confirm_removed_assignment and not args.apply:
             raise ReviewerError("Confirming a removed assignment requires --apply.")
+        if args.owner_attested_personal_poc and not (args.inspect or args.apply):
+            raise ReviewerError(
+                "The personal POC attestation applies only to connected operations."
+            )
         enabled = spec.enabled or args.enable
         if not args.inspect and not args.apply:
             print(
@@ -936,14 +967,23 @@ def main(argv: list[str] | None = None) -> int:
         target = target_from_args(args)
         client = graph_client(target)
         if args.inspect:
-            snapshot = inspect_target(client, target, require_adoption=False)
+            snapshot = inspect_target(
+                client,
+                target,
+                require_adoption=False,
+                allow_guest_requester=args.owner_attested_personal_poc,
+            )
             result: dict[str, Any] = {
                 "mode": "read-only-inspection",
                 "reviewer": "existing" if snapshot.reviewer_id else "absent",
                 "assignment": ("existing" if snapshot.assignment_present else "absent")
                 if snapshot.reviewer_id
                 else "not applicable",
-                "environment_isolation": "operator verification required",
+                "environment_isolation": (
+                    "owner-attested; not independently verified"
+                    if args.owner_attested_personal_poc
+                    else "operator verification required"
+                ),
             }
             if args.show_reviewer_id and snapshot.reviewer_id:
                 result["reviewer_object_id"] = snapshot.reviewer_id
@@ -956,8 +996,13 @@ def main(argv: list[str] | None = None) -> int:
                     journal,
                     prompt_password,
                     confirm_removed_assignment=args.confirm_removed_assignment,
+                    allow_guest_requester=args.owner_attested_personal_poc,
                 )
             result = {"mode": "applied", "reviewer": user, "assignment": assignment}
+            if args.owner_attested_personal_poc:
+                result["environment_isolation"] = (
+                    "owner-attested; not independently verified"
+                )
             if args.show_reviewer_id:
                 result["reviewer_object_id"] = reviewer_id
         print(json.dumps(result, indent=2))

@@ -210,6 +210,141 @@ class ReviewerReconciliationTests(unittest.TestCase):
             self.assertNotIn(secret, output.getvalue())
             self.assertNotIn(secret, path.read_text(encoding="utf-8"))
 
+    def test_owner_attestation_labels_inspection_without_bypassing_guards(self):
+        graph = FakeGraph()
+        target = [
+            "--enable",
+            "--confirm-isolated-development",
+            "--owner-attested-personal-poc",
+            "--tenant-id",
+            TENANT,
+            "--api-client-id",
+            API,
+            "--requester-id",
+            REQUESTER,
+            "--reviewer-upn",
+            UPN,
+        ]
+        with patch.object(reviewer, "graph_client", return_value=graph) as client:
+            with contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(
+                    reviewer.main(
+                        ["--inspect", "--enable", "--owner-attested-personal-poc"]
+                    ),
+                    1,
+                )
+                self.assertEqual(
+                    reviewer.main(["--enable", "--owner-attested-personal-poc"]), 1
+                )
+            client.assert_not_called()
+            with contextlib.redirect_stdout(io.StringIO()) as output:
+                self.assertEqual(reviewer.main([*target, "--inspect"]), 0)
+            self.assertEqual(
+                json.loads(output.getvalue())["environment_isolation"],
+                "owner-attested; not independently verified",
+            )
+            self.assertEqual(graph.posts, [])
+            graph.service["appRoles"][0]["isEnabled"] = False
+            with contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(reviewer.main([*target, "--inspect"]), 1)
+            self.assertEqual(graph.posts, [])
+
+    def test_owner_attestation_is_reported_for_apply(self):
+        graph = FakeGraph()
+        path = Path(self.temporary.name) / "owner-attested.json"
+        target = [
+            "--enable",
+            "--confirm-isolated-development",
+            "--owner-attested-personal-poc",
+            "--tenant-id",
+            TENANT,
+            "--api-client-id",
+            API,
+            "--requester-id",
+            REQUESTER,
+            "--reviewer-upn",
+            UPN,
+            "--apply",
+            "--journal",
+            str(path),
+        ]
+        with (
+            patch.object(reviewer, "graph_client", return_value=graph),
+            patch.object(
+                reviewer, "prompt_password", return_value=secrets.token_urlsafe(24)
+            ),
+            contextlib.redirect_stdout(io.StringIO()) as output,
+        ):
+            self.assertEqual(reviewer.main(target), 0)
+        self.assertEqual(
+            json.loads(output.getvalue())["environment_isolation"],
+            "owner-attested; not independently verified",
+        )
+        self.assertEqual(
+            [url for url, _ in graph.posts],
+            [
+                "/users",
+                f"/servicePrincipals/{SERVICE}/appRoleAssignedTo",
+            ],
+        )
+
+    def test_guest_requester_is_allowed_only_for_the_owner_attested_poc(self):
+        graph = FakeGraph()
+        graph.requester = user(
+            REQUESTER, "requester_external#EXT#@example.invalid", userType="Guest"
+        )
+        target = [
+            "--enable",
+            "--confirm-isolated-development",
+            "--tenant-id",
+            TENANT,
+            "--api-client-id",
+            API,
+            "--requester-id",
+            REQUESTER,
+            "--reviewer-upn",
+            UPN,
+        ]
+        with patch.object(reviewer, "graph_client", return_value=graph):
+            with contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(reviewer.main([*target, "--inspect"]), 1)
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(
+                    reviewer.main(
+                        [*target, "--owner-attested-personal-poc", "--inspect"]
+                    ),
+                    0,
+                )
+            graph.requester["accountEnabled"] = False
+            with contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(
+                    reviewer.main(
+                        [*target, "--owner-attested-personal-poc", "--inspect"]
+                    ),
+                    1,
+                )
+            self.assertEqual(graph.posts, [])
+            graph.requester["accountEnabled"] = True
+            with (
+                patch.object(
+                    reviewer, "prompt_password", return_value=secrets.token_urlsafe(24)
+                ),
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
+                self.assertEqual(
+                    reviewer.main(
+                        [
+                            *target,
+                            "--owner-attested-personal-poc",
+                            "--apply",
+                            "--journal",
+                            str(Path(self.temporary.name) / "guest-requester.json"),
+                        ]
+                    ),
+                    0,
+                )
+        self.assertEqual(len(graph.posts), 2)
+
     def test_specification_rejects_production_or_unexpected_secret_fields(self):
         source = json.loads(reviewer.SPEC_PATH.read_text(encoding="utf-8"))
         path = Path(self.temporary.name) / "spec.json"

@@ -62,6 +62,13 @@ profile's setup adds only the existing Order Resolution API
 changes other projects' assignments. A member can still have tenant-default,
 group-derived, or previously granted permissions elsewhere; review those
 separately rather than treating this assignment as a tenant-wide sandbox.
+For the personal, single-operator exception below, use one dedicated test
+reviewer for this POC. The owner may operate both accounts, but the requester
+and reviewer must be separate Entra accounts, with self-decision disabled;
+this is not independent human oversight. The requester may be an enabled
+guest in the target tenant for this exception; the reviewer must still be an
+enabled cloud-only member. Existing API authentication and authorization
+requirements apply to both.
 
 The disabled-by-default `scripts/identity/reviewer.json` is the desired-state
 specification. `scripts/identity/reconcile_reviewer.py` uses Python's standard
@@ -96,8 +103,10 @@ single-tenant app and enterprise application,
 the enabled user-assignable `Workflow.Approver` role, and that requester and
 reviewer are distinct. An existing reviewer must be an enabled, cloud-only
 member; it is never modified or given a new password. Before adopting one,
-independently confirm it is a test identity without privileged directory
-roles; the tool does not establish that fact.
+confirm through a separate read-only check that it is a test identity without
+privileged directory roles; the tool does not establish that fact. The owner
+may perform this check under the personal POC exception; other applicable
+cases retain independent human review.
 
 For a future read-only inspection, after separately signing in to Azure CLI:
 
@@ -110,10 +119,30 @@ python3 scripts/identity/reconcile_reviewer.py --enable --inspect \
   --reviewer-upn "$REVIEWER_UPN" --show-reviewer-id
 ```
 
-Before any connected inspection or later apply, independently verify this is
-an isolated **nonproduction** tenant and the selected API is the development
-POC. Matching IDs and the `--confirm-isolated-development` flag are safeguards,
-not proof that a tenant is nonproduction. Provisioning needs separately
+Before any connected inspection or later apply, establish that this is an
+isolated **nonproduction** tenant and the selected API is the development
+POC. For a personal tenant operated by one owner solely for this synthetic
+Order Resolution POC, the owner may explicitly attest those facts instead of
+independent human review. Record the confirmation and a binding to the target
+privately outside the checkout as **owner-attested**, not independently
+verified; do not record tenant IDs, credentials or tokens in the repository
+or chat. Add `--owner-attested-personal-poc` to the inspection and apply
+commands only for this exception. The flag labels the assertion; it does not
+verify ownership, isolation, permissions or the private record.
+
+Shared tenants and workflows requiring two different people still require
+independent human review and independent nonproduction verification.
+Production provisioning requires independent review under its own policy and
+is outside this development-only tool. Matching IDs and the
+`--confirm-isolated-development` flag are safeguards, not proof of isolation.
+Before applying either path, perform a read-only check of the target tenant,
+development API, requester, proposed reviewer and existing permissions. The
+reconciler inspects the selected API and its assignments, not all tenant,
+group-derived or other application permissions. Review the operator's existing
+delegated scopes and directory roles, tenant defaults, and any existing test
+reviewer's directory roles, groups and other assignments separately. Stop if
+the reviewer is not a dedicated, unprivileged test identity or access cannot
+be established. Provisioning needs separately
 approved delegated Graph permissions for `User.Read`, `User.Create`, `User.Read.All`,
 `Application.Read.All`, and `AppRoleAssignment.ReadWrite.All`, plus an
 appropriate Entra directory role, such as User Administrator for a nonadmin
@@ -145,10 +174,10 @@ python3 scripts/identity/reconcile_reviewer.py --enable --apply \
   --show-reviewer-id
 ```
 
-For an existing reviewer, add `--expected-reviewer-id` with its independently
-verified object ID. Use the same private journal for every attempt against
-this target and coordinate a single writer; use a different journal for a
-different project's API or reviewer. The journal binds the tenant, API and
+For an existing reviewer, add `--expected-reviewer-id` with its object ID
+verified through a separate read-only check. Use the same private journal for
+every attempt against this target and coordinate a single writer; use a
+different journal for a different project's API or reviewer. The journal binds the tenant, API and
 reviewer UPN and contains only target/binding hashes and operation status, not
 passwords or tokens; the hashes are not anonymization, so keep it private.
 A pending ambiguous write is never automatically repeated: inspect the

@@ -25,13 +25,23 @@ do not substitute an unjournaled deployment.
 
 ## Two separately authorized phases
 
-1. **Reviewed Entra reviewer preparation.** Only after independent human
-   review of the target, reviewer and existing permissions, verified
-   nonproduction isolation and explicit authorization, use the
+1. **Reviewed Entra reviewer preparation.** Before any write, perform a
+   read-only check of the target tenant, development API, proposed reviewer
+   and existing permissions. By default, require independent human review and
+   independent verification of nonproduction isolation. A narrow exception
+   allows the owner of a personal, single-operator, isolated nonproduction
+   tenant to record an **owner-attested** confirmation for this synthetic
+   Order Resolution POC. It is an assertion, not independent verification.
+   The exception never applies to shared or production tenants or workflows
+   requiring two different people; production provisioning is outside this
+   skill. After the applicable review and explicit authorization, use the
    [reviewer reconciler](../../../profiles/order-resolution/overlay/docs/order-resolution.md#optional-generic-development-reviewer)
-   to create or adopt one generic test member and assign only the existing
-   Order Resolution API `Workflow.Approver` role. Do not modify the application,
-   other project assignments, existing reviewer credentials, or tenant policy.
+   to create or adopt one dedicated test member and assign only the existing
+   Order Resolution API `Workflow.Approver` role. The personal POC owner may
+   operate both accounts, but the requester and reviewer must be distinct
+   Entra accounts; this is not independent human oversight. Do not modify the
+   application, other project assignments, existing reviewer credentials, or
+   tenant policy.
    The offline preview is conditional and is not a tenant diff. Record only
    non-secret target bindings and journal status privately, then open Studio
    in an isolated reviewer browser profile and pause for the user to complete
