@@ -116,7 +116,9 @@ Only after explicit Azure, migration and synthetic-test authorization:
    bounded lock and statement timeouts. It checks existing runtime schema and
    event-table privileges before commit, rolling back if they are absent.
    It neither changes firewall rules nor grants privileges. An uncertain
-   commit requires read-only reconciliation before any retry.
+   commit requires read-only reconciliation before any retry. Independently
+   match the supplied runtime role to the API's actual database identity;
+   checking an arbitrary role does not prove that the API can use the tables.
 2. Build the three images from the exact reviewed CI head, verify registry
    digests and privately retain the currently serving images, route, revision,
    configuration and secret references. Use the existing journaled publisher

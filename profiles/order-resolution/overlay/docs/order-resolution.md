@@ -241,7 +241,9 @@ python -m app.order_resolution.migrations upgrade-existing --confirm-authorized
 
 It verifies pinned SQL, applies only missing `0007` and
 `0008` in one bounded transaction, and rolls back if the runtime role lacks
-the required existing privileges. It does not configure the database,
+the required existing privileges. Independently match that role to the API's
+actual database identity; checking a different role does not prove API access.
+It does not configure the database,
 firewall or grants; the flag does not itself grant authorization. Resolve
 unknown outcomes by inspecting the live schema before retrying. These actions
 have local PostgreSQL coverage and have not been verified against the live
