@@ -10,15 +10,23 @@ is not selected and its security review produced no verdict. `ORS-005` remains
 blocked until an actual hosted recovery boundary is observed.
 
 Graph/replay/UI integration passed local checks; browser-to-API tracing,
-AG-UI server interoperability, exact-head CI and live execution remain
-unverified. A local opt-in Graph desired-state reconciler prepares the generic
+AG-UI server interoperability and live execution remain unverified. The
+previous exact head `87cf717` passed
+[8/8 CI checks](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46541377853);
+subsequent commits require their own exact-head CI. A local opt-in Graph
+desired-state reconciler prepares the generic
 reviewer and exact API approver assignment without creating a new app
 registration. Its live behavior and environment isolation remain unverified.
-Twenty-two mock-Graph and local journal regressions passed in the source
-overlay and generated profile; an offline
-conditional preview was produced. Independent review, exact-head CI and
-live permissions remain pending. No live Entra or Azure changes are authorized
-by the current request. Keep Azure Policy #65 and SDK privacy #66 open.
+The [closeout runbook](azure-foundry/hosting.md#pr-62-resumable-distinct-identity-closeout)
+records the conditional offline preview, reviewer/MFA handoff, existing-resource
+rollout, live evidence and forward-only rollback. A correctness review found
+assignment-pagination, terminal-echo and rerun issues, addressed with focused
+regressions; an independent security verdict is still pending. Read-only
+PostgreSQL authentication failed for the current identity, so migration state
+and database permissions are unverified. The scoped profile migration helper
+is locally tested but not live-verified. A reviewed scoped app rollout adapter
+and separate live authorization are also pending. Keep Azure Policy #65 and
+SDK privacy #66 open.
 
 The general-purpose synthetic nine-case adapter and deterministic
 business/technical evaluation passed locally; model, browser and provenance

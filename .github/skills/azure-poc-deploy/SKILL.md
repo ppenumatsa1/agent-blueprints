@@ -23,7 +23,35 @@ service is not the deployment procedure for this POC. Use the publisher and
 the fixed-route, journal, image provenance, and preservation checks below;
 do not substitute an unjournaled deployment.
 
-## Scope and safeguards
+## Two separately authorized phases
+
+1. **Reviewed Entra reviewer preparation.** Only after independent review,
+   verified nonproduction isolation and explicit authorization, use the
+   [reviewer reconciler](../../../profiles/order-resolution/overlay/docs/order-resolution.md#optional-generic-development-reviewer)
+   to create or adopt one generic test member and assign only the existing
+   Order Resolution API `Workflow.Approver` role. Do not modify the application,
+   other project assignments, existing reviewer credentials, or tenant policy.
+   The offline preview is conditional and is not a tenant diff. Record only
+   non-secret target bindings and journal status privately, then open Studio
+   in an isolated reviewer browser profile and pause for the user to complete
+   first sign-in and MFA. Do not inspect browser storage or extract tokens.
+   Record the user's confirmation as an assertion, not independent MFA proof.
+   When the agent has no interactive TTY, the operator runs new-user password
+   entry in their own trusted terminal; never collect or pipe the password.
+2. **Existing-resource Azure rollout and synthetic test.** Resume only after
+   that confirmation, exact-head CI and separately scoped Azure, migration and
+   synthetic-test authorization. Recheck the target and journal; never repeat
+   an ambiguous write. Follow the safeguards and execution steps below. The
+   reviewer phase is the sole Entra exception and does not authorize identity
+   or RBAC changes during the Azure rollout.
+
+The existing `scripts/azure/deploy.ps1` provisions and changes Entra/RBAC;
+`scripts/azure/migrate.ps1` changes firewall rules and grants. Neither is an
+existing-resource-only rollout command. Do not invoke either for this phase.
+The [closeout runbook](../../../docs/azure-foundry/hosting.md#pr-62-resumable-distinct-identity-closeout)
+describes the safe handoff, current blockers and rollback boundaries.
+
+## Azure rollout scope and safeguards
 
 - Use only the authorized existing subscription, registry, PostgreSQL database,
   Foundry project and agent, and Container Apps. Never run `azd provision`,
@@ -53,9 +81,12 @@ do not substitute an unjournaled deployment.
    exact-head CI results. Confirm required Azure and database permissions
    without expanding runtime API privileges. Read the database migration state
    and schema; if required migrations are absent, apply only the authorized
-   forward migrations as an existing schema owner with bounded lock and
-   statement timeouts. Stop on schema drift or an uncertain result and inspect
-   the actual state before any forward retry.
+   forward migrations `0007` and `0008` using the generated profile's
+   `inspect-existing` and separately authorized `upgrade-existing` migration
+   actions. They use bounded lock and statement timeouts without firewall
+   or grant changes; the latter checks the existing runtime role before
+   commit. Stop on schema drift, insufficient privileges or an uncertain
+   result and inspect the actual state before any forward retry.
 2. **Publish immutable images.** Build or verify the API, web, and hosted-agent
    images from that exact candidate. Preserve the deployed web's Entra build
    settings and HTTPS API upstream. Push only to the existing authorized
@@ -105,9 +136,14 @@ do not substitute an unjournaled deployment.
    reviewer for these non-approval cases, narrowly fix it and run affected
    tests; do not weaken authorization or enable self-approval. Capture
    sanitized actual API responses, database evidence, Foundry execution
-   traces, and individual outcomes. Mark missing evidence unverified; leave
-   ORS-002, ORS-003, ORS-005, and ORS-009 pending until their distinct-actor
-   and recovery requirements are met.
+   traces,    and individual outcomes. First submit a fresh approval-required synthetic
+   case as the requester, then approve as the assigned reviewer. Check the
+   decision audit, actual business outcome, single synthetic effect and
+   authorized event replay. Record separately whether browser-to-API-to-Foundry
+   correlation is actually observed. The existing failure runner does not
+   implement the required `ORS-005` interruption; report it blocked rather
+   than treating a completed response as recovery. Mark other missing evidence
+   unverified and do not infer the full `ORS-009` oracle from self-denial.
 
 Stop for actual permission, safety, or technical failures. Report the exact
 failure, evidence, and minimum corrective action; do not silently retry

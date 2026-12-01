@@ -151,25 +151,33 @@ this target and coordinate a single writer; use a different journal for a
 different project's API or reviewer. The journal binds the tenant, API and
 reviewer UPN and contains only target/binding hashes and operation status, not
 passwords or tokens; the hashes are not anonymization, so keep it private.
-A pending
-ambiguous write is never automatically repeated: inspect the actual user and
-assignment first, and do not discard the journal until its outcome is
-independently reconciled. User creation and role assignment are separate
-Graph calls, so a failed assignment can leave a created user without the
-role; it is not automatically deleted. If a crash leaves the journal's
+A pending ambiguous write is never automatically repeated: inspect the
+actual user and assignment first, and do not discard the journal until its
+outcome is independently reconciled. A Graph HTTP 400 response to user creation
+is recorded as rejected; inspect the failure and the tenant before explicitly
+retrying with a policy-compliant password. Other unconfirmed outcomes remain
+pending. If a previously confirmed assignment is later absent, the reconciler
+stops by default. Only after independently verifying its removal and obtaining
+authorization to restore it, add `--confirm-removed-assignment`; this cannot
+override a pending ambiguous write. User creation and role assignment are
+separate Graph calls, so a failed assignment can leave a created user without
+the role; it is not automatically deleted. If a crash leaves the journal's
 `.lock` directory, verify no writer remains and reconcile the journal before
 removing that exact lock directory. The tool never deletes users, removes
 other roles, updates app registrations, resets an existing password, or changes
 tenant authentication policies. Microsoft Graph replication, cross-machine
-concurrency, and live behavior are not verified by local tests. After an
-authorized apply, verify the corresponding Entra audit events without
+concurrency, and live behavior are not verified by local tests. Assignment
+inspection requests Graph's count and eventual-consistency header, checks all
+pages and rejects an incomplete count; it cannot eliminate replication delay.
+After an authorized apply, verify the corresponding Entra audit events without
 committing private identity details.
 
 For a new account only, the tool prompts twice in an interactive terminal for
 an initial password and requests a password change at first sign-in. It does
-not put that password in arguments, source, journal, outputs, or logs. Avoid
-terminal recording, transcripts, or debug HTTP logging; the password exists
-in process memory and the TLS request. Use an approved secure channel or
+not put that password in arguments, source, journal, outputs, or logs, and
+refuses input if terminal echo cannot be disabled. Avoid terminal recording,
+transcripts, or debug HTTP logging; the password exists in process memory and
+the TLS request. Use an approved secure channel or
 password manager for first use, then change it and register an allowed MFA
 method in the reviewer's separate browser profile. If tenant policy requires
 an administrator-issued Temporary Access Pass, use the existing approved
@@ -178,6 +186,9 @@ policy and an authorized Authentication Administrator; see
 Do not enable or change the policy as part of this setup. Verify MFA and
 Conditional Access before using the reviewer. Two accounts controlled by the
 same person are distinct identities, not independent human oversight.
+If the automation environment has no interactive TTY, the operator must run
+the apply command in their own trusted terminal; do not pipe a password or
+send it through chat to work around that limitation.
 
 For a later authorized test, sign in with the existing requester in one browser
 profile, create a fresh synthetic approval-required case, and enter the
@@ -217,8 +228,25 @@ profile schema and does not create it. Existing deployments need a separately
 verified, firewall-preserving path for both the hosted response-outcome and
 hosted start-claim migrations. The latter records the initial HTTP request ID
 for an acknowledged start claim; it is not proof of outbound dispatch.
-PostgreSQL owns requests, proposals,
-decisions, effect state, audit records, and the synthetic downstream; native
+
+For an existing deployment already through the observation migration, use
+`python -m app.order_resolution.migrations inspect-existing` for a read-only
+check. After separately authorizing and coordinating the migration, set
+`ORDER_RESOLUTION_RUNTIME_DATABASE_ROLE` to the existing API database role
+and run:
+
+```sh
+python -m app.order_resolution.migrations upgrade-existing --confirm-authorized
+```
+
+It verifies pinned SQL, applies only missing `0007` and
+`0008` in one bounded transaction, and rolls back if the runtime role lacks
+the required existing privileges. It does not configure the database,
+firewall or grants; the flag does not itself grant authorization. Resolve
+unknown outcomes by inspecting the live schema before retrying. These actions
+have local PostgreSQL coverage and have not been verified against the live
+POC. PostgreSQL owns requests, proposals, decisions, effect state, audit
+records, and the synthetic downstream; native
 MAF checkpoint files remain separate and unmodified.
 
 The generated runtime adapter executes all nine canonical scenarios without

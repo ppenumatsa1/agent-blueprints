@@ -1,11 +1,13 @@
 import argparse
 import hashlib
+import json
 import os
 from pathlib import Path
 
 import psycopg
 
 from app.infrastructure.migrations import upgrade as upgrade_base
+from app.infrastructure.migrations import validate as validate_base
 
 
 ROOT = Path(__file__).resolve().parents[2] / "migrations"
@@ -111,9 +113,9 @@ def _native_stages_sql() -> str:
     return value
 
 
-def validate_connection(connection) -> None:
+def _validate_prior_connection(connection) -> None:
     missing = []
-    for table in TABLES:
+    for table in TABLES[:-3]:
         row = connection.execute("SELECT to_regclass(%s) AS relation", (table,)).fetchone()
         relation = row["relation"] if isinstance(row, dict) else row[0]
         if relation is None:
@@ -145,6 +147,20 @@ def validate_connection(connection) -> None:
         is None
     ):
         raise OrderResolutionSchemaError("The hosted start claim migration is required.")
+
+
+def validate_connection(connection) -> None:
+    _validate_prior_connection(connection)
+    missing = []
+    for table in TABLES[-3:]:
+        row = connection.execute("SELECT to_regclass(%s) AS relation", (table,)).fetchone()
+        relation = row["relation"] if isinstance(row, dict) else row[0]
+        if relation is None:
+            missing.append(table)
+    if missing:
+        raise OrderResolutionSchemaError(
+            "The Order Resolution schema is not migrated: " + ", ".join(missing)
+        )
     if (
         connection.execute(
             """
@@ -183,6 +199,438 @@ def validate_connection(connection) -> None:
         raise OrderResolutionSchemaError("The native event migration is required.")
 
 
+def _scalar(row, key):
+    return row[key] if isinstance(row, dict) else row[0]
+
+
+def _constraint(connection, table: str, name: str) -> str | None:
+    row = connection.execute(
+        """
+        SELECT pg_get_constraintdef(oid) AS definition
+        FROM pg_constraint
+        WHERE conrelid = to_regclass(%s) AND conname = %s
+            AND contype = 'c' AND convalidated
+        """,
+        (table, name),
+    ).fetchone()
+    return _scalar(row, "definition") if row else None
+
+
+def _allowed_values(column: str, values: tuple[str, ...]) -> str:
+    rendered = ", ".join(f"'{value}'::text" for value in values)
+    return f"CHECK (({column} = ANY (ARRAY[{rendered}])))"
+
+
+def _validate_event_shape(connection) -> None:
+    columns = {
+        "order_resolution_event_schema": [
+            ("version", "integer", True, None),
+            ("enabled_at", "timestamp with time zone", True, "clock_timestamp()"),
+        ],
+        "order_resolution_event_heads": [
+            ("case_id", "uuid", True, None),
+            ("last_position", "bigint", True, "0"),
+        ],
+        "order_resolution_events": [
+            ("case_id", "uuid", True, None),
+            ("position", "bigint", True, None),
+            ("event_id", "uuid", True, None),
+            ("source_key", "text", True, None),
+            ("event_type", "text", True, None),
+            ("body", "jsonb", True, None),
+            ("recorded_at", "timestamp with time zone", True, "clock_timestamp()"),
+        ],
+    }
+    for table, expected in columns.items():
+        relation = connection.execute(
+            """
+            SELECT relkind, relpersistence, relrowsecurity, relforcerowsecurity, relispartition
+            FROM pg_class WHERE oid = to_regclass(%s)
+            """,
+            (table,),
+        ).fetchone()
+        if isinstance(relation, dict):
+            relation = tuple(
+                relation[key]
+                for key in (
+                    "relkind",
+                    "relpersistence",
+                    "relrowsecurity",
+                    "relforcerowsecurity",
+                    "relispartition",
+                )
+            )
+        if relation != ("r", "p", False, False, False):
+            raise OrderResolutionSchemaError("The existing event schema relation has drifted.")
+        rows = connection.execute(
+            """
+            SELECT a.attname AS name, format_type(a.atttypid, a.atttypmod) AS type,
+                a.attnotnull AS required, pg_get_expr(d.adbin, d.adrelid) AS default_value,
+                a.attidentity AS identity, a.attgenerated AS generated
+            FROM pg_attribute a
+            LEFT JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum
+            WHERE a.attrelid = to_regclass(%s) AND a.attnum > 0 AND NOT a.attisdropped
+            ORDER BY a.attnum
+            """,
+            (table,),
+        ).fetchall()
+        actual = [
+            tuple(
+                row[key]
+                for key in (
+                    "name",
+                    "type",
+                    "required",
+                    "default_value",
+                    "identity",
+                    "generated",
+                )
+            )
+            if isinstance(row, dict)
+            else tuple(row)
+            for row in rows
+        ]
+        if actual != [(*column, "", "") for column in expected]:
+            raise OrderResolutionSchemaError("The existing event schema columns have drifted.")
+
+    trigger = connection.execute(
+        """
+        SELECT t.tgtype, t.tgenabled, t.tgisinternal, p.proname, l.lanname, p.prosrc,
+            p.prosecdef, p.proconfig
+        FROM pg_trigger t JOIN pg_proc p ON p.oid = t.tgfoid
+        JOIN pg_language l ON l.oid = p.prolang
+        WHERE t.tgrelid = 'order_resolution_events'::regclass
+            AND t.tgname = 'order_resolution_events_immutable'
+        """
+    ).fetchone()
+    if isinstance(trigger, dict):
+        trigger = tuple(
+            trigger[key]
+            for key in (
+                "tgtype",
+                "tgenabled",
+                "tgisinternal",
+                "proname",
+                "lanname",
+                "prosrc",
+                "prosecdef",
+                "proconfig",
+            )
+        )
+    expected_body = "BEGIN\n    RAISE EXCEPTION 'Workflow events are append-only';\nEND;"
+    if (
+        trigger is None
+        or trigger[:5] != (27, "O", False, "order_resolution_event_immutable", "plpgsql")
+        or not isinstance(trigger[5], str)
+        or trigger[5].strip() != expected_body
+        or trigger[6:] != (False, None)
+    ):
+        raise OrderResolutionSchemaError("The existing event schema trigger has drifted.")
+    triggers = connection.execute(
+        """
+        SELECT count(*) AS total FROM pg_trigger
+        WHERE tgrelid = 'order_resolution_events'::regclass AND NOT tgisinternal
+        """
+    ).fetchone()
+    if _scalar(triggers, "total") != 1:
+        raise OrderResolutionSchemaError("The existing event schema has unexpected triggers.")
+
+    constraints = {
+        "order_resolution_event_schema": {
+            "order_resolution_event_schema_pkey": "PRIMARY KEY (version)",
+            "order_resolution_event_schema_version_check": "CHECK ((version = 1))",
+        },
+        "order_resolution_event_heads": {
+            "order_resolution_event_heads_last_position_check": "CHECK ((last_position >= 0))",
+            "order_resolution_event_heads_pkey": "PRIMARY KEY (case_id)",
+        },
+        "order_resolution_events": {
+            "order_resolution_events_body_check": (
+                "CHECK (((jsonb_typeof(body) = 'object'::text) "
+                "AND (octet_length((body)::text) <= 2048)))"
+            ),
+            "order_resolution_events_case_id_fkey": (
+                "FOREIGN KEY (case_id) REFERENCES order_resolution_event_heads(case_id)"
+            ),
+            "order_resolution_events_case_id_source_key_key": "UNIQUE (case_id, source_key)",
+            "order_resolution_events_event_id_key": "UNIQUE (event_id)",
+            "order_resolution_events_pkey": 'PRIMARY KEY (case_id, "position")',
+            "order_resolution_events_position_check": 'CHECK (("position" > 0))',
+            "order_resolution_events_source_key_check": (
+                "CHECK (((length(source_key) >= 1) AND (length(source_key) <= 256)))"
+            ),
+        },
+    }
+    for table, expected in constraints.items():
+        rows = connection.execute(
+            """
+            SELECT conname, convalidated, pg_get_constraintdef(oid) AS definition
+            FROM pg_constraint WHERE conrelid = to_regclass(%s)
+            """,
+            (table,),
+        ).fetchall()
+        actual = {}
+        for row in rows:
+            name, valid, definition = (
+                (row["conname"], row["convalidated"], row["definition"])
+                if isinstance(row, dict)
+                else row
+            )
+            if table == "order_resolution_events" and name in {
+                "order_resolution_events_event_type_check",
+                "order_resolution_events_event_type_v2_check",
+            }:
+                continue
+            if not valid:
+                raise OrderResolutionSchemaError(
+                    "The existing event schema has an unvalidated constraint."
+                )
+            actual[name] = definition
+        if actual != expected:
+            raise OrderResolutionSchemaError("The existing event schema constraints have drifted.")
+
+    unique_indexes = {
+        "order_resolution_event_schema": {"order_resolution_event_schema_pkey"},
+        "order_resolution_event_heads": {"order_resolution_event_heads_pkey"},
+        "order_resolution_events": {
+            "order_resolution_events_pkey",
+            "order_resolution_events_event_id_key",
+            "order_resolution_events_case_id_source_key_key",
+        },
+    }
+    for table, expected in unique_indexes.items():
+        rows = connection.execute(
+            """
+            SELECT i.relname AS name, x.indisvalid, x.indisready
+            FROM pg_index x JOIN pg_class i ON i.oid = x.indexrelid
+            WHERE x.indrelid = to_regclass(%s) AND x.indisunique
+            """,
+            (table,),
+        ).fetchall()
+        found = set()
+        for row in rows:
+            name, valid, ready = (
+                (row["name"], row["indisvalid"], row["indisready"])
+                if isinstance(row, dict)
+                else row
+            )
+            if not valid or not ready:
+                raise OrderResolutionSchemaError("The existing event schema index is invalid.")
+            found.add(name)
+        if found != expected:
+            raise OrderResolutionSchemaError("The existing event schema indexes have drifted.")
+
+
+def _existing_state(connection) -> tuple[bool, bool]:
+    _validate_prior_connection(connection)
+    observation = connection.execute(
+        """
+        SELECT 1 FROM order_resolution_observation_schema s
+        JOIN pg_trigger t ON t.tgrelid = 'order_resolution_observations'::regclass
+        WHERE s.version = 1 AND t.tgname = 'order_resolution_observations_immutable'
+            AND t.tgenabled IN ('O', 'A') AND NOT t.tgisinternal
+        """
+    ).fetchone()
+    if observation is None:
+        raise OrderResolutionSchemaError("The prior observation schema is incomplete.")
+
+    existing = [
+        _scalar(
+            connection.execute("SELECT to_regclass(%s) AS relation", (table,)).fetchone(),
+            "relation",
+        )
+        is not None
+        for table in TABLES[-3:]
+    ]
+    if any(existing) and not all(existing):
+        raise OrderResolutionSchemaError("The existing event schema is incomplete.")
+    event_present = all(existing)
+    if event_present:
+        event = connection.execute(
+            """
+            SELECT 1 FROM order_resolution_event_schema s
+            JOIN pg_trigger t ON t.tgrelid = 'order_resolution_events'::regclass
+            WHERE s.version = 1 AND t.tgname = 'order_resolution_events_immutable'
+                AND t.tgenabled IN ('O', 'A') AND NOT t.tgisinternal
+            """
+        ).fetchone()
+        if event is None:
+            raise OrderResolutionSchemaError("The existing event schema is incomplete.")
+        _validate_event_shape(connection)
+
+    stages_v1 = (
+        "authorization",
+        "policy",
+        "proposal",
+        "approval",
+        "effect",
+        "persistence",
+    )
+    events_v1 = (
+        "case.created",
+        "case.status",
+        "decision.recorded",
+        "effect.status",
+        "step.observed",
+    )
+    stage_old = _constraint(
+        connection,
+        "order_resolution_observations",
+        "order_resolution_observations_stage_check",
+    )
+    stage_new = _constraint(
+        connection,
+        "order_resolution_observations",
+        "order_resolution_observations_stage_v2_check",
+    )
+    event_old = _constraint(
+        connection,
+        "order_resolution_events",
+        "order_resolution_events_event_type_check",
+    )
+    event_new = _constraint(
+        connection,
+        "order_resolution_events",
+        "order_resolution_events_event_type_v2_check",
+    )
+    if stage_new is None and event_new is None:
+        if stage_old != _allowed_values("stage", stages_v1) or (
+            event_present and event_old != _allowed_values("event_type", events_v1)
+        ):
+            raise OrderResolutionSchemaError("The prior stage or event constraint has drifted.")
+        return event_present, False
+    if (
+        not event_present
+        or stage_old is not None
+        or event_old is not None
+        or stage_new != _allowed_values("stage", (*stages_v1, "triage", "resolution", "hitl"))
+        or event_new
+        != _allowed_values("event_type", (*events_v1, "executor.observed", "decision.denied"))
+    ):
+        raise OrderResolutionSchemaError("The native stage or event constraint has drifted.")
+    return True, True
+
+
+def _lock_existing(connection, *, read_only: bool) -> str:
+    if read_only:
+        connection.execute("SET TRANSACTION READ ONLY")
+    connection.execute("SET LOCAL lock_timeout = '10s'")
+    connection.execute("SET LOCAL statement_timeout = '60s'")
+    row = connection.execute("SELECT current_schema() AS schema").fetchone()
+    schema = _scalar(row, "schema")
+    if not schema:
+        raise OrderResolutionSchemaError("The database search path has no current schema.")
+    connection.execute("SELECT set_config('search_path', quote_ident(%s), true)", (schema,))
+    lock = "pg_advisory_xact_lock_shared" if read_only else "pg_advisory_xact_lock"
+    connection.execute(
+        f"SELECT {lock}(hashtextextended(current_database() || ':' || %s, 1))",
+        (schema,),
+    )
+    return schema
+
+
+def _bounded_factory(dsn: str, connect):
+    def open_connection():
+        connection = (connect or (lambda: psycopg.connect(dsn)))()
+        try:
+            connection.autocommit = True
+            connection.execute("SET lock_timeout = '10s'")
+            connection.execute("SET statement_timeout = '60s'")
+            connection.autocommit = False
+        except (psycopg.Error, ValueError, TypeError):
+            connection.close()
+            raise
+        return connection
+
+    return open_connection
+
+
+def _lock_base_guard(connection) -> str:
+    connection.execute("SET TRANSACTION READ ONLY")
+    row = connection.execute("SELECT current_schema() AS schema").fetchone()
+    schema = _scalar(row, "schema")
+    if not schema:
+        raise OrderResolutionSchemaError("The database search path has no current schema.")
+    connection.execute(
+        "SELECT pg_advisory_xact_lock_shared(hashtextextended(current_database() || ':' || %s, 0))",
+        (schema,),
+    )
+    return schema
+
+
+def inspect_existing(dsn: str, *, connect=None) -> dict[str, str]:
+    bounded_connect = _bounded_factory(dsn, connect)
+    _event_sql()
+    _native_stages_sql()
+    with bounded_connect() as guard:
+        schema = _lock_base_guard(guard)
+        validate_base(dsn, connect=bounded_connect)
+        with bounded_connect() as connection:
+            if _lock_existing(connection, read_only=True) != schema:
+                raise OrderResolutionSchemaError("The database schema changed during inspection.")
+            events, native = _existing_state(connection)
+    return {
+        "0007": "already_present" if events else "needed",
+        "0008": "already_present" if native else "needed",
+    }
+
+
+def _validate_runtime_access(connection, runtime_role: str) -> None:
+    if not isinstance(runtime_role, str) or not runtime_role.strip():
+        raise OrderResolutionSchemaError("The existing runtime database role is required.")
+    exists = connection.execute(
+        "SELECT EXISTS(SELECT 1 FROM pg_roles WHERE rolname = %s) AS present",
+        (runtime_role,),
+    ).fetchone()
+    if not _scalar(exists, "present"):
+        raise OrderResolutionSchemaError("The existing runtime database role was not found.")
+    grants = {
+        "order_resolution_event_schema": ("SELECT",),
+        "order_resolution_event_heads": ("SELECT", "INSERT", "UPDATE"),
+        "order_resolution_events": ("SELECT", "INSERT"),
+    }
+    for table, privileges in grants.items():
+        for privilege in privileges:
+            row = connection.execute(
+                "SELECT has_table_privilege(%s, to_regclass(%s), %s) AS permitted",
+                (runtime_role, table, privilege),
+            ).fetchone()
+            if not _scalar(row, "permitted"):
+                raise OrderResolutionSchemaError(
+                    "The existing runtime database role lacks event-table privileges."
+                )
+    row = connection.execute(
+        "SELECT has_schema_privilege(%s, current_schema(), 'USAGE') AS permitted",
+        (runtime_role,),
+    ).fetchone()
+    if not _scalar(row, "permitted"):
+        raise OrderResolutionSchemaError("The existing runtime database role lacks schema usage.")
+
+
+def upgrade_existing(dsn: str, *, runtime_role: str, connect=None) -> dict[str, str]:
+    bounded_connect = _bounded_factory(dsn, connect)
+    event_sql = _event_sql()
+    native_sql = _native_stages_sql()
+    with bounded_connect() as guard:
+        schema = _lock_base_guard(guard)
+        validate_base(dsn, connect=bounded_connect)
+        with bounded_connect() as connection:
+            if _lock_existing(connection, read_only=False) != schema:
+                raise OrderResolutionSchemaError("The database schema changed during migration.")
+            events, native = _existing_state(connection)
+            if not events:
+                connection.execute(event_sql)
+            if not native:
+                connection.execute(native_sql)
+            validate_connection(connection)
+            _existing_state(connection)
+            _validate_runtime_access(connection, runtime_role)
+    return {
+        "0007": "already_present" if events else "applied",
+        "0008": "already_present" if native else "applied",
+    }
+
+
 def upgrade(dsn: str, *, connect=None) -> None:
     upgrade_base(dsn, connect=connect)
     with (connect or (lambda: psycopg.connect(dsn)))() as connection:
@@ -206,15 +654,30 @@ def upgrade(dsn: str, *, connect=None) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=("upgrade",))
-    parser.parse_args()
+    parser.add_argument("action", choices=("upgrade", "inspect-existing", "upgrade-existing"))
+    parser.add_argument("--confirm-authorized", action="store_true")
+    args = parser.parse_args()
     dsn = os.environ.get("MIGRATION_DATABASE_URL") or os.environ.get("DATABASE_URL")
     if not dsn:
         parser.error("MIGRATION_DATABASE_URL or DATABASE_URL is required.")
     from app.infrastructure.database import connector_from_environment
 
     connector = connector_from_environment(dsn)
-    upgrade(dsn, connect=lambda: connector.connect(dict_rows=False))
+
+    def connect():
+        return connector.connect(dict_rows=False)
+
+    if args.action == "upgrade":
+        upgrade(dsn, connect=connect)
+    elif args.action == "inspect-existing":
+        print(json.dumps(inspect_existing(dsn, connect=connect)))
+    else:
+        if not args.confirm_authorized:
+            parser.error("upgrade-existing requires --confirm-authorized.")
+        role = os.environ.get("ORDER_RESOLUTION_RUNTIME_DATABASE_ROLE")
+        if not role:
+            parser.error("ORDER_RESOLUTION_RUNTIME_DATABASE_ROLE is required.")
+        print(json.dumps(upgrade_existing(dsn, runtime_role=role, connect=connect)))
 
 
 if __name__ == "__main__":

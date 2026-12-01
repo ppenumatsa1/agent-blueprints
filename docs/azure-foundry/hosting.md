@@ -16,8 +16,7 @@ browser-to-API tracing are unverified. The exporter can still show `GET /`
 when URLs are origin-only. SDK privacy #66 and Azure Policy #65 remain open.
 
 Run integrated local checks and exact-head CI before any separately authorized
-existing-resource deployment. The current request explicitly stops before
-live Entra or Azure changes. The historical sections below are not
+existing-resource deployment. The historical sections below are not
 current-candidate evidence.
 
 The user explicitly permits abandoning old development checkpoints. Local
@@ -32,6 +31,135 @@ output. Local API and pinned-SDK tests distinguish completed graph execution
 from durable terminal checkpoint storage: a forced terminal-save failure left
 an earlier checkpoint despite a completed response. The live Foundry retrieval
 route and hosted recovery remain unverified.
+
+## PR #62 resumable distinct-identity closeout
+
+The [deployment skill](../../.github/skills/azure-poc-deploy/SKILL.md) governs
+the two phases. This is a development POC, not production approval. The PR
+remains draft. Source `87cf7175066b26f888633c23e514bc31de311486` passed
+[8/8 exact-head CI checks](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46541377853);
+later commits require their own exact-head checks. Track the current candidate
+and each observed operation in a private, non-secret session checkpoint and
+the existing reviewer and publisher journals. A checkpoint does not itself
+authorize or prove any operation.
+
+### Read-only preflight and review
+
+- Match the signed-in tenant and subscription, the API registration and
+  enterprise application, the reviewer and requester, and all existing
+  resource IDs against the authorized target. Independent confirmation is
+  needed that the tenant is nonproduction; an operator flag or matching IDs
+  is not proof. Verify an enabled user-assignable `Workflow.Approver`, current
+  delegated access and active directory role. Reuse existing permissions;
+  do not automatically grant missing scopes or roles. Broad delegated Graph
+  scopes, if already present, require particular care and review.
+- Inspect the current Foundry agent's single concrete 100% route and active
+  version, both Container Apps, registry build/push access, hosted identity
+  bindings, telemetry reads, and PostgreSQL migration state and ownership.
+  Resource visibility or listed ARM actions alone do not prove data-plane
+  write access. Verify `ORDER_RESOLUTION_POC_SELF_DECISION=false`.
+- The read-only check for the current POC matched the prior tenant and
+  subscription, observed the approver role, the fixed active Foundry route,
+  both apps and registry, and indicated Container App write and ACR
+  source-upload/schedule actions. The current CLI user's PostgreSQL Entra
+  authentication failed; it was not the server's direct Entra administrator.
+  Group-derived or other database grants were not established. Therefore the
+  state of `0007`/`0008`, schema-owner access and runtime grants remain
+  unverified. Reviewer UPN, nonproduction isolation, effective registry push,
+  hosted telemetry access and an independent security verdict also remain
+  pending. The reviewer preview is **offline and conditional**, not an actual
+  tenant diff. No live Entra or Azure changes occurred in this preflight.
+
+### Phase 1: reviewed reviewer and MFA handoff
+
+After review and explicit Entra authorization, follow the
+[reviewer instructions](../../profiles/order-resolution/overlay/docs/order-resolution.md#optional-generic-development-reviewer).
+Inspect first, then use its private journal to create or adopt the generic
+member and assign only this API's existing `Workflow.Approver`. Reuse on any
+other project requires a separate explicit assignment. Keep self-approval
+disabled and preserve existing credentials. If a call is ambiguous, stop and
+inspect the actual user, assignment and journal before any retry.
+For a new member, password entry requires a trusted interactive terminal.
+The current agent shell is noninteractive, so the operator must run that
+step locally rather than sending or piping a password to the agent.
+
+Open Studio in a separate, isolated reviewer browser profile. Pause for the
+user to complete first sign-in, password change and MFA directly; do not read
+browser storage, extract tokens or record credentials in chat, logs or
+deployment artifacts. Record the user's confirmation as an assertion. After
+the user confirms, resume from the private checkpoint and recheck the exact
+candidate, target, reviewer assignment, permissions and authorizations.
+Authentication and an audited distinct-actor decision are observed separately;
+two accounts controlled by one person are not independent human oversight.
+
+### Phase 2: one existing-resource rollout and verification
+
+Only after explicit Azure, migration and synthetic-test authorization:
+
+1. As an existing schema owner, coordinate writers and run the generated
+   profile's scoped migration helper. Configure `MIGRATION_DATABASE_URL`
+   for that owner with verified TLS and a bounded connection timeout; supply
+   any short-lived credential only in the invoking process, never in the URL,
+   command history, journal or logs. From the generated `backend` directory:
+
+   ```sh
+   python -m app.order_resolution.migrations inspect-existing
+   # Only after separate authorization and review:
+   ORDER_RESOLUTION_RUNTIME_DATABASE_ROLE="<existing-runtime-role>" \
+     python -m app.order_resolution.migrations upgrade-existing --confirm-authorized
+   ```
+
+   The read-only inspection checks the base migration head, prior profile
+   markers and known event-table/constraint/trigger shape; it is not a
+   complete database audit. The authorized operation verifies pinned SQL
+   hashes and applies only missing `0007`/`0008` in one transaction with
+   bounded lock and statement timeouts. It checks existing runtime schema and
+   event-table privileges before commit, rolling back if they are absent.
+   It neither changes firewall rules nor grants privileges. An uncertain
+   commit requires read-only reconciliation before any retry.
+2. Build the three images from the exact reviewed CI head, verify registry
+   digests and privately retain the currently serving images, route, revision,
+   configuration and secret references. Use the existing journaled publisher
+   with the current concrete serving version fixed at 100%; verify candidate
+   identity, access, image and active state before route promotion. Update only
+   the existing API and web apps, preserving their identities, unrelated
+   configuration and secrets. Verify health, route and settings after each
+   acknowledged change. Coordinate a single writer and do not replay an
+   operation with an unknown outcome.
+3. In separate requester/reviewer profiles, submit a fresh synthetic
+   approval-required case using the designated reviewer and approve it.
+   Verify the persisted decision and actor audit, business outcome, one
+   synthetic effect and terminal status. Verify authorized event replay and
+   its cursor behavior. Run the independent synthetic scenarios only when
+   their own evidence is available.
+4. Check `ORS-005` with an actual post-decision interruption and native
+   continuation, not a fixture or completed response. The current hosted
+   failure runner explicitly marks that interruption unsupported, so this
+   check is blocked until a reviewed live method exists. Check browser-to-API
+   propagation separately from API-to-Foundry spans: the current frontend has
+   no verified browser tracing. Keep SDK privacy [#66](https://github.com/ppenumatsa1/agent-blueprints/issues/66)
+   and Azure Policy [#65](https://github.com/ppenumatsa1/agent-blueprints/issues/65)
+   open and record actual evidence and remaining gaps.
+
+`scripts/azure/deploy.ps1` and `scripts/azure/migrate.ps1` are **not** safe
+existing-resource-only entry points: they perform provisioning, identity/RBAC,
+firewall or grant operations. The scoped migration helper has local PostgreSQL
+coverage but has not been run against the live target. A reviewed scoped app
+rollout adapter is still needed for unattended execution; the session
+checkpoint tracks the handoff but does not make the broad scripts safe. Do not
+silently substitute them.
+
+### Rollback boundary
+
+Before any authorized rollout, record the current immutable API/web images,
+concrete Foundry route, relevant revision settings and secret-preservation
+results privately. Coordinate writers and check that the prior binaries and
+route can operate with the migrated schema before restoring them. The existing
+`scripts/azure/rollback.ps1` restores images only; it does not restore the
+Foundry route, API environment or database. Migrations `0007`/`0008` are
+forward-only: do not automatically downgrade or delete data. If compatibility
+is absent, stop and choose a separately reviewed forward fix or backup-based
+recovery with an explicit data-loss assessment and authorization.
 
 Status date: 2026-11-23
 

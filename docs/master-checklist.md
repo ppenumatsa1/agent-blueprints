@@ -18,8 +18,10 @@ resolution → HITL, persist authorized commit-ordered workflow events with
 replay, retain native telemetry and URL privacy, and validate synthetic POC
 scenarios using separate authenticated requester and reviewer identities.
 
-- Graph, durable replay, and Studio integration passed local checks; exact-head
-  CI and live evidence remain pending.
+- Graph, durable replay, and Studio integration passed local checks. The
+  previous exact head `87cf717` passed
+  [8/8 CI checks](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46541377853);
+  CI for subsequent commits and live evidence remain pending.
 - The user explicitly permits abandoning old development checkpoints. Local
   compatibility tests show the new graph rejects an old checkpoint without
   applying an effect; preserving or draining those disposable sessions is not
@@ -47,10 +49,12 @@ scenarios using separate authenticated requester and reviewer identities.
   the public PyPI endpoint failed its TLS handshake.
 - Self-decision stays disabled. A generic development reviewer is being
   prepared through an opt-in Graph desired-state reconciler; it assigns only
-  the existing API approver role. Twenty-two offline regressions passed in both
-  the source overlay and an independently generated profile; the default
-  blueprint does not contain the provisioner. No reviewer has been created
-  or assigned, and the development scope is operator-attested, not proven.
+  the existing API approver role. The initial 22 offline regressions passed
+  in the source overlay and an independently generated profile; additional
+  focused tests cover the [review fixes](issues-fixes-changes.md#pr-62---reviewer-safety-and-two-phase-closeout).
+  The default blueprint does not contain the provisioner. No reviewer has
+  been created or assigned, and the development scope is not independently
+  verified.
 - The requester and reviewer can exercise `ORS-002` and `ORS-003`. A requester
   self-decision denial is narrower than the canonical two-outsider `ORS-009`
   oracle. `ORS-005` remains blocked until an actual hosted interruption and
@@ -59,9 +63,17 @@ scenarios using separate authenticated requester and reviewer identities.
   state-store lookups and one task-store lookup. Safe operation labels have
   focused local coverage; SDK privacy #66, Azure Policy #65, browser tracing,
   and Foundry portal presentation remain unverified.
-- Next: validate the reviewer preparation offline and complete integrated
-  local checks. Any live Entra or Azure changes need separate authorization,
-  permissions and review. Keep the PR draft.
+- The read-only preflight verified existing app/agent targets and approver
+  role, but PostgreSQL rejected the current identity; migration state and
+  owner/runtime access remain unverified. Independent security review has no
+  verdict. The [two-phase runbook](azure-foundry/hosting.md#pr-62-resumable-distinct-identity-closeout)
+  records the MFA handoff, scoped rollout and forward-only rollback. Existing
+  broad deployment scripts are not safe for unattended existing-resource
+  rollout; a scoped app rollout adapter remains pending. A bounded profile
+  migration helper has local PostgreSQL coverage but is not live-verified.
+- Next: finish focused validation and exact-head CI, then obtain one scoped
+  decision covering nonproduction confirmation, reviewer choice, permissions,
+  reviews and live authorization. Keep the PR draft.
 
 The following sections record earlier snapshots and do not supersede this
 current status.

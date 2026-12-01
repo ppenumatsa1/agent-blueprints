@@ -4,6 +4,49 @@ This log records significant implementation and deployment corrections together
 with their evidence and remaining validation gaps. An entry does not change a
 plan or release status unless the corresponding validation is complete.
 
+## PR #62 - Reviewer safety and two-phase closeout
+
+- An independent correctness review found four reviewer-reconciliation issues.
+  Assignment reads now request Graph's eventual-consistency header and count
+  on every page, rejecting missing or inconsistent counts; replication delay
+  still requires independent inspection. Password entry aborts if terminal
+  echo cannot be disabled. A definite Graph HTTP 400 user-creation rejection
+  is recorded separately from an unknown outcome, allowing an explicit later
+  retry. A previously confirmed, subsequently removed role can be restored
+  only after independent verification and an explicit flag; pending ambiguous
+  writes cannot be overridden. Existing reviewer passwords are never reset.
+- The [two-phase runbook](azure-foundry/hosting.md#pr-62-resumable-distinct-identity-closeout)
+  separates reviewed Entra provisioning and the user-driven MFA pause from
+  an explicitly authorized existing-resource rollout. It documents forward-only
+  migration and incomplete image-only rollback boundaries. The session
+  checkpoint can track the handoff. A scoped profile migration action inspects
+  the baseline and applies only missing `0007`/`0008` transactionally, with
+  runtime privilege checks and no firewall or grant changes. Local disposable
+  PostgreSQL tests cover selective application, reruns, drift and rollback on
+  missing access; live execution remains unverified. The broad existing
+  deployment/migration scripts remain unsafe as unattended existing-resource
+  adapters.
+- Read-only checks matched the prior tenant/subscription and observed the API
+  approver role, disabled self-approval, active fixed Foundry route, apps,
+  registry and some ARM actions. PostgreSQL authentication failed for the
+  current identity; `0007`/`0008` and schema-owner/runtime access remain
+  unverified. Nonproduction isolation, reviewer selection, full data-plane
+  permissions and independent security review are pending. No live resources
+  or identity assignments were changed.
+- Local evidence: 26 reviewer tests passed in the generated profile; eight
+  scoped-migration regressions and the existing start-claim migration test
+  passed against disposable PostgreSQL 17. The generated API/event suites
+  passed 89 tests with one optional skip; generated backend Ruff checks passed.
+  The isolated pinned root contract suite passed 118 tests with two optional
+  skips, and the publisher suite passed 20. The generated script suite first
+  failed to build its offline test image because public PyPI's TLS handshake
+  failed; with the user-provided package proxy it passed all 42 tests. The
+  default generated project excludes the reviewer provisioner.
+
+Next: verify exact-head CI and collect one scoped decision. Do not treat the
+correctness review as a security verdict or the conditional offline reviewer
+preview as a tenant diff.
+
 ## PR #62 - Generic development reviewer (in progress)
 
 - The user selected separate requester/reviewer identities and a reusable

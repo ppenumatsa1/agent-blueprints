@@ -15,6 +15,7 @@ import stat
 import subprocess
 import sys
 import time
+import warnings
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
@@ -101,15 +102,18 @@ class GraphClient:
         else:
             operation = "organization"
         data = json.dumps(body).encode("utf-8") if body is not None else None
+        headers = {
+            "Authorization": f"Bearer {self._token}",
+            "Accept": "application/json",
+            "Content-Type": "application/json",
+        }
+        if method == "GET" and route.endswith("/appRoleAssignments"):
+            headers["ConsistencyLevel"] = "eventual"
         request = Request(
             url,
             data=data,
             method=method,
-            headers={
-                "Authorization": f"Bearer {self._token}",
-                "Accept": "application/json",
-                "Content-Type": "application/json",
-            },
+            headers=headers,
         )
         try:
             with self._opener.open(request, timeout=30) as response:
@@ -150,13 +154,26 @@ class GraphClient:
     def collection(self, path: str) -> list[dict[str, Any]]:
         url = graph_url(path)
         expected_path = urlsplit(url).path
+        is_user_assignments = bool(
+            re.fullmatch(
+                r"/v1\.0/users/[0-9a-f-]{36}/appRoleAssignments", expected_path
+            )
+        )
         seen: set[str] = set()
         items: list[dict[str, Any]] = []
-        for _ in range(MAX_PAGES):
+        expected_count: int | None = None
+        for page_number in range(MAX_PAGES):
             if url in seen:
                 raise ReviewerError("Microsoft Graph repeated a continuation URL.")
             seen.add(url)
             page = self.get(url)
+            if is_user_assignments and page_number == 0:
+                count = page.get("@odata.count")
+                if type(count) is not int or count < 0:
+                    raise GraphError(
+                        "Microsoft Graph did not return an assignment count."
+                    )
+                expected_count = count
             values = page.get("value")
             if not isinstance(values, list) or not all(
                 isinstance(item, dict) for item in values
@@ -165,6 +182,10 @@ class GraphClient:
             items.extend(values)
             next_link = page.get("@odata.nextLink")
             if next_link is None:
+                if is_user_assignments and len(items) != expected_count:
+                    raise GraphError(
+                        "Microsoft Graph assignment count changed or was incomplete."
+                    )
                 return items
             if not isinstance(next_link, str):
                 raise ReviewerError("Microsoft Graph returned an invalid continuation.")
@@ -304,7 +325,8 @@ class ReviewerJournal:
             if (
                 not isinstance(record, dict)
                 or set(record) != {"status", "binding_hash"}
-                or record["status"] not in ("pending", "confirmed")
+                or record["status"] not in ("pending", "confirmed", "rejected")
+                or (record["status"] == "rejected" and key != "user")
                 or not isinstance(record["binding_hash"], str)
                 or not re.fullmatch(r"[a-f0-9]{64}", record["binding_hash"])
             ):
@@ -335,15 +357,37 @@ class ReviewerJournal:
             if temporary.exists():
                 temporary.unlink()
 
-    def require_new(self, operation: str) -> None:
-        if self.data[operation] is not None:
-            raise ReviewerError(
-                f"The prior {operation} write is not safely repeatable; inspect it first."
+    def require_new(
+        self, operation: str, binding_hash: str, *, confirm_removed: bool = False
+    ) -> None:
+        record = self.data[operation]
+        if record is None:
+            return
+        if record["binding_hash"] == binding_hash and (
+            (operation == "user" and record["status"] == "rejected")
+            or (
+                operation == "assignment"
+                and record["status"] == "confirmed"
+                and confirm_removed
             )
+        ):
+            return
+        raise ReviewerError(
+            f"The prior {operation} write is not safely repeatable; inspect it first."
+        )
 
-    def pending(self, operation: str, binding_hash: str) -> None:
-        self.require_new(operation)
+    def pending(
+        self, operation: str, binding_hash: str, *, confirm_removed: bool = False
+    ) -> None:
+        self.require_new(operation, binding_hash, confirm_removed=confirm_removed)
         self.data[operation] = {"status": "pending", "binding_hash": binding_hash}
+        self._save()
+
+    def rejected_user(self, binding_hash: str) -> None:
+        record = self.data["user"]
+        if record != {"status": "pending", "binding_hash": binding_hash}:
+            raise ReviewerError("The rejected user creation has a different binding.")
+        self.data["user"] = {"status": "rejected", "binding_hash": binding_hash}
         self._save()
 
     def confirmed(self, operation: str, binding_hash: str) -> None:
@@ -549,7 +593,7 @@ def reviewer_lookup(client: GraphClient, target: Target) -> dict[str, Any] | Non
 def assignments(
     client: GraphClient, reviewer_id: str, resource_id: str, role_id: str
 ) -> bool:
-    query = urlencode({"$filter": f"resourceId eq {resource_id}"})
+    query = urlencode({"$filter": f"resourceId eq {resource_id}", "$count": "true"})
     values = client.collection(f"/users/{reviewer_id}/appRoleAssignments?{query}")
     for item in values:
         if (
@@ -698,8 +742,15 @@ def inspect_target(
 def prompt_password() -> str:
     if not sys.stdin.isatty() or not sys.stderr.isatty():
         raise ReviewerError("Initial password entry requires an interactive terminal.")
-    password = getpass.getpass("Initial reviewer password (not echoed): ")
-    confirmation = getpass.getpass("Confirm initial reviewer password: ")
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", getpass.GetPassWarning)
+            password = getpass.getpass("Initial reviewer password (not echoed): ")
+            confirmation = getpass.getpass("Confirm initial reviewer password: ")
+    except getpass.GetPassWarning:
+        raise ReviewerError(
+            "Password entry cannot safely disable terminal echo."
+        ) from None
     if password != confirmation or not 16 <= len(password) <= 256:
         raise ReviewerError("Passwords must match and contain 16 to 256 characters.")
     return password
@@ -712,29 +763,36 @@ def reconcile(
     journal: ReviewerJournal,
     password_provider: Callable[[], str],
     sleep: Callable[[float], None] = time.sleep,
+    *,
+    confirm_removed_assignment: bool = False,
 ) -> tuple[str, str, str]:
     snapshot = inspect_target(client, target, require_adoption=True)
     reviewer_id = snapshot.reviewer_id
     user_status = "existing"
     if reviewer_id is None:
         user_binding = fingerprint(target.reviewer_upn.casefold())
-        journal.require_new("user")
+        journal.require_new("user", user_binding)
         password = password_provider()
         try:
             journal.pending("user", user_binding)
-            created = client.post(
-                "/users",
-                {
-                    "accountEnabled": True,
-                    "displayName": spec.display_name,
-                    "mailNickname": spec.mail_nickname,
-                    "userPrincipalName": target.reviewer_upn,
-                    "passwordProfile": {
-                        "forceChangePasswordNextSignIn": True,
-                        "password": password,
+            try:
+                created = client.post(
+                    "/users",
+                    {
+                        "accountEnabled": True,
+                        "displayName": spec.display_name,
+                        "mailNickname": spec.mail_nickname,
+                        "userPrincipalName": target.reviewer_upn,
+                        "passwordProfile": {
+                            "forceChangePasswordNextSignIn": True,
+                            "password": password,
+                        },
                     },
-                },
-            )
+                )
+            except GraphError as error:
+                if error.status == 400:
+                    journal.rejected_user(user_binding)
+                raise
         finally:
             del password
         reviewer_id = guid(created.get("id"), "Created reviewer object ID")
@@ -771,7 +829,9 @@ def reconcile(
         reviewer_id, snapshot.service_principal_id, snapshot.role_id
     )
     if not present:
-        journal.pending("assignment", assignment_binding)
+        journal.pending(
+            "assignment", assignment_binding, confirm_removed=confirm_removed_assignment
+        )
         result = client.post(
             f"/servicePrincipals/{snapshot.service_principal_id}/appRoleAssignedTo",
             {
@@ -825,6 +885,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--requester-id")
     parser.add_argument("--reviewer-upn")
     parser.add_argument("--expected-reviewer-id")
+    parser.add_argument(
+        "--confirm-removed-assignment",
+        action="store_true",
+        help="After independent verification, restore a previously confirmed removed role.",
+    )
     parser.add_argument("--show-reviewer-id", action="store_true")
     parser.add_argument("--journal", type=Path)
     args = parser.parse_args(argv)
@@ -832,6 +897,8 @@ def main(argv: list[str] | None = None) -> int:
         spec = load_spec(args.spec)
         if args.inspect and args.apply:
             raise ReviewerError("Choose either read-only inspection or apply.")
+        if args.confirm_removed_assignment and not args.apply:
+            raise ReviewerError("Confirming a removed assignment requires --apply.")
         enabled = spec.enabled or args.enable
         if not args.inspect and not args.apply:
             print(
@@ -883,7 +950,12 @@ def main(argv: list[str] | None = None) -> int:
         else:
             with ReviewerJournal(args.journal, target) as journal:
                 user, assignment, reviewer_id = reconcile(
-                    client, spec, target, journal, prompt_password
+                    client,
+                    spec,
+                    target,
+                    journal,
+                    prompt_password,
+                    confirm_removed_assignment=args.confirm_removed_assignment,
                 )
             result = {"mode": "applied", "reviewer": user, "assignment": assignment}
             if args.show_reviewer_id:

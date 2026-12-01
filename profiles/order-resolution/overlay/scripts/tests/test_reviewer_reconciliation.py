@@ -8,10 +8,12 @@ import stat
 import sys
 import tempfile
 import unittest
+import warnings
 from dataclasses import replace
 from pathlib import Path
 from unittest.mock import Mock, patch
 from urllib.error import HTTPError, URLError
+from urllib.parse import parse_qs, urlsplit
 
 
 SCRIPT = Path(__file__).resolve().parents[1] / "identity" / "reconcile_reviewer.py"
@@ -422,6 +424,77 @@ class ReviewerReconciliationTests(unittest.TestCase):
         with self.assertRaisesRegex(reviewer.ReviewerError, "not safely repeatable"):
             self.execute(graph, target, lambda: "unused", path)
         self.assertEqual(graph.post.call_count, 1)
+        with reviewer.ReviewerJournal(path, target) as journal:
+            with self.assertRaisesRegex(
+                reviewer.ReviewerError, "not safely repeatable"
+            ):
+                reviewer.reconcile(
+                    graph,
+                    self.spec,
+                    target,
+                    journal,
+                    lambda: "unused",
+                    lambda _: None,
+                    confirm_removed_assignment=True,
+                )
+        self.assertEqual(graph.post.call_count, 1)
+
+    def test_removed_confirmed_assignment_requires_explicit_reconciliation(self):
+        graph = FakeGraph(user(REVIEWER, UPN))
+        target = replace(self.target, expected_reviewer_id=REVIEWER)
+        path = Path(self.temporary.name) / "removed-assignment.json"
+        self.assertEqual(
+            self.execute(graph, target, lambda: "unused", path),
+            ("existing", "created", REVIEWER),
+        )
+        graph.grants.clear()
+        with self.assertRaisesRegex(reviewer.ReviewerError, "not safely repeatable"):
+            self.execute(graph, target, lambda: "unused", path)
+        self.assertEqual(len(graph.posts), 1)
+        with reviewer.ReviewerJournal(path, target) as journal:
+            result = reviewer.reconcile(
+                graph,
+                self.spec,
+                target,
+                journal,
+                Mock(side_effect=AssertionError("password reset attempted")),
+                lambda _: None,
+                confirm_removed_assignment=True,
+            )
+        self.assertEqual(result, ("existing", "created", REVIEWER))
+        self.assertEqual(len(graph.posts), 2)
+
+    def test_rejected_user_creation_can_be_retried_without_replaying_unknown_writes(
+        self,
+    ):
+        graph = FakeGraph()
+        post = graph.post
+        path = Path(self.temporary.name) / "rejected-user.json"
+        graph.post = Mock(side_effect=reviewer.GraphError("rejected", 400))
+        with self.assertRaises(reviewer.GraphError):
+            self.execute(graph, self.target, lambda: secrets.token_urlsafe(24), path)
+        self.assertEqual(
+            json.loads(path.read_text(encoding="utf-8"))["user"]["status"],
+            "rejected",
+        )
+        graph.post = post
+        self.assertEqual(
+            self.execute(graph, self.target, lambda: secrets.token_urlsafe(24), path),
+            ("created", "created", REVIEWER),
+        )
+
+        unknown = FakeGraph()
+        unknown.post = Mock(side_effect=reviewer.GraphError("unknown"))
+        unknown_path = Path(self.temporary.name) / "unknown-user.json"
+        with self.assertRaises(reviewer.GraphError):
+            self.execute(
+                unknown, self.target, lambda: secrets.token_urlsafe(24), unknown_path
+            )
+        unused_password = Mock(side_effect=AssertionError("password prompt repeated"))
+        with self.assertRaisesRegex(reviewer.ReviewerError, "not safely repeatable"):
+            self.execute(unknown, self.target, unused_password, unknown_path)
+        unused_password.assert_not_called()
+        self.assertEqual(unknown.post.call_count, 1)
 
     def test_partial_user_creation_never_repeats_a_pending_assignment(self):
         graph = FakeGraph()
@@ -511,6 +584,24 @@ class ReviewerReconciliationTests(unittest.TestCase):
         self.assertEqual(json.loads(path.read_text(encoding="utf-8"))["user"], None)
         self.assertEqual(graph.posts, [])
 
+    def test_password_prompt_refuses_getpass_echo_fallback(self):
+        fallback = Mock(return_value=secrets.token_urlsafe(24))
+
+        def warn_before_echo(_prompt):
+            warnings.warn(
+                "Password input may be echoed", reviewer.getpass.GetPassWarning
+            )
+            return fallback()
+
+        with (
+            patch.object(reviewer.sys, "stdin", Mock(isatty=Mock(return_value=True))),
+            patch.object(reviewer.sys, "stderr", Mock(isatty=Mock(return_value=True))),
+            patch.object(reviewer.getpass, "getpass", side_effect=warn_before_echo),
+            self.assertRaisesRegex(reviewer.ReviewerError, "echo"),
+        ):
+            reviewer.prompt_password()
+        fallback.assert_not_called()
+
     def test_graph_errors_do_not_expose_request_or_response_secrets(self):
         secret = secrets.token_urlsafe(24)
         client = reviewer.GraphClient(secrets.token_urlsafe(24))
@@ -545,12 +636,56 @@ class ReviewerReconciliationTests(unittest.TestCase):
         client.get = Mock(
             return_value={
                 "value": [],
+                "@odata.count": 0,
                 "@odata.nextLink": "https://example.invalid/v1.0/users?next=1",
             }
         )
         with self.assertRaises(reviewer.ReviewerError):
-            client.collection(f"/users/{REVIEWER}/appRoleAssignments")
+            client.collection(f"/users/{REVIEWER}/appRoleAssignments?$count=true")
         self.assertEqual(client.get.call_count, 1)
+
+    def test_assignment_reads_use_advanced_query_on_each_page_and_require_count(self):
+        client = reviewer.GraphClient("synthetic-token")
+        client._opener = Mock()
+        next_url = (
+            f"https://graph.microsoft.com/v1.0/users/{REVIEWER}"
+            "/appRoleAssignments?$count=true&$skiptoken=next"
+        )
+        client._opener.open.side_effect = [
+            io.BytesIO(
+                json.dumps(
+                    {
+                        "value": [assignment()],
+                        "@odata.count": 2,
+                        "@odata.nextLink": next_url,
+                    }
+                ).encode()
+            ),
+            io.BytesIO(
+                json.dumps({"value": [assignment(role_id=OTHER_ROLE)]}).encode()
+            ),
+        ]
+        with self.assertRaisesRegex(reviewer.ReviewerError, "another or inherited"):
+            reviewer.assignments(client, REVIEWER, SERVICE, ROLE_ID)
+        calls = client._opener.open.call_args_list
+        self.assertEqual(len(calls), 2)
+        first = calls[0].args[0]
+        self.assertEqual(
+            parse_qs(urlsplit(first.full_url).query).get("$count"), ["true"]
+        )
+        for call in calls:
+            self.assertEqual(call.args[0].get_header("Consistencylevel"), "eventual")
+
+        client._opener.open.side_effect = [
+            io.BytesIO(json.dumps({"value": []}).encode())
+        ]
+        with self.assertRaisesRegex(reviewer.GraphError, "count"):
+            reviewer.assignments(client, REVIEWER, SERVICE, ROLE_ID)
+        client._opener.open.side_effect = [
+            io.BytesIO(json.dumps({"value": [], "@odata.count": 1}).encode())
+        ]
+        with self.assertRaisesRegex(reviewer.GraphError, "incomplete"):
+            reviewer.assignments(client, REVIEWER, SERVICE, ROLE_ID)
 
     def test_graph_client_rejects_unrelated_writes_before_network(self):
         client = reviewer.GraphClient("synthetic-token")

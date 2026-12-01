@@ -36,6 +36,19 @@ configuration. Operator attestation and matching tenant identifiers do not
 independently prove nonproduction isolation. Live identity provisioning,
 approval and hosted recovery remain unverified.
 
+The [resumable closeout](azure-foundry/hosting.md#pr-62-resumable-distinct-identity-closeout)
+separates reviewed Entra reviewer preparation and a human MFA handoff from
+the existing-resource Azure rollout. The reviewer and hosted publisher retain
+separate operation journals; unknown writes are not replayed. A session
+checkpoint records progress but neither authenticates the reviewer nor
+performs a deployment. Existing broad deployment and migration scripts
+cannot be used as unattended existing-resource adapters because they also
+change identity/RBAC or firewall/grants. The generated profile's scoped
+migration helper applies only missing `0007`/`0008` transactionally and
+checks existing runtime access without changing grants; it has local
+PostgreSQL evidence only. These migrations are forward-only, so image/route
+rollback requires schema compatibility.
+
 The following observation and rollout sections include historical snapshots.
 
 ## Order Resolution Studio observation boundary
