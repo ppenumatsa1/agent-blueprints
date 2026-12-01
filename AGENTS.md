@@ -87,6 +87,10 @@ and the [engineering standards](docs/engineering-standards.md).
    `unverified`. Never weaken, skip, or relabel failed or unverified checks.
    A green CI job, schema validation, or fixture pass is not live or production
    readiness.
+   For the current PR #62 development POC, the planned
+   [GitHub and application security gate](docs/azure-foundry/application-security.md#planned-github-and-application-security-gate)
+   is backlog for the next iteration. It does not require an AI-model review
+   or waive existing critical or security-critical checks.
 3. On meaningful PRs, update [`docs/master-checklist.md`](docs/master-checklist.md),
    [`docs/implementation-plan.md`](docs/implementation-plan.md),
    [`docs/issues-fixes-changes.md`](docs/issues-fixes-changes.md), and relevant

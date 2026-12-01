@@ -11,8 +11,8 @@ blocked until an actual hosted recovery boundary is observed.
 
 Graph/replay/UI integration passed local checks; browser-to-API tracing,
 AG-UI server interoperability and live execution remain unverified. The
-previous exact head `87cf717` passed
-[8/8 CI checks](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46541377853);
+exact head `1bdc245` passed
+[8/8 CI checks](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46563459830);
 subsequent commits require their own exact-head CI. A local opt-in Graph
 desired-state reconciler prepares the generic
 reviewer and exact API approver assignment without creating a new app
@@ -21,12 +21,21 @@ The [closeout runbook](azure-foundry/hosting.md#pr-62-resumable-distinct-identit
 records the conditional offline preview, reviewer/MFA handoff, existing-resource
 rollout, live evidence and forward-only rollback. A correctness review found
 assignment-pagination, terminal-echo and rerun issues, addressed with focused
-regressions; an independent security verdict is still pending. Read-only
+regressions. A model security review was blocked and returned no verdict;
+it is not a prerequisite for the selected POC path. The future
+[GitHub and application security gate](azure-foundry/application-security.md#planned-github-and-application-security-gate)
+is backlog for the next iteration, not a passed check. Existing critical and
+security-critical checks and safeguards remain required. Read-only
 PostgreSQL authentication failed for the current identity, so migration state
 and database permissions are unverified. The scoped profile migration helper
 is locally tested but not live-verified. A reviewed scoped app rollout adapter
 and separate live authorization are also pending. Keep Azure Policy #65 and
 SDK privacy #66 open.
+
+Next iteration: configure and verify the documented GitHub scanning,
+dependency/secret checks and application security gate with human triage and
+exact-candidate evidence. Do not represent an AI-model review, the current CI
+result or a schema check as that gate.
 
 The general-purpose synthetic nine-case adapter and deterministic
 business/technical evaluation passed locally; model, browser and provenance

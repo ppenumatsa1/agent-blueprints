@@ -4,6 +4,45 @@ This document defines the cloud application boundary for the generated MAF
 FastAPI and Order Resolution profile. It does not provision Azure resources,
 grant roles, deploy a hosted agent, or establish live readiness.
 
+## Planned GitHub and application security gate
+
+**Status: backlog, not implemented or verified.** After the current
+synthetic-only development POC cycle, establish a repeatable security gate
+using GitHub Advanced Security capabilities and application security tests;
+do not require an AI-model assessment as the gate. The earlier model review
+was blocked and returned no verdict. Deferring this new gate does not turn
+that review into a pass or remove existing critical and security-critical
+checks.
+
+The next iteration must implement and verify, for the exact candidate:
+
+- CodeQL code scanning for the supported Python, JavaScript/TypeScript and
+  workflow sources, including the blueprint, Order Resolution overlays,
+  hosted agent and generated application as applicable. Verify actual
+  extraction coverage rather than assuming generated files were analyzed.
+- Dependency review and Dependabot vulnerability alerts for supported
+  manifests and lockfiles, plus secret scanning and push protection where
+  available. Record coverage gaps, including any artifacts or container
+  dependencies these checks do not inspect.
+- Application security tests for authenticated access, case and actor
+  authorization, distinct-actor approval and self-decision denial, callback
+  binding, idempotency, privacy-safe telemetry, secret handling, CSP and
+  non-root execution. Record which checks use fixtures and which exercise the
+  deployed environment.
+- Human triage of findings and coverage: block unresolved confirmed high or
+  critical findings, record lower-severity dispositions and applicable scoped
+  risk acceptance, and never waive critical or security-critical checks.
+  A failed, skipped or unavailable check is not a pass. Bind evidence to the
+  commit and relevant artifacts and environment.
+
+The present POC retains its existing safety controls, including self-approval
+disabled, separate authenticated actors, authorization, idempotency, and
+privacy-safe handling. Existing local CI includes application security tests,
+but it is not the planned GitHub scanning gate and does not establish live or
+production security. SDK privacy [#66](https://github.com/ppenumatsa1/agent-blueprints/issues/66)
+and Azure Policy [#65](https://github.com/ppenumatsa1/agent-blueprints/issues/65)
+remain open. An authorized POC test is not a production release.
+
 The 2026-11-23 live boundary check passed unauthenticated `401` responses for
 protected read, submission, and hosted-state access. Positive delegated user
 authorization remained blocked because Azure CLI token acquisition returned

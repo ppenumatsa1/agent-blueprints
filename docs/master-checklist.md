@@ -19,9 +19,9 @@ replay, retain native telemetry and URL privacy, and validate synthetic POC
 scenarios using separate authenticated requester and reviewer identities.
 
 - Graph, durable replay, and Studio integration passed local checks. The
-  previous exact head `87cf717` passed
-  [8/8 CI checks](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46541377853);
-  CI for subsequent commits and live evidence remain pending.
+  exact head `1bdc245` passed
+  [8/8 CI checks](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46563459830);
+  later commits need their own exact-head CI and live evidence remains pending.
 - The user explicitly permits abandoning old development checkpoints. Local
   compatibility tests show the new graph rejects an old checkpoint without
   applying an effect; preserving or draining those disposable sessions is not
@@ -42,6 +42,11 @@ scenarios using separate authenticated requester and reviewer identities.
   deterministic business/technical evaluation passed locally. This is not
   evidence of live distinct-identity approval, hosted recovery or release
   readiness; the independent readiness result remains unverified.
+- On 2026-12-01, a freshly generated profile from `1bdc245` again passed all
+  nine canonical scenarios against disposable PostgreSQL with synthetic
+  identities, and eight isolated Chromium checks passed with fixtures. The
+  browser run emitted Node engine and bundle-size warnings. These separate
+  local checks do not prove a combined live browser-to-Foundry path.
 - Default/profile frontends passed 183/202 tests, builds, CSP and 33 isolated
   browser checks. Two profile tests initially timed out under concurrent load;
   the isolated rerun passed. Node emitted engine warnings and Vite reported
@@ -65,15 +70,32 @@ scenarios using separate authenticated requester and reviewer identities.
   and Foundry portal presentation remain unverified.
 - The read-only preflight verified existing app/agent targets and approver
   role, but PostgreSQL rejected the current identity; migration state and
-  owner/runtime access remain unverified. Independent security review has no
-  verdict. The [two-phase runbook](azure-foundry/hosting.md#pr-62-resumable-distinct-identity-closeout)
+  owner/runtime access remain unverified. The model security review returned
+  no verdict; the user deferred the new GitHub and application security gate
+  to the next iteration. It is not passed, and existing critical and
+  security-critical checks remain required. The [two-phase runbook](azure-foundry/hosting.md#pr-62-resumable-distinct-identity-closeout)
   records the MFA handoff, scoped rollout and forward-only rollback. Existing
   broad deployment scripts are not safe for unattended existing-resource
   rollout; a scoped app rollout adapter remains pending. A bounded profile
   migration helper has local PostgreSQL coverage but is not live-verified.
-- Next: finish focused validation and exact-head CI, then obtain one scoped
-  decision covering nonproduction confirmation, reviewer choice, permissions,
-  reviews and live authorization. Keep the PR draft.
+  A 2026-12-01 read-only check found the database server `Ready`; this does
+  not resolve the earlier authentication failure.
+- Next: verify current-head CI and obtain one scoped decision covering
+  nonproduction confirmation, reviewer choice, permissions and live
+  authorization. Complete independent human review of reviewer provisioning,
+  and resolve database access and the scoped rollout path; keep the PR draft.
+
+### Backlog: GitHub and application security gate
+
+**Status: Planned.** Acceptance: implement and verify the
+[security gate](azure-foundry/application-security.md#planned-github-and-application-security-gate)
+with exact-candidate code scanning, supported dependency and secret checks,
+application security tests and human finding triage. No AI-model assessment is
+required. Evidence: a 2026-12-01 read-only GitHub check reported CodeQL
+default setup not configured, vulnerability alerts and Dependabot security
+updates disabled, and secret scanning and push protection enabled. These are
+settings, not scan results. Next: configure and verify the gate in the next
+iteration after the development POC cycle; do not weaken existing safeguards.
 
 The following sections record earlier snapshots and do not supersede this
 current status.

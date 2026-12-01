@@ -15,8 +15,9 @@ in real MAF executors and edges. Foundry owns hosted checkpoints;
 PostgreSQL remains authoritative for business decisions and synthetic effects.
 A separate case-authorized event projection provides commit-order replay and
 SSE without treating telemetry or browser events as business state.
-Integrated local checks passed; exact-head CI and live cutover remain
-unverified.
+Integrated local checks passed; `1bdc245` passed
+[8/8 exact-head CI checks](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46563459830).
+Later commits require their own CI; live cutover remains unverified.
 
 The user permits abandoning incompatible old development checkpoints; local
 tests observed no effect when such a checkpoint failed to restore. This does
@@ -48,6 +49,12 @@ migration helper applies only missing `0007`/`0008` transactionally and
 checks existing runtime access without changing grants; it has local
 PostgreSQL evidence only. These migrations are forward-only, so image/route
 rollback requires schema compatibility.
+
+The future [security gate](azure-foundry/application-security.md#planned-github-and-application-security-gate)
+combines GitHub scanning, application security tests and human triage rather
+than an AI-model assessment. It is backlog for the next iteration, not a
+passed gate. The synthetic POC retains the existing security boundaries and
+does not imply production readiness.
 
 The following observation and rollout sections include historical snapshots.
 

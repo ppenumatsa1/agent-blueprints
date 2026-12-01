@@ -25,8 +25,9 @@ do not substitute an unjournaled deployment.
 
 ## Two separately authorized phases
 
-1. **Reviewed Entra reviewer preparation.** Only after independent review,
-   verified nonproduction isolation and explicit authorization, use the
+1. **Reviewed Entra reviewer preparation.** Only after independent human
+   review of the target, reviewer and existing permissions, verified
+   nonproduction isolation and explicit authorization, use the
    [reviewer reconciler](../../../profiles/order-resolution/overlay/docs/order-resolution.md#optional-generic-development-reviewer)
    to create or adopt one generic test member and assign only the existing
    Order Resolution API `Workflow.Approver` role. Do not modify the application,
@@ -50,6 +51,11 @@ The existing `scripts/azure/deploy.ps1` provisions and changes Entra/RBAC;
 existing-resource-only rollout command. Do not invoke either for this phase.
 The [closeout runbook](../../../docs/azure-foundry/hosting.md#pr-62-resumable-distinct-identity-closeout)
 describes the safe handoff, current blockers and rollback boundaries.
+
+The planned GitHub scanning and application security gate is backlog for the
+next iteration; it has not passed and no model-review verdict exists. This
+does not waive existing critical or security-critical checks or any safeguards
+below. See the [security gate backlog](../../../docs/azure-foundry/application-security.md#planned-github-and-application-security-gate).
 
 ## Azure rollout scope and safeguards
 

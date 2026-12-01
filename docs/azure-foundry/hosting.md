@@ -36,8 +36,8 @@ route and hosted recovery remain unverified.
 
 The [deployment skill](../../.github/skills/azure-poc-deploy/SKILL.md) governs
 the two phases. This is a development POC, not production approval. The PR
-remains draft. Source `87cf7175066b26f888633c23e514bc31de311486` passed
-[8/8 exact-head CI checks](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46541377853);
+remains draft. Source `1bdc2456cb84816357c42ec0564576eb26cffe50` passed
+[8/8 exact-head CI checks](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46563459830);
 later commits require their own exact-head checks. Track the current candidate
 and each observed operation in a private, non-secret session checkpoint and
 the existing reviewer and publisher journals. A checkpoint does not itself
@@ -66,13 +66,21 @@ authorize or prove any operation.
   Group-derived or other database grants were not established. Therefore the
   state of `0007`/`0008`, schema-owner access and runtime grants remain
   unverified. Reviewer UPN, nonproduction isolation, effective registry push,
-  hosted telemetry access and an independent security verdict also remain
-  pending. The reviewer preview is **offline and conditional**, not an actual
-  tenant diff. No live Entra or Azure changes occurred in this preflight.
+  and hosted telemetry access also remain pending. The model-based security
+  review was blocked and returned no verdict. The user deferred the new
+  [GitHub and application security gate](application-security.md#planned-github-and-application-security-gate)
+  to the next iteration; it is not passed. Existing critical and
+  security-critical checks remain required. The reviewer preview is **offline
+  and conditional**, not an actual tenant diff. No live Entra or Azure changes
+  occurred in this preflight. A 2026-12-01 read-only check found the PostgreSQL
+  server `Ready`; the earlier database authentication failure and migration
+  state remain unresolved.
 
 ### Phase 1: reviewed reviewer and MFA handoff
 
-After review and explicit Entra authorization, follow the
+After independent human review of the target, reviewer and permissions,
+verification of nonproduction isolation and explicit Entra authorization,
+follow the
 [reviewer instructions](../../profiles/order-resolution/overlay/docs/order-resolution.md#optional-generic-development-reviewer).
 Inspect first, then use its private journal to create or adopt the generic
 member and assign only this API's existing `Workflow.Approver`. Reuse on any
@@ -150,6 +158,16 @@ coverage but has not been run against the live target. A reviewed scoped app
 rollout adapter is still needed for unattended execution; the session
 checkpoint tracks the handoff but does not make the broad scripts safe. Do not
 silently substitute them.
+
+For the earlier POC, private before/after snapshots showed that template-only
+API and web updates preserved each app's identity, configuration and recorded
+secret snapshots. That is evidence for those updates only, not for the current
+candidate. Azure Container Apps treats
+[revision changes](https://learn.microsoft.com/azure/container-apps/revisions)
+and [application-scoped secrets](https://learn.microsoft.com/azure/container-apps/manage-secrets)
+separately. Prepare and review a fresh scoped path, preserve the current
+settings, and verify them after each update; do not assume a prior snapshot
+proves present state.
 
 ### Rollback boundary
 

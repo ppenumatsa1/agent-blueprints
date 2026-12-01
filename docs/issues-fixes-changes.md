@@ -4,6 +4,36 @@ This log records significant implementation and deployment corrections together
 with their evidence and remaining validation gaps. An entry does not change a
 plan or release status unless the corresponding validation is complete.
 
+## PR #62 - Deferred GitHub and application security gate
+
+- The user selected GitHub Advanced Security capabilities plus application
+  security tests and human finding triage as the future
+  [security gate](azure-foundry/application-security.md#planned-github-and-application-security-gate);
+  an AI-model assessment is not required. The earlier model-review attempt
+  was blocked and returned no verdict, not a clean result.
+- The new gate is backlog for the iteration after the synthetic development
+  POC cycle; it is not implemented or passed. Existing critical and
+  security-critical checks, distinct-actor authorization, self-decision
+  denial, idempotency, privacy controls and explicit live authorization remain
+  in force. Independent human review of reviewer provisioning remains required;
+  production readiness is not implied.
+- A read-only GitHub check on 2026-12-01 reported CodeQL default setup not
+  configured, vulnerability alerts and Dependabot security updates disabled,
+  and secret scanning and push protection enabled. No GitHub settings changed.
+- A freshly generated profile from `1bdc245` passed all nine canonical
+  scenarios against disposable local PostgreSQL with synthetic identities;
+  eight isolated Chromium checks also passed with fixtures. The browser run
+  emitted Node engine and bundle-size warnings. Neither run proves live
+  reviewer authentication, Foundry recovery or trace correlation.
+- A read-only check found the existing PostgreSQL server `Ready`; the previous
+  database authentication failure was not retried and remains unresolved.
+  Prior POC snapshots show template-only app updates preserved identities,
+  configuration and recorded secrets for those updates; the current rollout
+  path still needs its own review and checks.
+
+Next: prepare the scoped, authorized end-to-end cycle; implement and verify
+the security gate in the next iteration with exact-candidate evidence.
+
 ## PR #62 - Reviewer safety and two-phase closeout
 
 - An independent correctness review found four reviewer-reconciliation issues.
@@ -31,8 +61,9 @@ plan or release status unless the corresponding validation is complete.
   registry and some ARM actions. PostgreSQL authentication failed for the
   current identity; `0007`/`0008` and schema-owner/runtime access remain
   unverified. Nonproduction isolation, reviewer selection, full data-plane
-  permissions and independent security review are pending. No live resources
-  or identity assignments were changed.
+  permissions were pending at that preflight. The later decision above
+  supersedes the model-review prerequisite without claiming a verdict. No live
+  resources or identity assignments were changed.
 - Local evidence: 26 reviewer tests passed in the generated profile; eight
   scoped-migration regressions and the existing start-claim migration test
   passed against disposable PostgreSQL 17. The generated API/event suites
@@ -43,7 +74,7 @@ plan or release status unless the corresponding validation is complete.
   failed; with the user-provided package proxy it passed all 42 tests. The
   default generated project excludes the reviewer provisioner.
 
-Next: verify exact-head CI and collect one scoped decision. Do not treat the
+Next: collect one scoped live decision and verify exact-head CI. Do not treat the
 correctness review as a security verdict or the conditional offline reviewer
 preview as a tenant diff.
 
