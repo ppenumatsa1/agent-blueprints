@@ -56,10 +56,10 @@ enforcement. The workflow adds explicit CodeQL scans for Python,
 JavaScript/TypeScript and Actions, dependency review, lockfile scanning,
 Gitleaks, and exact-head CI evidence. Local implementation, fixtures and
 application tests are present, but the first exact-head run was blocked as
-described below. A successful remediated exact-head result, effective CodeQL
-source extraction, and branch enforcement remain unverified. Next: publish
-the reviewed remediation, rerun the gate, and record its actual coverage,
-findings, and enforcement gaps.
+described below. A successful remediated exact-head security result, effective
+CodeQL source extraction, and branch enforcement remain unverified. Next:
+publish the reviewed remediation, rerun the gate, and record its actual
+coverage, findings, and enforcement gaps.
 
 The first exact-head run for `ab4194c` ([run 46755237201](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46755237201))
 found critical `certifi==2026.7.22` exposure (`GHSA-6q48-6c7w-9gw2`) in hosted
@@ -67,13 +67,16 @@ dependency resolution. The source now pins `certifi==2026.10.23`; the
 generated hosted image passed offline startup as non-root and `pip check`.
 CodeQL analysis and Gitleaks completed, but the CodeQL SARIF evaluator needed
 to include extension-defined rules; that parser fix and a regression test are
-local. Dependency Review returned HTTP 403. A repository settings request did
-not produce a dependency-graph status in the subsequent API response, so that
-feature's availability and the review job remain unverified. The same CI run
-also failed `maf-independent` due to shared PostgreSQL test state; CI now uses
-separate default/profile databases, but the fix requires an exact-head rerun.
-No finding was waived, thresholds were not reduced, and no Azure deployment
-occurred.
+local. Dependency Review returned HTTP 403. A repository settings request did not
+produce a dependency-graph status in the subsequent API response, so that
+feature's availability and the review job remain unverified. Readiness CI
+passed 8/8 jobs at `1738b43` after isolating the default/profile databases.
+Its OSV head and merge reports had no critical or unclassified vulnerabilities,
+but the evaluator rejected `unknown` source types for expected
+`requirements*.txt` files and omitted empty vulnerability arrays. A narrowly
+scoped parser and regression-test fix passes locally against both downloaded
+reports; it is not yet on the PR head. No finding was waived, thresholds were
+not reduced, and no Azure deployment occurred.
 
 The existing strict policy and legacy protected self-decision flag remain
 unchanged. The proposed isolated `app_users` policy permits admitted users

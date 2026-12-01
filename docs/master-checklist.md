@@ -41,19 +41,20 @@ self-decision flag remains off.
   this MVP. Production rules do not change; no model-review verdict exists.
   No green exact-head result or merge enforcement is verified yet. See
   [security details](azure-foundry/application-security.md#github-and-application-security-gate).
-- **Latest exact-head result: blocked.** Run
-  [46755237201](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46755237201)
-  analyzed `ab4194c` and found one critical hosted-agent `certifi` advisory
-  (`GHSA-6q48-6c7w-9gw2`). The local fix pins `certifi==2026.10.23`, above the
-  advisory's fixed version; the CodeQL SARIF evaluator also now reads
-  extension-defined rules. OSV and CodeQL evidence must be regenerated on the
-  next exact head. The same run's `maf-independent` evidence step failed
-  because the default and Order Resolution suites shared one database and
-  encountered incompatible migration revisions; CI now provisions separate
-  databases, but this fix still needs an exact-head run. Dependency Review
-  returned HTTP 403; the repository API did not return dependency-graph status
-  after an enablement request, so availability remains unverified. No finding
-  was waived and no Azure change was made.
+- **Latest exact-head results: CI passed; security gate blocked.** The first
+  run [46755237201](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46755237201)
+  for `ab4194c` found critical hosted-agent `certifi` advisory
+  `GHSA-6q48-6c7w-9gw2` and exposed shared PostgreSQL state between generated
+  candidates. Commit `1738b43` pins `certifi==2026.10.23` and isolates the
+  profile database; readiness CI then passed [8/8 jobs](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46758990985).
+  Its security run [46758990965](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46758990965)
+  produced OSV reports with no critical or unclassified vulnerabilities, but
+  the evaluator rejected valid `requirements*.txt` entries and omitted empty
+  vulnerability arrays. A narrowly scoped parser/test fix passes locally
+  against both downloaded reports; it is not yet on the PR head. Dependency
+  Review still returns HTTP 403, and the repository API has not confirmed
+  dependency-graph availability. No finding was waived and no Azure change
+  was made.
 - **Evidence:** local root contracts passed **121 tests (2 skipped)**;
   default/profile backend suites passed **188 / 424 tests (1 skipped)**;
   default/profile frontend suites passed **188 / 218 tests**; hosted SDK
@@ -66,8 +67,9 @@ self-decision flag remains off.
   it does not cover the uncommitted candidate. At intake CodeQL default setup
   and Dependabot alerts/updates were disabled, secret scanning and push
   protection enabled, and no rulesets were visible. These settings are not
-  scan verdicts or proof of enforcement. Exact-head CI/security, branch
-  enforcement, rollout and live shared-mode evidence remain unverified.
+  scan verdicts or proof of enforcement. Readiness CI passed 8/8 for
+  `1738b43`, but the security gate has not passed. Branch enforcement,
+  rollout and live shared-mode evidence remain unverified.
 - **Next:** publish the reviewed local remediation to the existing draft PR,
   require exact-head CI and security-gate results, resolve Dependency Review
   availability without weakening the gate, review findings and verify

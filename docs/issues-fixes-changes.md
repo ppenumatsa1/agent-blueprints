@@ -51,7 +51,13 @@ plan or release status unless the corresponding validation is complete.
   did not yield a dependency-graph status on subsequent reads, so availability
   remains unverified; the gate threshold was not weakened. No Azure rollout
   occurred.
-- Next: publish the reviewed candidate to the existing draft PR and verify
+- Readiness CI passed all 8 jobs at `1738b43`. The corresponding security run
+  had no critical or unclassified OSV findings in its head/merge reports, but
+  the evaluator rejected OSV's `unknown` source type for recognized
+  `requirements*.txt` files and omitted `vulnerabilities` arrays. The parser
+  now accepts those cases only for expected requirements files and validates
+  both downloaded reports locally; this correction is not yet on the PR head.
+- Next: publish the reviewed parser correction to the existing draft PR and verify
   exact-head CI, security findings, scan coverage and enforcement. Only then
   reassess the authorized existing-resource rollout and its separate human
   reviewer/MFA and operational prerequisites. Prove mixed-revision safety or

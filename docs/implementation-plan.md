@@ -47,26 +47,31 @@ separately from merge-ref results; see the
 No model-review verdict exists or is required; production policy is unchanged.
 
 The first exact-head run for `ab4194c` ([run 46755237201](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46755237201))
-was blocked: OSV identified critical `certifi` advisory `GHSA-6q48-6c7w-9gw2`
-in hosted-agent dependency resolution, and `maf-independent` exposed shared
-PostgreSQL state between the default and profile test suites. The local
-remediation pins `certifi==2026.10.23`, fixes CodeQL SARIF extension-rule
-parsing, and gives the generated profile an isolated test database. Root tests
-passed **121 tests (2 skipped)** and the generated hosted image passed offline
-startup, non-root and dependency checks. Dependency Review returned HTTP 403;
-the repository API has not confirmed dependency-graph availability. These
-changes are not yet on the PR head, so no remediated exact-head security or CI
-result exists. No Azure rollout has occurred.
+found critical `certifi` advisory `GHSA-6q48-6c7w-9gw2` in hosted-agent
+dependency resolution, and `maf-independent` exposed shared PostgreSQL state
+between the default and profile test suites. Commit `1738b43` pins
+`certifi==2026.10.23`, fixes CodeQL SARIF extension-rule parsing, and gives
+the generated profile an isolated test database; readiness CI passed 8/8.
+Its security run ([46758990965](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46758990965))
+had OSV reports with no critical or unclassified vulnerabilities, but the
+evaluator rejected OSV's `unknown` source type for expected
+`requirements*.txt` files and omitted empty vulnerability arrays. The local
+parser/test correction accepts those documented report shapes and passes
+against both downloaded reports. Dependency Review still returns HTTP 403;
+the repository API has not confirmed dependency-graph availability. The
+correction is not yet on the PR head, so the security gate remains unverified.
+No Azure rollout has occurred.
 
 The owner provided scoped authorization for this planned existing-resource
 rollout after its gates, not for new resources, widened consent/RBAC or future
 work. Use one coordinated cloud writer and journal mutations. The last
 verified exact-head CI was `5e5d53e4`
 ([8/8](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46687482716));
-the initial exact-head attempt for `ab4194c` failed as described above. The
-remediation is still uncommitted, so its exact-head CI, GitHub workflow
-execution and live shared cycle are unverified. Next: publish the reviewed
-remediation, verify exact-head CI and security-gate evidence, then reassess
+the initial exact-head attempt for `ab4194c` failed as described above and
+readiness CI passed 8/8 for `1738b43`; the current OSV parser correction and
+Dependency Review availability still need exact-head verification. Next:
+publish the reviewed remediation, verify the security gate and its dependency
+coverage, then reassess
 rollout prerequisites. Keep PR #62 draft and record live cross-user/strict,
 `ORS-005`, #65 and #66 gaps honestly.
 

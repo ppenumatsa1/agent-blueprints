@@ -30,16 +30,14 @@ def osv_report(results):
 
 
 def osv_lock_result(path, vulnerabilities=None):
+    package = {
+        "package": {"name": "example", "version": "1.0.0", "ecosystem": "PyPI"}
+    }
+    if vulnerabilities is not None:
+        package["vulnerabilities"] = vulnerabilities
     return {
         "source": {"path": path, "type": "lockfile"},
-        "packages": [
-            {
-                "package": {"name": "example", "version": "1.0.0", "ecosystem": "PyPI"},
-                "vulnerabilities": vulnerabilities
-                if vulnerabilities is not None
-                else [],
-            }
-        ],
+        "packages": [package],
     }
 
 
@@ -119,6 +117,31 @@ class SecurityGateTests(unittest.TestCase):
         }
         clean_osv = osv_report([osv_lock_result(str(path)) for path in expected])
         with patch("pathlib.Path.read_text", return_value=json.dumps(clean_osv)):
+            security_gate.osv_report("unused", "/repo", 0, expected)
+        requirements_path = Path("/repo/requirements.txt")
+        requirements_expected = expected | {requirements_path}
+        requirements_result = {
+            "source": {"path": str(requirements_path), "type": "unknown"},
+            "packages": [],
+        }
+        requirements_osv = osv_report(
+            [*(osv_lock_result(str(path)) for path in expected), requirements_result]
+        )
+        with patch("pathlib.Path.read_text", return_value=json.dumps(requirements_osv)):
+            security_gate.osv_report("unused", "/repo", 0, requirements_expected)
+        unexpected_source = osv_report(
+            [
+                *[osv_lock_result(str(path)) for path in expected],
+                {
+                    "source": {"path": "/repo/README.txt", "type": "unknown"},
+                    "packages": [],
+                },
+            ]
+        )
+        with (
+            patch("pathlib.Path.read_text", return_value=json.dumps(unexpected_source)),
+            self.assertRaises(security_gate.EvidenceError),
+        ):
             security_gate.osv_report("unused", "/repo", 0, expected)
         high_osv = osv_report(
             [

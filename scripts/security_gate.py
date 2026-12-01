@@ -364,13 +364,20 @@ def osv_report(path, root, scanner_exit_code, expected_files=None):
         severities = {"critical": 0, "high": 0, "medium": 0, "low": 0, "unknown": 0}
         for result in results:
             source = result["source"]
-            if not isinstance(source, dict) or source.get("type") != "lockfile":
+            if not isinstance(source, dict):
                 raise ValueError()
             source_path = Path(source["path"])
             if not source_path.is_absolute():
                 source_path = Path(root) / source_path
             source_path = source_path.resolve()
             if source_path not in expected:
+                raise ValueError()
+            source_type = source.get("type")
+            if source_type != "lockfile" and not (
+                source_type == "unknown"
+                and source_path.name.startswith("requirements")
+                and source_path.suffix == ".txt"
+            ):
                 raise ValueError()
             seen.add(source_path)
             packages = result["packages"]
@@ -383,7 +390,7 @@ def osv_report(path, root, scanner_exit_code, expected_files=None):
                     for field in ("name", "version")
                 ):
                     raise ValueError()
-                vulnerabilities = package["vulnerabilities"]
+                vulnerabilities = package.get("vulnerabilities", [])
                 if not isinstance(vulnerabilities, list):
                     raise ValueError()
                 for vulnerability in vulnerabilities:
