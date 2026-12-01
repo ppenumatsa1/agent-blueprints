@@ -30,9 +30,9 @@ plan or release status unless the corresponding validation is complete.
   alerts/updates disabled and secret scanning/push protection enabled; no
   rulesets were visible. This does not establish scanning coverage, results
   or merge enforcement. The prior CI at `5e5d53e4` applies only to that
-  committed head; the local remediation is not committed or pushed. No
-  remediated exact-head CI/security result, branch enforcement or Azure result
-  is verified.
+  committed head. The remediation is committed at `9ec78ce`; readiness CI
+  passed 8/8, but the security gate remains blocked by Dependency Review.
+  Branch enforcement and Azure results remain unverified.
 - The first exact-head scan, run
   [46755237201](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46755237201)
   for `ab4194c`, reported one critical hosted-agent dependency advisory:
@@ -45,8 +45,8 @@ plan or release status unless the corresponding validation is complete.
   Order Resolution candidates sharing a test database: the profile migration
   left revision `0002`, which the default migration graph cannot locate. CI
   now creates and uses a separate profile database; root contracts passed
-  121 tests with two optional skips after this change. This CI correction has
-  not yet been verified by an exact-head GitHub run.
+  121 tests with two optional skips after this change. Readiness CI passed
+  8/8 at both `1738b43` and `9ec78ce`.
 - Dependency Review returned HTTP 403. A repository API enablement request
   did not yield a dependency-graph status on subsequent reads, so availability
   remains unverified; the gate threshold was not weakened. No Azure rollout
@@ -56,12 +56,18 @@ plan or release status unless the corresponding validation is complete.
   the evaluator rejected OSV's `unknown` source type for recognized
   `requirements*.txt` files and omitted `vulnerabilities` arrays. The parser
   now accepts those cases only for expected requirements files and validates
-  both downloaded reports locally; this correction is not yet on the PR head.
-- Next: publish the reviewed parser correction to the existing draft PR and verify
-  exact-head CI, security findings, scan coverage and enforcement. Only then
-  reassess the authorized existing-resource rollout and its separate human
-  reviewer/MFA and operational prerequisites. Prove mixed-revision safety or
-  quiesce and drain old sessions and queued effects.
+  both downloaded reports locally. Commit `9ec78ce` passed readiness CI 8/8;
+  its security run passed OSV, CodeQL, Gitleaks and application-evidence jobs,
+  but failed Dependency Review with HTTP 403. The repository API has not
+  confirmed dependency-graph status. Browser diagnostics found no Linux
+  browser in WSL, and installing one requires sudo; no setting change has
+  been verified. A Windows browser requires Copilot CLI running natively on
+  Windows.
+- Next: enable or verify dependency-graph availability through a connected
+  Copilot Browser session, rerun the exact-head security gate, and only then reassess
+  the authorized existing-resource rollout and its separate human reviewer/MFA
+  and operational prerequisites. Prove mixed-revision safety or quiesce and
+  drain old sessions and queued effects.
 
 The sections immediately below describe the previous distinct-identity plan
 and security-gate deferral, retained as historical evidence.

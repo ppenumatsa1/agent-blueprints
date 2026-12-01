@@ -29,7 +29,7 @@ self-decision flag remains off.
   Compose smoke checks also passed for both generated candidates. These checks
   do not prove live Entra/Foundry behavior, cross-user Azure evidence or
   mixed-revision safety.
-- **Security gate, implemented locally:** a workflow defines exact-head
+- **Security gate, implemented on the draft PR:** a workflow defines exact-head
   CodeQL coverage for supported Python, JS/TS and Actions, critical-only PR
   dependency review, OSV scanning of candidate lockfiles, Gitleaks source
   scanning, application security CI evidence and a named fail-closed gate.
@@ -39,7 +39,8 @@ self-decision flag remains off.
   secrets, failed security-critical checks and missing/stale/failed required
   evidence; track lower findings with owner, disposition and follow-up for
   this MVP. Production rules do not change; no model-review verdict exists.
-  No green exact-head result or merge enforcement is verified yet. See
+  No green exact-head security-gate result or merge enforcement is verified
+  yet. See
   [security details](azure-foundry/application-security.md#github-and-application-security-gate).
 - **Latest exact-head results: CI passed; security gate blocked.** The first
   run [46755237201](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46755237201)
@@ -50,11 +51,15 @@ self-decision flag remains off.
   Its security run [46758990965](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46758990965)
   produced OSV reports with no critical or unclassified vulnerabilities, but
   the evaluator rejected valid `requirements*.txt` entries and omitted empty
-  vulnerability arrays. A narrowly scoped parser/test fix passes locally
-  against both downloaded reports; it is not yet on the PR head. Dependency
-  Review still returns HTTP 403, and the repository API has not confirmed
-  dependency-graph availability. No finding was waived and no Azure change
-  was made.
+  vulnerability arrays. Commit `9ec78ce` fixes that parser; the next security
+  run [46760942396](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46760942396)
+  passed OSV, CodeQL, Gitleaks and application-evidence jobs, but
+  Dependency Review still returns HTTP 403. Readiness CI passed
+  [8/8 jobs](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46760942401).
+  The repository API has not confirmed dependency-graph availability.
+  Browser diagnostics found no Linux browser in WSL, and installing one
+  requires sudo; no setting change has been verified. No finding was waived
+  and no Azure change was made.
 - **Evidence:** local root contracts passed **121 tests (2 skipped)**;
   default/profile backend suites passed **188 / 424 tests (1 skipped)**;
   default/profile frontend suites passed **188 / 218 tests**; hosted SDK
@@ -68,11 +73,12 @@ self-decision flag remains off.
   and Dependabot alerts/updates were disabled, secret scanning and push
   protection enabled, and no rulesets were visible. These settings are not
   scan verdicts or proof of enforcement. Readiness CI passed 8/8 for
-  `1738b43`, but the security gate has not passed. Branch enforcement,
+  `9ec78ce`, but the security gate has not passed because Dependency Review
+  remains unavailable. Branch enforcement,
   rollout and live shared-mode evidence remain unverified.
-- **Next:** publish the reviewed local remediation to the existing draft PR,
-  require exact-head CI and security-gate results, resolve Dependency Review
-  availability without weakening the gate, review findings and verify
+- **Next:** resolve Dependency Review availability through the repository
+  dependency-graph setting using Copilot CLI with a connected browser, rerun the
+  exact-head gate, review findings and verify
   enforcement. Only then consider the scoped authorized existing-resource
   rollout, after its separate reviewer/MFA and operational prerequisites.
   Prove revision compatibility or quiesce/drain old sessions and queued

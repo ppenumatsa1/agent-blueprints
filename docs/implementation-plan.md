@@ -2,8 +2,8 @@
 
 ## Current PR #62 shared approval MVP and security gate
 
-**Implementation and critical-finding remediation are local; remediated
-exact-head GitHub evidence and Azure rollout remain pending.** One profile selects
+**The implementation and critical dependency fix are committed; readiness CI
+passed 8/8. The security gate and Azure rollout remain pending.** One profile selects
 `assigned_reviewer` by default or opts in to `app_users` only for
 isolated synthetic development. Selection is server-side for new cases;
 persist each case's policy and version and fail closed for absent, unknown or
@@ -57,21 +57,26 @@ had OSV reports with no critical or unclassified vulnerabilities, but the
 evaluator rejected OSV's `unknown` source type for expected
 `requirements*.txt` files and omitted empty vulnerability arrays. The local
 parser/test correction accepts those documented report shapes and passes
-against both downloaded reports. Dependency Review still returns HTTP 403;
-the repository API has not confirmed dependency-graph availability. The
-correction is not yet on the PR head, so the security gate remains unverified.
-No Azure rollout has occurred.
+against both downloaded reports. Commit `9ec78ce` includes the correction;
+readiness CI passed 8/8 at that head, and the next security run
+([46760942396](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46760942396))
+passed OSV, CodeQL, Gitleaks and application-evidence jobs. The security gate
+still fails only at Dependency Review with HTTP 403. The repository API has
+not confirmed dependency-graph availability. Browser settings access is
+blocked in this WSL environment because no Linux browser is installed and
+system installation requires sudo; a Windows browser requires Copilot CLI
+running natively on Windows. No successful security-gate result or Azure
+rollout exists.
 
 The owner provided scoped authorization for this planned existing-resource
 rollout after its gates, not for new resources, widened consent/RBAC or future
 work. Use one coordinated cloud writer and journal mutations. The last
 verified exact-head CI was `5e5d53e4`
 ([8/8](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46687482716));
-the initial exact-head attempt for `ab4194c` failed as described above and
-readiness CI passed 8/8 for `1738b43`; the current OSV parser correction and
-Dependency Review availability still need exact-head verification. Next:
-publish the reviewed remediation, verify the security gate and its dependency
-coverage, then reassess
+the initial exact-head attempt for `ab4194c` failed as described above;
+readiness CI passed 8/8 at `9ec78ce`, but the security gate remains blocked by
+Dependency Review. Next: enable or verify the dependency-graph setting through
+a connected Copilot Browser session, rerun the gate, then reassess
 rollout prerequisites. Keep PR #62 draft and record live cross-user/strict,
 `ORS-005`, #65 and #66 gaps honestly.
 
