@@ -6,12 +6,12 @@ grant roles, deploy a hosted agent, or establish live readiness.
 
 ## GitHub and application security gate
 
-**Status: implemented locally; GitHub execution and exact-head evidence are
-unverified.** The owner selected a GitHub-native and application security
-gate for the current isolated synthetic development MVP. It must pass before
-the planned rollout; do not require an AI-model assessment. The earlier model
-review returned HTTP 422 and no verdict, not a pass. Production readiness
-rules remain unchanged.
+**Status: implemented in PR #62; the first exact-head run was blocked and
+remediation is not yet on the PR head.** The owner selected a GitHub-native
+and application security gate for the current isolated synthetic development
+MVP. It must pass before the planned rollout; do not require an AI-model
+assessment. The earlier model review returned HTTP 422 and no verdict, not a
+pass. Production readiness rules remain unchanged.
 
 The gate must verify, for the exact candidate:
 
@@ -55,10 +55,25 @@ were visible. These settings are not scan verdicts or proof of merge
 enforcement. The workflow adds explicit CodeQL scans for Python,
 JavaScript/TypeScript and Actions, dependency review, lockfile scanning,
 Gitleaks, and exact-head CI evidence. Local implementation, fixtures and
-application tests are present, but the workflow has not run on the uncommitted
-candidate. Exact-head GitHub results, effective CodeQL source extraction, and
-branch enforcement remain unverified. Next: publish the reviewed candidate,
-run the gate, and record its actual coverage, findings, and enforcement gaps.
+application tests are present, but the first exact-head run was blocked as
+described below. A successful remediated exact-head result, effective CodeQL
+source extraction, and branch enforcement remain unverified. Next: publish
+the reviewed remediation, rerun the gate, and record its actual coverage,
+findings, and enforcement gaps.
+
+The first exact-head run for `ab4194c` ([run 46755237201](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46755237201))
+found critical `certifi==2026.7.22` exposure (`GHSA-6q48-6c7w-9gw2`) in hosted
+dependency resolution. The source now pins `certifi==2026.10.23`; the
+generated hosted image passed offline startup as non-root and `pip check`.
+CodeQL analysis and Gitleaks completed, but the CodeQL SARIF evaluator needed
+to include extension-defined rules; that parser fix and a regression test are
+local. Dependency Review returned HTTP 403. A repository settings request did
+not produce a dependency-graph status in the subsequent API response, so that
+feature's availability and the review job remain unverified. The same CI run
+also failed `maf-independent` due to shared PostgreSQL test state; CI now uses
+separate default/profile databases, but the fix requires an exact-head rerun.
+No finding was waived, thresholds were not reduced, and no Azure deployment
+occurred.
 
 The existing strict policy and legacy protected self-decision flag remain
 unchanged. The proposed isolated `app_users` policy permits admitted users

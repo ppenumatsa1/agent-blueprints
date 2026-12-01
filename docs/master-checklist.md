@@ -39,8 +39,21 @@ self-decision flag remains off.
   secrets, failed security-critical checks and missing/stale/failed required
   evidence; track lower findings with owner, disposition and follow-up for
   this MVP. Production rules do not change; no model-review verdict exists.
-  GitHub execution and merge enforcement remain unverified. See
+  No green exact-head result or merge enforcement is verified yet. See
   [security details](azure-foundry/application-security.md#github-and-application-security-gate).
+- **Latest exact-head result: blocked.** Run
+  [46755237201](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46755237201)
+  analyzed `ab4194c` and found one critical hosted-agent `certifi` advisory
+  (`GHSA-6q48-6c7w-9gw2`). The local fix pins `certifi==2026.10.23`, above the
+  advisory's fixed version; the CodeQL SARIF evaluator also now reads
+  extension-defined rules. OSV and CodeQL evidence must be regenerated on the
+  next exact head. The same run's `maf-independent` evidence step failed
+  because the default and Order Resolution suites shared one database and
+  encountered incompatible migration revisions; CI now provisions separate
+  databases, but this fix still needs an exact-head run. Dependency Review
+  returned HTTP 403; the repository API did not return dependency-graph status
+  after an enablement request, so availability remains unverified. No finding
+  was waived and no Azure change was made.
 - **Evidence:** local root contracts passed **121 tests (2 skipped)**;
   default/profile backend suites passed **188 / 424 tests (1 skipped)**;
   default/profile frontend suites passed **188 / 218 tests**; hosted SDK
@@ -55,8 +68,9 @@ self-decision flag remains off.
   protection enabled, and no rulesets were visible. These settings are not
   scan verdicts or proof of enforcement. Exact-head CI/security, branch
   enforcement, rollout and live shared-mode evidence remain unverified.
-- **Next:** publish the reviewed local candidate to the existing draft PR,
-  require exact-head CI and security-gate results, review findings and verify
+- **Next:** publish the reviewed local remediation to the existing draft PR,
+  require exact-head CI and security-gate results, resolve Dependency Review
+  availability without weakening the gate, review findings and verify
   enforcement. Only then consider the scoped authorized existing-resource
   rollout, after its separate reviewer/MFA and operational prerequisites.
   Prove revision compatibility or quiesce/drain old sessions and queued

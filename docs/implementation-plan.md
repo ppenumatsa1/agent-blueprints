@@ -2,8 +2,8 @@
 
 ## Current PR #62 shared approval MVP and security gate
 
-**Implementation integrated locally; local validation completed; exact-head
-GitHub evidence and Azure rollout remain pending.** One profile selects
+**Implementation and critical-finding remediation are local; remediated
+exact-head GitHub evidence and Azure rollout remain pending.** One profile selects
 `assigned_reviewer` by default or opts in to `app_users` only for
 isolated synthetic development. Selection is server-side for new cases;
 persist each case's policy and version and fail closed for absent, unknown or
@@ -46,14 +46,27 @@ separately from merge-ref results; see the
 [security gate](azure-foundry/application-security.md#github-and-application-security-gate).
 No model-review verdict exists or is required; production policy is unchanged.
 
+The first exact-head run for `ab4194c` ([run 46755237201](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46755237201))
+was blocked: OSV identified critical `certifi` advisory `GHSA-6q48-6c7w-9gw2`
+in hosted-agent dependency resolution, and `maf-independent` exposed shared
+PostgreSQL state between the default and profile test suites. The local
+remediation pins `certifi==2026.10.23`, fixes CodeQL SARIF extension-rule
+parsing, and gives the generated profile an isolated test database. Root tests
+passed **121 tests (2 skipped)** and the generated hosted image passed offline
+startup, non-root and dependency checks. Dependency Review returned HTTP 403;
+the repository API has not confirmed dependency-graph availability. These
+changes are not yet on the PR head, so no remediated exact-head security or CI
+result exists. No Azure rollout has occurred.
+
 The owner provided scoped authorization for this planned existing-resource
 rollout after its gates, not for new resources, widened consent/RBAC or future
 work. Use one coordinated cloud writer and journal mutations. The last
 verified exact-head CI was `5e5d53e4`
 ([8/8](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46687482716));
-the local candidate is still uncommitted, so its exact-head CI, GitHub workflow
+the initial exact-head attempt for `ab4194c` failed as described above. The
+remediation is still uncommitted, so its exact-head CI, GitHub workflow
 execution and live shared cycle are unverified. Next: publish the reviewed
-candidate, verify exact-head CI and security-gate evidence, then reassess
+remediation, verify exact-head CI and security-gate evidence, then reassess
 rollout prerequisites. Keep PR #62 draft and record live cross-user/strict,
 `ORS-005`, #65 and #66 gaps honestly.
 

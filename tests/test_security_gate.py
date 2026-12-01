@@ -81,6 +81,14 @@ class SecurityGateTests(unittest.TestCase):
                 patch("pathlib.Path.read_text", return_value=json.dumps(report(score))),
             ):
                 self.assertEqual(security_gate.sarif("unused")["critical"], expected)
+        extension_report = report("7.8")
+        extension_run = extension_report["runs"][0]
+        extension_rule = extension_run["tool"]["driver"]["rules"].pop()
+        extension_run["tool"]["extensions"] = [{"rules": [extension_rule]}]
+        with patch("pathlib.Path.read_text", return_value=json.dumps(extension_report)):
+            counts = security_gate.sarif("unused")
+        self.assertEqual(counts, {"critical": 0, "other": 1, "unknown": 0})
+
         for value in (
             report("not-a-score"),
             report("11"),

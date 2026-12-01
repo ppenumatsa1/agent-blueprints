@@ -229,12 +229,20 @@ jobs:
             -e "POSTGRES_PASSWORD=$password" -p 127.0.0.1:5432:5432 postgres:17-alpine
           echo "POSTGRES_PASSWORD=$password" >> "$GITHUB_ENV"
           echo "MAF_TEST_DATABASE_URL=postgresql://blueprint_test:$password@127.0.0.1:5432/blueprint_test" >> "$GITHUB_ENV"
+          echo "ORDER_RESOLUTION_TEST_DATABASE_URL=postgresql://blueprint_test:$password@127.0.0.1:5432/order_resolution_test" >> "$GITHUB_ENV"
+          ready=false
           for attempt in {1..60}; do
-            if docker exec maf-instance-test pg_isready -q -h 127.0.0.1 -U blueprint_test -d blueprint_test; then exit 0; fi
+            if docker exec maf-instance-test pg_isready -q -h 127.0.0.1 -U blueprint_test -d blueprint_test; then
+              ready=true
+              break
+            fi
             sleep 1
           done
-          echo "PostgreSQL TCP did not become ready" >&2
-          exit 1
+          if [ "$ready" != true ]; then
+            echo "PostgreSQL TCP did not become ready" >&2
+            exit 1
+          fi
+          docker exec maf-instance-test createdb -U blueprint_test order_resolution_test
       - name: Run generated backend and frontend tests
         run: |
           cd "$GENERATED_DIR/backend"
@@ -249,6 +257,7 @@ jobs:
       - name: Run generated Order Resolution API, workflow, database, and UI tests
         run: |
           set -o pipefail
+          export MAF_TEST_DATABASE_URL="$ORDER_RESOLUTION_TEST_DATABASE_URL"
           cd "$ORDER_RESOLUTION_DIR/backend"
           uv run --locked ruff check .
           uv run --locked ruff format --check .
@@ -296,6 +305,7 @@ jobs:
       - name: Produce Order Resolution evaluation evidence and run independent validator
         run: |
           cd "$ORDER_RESOLUTION_DIR/backend"
+          export MAF_TEST_DATABASE_URL="$ORDER_RESOLUTION_TEST_DATABASE_URL"
           uv run --locked python -m tests.order_resolution_evidence_runner \
             --verification-root ../verification \
             --output ../verification/evidence/order-resolution \

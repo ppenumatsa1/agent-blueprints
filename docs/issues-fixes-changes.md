@@ -30,8 +30,27 @@ plan or release status unless the corresponding validation is complete.
   alerts/updates disabled and secret scanning/push protection enabled; no
   rulesets were visible. This does not establish scanning coverage, results
   or merge enforcement. The prior CI at `5e5d53e4` applies only to that
-  committed head; the local candidate is not committed or pushed. Exact-head
-  CI/security results, branch enforcement and Azure results remain unverified.
+  committed head; the local remediation is not committed or pushed. No
+  remediated exact-head CI/security result, branch enforcement or Azure result
+  is verified.
+- The first exact-head scan, run
+  [46755237201](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46755237201)
+  for `ab4194c`, reported one critical hosted-agent dependency advisory:
+  `certifi==2026.7.22`, `GHSA-6q48-6c7w-9gw2`. The source and requirement pins
+  now use `certifi==2026.10.23`, newer than the advisory's fixed release.
+  The CodeQL SARIF evaluator was corrected to include extension-defined rules
+  and gained a regression test. A generated hosted image passed offline
+  startup as non-root with the pinned version and `pip check`.
+- That same run's `maf-independent` failure was traced to the default and
+  Order Resolution candidates sharing a test database: the profile migration
+  left revision `0002`, which the default migration graph cannot locate. CI
+  now creates and uses a separate profile database; root contracts passed
+  121 tests with two optional skips after this change. This CI correction has
+  not yet been verified by an exact-head GitHub run.
+- Dependency Review returned HTTP 403. A repository API enablement request
+  did not yield a dependency-graph status on subsequent reads, so availability
+  remains unverified; the gate threshold was not weakened. No Azure rollout
+  occurred.
 - Next: publish the reviewed candidate to the existing draft PR and verify
   exact-head CI, security findings, scan coverage and enforcement. Only then
   reassess the authorized existing-resource rollout and its separate human

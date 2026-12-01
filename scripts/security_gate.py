@@ -73,11 +73,32 @@ def sarif(path):
             raise ValueError()
         counts = {"critical": 0, "other": 0, "unknown": 0}
         for run in runs:
-            rules = run["tool"]["driver"]["rules"]
+            tool = run["tool"]
+            driver = tool["driver"]
             results = run["results"]
-            if not isinstance(rules, list) or not isinstance(results, list):
+            extensions = tool.get("extensions", [])
+            if (
+                not isinstance(driver, dict)
+                or not isinstance(driver.get("rules"), list)
+                or not isinstance(extensions, list)
+                or not isinstance(results, list)
+            ):
                 raise ValueError()
-            by_id = {rule["id"]: rule for rule in rules}
+            by_id = {}
+            for component in [driver, *extensions]:
+                if not isinstance(component, dict) or not isinstance(
+                    component.get("rules", []), list
+                ):
+                    raise ValueError()
+                for rule in component.get("rules", []):
+                    if not isinstance(rule, dict) or not isinstance(
+                        rule.get("id"), str
+                    ):
+                        raise ValueError()
+                    rule_id = rule["id"]
+                    if rule_id in by_id and by_id[rule_id] != rule:
+                        raise ValueError()
+                    by_id[rule_id] = rule
             for result in results:
                 rule = by_id[result["ruleId"]]
                 score = rule.get("properties", {}).get("security-severity")

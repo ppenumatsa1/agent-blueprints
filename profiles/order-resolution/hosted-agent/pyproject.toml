@@ -7,6 +7,7 @@ dependencies = [
     "agent-framework-core==1.26.0",
     "agent-framework-foundry==1.16.2",
     "agent-framework-foundry-hosting==1.0.0b261112",
+    "certifi==2026.10.23",
     "azure-ai-agentserver-core==2.3.1b1",
     "azure-ai-agentserver-responses==2.4.0",
     "azure-ai-projects==2.11.0",

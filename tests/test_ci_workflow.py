@@ -198,6 +198,7 @@ class VerificationWorkflowTests(unittest.TestCase):
             stub = (
                 "count=0\n"
                 "docker() {\n"
+                f'  if [[ "$*" == "exec maf-instance-test createdb -U blueprint_test order_resolution_test" ]]; then return 0; fi\n'
                 f'  [[ "$*" == "exec {container} pg_isready -q -h 127.0.0.1 -U blueprint_test -d blueprint_test" ]] || exit 99\n'
                 '  count=$((count + 1)); echo "$count" > "$COUNT_FILE"\n'
                 '  [[ "$count" -ge "$READY_AT" ]]\n'
