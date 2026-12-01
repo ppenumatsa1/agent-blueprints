@@ -40,13 +40,18 @@ and the [engineering standards](docs/engineering-standards.md).
    comparisons—never copy code, fixtures, prompts, schemas, or telemetry
    configs verbatim.
 3. Agree on the smallest testable slice and obtain approval before editing
-   code or requesting cloud execution.
+   code or requesting cloud execution. Record already granted authorization
+   with its target, operations and limits; do not repeatedly request the same
+   approval when those conditions remain satisfied, or infer authority for
+   future work from it.
 
 ### 2. Implement & Test Locally (Full Stack)
 
 1. Implement using native framework APIs and focused regression tests mapped
    to explicit requirements. Keep business state authoritative in PostgreSQL
    and workflow pause/checkpoint ownership in the framework host.
+   Where appropriate, use bounded Fleet tracks with clear file ownership and
+   agreed interfaces; integrate on one candidate rather than duplicating work.
 2. Instantiate **both** default and profile candidates outside the repository
    checkout with `scripts/instantiate_maf.py` and verify independent
    buildability.
@@ -87,10 +92,13 @@ and the [engineering standards](docs/engineering-standards.md).
    `unverified`. Never weaken, skip, or relabel failed or unverified checks.
    A green CI job, schema validation, or fixture pass is not live or production
    readiness.
-   For the current PR #62 development POC, the planned
+   For the current PR #62 synthetic development MVP, the in-progress
    [GitHub and application security gate](docs/azure-foundry/application-security.md#planned-github-and-application-security-gate)
-   is backlog for the next iteration. It does not require an AI-model review
-   or waive existing critical or security-critical checks.
+   blocks critical or unclassified findings, verified secrets, failed
+   security-critical checks and missing, stale or failed required evidence.
+   Track lower findings with disposition and follow-up unless they meet a hard
+   stop; production rules remain unchanged. No AI-model verdict exists or is
+   required.
 3. On meaningful PRs, update [`docs/master-checklist.md`](docs/master-checklist.md),
    [`docs/implementation-plan.md`](docs/implementation-plan.md),
    [`docs/issues-fixes-changes.md`](docs/issues-fixes-changes.md), and relevant
@@ -101,7 +109,14 @@ and the [engineering standards](docs/engineering-standards.md).
 Execute only after exact-head CI succeeds and explicit Azure authorization is
 granted:
 
-`Exact-head CI` → `Immutable image digests` → `Journaled deploy on existing resources` → `Live E2E` → `Evals` → `App Insights & Foundry traces` → `Structured triage`
+`Exact-head CI + security evidence` → `Immutable image digests` → `Journaled deploy on existing resources` → `Live E2E` → `Evals` → `App Insights & Foundry traces` → `Structured triage`
+
+Parallelize independent preparation, not cloud mutations: one coordinated
+writer performs migrations, publication, routing and app updates in sequence.
+Record ambiguous writes and reconcile before retrying. Report blockers and
+unverified evidence rather than treating plans or earlier-head CI as passes.
+PR #62 has scoped authorization for its planned existing-resource synthetic
+rollout after its gates; this is not a blanket grant for later work.
 
 - **Authoritative POC deployment:** Follow
   [`.github/skills/azure-poc-deploy/SKILL.md`](.github/skills/azure-poc-deploy/SKILL.md)
@@ -110,7 +125,10 @@ granted:
   the repository's journaled publisher (`scripts/foundry/publish_order_resolution_hosted.py`)
   with a fixed 100% serving-version precondition and preserved identities and
   secrets. Do **not** substitute generic `azd deploy` (`host: azure.ai.agent`),
-  provision resources, broaden permissions, or enable self-approval.
+  provision resources, broaden permissions, or enable the legacy protected
+  self-decision flag. Strict cases retain distinct-actor safeguards; an
+  explicitly approved shared-mode MVP must follow its own per-case policy
+  and admission requirements.
 - **Skills & official references at execution time:**
   - `azure-poc-deploy`: authorized existing-resource POC rollout and live E2E.
   - `microsoft-foundry` (`observe`, `trace`, `troubleshoot`): separately

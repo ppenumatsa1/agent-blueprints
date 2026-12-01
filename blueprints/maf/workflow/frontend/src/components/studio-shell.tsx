@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
-import { isStudioView, WorkflowClientError, type DecisionOutcome, type StudioView, type WorkflowCase, type WorkflowClient } from "../api";
+import { isStudioSubmissionCapabilities, isStudioView, WorkflowClientError, type ApprovalMode, type DecisionOutcome, type StudioView, type WorkflowCase, type WorkflowClient } from "../api";
 import { abortableRead } from "../abortable-read";
 import { decisionLabel } from "../decision-label";
 import type { StudioUseCase, WorkflowStudioProfile } from "../studio-profile";
@@ -59,10 +59,51 @@ export function StudioShell({
   const [studio, setStudio] = useState<StudioView | null>(null);
   const [studioLoading, setStudioLoading] = useState(false);
   const [studioError, setStudioError] = useState("");
+  const [capabilityRetry, setCapabilityRetry] = useState(0);
+  const [submissionPolicy, setSubmissionPolicy] = useState<{
+    client: WorkflowClient;
+    retry: number;
+    mode: ApprovalMode | null;
+    failed: boolean;
+  } | null>(null);
+  const policyEnabled = !!profile.studioSubmissionPolicy;
+  const currentPolicy = signedIn && policyEnabled && submissionPolicy?.client === client
+    && submissionPolicy.retry === capabilityRetry ? submissionPolicy : null;
+  const submissionMode = policyEnabled ? currentPolicy?.mode ?? null : "assigned_reviewer";
   const studioViewVersion = profile.studioViewVersion;
   const studioEnabled = !!profile.studio && (!!client.studioView || studioViewVersion === 2);
   const selectedCaseId = record?.id;
   const view = studio?.case_id === selectedCaseId ? studio : null;
+
+  useEffect(() => {
+    if (!signedIn || !policyEnabled) {
+      setSubmissionPolicy(null);
+      return;
+    }
+    let active = true;
+    const request = new AbortController();
+    const timeout = setTimeout(() => request.abort(), 15_000);
+    async function readPolicy() {
+      try {
+        if (!client.studioSubmissionCapabilities) throw new Error("Unavailable");
+        const result = await abortableRead(client.studioSubmissionCapabilities({ signal: request.signal }), request.signal);
+        if (!isStudioSubmissionCapabilities(result)) throw new Error("Invalid");
+        if (active && !request.signal.aborted) {
+          setSubmissionPolicy({ client, retry: capabilityRetry, mode: result.approval_mode, failed: false });
+        }
+      } catch {
+        if (active) setSubmissionPolicy({ client, retry: capabilityRetry, mode: null, failed: true });
+      } finally {
+        clearTimeout(timeout);
+      }
+    }
+    void readPolicy();
+    return () => {
+      active = false;
+      clearTimeout(timeout);
+      request.abort();
+    };
+  }, [signedIn, policyEnabled, client, capabilityRetry]);
 
   useEffect(() => {
     setStudio(null);
@@ -225,7 +266,8 @@ export function StudioShell({
   async function create(event: FormEvent) {
     event.preventDefault();
     await run(async () => {
-      if (!uuid.test(reviewer)) throw new WorkflowClientError("Enter a reviewer object ID.");
+      if (!submissionMode) throw new WorkflowClientError("Submission policy is unavailable. Retry before submitting.");
+      if (submissionMode === "assigned_reviewer" && !uuid.test(reviewer)) throw new WorkflowClientError("Enter a reviewer object ID.");
       let data: unknown;
       try {
         data = JSON.parse(payload);
@@ -240,7 +282,7 @@ export function StudioShell({
         if (!globalThis.crypto?.randomUUID) throw new WorkflowClientError("Secure request IDs are unavailable.");
         submission.current = { fingerprint, key: globalThis.crypto.randomUUID() };
       }
-      const result = await client.submit(reviewer, data as Record<string, unknown>, submission.current.key);
+      const result = await client.submit(submissionMode === "app_users" ? null : reviewer, data as Record<string, unknown>, submission.current.key);
       recordRequest.current += 1;
       setRecord(result);
       setRecordId(result.id);
@@ -332,6 +374,7 @@ export function StudioShell({
 
   async function refreshWorkspace() {
     await run(async () => {
+      if (policyEnabled) setCapabilityRetry((value) => value + 1);
       setHistoryRefresh((value) => value + 1);
       setActivityRefresh((value) => value + 1);
       if (record) {
@@ -434,12 +477,24 @@ export function StudioShell({
           <section className="workflow-main" id="workflow-panel" aria-label="Request workspace" tabIndex={-1}>
             <div className="composer-dock">
               <div id="composer-content">
+                {policyEnabled && !submissionMode && (
+                  currentPolicy?.failed ? (
+                    <div className="alert" role="alert">
+                      Submission policy is unavailable or invalid. New requests are disabled.
+                      <button type="button" className="secondary" disabled={busy}
+                        onClick={() => setCapabilityRetry((value) => value + 1)}>Retry submission policy</button>
+                    </div>
+                  ) : <p role="status">Loading submission policy…</p>
+                )}
                 <RequestComposer
                   key={composerRevision}
                   profile={profile}
                   reviewer={reviewer}
                   payload={payload}
                   busy={busy}
+                  reviewerRequired={submissionMode === "assigned_reviewer"}
+                  submissionReady={!!submissionMode}
+                  sharedSubmission={submissionMode === "app_users"}
                   exampleId={exampleId}
                   focusOnMount={composerRevision > 0}
                   onClear={clearDraft}

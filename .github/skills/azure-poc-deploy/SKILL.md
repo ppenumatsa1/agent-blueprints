@@ -23,38 +23,64 @@ service is not the deployment procedure for this POC. Use the publisher and
 the fixed-route, journal, image provenance, and preservation checks below;
 do not substitute an unjournaled deployment.
 
-## Two separately authorized phases
+## Mode selection and separately authorized phases
 
-1. **Reviewed Entra reviewer preparation.** Before any write, perform a
-   read-only check of the target tenant, development API, proposed reviewer
-   and existing permissions. By default, require independent human review and
-   independent verification of nonproduction isolation. A narrow exception
-   allows the owner of a personal, single-operator, isolated nonproduction
-   tenant to record an **owner-attested** confirmation for this synthetic
-   Order Resolution POC. It is an assertion, not independent verification.
-   The exception never applies to shared or production tenants or workflows
-   requiring two different people; production provisioning is outside this
-   skill. After the applicable review and explicit authorization, use the
+Select and record the approval policy for the isolated development target
+before any write. Do not infer the mode from a feature flag, fall back between
+modes, or combine their authorization rules.
+
+- **`assigned_reviewer` (strict/default).** This remains the default. Reviewer
+  preparation below is conditional on this mode and retains its existing
+  distinct requester/reviewer, reviewer sign-in/MFA, platform-permission, and
+  production requirements. A shared-mode admission or decision is not a
+  substitute or bypass for any of those requirements.
+- **`app_users` (opt-in shared MVP).** This branch is permitted only for an
+  explicitly authorized, isolated synthetic development environment. The
+  approved application policy must opt in; each admitted Entra app user must
+  present server-validated delegated scopes already authorized for the
+  application. Admission is application-level state, not permission to create
+  Entra identities or grant/consent scopes. In this mode, an admitted user
+  with those scopes may submit and decide any shared-mode case, including a
+  case they submitted. This does not grant tenant-wide access, change the
+  strict/default policy, or authorize production use. Reviewer-account
+  preparation is not required for this branch, but omitting it waives none of
+  the branch's rollout gates.
+
+1. **Conditional `assigned_reviewer` reviewer preparation.** For strict/default
+   work only, before any write perform a read-only check of the target tenant,
+   development API, proposed reviewer and existing permissions. By default,
+   require independent human review and independent verification of
+   nonproduction isolation. A narrow exception allows the owner of a personal,
+   single-operator, isolated nonproduction tenant to record an
+   **owner-attested** confirmation for this synthetic Order Resolution POC.
+   It is an assertion, not independent verification. The exception never
+   applies to shared or production tenants or workflows requiring two
+   different people; production provisioning is outside this skill. After the
+   applicable review and explicit authorization, use the
    [reviewer reconciler](../../../profiles/order-resolution/overlay/docs/order-resolution.md#optional-generic-development-reviewer)
    to create or adopt one dedicated test member and assign only the existing
    Order Resolution API `Workflow.Approver` role. The personal POC owner may
    operate both accounts, but the requester and reviewer must be distinct
    Entra accounts; this is not independent human oversight. Do not modify the
    application, other project assignments, existing reviewer credentials, or
-   tenant policy.
-   The offline preview is conditional and is not a tenant diff. Record only
-   non-secret target bindings and journal status privately, then open Studio
-   in an isolated reviewer browser profile and pause for the user to complete
-   first sign-in and MFA. Do not inspect browser storage or extract tokens.
-   Record the user's confirmation as an assertion, not independent MFA proof.
-   When the agent has no interactive TTY, the operator runs new-user password
-   entry in their own trusted terminal; never collect or pipe the password.
-2. **Existing-resource Azure rollout and synthetic test.** Resume only after
-   that confirmation, exact-head CI and separately scoped Azure, migration and
-   synthetic-test authorization. Recheck the target and journal; never repeat
-   an ambiguous write. Follow the safeguards and execution steps below. The
-   reviewer phase is the sole Entra exception and does not authorize identity
-   or RBAC changes during the Azure rollout.
+   tenant policy. The offline preview is conditional and is not a tenant
+   diff. Record only non-secret target bindings and journal status privately,
+   then open Studio in an isolated reviewer browser profile and pause for the
+   user to complete first sign-in and MFA. Do not inspect browser storage or
+   extract tokens. Record the user's confirmation as an assertion, not
+   independent MFA proof. When the agent has no interactive TTY, the operator
+   runs new-user password entry in their own trusted terminal; never collect
+   or pipe the password.
+2. **Existing-resource Azure rollout and synthetic test.** For
+   `assigned_reviewer`, resume only after the applicable reviewer confirmation;
+   for `app_users`, resume only after confirming the isolated synthetic target,
+   the approved opt-in policy and existing delegated-scope authorization.
+   Both paths require exact-head CI and security gates plus separately scoped
+   Azure, migration and synthetic-test authorization. Recheck the target and
+   journal; never repeat an ambiguous write. Follow the safeguards and
+   execution steps below. Reviewer preparation is conditional, not a bypass
+   of the `app_users` gates. Neither path authorizes identity or RBAC changes
+   during the Azure rollout.
 
 The existing `scripts/azure/deploy.ps1` provisions and changes Entra/RBAC;
 `scripts/azure/migrate.ps1` changes firewall rules and grants. Neither is an
@@ -62,10 +88,13 @@ existing-resource-only rollout command. Do not invoke either for this phase.
 The [closeout runbook](../../../docs/azure-foundry/hosting.md#pr-62-resumable-distinct-identity-closeout)
 describes the safe handoff, current blockers and rollback boundaries.
 
-The planned GitHub scanning and application security gate is backlog for the
-next iteration; it has not passed and no model-review verdict exists. This
-does not waive existing critical or security-critical checks or any safeguards
-below. See the [security gate backlog](../../../docs/azure-foundry/application-security.md#planned-github-and-application-security-gate).
+The GitHub scanning and application security gate is implemented locally but
+has not passed on GitHub for an exact candidate SHA. The `app_users` branch is
+blocked unless its required security gate is available and passes for that
+exact SHA; do not treat local fixtures, a missing result, or a model-review
+verdict as a pass. This does not waive existing critical or security-critical
+checks or any safeguards below. See the
+[security gate](../../../docs/azure-foundry/application-security.md#github-and-application-security-gate).
 
 ## Azure rollout scope and safeguards
 
@@ -74,10 +103,12 @@ below. See the [security gate backlog](../../../docs/azure-foundry/application-s
   provision infrastructure, or modify Azure Policy, firewall rules, networking,
   Entra configuration, managed identities, or unrelated resources.
 - Preserve existing Container Apps secrets and references; never print or log
-  their values, credentials, or tokens. Keep self-approval disabled and do not
-  create self-decision grants to run the selected cases. Approval and rejection
-  require distinct authenticated requester and approver identities and an
-  audited decision.
+  their values, credentials, or tokens. Do not create self-decision grants.
+  `assigned_reviewer` keeps self-approval disabled and requires distinct
+  authenticated requester and reviewer identities with an audited decision.
+  Only the explicitly opted-in `app_users` synthetic-development branch allows
+  an admitted, scope-validated user to decide their own shared-mode case; it
+  must not change `assigned_reviewer` behavior.
 - Old development sessions and traces are disposable; their preservation or
   historical cleanup is not a rollout prerequisite. Preserve existing
   authentication, conversation and case bindings, authorization, and
@@ -93,16 +124,30 @@ below. See the [security gate backlog](../../../docs/azure-foundry/application-s
 
 1. **Verify the target and candidate.** Confirm the subscription and all
    existing resource identities against the user's authorization. Verify the
-   intended commit SHA matches the PR head, the source used to build, and the
-   exact-head CI results. Confirm required Azure and database permissions
-   without expanding runtime API privileges. Read the database migration state
-   and schema; if required migrations are absent, apply only the authorized
-   forward migrations `0007` and `0008` using the generated profile's
-   `inspect-existing` and separately authorized `upgrade-existing` migration
-   actions. They use bounded lock and statement timeouts without firewall
-   or grant changes; the latter checks the existing runtime role before
-   commit. Stop on schema drift, insufficient privileges or an uncertain
-   result and inspect the actual state before any forward retry.
+   intended commit SHA matches the PR head, the source used to build, and
+   passing exact-head CI and security-gate results. Confirm required Azure
+   and database permissions without expanding runtime API privileges. Read
+   the retained SARIF, OSV and redacted Gitleaks reports for that exact SHA;
+   record every non-blocking finding with disposition, owner and follow-up
+   before rollout. A green critical-threshold gate does not mean there were
+   zero lower-severity findings. Also read the database migration state and
+   schema. For either mode, verify the exact
+   reviewed base migration head and apply only base revision `0002` when the
+   observed base revision is `0001`; use
+   `python -m app.infrastructure.migrations upgrade` with the migration
+   identity and the candidate's verified manifest. Then run the generated
+   profile's `app.order_resolution.migrations inspect-existing` and
+   `upgrade-existing --confirm-authorized` actions to apply only the missing
+   profile migrations among `0007`, `0008`, and `0009`, after verifying each
+   SQL checksum and the existing runtime role. `0002` binds case policy;
+   `0009` binds proposal and hosted-decision policy. Do not start the new
+   application until both migration layers validate at their reviewed heads.
+   If one layer succeeds and the next fails, stop, inspect the actual schema,
+   and do not downgrade or replay an ambiguous write. The migration actions
+   use bounded lock and statement timeouts and make no firewall, grant,
+   identity, or role changes. Stop on missing gate results, checksum mismatch,
+   schema drift, insufficient privileges, or uncertain outcome; inspect
+   actual state before any authorized retry.
 2. **Publish immutable images.** Build or verify the API, web, and hosted-agent
    images from that exact candidate. Preserve the deployed web's Entra build
    settings and HTTPS API upstream. Push only to the existing authorized
@@ -125,8 +170,14 @@ below. See the [security gate backlog](../../../docs/azure-foundry/application-s
    networking, and unrelated settings. Use a verified update payload that
    excludes secret configuration and identity. Immediately compare after each
    update without exposing sensitive data; stop on unexpected changes. Set
-   the API's concrete hosted version, source/deployment revision, and
-   `ORDER_RESOLUTION_POC_SELF_DECISION=false`. Verify the observed image digests,
+   the API's concrete hosted version, source/deployment revision, and the
+   exact policy-approved approval mode and self-decision setting:
+   `assigned_reviewer` must keep
+   `ORDER_RESOLUTION_POC_SELF_DECISION=false`; do not force that strict-mode
+   setting onto the explicitly approved `app_users` branch or enable an
+   unapproved mode. The shared branch must use its policy-pinned opt-in and
+   existing authorization configuration without changing Entra identities,
+   grants, roles, or platform permissions. Verify the observed image digests,
    revisions, route, health, and preserved settings.
 5. **Verify telemetry independently of browser checks.** Run a fresh ORS-001
    and inspect sanitized Application Insights and available, authorized
@@ -145,21 +196,32 @@ below. See the [security gate backlog](../../../docs/azure-foundry/application-s
    or inspect the user's tabs or use their browser state. Only use
    explicitly authorized authentication and record signed-out smoke separately
    from authenticated behavior. Missing distinct requester/reviewer
-   authentication blocks only the affected human approval/rejection checks,
-   not independent authorized checks. Execute ORS-004, ORS-006, ORS-007, and
-   all ORS-008 variants with authorized identities. If the driver
-   unnecessarily requires a separate
-   reviewer for these non-approval cases, narrowly fix it and run affected
-   tests; do not weaken authorization or enable self-approval. Capture
-   sanitized actual API responses, database evidence, Foundry execution
-   traces,    and individual outcomes. First submit a fresh approval-required synthetic
-   case as the requester, then approve as the assigned reviewer. Check the
-   decision audit, actual business outcome, single synthetic effect and
-   authorized event replay. Record separately whether browser-to-API-to-Foundry
-   correlation is actually observed. The existing failure runner does not
-   implement the required `ORS-005` interruption; report it blocked rather
-   than treating a completed response as recovery. Mark other missing evidence
-   unverified and do not infer the full `ORS-009` oracle from self-denial.
+   authentication blocks only affected `assigned_reviewer` approval/rejection
+   checks, not independent authorized checks. Execute ORS-004, ORS-006, ORS-007,
+   and all ORS-008 variants with authorized identities. If the driver
+   unnecessarily requires a separate reviewer for these non-approval cases,
+   narrowly fix it and run the affected tests; do not weaken
+   `assigned_reviewer` authorization or use self-approval
+   as a substitute for the explicit `app_users` opt-in. Capture sanitized
+   actual API responses, database evidence, Foundry execution traces, and
+   individual outcomes. For `app_users`, verify live synthetic behavior for an
+   admitted user with the required delegated scopes, an unadmitted user, and
+   missing or invalid scopes; confirm the admitted user can submit and decide
+   a shared-mode case they submitted, and verify that `app_users` alone does
+   not authorize a non-shared case. Record observed authorization outcomes
+   without using real user
+   or business data. For `assigned_reviewer`, preserve the distinct
+   requester/reviewer and reviewer sign-in/MFA checks below. In
+   `assigned_reviewer`, submit a fresh approval-required synthetic case as the
+   requester, then approve as the assigned reviewer. In `app_users`, submit a
+   fresh shared-mode case and decide it as the same admitted user. For each
+   mode, check the decision audit, actual business outcome, single synthetic
+   effect and authorized event replay. Record separately whether
+   browser-to-API-to-Foundry correlation is actually observed. The existing
+   failure runner does not implement the required `ORS-005` interruption;
+   report it blocked rather than treating a completed response as recovery.
+   Mark other missing evidence unverified and do not infer the full `ORS-009`
+   oracle from self-denial or any single authorization result.
 
 Stop for actual permission, safety, or technical failures. Report the exact
 failure, evidence, and minimum corrective action; do not silently retry

@@ -60,7 +60,10 @@ async def submit(
     idempotency_key: Annotated[str, Header(alias="Idempotency-Key", min_length=1, max_length=128)],
 ) -> CaseOutput:
     case = await service.submit(
-        actor.principal, str(body.reviewer_id), body.payload, idempotency_key
+        actor.principal,
+        str(body.reviewer_id) if body.reviewer_id is not None else None,
+        body.payload,
+        idempotency_key,
     )
     return case_output(
         case, hosted_mode=isinstance(service, OrderResolutionService) and service.hosted_mode

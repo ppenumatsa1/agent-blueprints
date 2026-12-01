@@ -303,6 +303,28 @@ class OrderResolutionApiTests(unittest.TestCase):
         )
         return owner, case, self.store.persist_proposal(case.id)
 
+    def hosted_shared_case(self, order_id: str, amount: str):
+        owner = Principal(
+            TENANT,
+            OWNER,
+            frozenset({"workflow.read", "workflow.write", "workflow.approve"}),
+            frozenset({"Workflow.User"}),
+        )
+        validated = OrderResolutionRules().validate(payload(order_id, amount, 5, [late_policy()]))
+        original_mode = self.store.approval_mode
+        self.store.approval_mode = "app_users"
+        try:
+            case = self.store.create(
+                owner,
+                None,
+                validated,
+                order_id.lower(),
+                hashlib.sha256(order_id.encode("ascii")).hexdigest(),
+            )
+        finally:
+            self.store.approval_mode = original_mode
+        return owner, case, self.store.persist_proposal(case.id)
+
     @staticmethod
     def decision_body(record: dict, decision: str) -> dict:
         proposal = record["payload"]["proposal"]
@@ -2393,6 +2415,220 @@ class OrderResolutionApiTests(unittest.TestCase):
                         "executor.observed", {event["type"] for event in legacy.json()["items"]}
                     )
 
+    def test_hosted_shared_approval_uses_case_policy_and_authenticated_human_binding(self):
+        owner, case, proposal = self.hosted_shared_case("ORDER-HOSTED-SHARED", "185.00")
+        case_id = case.id
+        conversation_id = "conversation-hosted-shared"
+        request_id = f"case:{case_id}:approval:v1"
+        binding = {
+            "platform_user_id": "platform-user",
+            "platform_session_id": f"case:{case_id}",
+            "platform_call_id": "platform-call",
+            "conversation_id": conversation_id,
+            "channel": HOSTED_CHANNEL,
+        }
+        base = f"/api/internal/hosted/v1/cases/{case_id}"
+        client = self.client()
+        self.addCleanup(client.close)
+        headers = self.headers(self.service_token)
+        authority = PostgresHostedAuthorityBindings(self.store)
+        authority.bind_start(
+            case_id,
+            owner,
+            conversation_id=conversation_id,
+            channel=HOSTED_CHANNEL,
+        )
+        started = client.post(
+            f"{base}/bindings/start",
+            headers=self.headers(self.service_token, f"case:{case_id}:bind-start"),
+            json=binding,
+        )
+        self.assertEqual(started.status_code, 200, started.text)
+        self.assertEqual(started.json()["subject"], OWNER)
+
+        read_binding = {**binding, "binding_kind": "owner"}
+        read = client.post(f"{base}/read", headers=headers, json=read_binding)
+        self.assertEqual(read.status_code, 200, read.text)
+        self.assertEqual(
+            (read.json()["approval_mode"], read.json()["reviewer_id"]),
+            ("app_users", None),
+        )
+        persisted_proposal = client.post(
+            f"{base}/proposal/read",
+            headers=headers,
+            json=read_binding,
+        )
+        self.assertEqual(persisted_proposal.status_code, 200, persisted_proposal.text)
+        self.assertEqual(persisted_proposal.json()["approval_mode"], "app_users")
+        self.assertEqual(persisted_proposal.json()["reviewer_id"], None)
+
+        prepared = client.post(
+            f"{base}/approvals/prepare",
+            headers=self.headers(self.service_token, f"case:{case_id}:approval:{request_id}"),
+            json={**binding, "request_id": request_id},
+        )
+        self.assertEqual(prepared.status_code, 200, prepared.text)
+        proposal = self.store.get_current_proposal(str(case_id))
+        command = DecisionCommand(
+            case_id=str(case_id),
+            proposal_version=proposal.proposal_version,
+            action=proposal.action,
+            destination_id=proposal.destination_id,
+            handle=request_id,
+            decision=Decision.APPROVED,
+            scope="workflow.approve",
+            channel=HOSTED_CHANNEL,
+        )
+        with self.assertRaises(AccessDenied):
+            authority.bind_resume(
+                case_id,
+                Principal(
+                    "other-tenant",
+                    OWNER,
+                    owner.scopes,
+                    owner.roles,
+                ),
+                conversation_id=conversation_id,
+                channel=HOSTED_CHANNEL,
+                decision_command=command,
+            )
+        with self.assertRaises(AccessDenied):
+            authority.bind_resume(
+                case_id,
+                Principal(
+                    TENANT,
+                    OWNER,
+                    frozenset({"workflow.read", "workflow.approve"}),
+                    frozenset({"Workflow.User"}),
+                ),
+                conversation_id=conversation_id,
+                channel=HOSTED_CHANNEL,
+                decision_command=command,
+            )
+        for stale_command in (
+            DecisionCommand(
+                case_id=str(case_id),
+                proposal_version=command.proposal_version,
+                action=command.action,
+                destination_id=command.destination_id,
+                handle="stale-request",
+                decision=command.decision,
+                scope=command.scope,
+                channel=command.channel,
+            ),
+            DecisionCommand(
+                case_id=str(case_id),
+                proposal_version=command.proposal_version + 1,
+                action=command.action,
+                destination_id=command.destination_id,
+                handle=command.handle,
+                decision=command.decision,
+                scope=command.scope,
+                channel=command.channel,
+            ),
+        ):
+            with self.assertRaises(AccessDenied):
+                authority.bind_resume(
+                    case_id,
+                    owner,
+                    conversation_id=conversation_id,
+                    channel=HOSTED_CHANNEL,
+                    decision_command=stale_command,
+                )
+        with self.assertRaises(AccessDenied):
+            authority.bind_resume(
+                case_id,
+                owner,
+                conversation_id="different-conversation",
+                channel=HOSTED_CHANNEL,
+                decision_command=command,
+            )
+        self.assertEqual(self.store.get(case_id).status, "pending")
+        with self.assertRaises(Conflict):
+            self.store.apply_once(case_id, True, object())
+
+        authority.bind_resume(
+            case_id,
+            owner,
+            conversation_id=conversation_id,
+            channel=HOSTED_CHANNEL,
+            decision_command=command,
+        )
+        with self.store.connect() as connection:
+            row = connection.execute(
+                """
+                SELECT subject_id, principal_kind FROM order_resolution_hosted_bindings
+                WHERE case_id = %s
+                """,
+                (case_id,),
+            ).fetchone()
+        self.assertEqual((row["subject_id"], row["principal_kind"]), (OWNER, "approver"))
+        resume_binding = client.post(
+            f"{base}/bindings/resume",
+            headers=self.headers(self.service_token, f"case:{case_id}:bind-resume"),
+            json=binding,
+        )
+        self.assertEqual(resume_binding.status_code, 200, resume_binding.text)
+        self.assertEqual(resume_binding.json()["subject"], OWNER)
+
+        decision_body = {
+            **binding,
+            "proposal_version": proposal.proposal_version,
+            "action": proposal.action,
+            "destination_id": proposal.destination_id,
+            "handle": request_id,
+            "decision": "approved",
+        }
+        decision_key = f"case:{case_id}:decision:{proposal.proposal_version}:approved"
+        decided = client.post(
+            f"{base}/decisions/claim",
+            headers=self.headers(self.service_token, decision_key),
+            json=decision_body,
+        )
+        replay = client.post(
+            f"{base}/decisions/claim",
+            headers=self.headers(self.service_token, decision_key),
+            json={**decision_body, "platform_call_id": "decision-replay"},
+        )
+        self.assertEqual(decided.status_code, 200, decided.text)
+        self.assertEqual(replay.json(), decided.json())
+        with self.assertRaises(Conflict):
+            self.store.bind_hosted_resume_authority(
+                case_id,
+                Principal(
+                    TENANT,
+                    "another-user",
+                    owner.scopes,
+                    owner.roles,
+                ),
+                conversation_id=conversation_id,
+                channel=HOSTED_CHANNEL,
+                decision_command=command,
+            )
+
+        effect_body = {**binding, "mode": "approved"}
+        effect_key = f"case:{case_id}:action:approved"
+        effect = client.post(
+            f"{base}/effects/apply",
+            headers=self.headers(self.service_token, effect_key),
+            json=effect_body,
+        )
+        effect_replay = client.post(
+            f"{base}/effects/apply",
+            headers=self.headers(self.service_token, effect_key),
+            json={**effect_body, "platform_call_id": "effect-replay"},
+        )
+        self.assertEqual(effect.status_code, 200, effect.text)
+        self.assertEqual(effect_replay.status_code, 200, effect_replay.text)
+        finish = client.post(
+            f"{base}/finish",
+            headers=self.headers(self.service_token, f"case:{case_id}:completion:approved"),
+            json=effect_body,
+        )
+        self.assertEqual(finish.status_code, 200, finish.text)
+        self.assertEqual(self.database_counts(case_id)["actions"], 1)
+        self.assertEqual(self.durability_counts(case_id)["synthetic_effects"], 1)
+
     def test_hosted_service_endpoints_are_authorized_durable_and_idempotent(self):
         owner, case, proposal = self.hosted_case("ORDER-HOSTED-SERVICE", "185.00")
         case_id = case.id
@@ -2464,18 +2700,22 @@ class OrderResolutionApiTests(unittest.TestCase):
         cross_conversation = {
             **binding,
             "conversation_id": "different-conversation",
-            "principal_kind": "owner",
+            "binding_kind": "owner",
         }
         denied = client.post(f"{base}/read", headers=headers, json=cross_conversation)
         self.assertEqual(denied.status_code, 403, denied.text)
 
-        read_binding = {**binding, "principal_kind": "owner"}
+        read_binding = {**binding, "binding_kind": "owner"}
         read = client.post(f"{base}/read", headers=headers, json=read_binding)
         self.assertEqual(read.status_code, 200, read.text)
+        self.assertEqual(read.json()["approval_mode"], "assigned_reviewer")
+        self.assertEqual(read.json()["approval_policy_version"], 1)
         self.assertNotIn("checkpoint_id", read.json())
         current = client.post(f"{base}/proposal/read", headers=headers, json=read_binding)
         self.assertEqual(current.status_code, 200, current.text)
         self.assertEqual(current.json()["proposal_version"], proposal.proposal_version)
+        self.assertEqual(current.json()["approval_mode"], "assigned_reviewer")
+        self.assertEqual(current.json()["approval_policy_version"], 1)
 
         request_id = f"case:{case_id}:approval:v1"
         prepare_body = {**binding, "request_id": request_id}
@@ -2760,7 +3000,7 @@ class OrderResolutionApiTests(unittest.TestCase):
         restarted_read = restart_client.post(
             f"{base}/read",
             headers=headers,
-            json={**reviewer_binding, "principal_kind": "reviewer"},
+            json={**reviewer_binding, "binding_kind": "decision"},
         )
         self.assertEqual(restarted_read.status_code, 200, restarted_read.text)
         self.assertTrue(restarted_read.json()["execution_complete"])

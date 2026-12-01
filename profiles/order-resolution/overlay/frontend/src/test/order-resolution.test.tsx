@@ -27,6 +27,7 @@ describe("order resolution case", () => {
     };
     const client: WorkflowClient = {
       submit: vi.fn().mockResolvedValue(pending),
+      studioSubmissionCapabilities: vi.fn().mockResolvedValue({ schema_version: "workflow-studio-capabilities/1", approval_mode: "assigned_reviewer" }),
       read: vi.fn().mockResolvedValue(pending),
       decide: vi.fn().mockResolvedValue({
         ...pending, status: "completed", decision: "approved", execution_complete: true,
@@ -44,7 +45,7 @@ describe("order resolution case", () => {
       />,
     );
     expect(screen.getByRole("heading", { name: "Start Workflow" })).toBeVisible();
-    await userEvent.type(screen.getByLabelText("Reviewer object ID"), id);
+    await userEvent.type(await screen.findByLabelText("Reviewer object ID"), id);
     await userEvent.click(screen.getByText("Advanced: edit request JSON"));
     expect(screen.getByLabelText(/^(Request data|Order issue data) \(JSON\)$/)).toBeVisible();
     await userEvent.click(screen.getByRole("button", { name: /^(Submit request|Submit issue)$/ }));
@@ -130,6 +131,7 @@ describe("order resolution case", () => {
     };
     const client: WorkflowClient = {
       submit: vi.fn(),
+      studioSubmissionCapabilities: vi.fn().mockResolvedValue({ schema_version: "workflow-studio-capabilities/1", approval_mode: "assigned_reviewer" }),
       read: vi.fn().mockResolvedValue(record),
       decide: vi.fn().mockResolvedValue({ ...record, status: decision, decision, execution_complete: true }),
       listHistory: vi.fn().mockResolvedValue({ schema_version: "workflow-history/1", items: [], next_cursor: null }),
@@ -156,6 +158,7 @@ describe("order resolution case", () => {
         id, correlation_id: id, status: "created", decision: "pending",
         payload: {}, execution_complete: false, failure_code: null,
       }), read: vi.fn(), decide: vi.fn(),
+      studioSubmissionCapabilities: vi.fn().mockResolvedValue({ schema_version: "workflow-studio-capabilities/1", approval_mode: "assigned_reviewer" }),
       listHistory: vi.fn().mockResolvedValue({ items: [], next_cursor: null }),
       activity: vi.fn().mockResolvedValue({ items: [], next_cursor: null }),
     };
@@ -173,7 +176,7 @@ describe("order resolution case", () => {
     expect(screen.getByText(/Loading only prepares input/)).toBeVisible();
     expect(client.submit).not.toHaveBeenCalled();
     expect(client.decide).not.toHaveBeenCalled();
-    await userEvent.type(screen.getByLabelText("Reviewer object ID"), id);
+    await userEvent.type(await screen.findByLabelText("Reviewer object ID"), id);
     await userEvent.clear(screen.getByLabelText("order delay days"));
     await userEvent.click(screen.getByRole("button", { name: "Submit issue" }));
     expect(client.submit).not.toHaveBeenCalled();
@@ -196,6 +199,7 @@ describe("order resolution case", () => {
     };
     const client: WorkflowClient = {
       submit: vi.fn(), read: vi.fn().mockResolvedValue(record), decide: vi.fn(),
+      studioSubmissionCapabilities: vi.fn().mockResolvedValue({ schema_version: "workflow-studio-capabilities/1", approval_mode: "assigned_reviewer" }),
       listHistory: vi.fn().mockResolvedValue({ items: [], next_cursor: null }),
       activity: vi.fn().mockResolvedValue({ items: [], next_cursor: null }),
     };
@@ -212,6 +216,7 @@ describe("order resolution case", () => {
   it("discloses an unavailable use-case catalog", () => {
     const client: WorkflowClient = {
       submit: vi.fn(), read: vi.fn(), decide: vi.fn(),
+      studioSubmissionCapabilities: vi.fn().mockResolvedValue({ schema_version: "workflow-studio-capabilities/1", approval_mode: "assigned_reviewer" }),
       listHistory: vi.fn().mockResolvedValue({ items: [], next_cursor: null }),
       activity: vi.fn().mockResolvedValue({ items: [], next_cursor: null }),
     };
@@ -234,6 +239,7 @@ describe("order resolution case", () => {
     };
     const client: WorkflowClient = {
       submit: vi.fn(), read: vi.fn().mockResolvedValue(record), decide: vi.fn(),
+      studioSubmissionCapabilities: vi.fn().mockResolvedValue({ schema_version: "workflow-studio-capabilities/1", approval_mode: "assigned_reviewer" }),
       listHistory: vi.fn().mockResolvedValue({ items: [], next_cursor: null }),
       activity: vi.fn().mockResolvedValue({ items: [], next_cursor: null }),
     };

@@ -10,7 +10,7 @@ from app.domain.models import Case
 class Submission(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    reviewer_id: UUID
+    reviewer_id: UUID | None = None
     payload: dict[str, Any]
 
 

@@ -5,6 +5,11 @@ import { isLegacyWorkflowStage, type LegacyWorkflowStage } from "./workflow-stag
 export type Decision = "pending" | "approved" | "rejected";
 export type DecisionOutcome = Exclude<Decision, "pending">;
 export type Scope = "read" | "write" | "approve";
+export type ApprovalMode = "assigned_reviewer" | "app_users";
+export interface StudioSubmissionCapabilities {
+  schema_version: "workflow-studio-capabilities/1";
+  approval_mode: ApprovalMode;
+}
 export type WorkflowStatus = "created" | "pending" | "approved" | "rejected" | "completed" | "failed";
 export type ActivityType =
   | "created"
@@ -156,7 +161,7 @@ export interface DecisionBinding {
 }
 
 export interface WorkflowClient {
-  submit(reviewer: string, payload: Record<string, unknown>, idempotencyKey: string): Promise<WorkflowCase>;
+  submit(reviewer: string | null, payload: Record<string, unknown>, idempotencyKey: string): Promise<WorkflowCase>;
   read(id: string, options?: { signal?: AbortSignal }): Promise<WorkflowCase>;
   listHistory(options?: {
     status?: WorkflowStatus;
@@ -172,6 +177,7 @@ export interface WorkflowClient {
   ): Promise<void>;
   studioHistory?(options?: { status?: WorkflowStatus; limit?: number; cursor?: string; signal?: AbortSignal }): Promise<StudioHistoryPage>;
   studioView?(id: string, options?: { signal?: AbortSignal; schemaVersion?: 2 }): Promise<StudioView>;
+  studioSubmissionCapabilities?(options?: { signal?: AbortSignal }): Promise<StudioSubmissionCapabilities>;
   steps?(id: string, options?: { limit?: number; cursor?: string; signal?: AbortSignal }): Promise<StepsPage>;
   isolatedCatalog?(options?: { signal?: AbortSignal }): Promise<IsolatedCatalog>;
   runIsolatedCase?(id: string, options?: { signal?: AbortSignal }): Promise<IsolatedResult>;
@@ -273,6 +279,13 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function hasExactKeys(value: Record<string, unknown>, expected: string[]): boolean {
   return Object.keys(value).length === expected.length && expected.every((key) => key in value);
+}
+
+export function isStudioSubmissionCapabilities(value: unknown): value is StudioSubmissionCapabilities {
+  return isRecord(value)
+    && hasExactKeys(value, ["schema_version", "approval_mode"])
+    && value.schema_version === "workflow-studio-capabilities/1"
+    && (value.approval_mode === "assigned_reviewer" || value.approval_mode === "app_users");
 }
 
 function isTimestamp(value: unknown): value is string {
@@ -483,7 +496,7 @@ export class HttpWorkflowClient implements WorkflowClient {
     return data;
   }
 
-  submit(reviewer: string, payload: Record<string, unknown>, idempotencyKey: string): Promise<WorkflowCase> {
+  submit(reviewer: string | null, payload: Record<string, unknown>, idempotencyKey: string): Promise<WorkflowCase> {
     return this.request("write", "/api/cases", isWorkflowCase, {
       body: { reviewer_id: reviewer, payload },
       idempotencyKey,
@@ -492,6 +505,10 @@ export class HttpWorkflowClient implements WorkflowClient {
 
   read(id: string, options: { signal?: AbortSignal } = {}): Promise<WorkflowCase> {
     return this.request("read", `/api/cases/${encodeURIComponent(id)}`, isWorkflowCase, options);
+  }
+
+  studioSubmissionCapabilities(options: { signal?: AbortSignal } = {}): Promise<StudioSubmissionCapabilities> {
+    return this.request("read", "/api/studio/capabilities", isStudioSubmissionCapabilities, { ...options, noStore: true });
   }
 
   studioHistory(options: { status?: WorkflowStatus; limit?: number; cursor?: string; signal?: AbortSignal } = {}): Promise<StudioHistoryPage> {

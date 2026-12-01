@@ -158,15 +158,35 @@ class LiveClient:
         deployment_revision: str,
         *,
         poc_owner_database_url: str | None = None,
+        approval_mode: str = "assigned_reviewer",
     ):
         self.base_url = _https_origin(base_url)
         if self.base_url != _https_origin(os.environ.get("MAF_LIVE_AUTHORIZED_ORIGIN", "")):
             raise ValueError("The live base URL does not match the authorized origin.")
+        if approval_mode not in {"assigned_reviewer", "app_users"}:
+            raise ValueError("The live approval mode is invalid.")
+        if approval_mode == "app_users" and poc_owner_database_url:
+            raise ValueError("Shared approval cannot use a protected self-decision grant.")
         self.opener = urllib.request.build_opener(_RejectRedirects())
         self.deployment_revision = deployment_revision
         auth = _read_auth(auth_file)
         self.poc_owner_database_url = poc_owner_database_url
-        if self.poc_owner_database_url:
+        self.approval_mode = approval_mode
+        if approval_mode == "app_users":
+            self.owner = _identity(
+                auth,
+                "owner",
+                scopes={"workflow.read", "workflow.write", "workflow.approve"},
+                roles={"Workflow.User"},
+            )
+            self.reviewer = self.owner
+            self.operator = _identity(
+                auth,
+                "operator",
+                scopes={"workflow.read"},
+                roles={"Acceptance.Operator"},
+            )
+        elif self.poc_owner_database_url:
             self.owner = _identity(
                 auth,
                 "owner",
@@ -201,6 +221,14 @@ class LiveClient:
         if len(tenants) != 1:
             raise ValueError("Live acceptance identities must use one tenant.")
         self.correlations: list[dict[str, str | int]] = []
+
+    def verify_shared_mode(self) -> None:
+        status, capability, _ = self.request("GET", "/api/studio/capabilities", self.owner)
+        if status != 200 or capability != {
+            "schema_version": "workflow-studio-capabilities/1",
+            "approval_mode": "app_users",
+        }:
+            raise RuntimeError("The live API did not confirm the expected shared approval mode.")
 
     def request(
         self,
@@ -296,18 +324,21 @@ class LiveClient:
         *,
         reviewer_id: str | None = None,
     ) -> tuple[dict, dict[str, str]]:
+        shared_mode = self.approval_mode == "app_users"
+        if shared_mode and reviewer_id is not None:
+            raise ValueError("A shared-mode live submission cannot assign a reviewer.")
         if not reviewer_id and self.poc_owner_database_url:
             if UUID(self.owner["object_id"]) == POC_UNASSIGNED_REVIEWER_ID:
                 raise ValueError("The POC operator cannot be the unassigned reviewer.")
             reviewer_id = str(POC_UNASSIGNED_REVIEWER_ID)
+        body: dict[str, object] = {"payload": payload}
+        if not shared_mode:
+            body["reviewer_id"] = reviewer_id or self.reviewer["object_id"]
         status, record, headers = self.request(
             "POST",
             "/api/cases",
             self.owner,
-            body={
-                "reviewer_id": reviewer_id or self.reviewer["object_id"],
-                "payload": payload,
-            },
+            body=body,
             idempotency_key=key,
             hosted_phase="start",
         )
@@ -910,6 +941,15 @@ def _mark_same_user_poc(result: dict) -> None:
     }
 
 
+def _mark_shared_user_poc(result: dict) -> None:
+    result["extensions"] = {
+        "producer": {
+            "approval_mode": "app_users_development_poc",
+            "distinct_actors_verified": False,
+        }
+    }
+
+
 def _poc_unauthorized_decision(client: LiveClient, record: dict) -> dict:
     case_id = record["id"]
     before = client.snapshot(case_id)
@@ -1000,17 +1040,28 @@ def create_results(
     if case_ids is not None and len(selected) != len(case_ids):
         raise ValueError("Canonical scenario selection must not contain duplicates.")
     poc_database_url = os.environ.get("MAF_LIVE_POC_OWNER_DATABASE_URL")
-    if "ORS-005" in selected and not poc_database_url:
+    approval_mode = os.environ.get("MAF_LIVE_APPROVAL_MODE", "assigned_reviewer")
+    if approval_mode not in {"assigned_reviewer", "app_users"}:
+        raise ValueError("The live approval mode is invalid.")
+    if approval_mode == "app_users" and poc_database_url:
+        raise ValueError("Shared approval cannot use a protected self-decision grant.")
+    if "ORS-005" in selected and not poc_database_url and approval_mode != "app_users":
         raise UnsupportedScenario(
             "ORS-005 requires independently verified native continuation evidence."
         )
-    client = (
-        LiveClient(
-            base_url, auth_file, deployment_revision, poc_owner_database_url=poc_database_url
+    if approval_mode == "app_users":
+        client = LiveClient(base_url, auth_file, deployment_revision, approval_mode=approval_mode)
+    elif poc_database_url:
+        client = LiveClient(
+            base_url,
+            auth_file,
+            deployment_revision,
+            poc_owner_database_url=poc_database_url,
         )
-        if poc_database_url
-        else LiveClient(base_url, auth_file, deployment_revision)
-    )
+    else:
+        client = LiveClient(base_url, auth_file, deployment_revision)
+    if approval_mode == "app_users":
+        client.verify_shared_mode()
     results = {}
     for case in GOLDEN_CASES:
         case_id = case["id"]
@@ -1025,8 +1076,20 @@ def create_results(
                 "status": "blocked",
                 "reason": "Native hosted interruption and continuation evidence is unavailable.",
             }
-            _mark_same_user_poc(result)
+            if approval_mode == "app_users":
+                _mark_shared_user_poc(result)
+            else:
+                _mark_same_user_poc(result)
             results[case_id] = result
+            continue
+        if case_id == "ORS-009" and approval_mode == "app_users":
+            results[case_id] = {
+                "status": "blocked",
+                "reason": (
+                    "The distinct-reviewer authorization oracle does not apply to shared mode; "
+                    "separate unauthorized-user evidence is required."
+                ),
+            }
             continue
         if case_id == "ORS-008":
             snapshots = []
@@ -1222,5 +1285,7 @@ def create_results(
             result["technical_execution"].pop("authorized_decision_count")
         if poc_database_url and case_id in {"ORS-002", "ORS-003"}:
             _mark_same_user_poc(result)
+        elif approval_mode == "app_users" and case_id in {"ORS-002", "ORS-003"}:
+            _mark_shared_user_poc(result)
         results[case_id] = result
     return results

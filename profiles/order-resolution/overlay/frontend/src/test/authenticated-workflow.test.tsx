@@ -41,6 +41,10 @@ it("runs a synthetic authenticated UI flow with server-gated decisions", async (
   const fetcher = vi.fn(async (path: string, options: RequestInit) => {
     const headers = options.headers as Record<string, string>;
     const method = options.method ?? "GET";
+    if (path === "/api/studio/capabilities") {
+      expect(headers.Authorization).toBe("Bearer token-read");
+      return Response.json({ schema_version: "workflow-studio-capabilities/1", approval_mode: "assigned_reviewer" });
+    }
     if (path === "/api/cases" && method === "POST") {
       expect(headers.Authorization).toBe("Bearer token-write");
       expect(headers["Idempotency-Key"]).toBeTruthy();
@@ -115,7 +119,7 @@ it("runs a synthetic authenticated UI flow with server-gated decisions", async (
   expect(fetcher.mock.calls.filter(([path, options]) => path === "/api/cases" && options.method === "POST")).toHaveLength(0);
   expect(decisionRequests).toHaveLength(0);
 
-  await userEvent.type(screen.getByLabelText("Reviewer object ID"), reviewer);
+  await userEvent.type(await screen.findByLabelText("Reviewer object ID"), reviewer);
   await userEvent.click(screen.getByRole("button", { name: "Submit issue" }));
   await screen.findByRole("status", { name: "Case status: pending" });
   expect(screen.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
@@ -159,6 +163,9 @@ it("requests v2 and submits only the outcome granted to the synthetic actor", as
   const decisions: Array<Record<string, unknown>> = [];
   const fetcher = vi.fn(async (path: string, options: RequestInit) => {
     const headers = options.headers as Record<string, string>;
+    if (path === "/api/studio/capabilities") return Response.json({
+      schema_version: "workflow-studio-capabilities/1", approval_mode: "assigned_reviewer",
+    });
     if (path.startsWith("/api/studio/cases?")) return Response.json({
       schema_version: "workflow-history/2", next_cursor: null, items: [{
         id, status: "pending", decision: null, input_summary: "Synthetic order issue", execution_complete: false,

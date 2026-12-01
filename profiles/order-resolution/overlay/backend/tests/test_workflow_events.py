@@ -919,7 +919,7 @@ class WorkflowEventTests(unittest.TestCase):
             def execute(connection, query, *args, **kwargs):
                 name = threading.current_thread().name
                 if name == "decision-claim" and isinstance(query, str):
-                    if "SELECT status, checkpoint_id, request_id FROM wf_cases" in query:
+                    if "FROM wf_cases AS c" in query and "FOR UPDATE OF c" in query:
                         decision_started.set()
                     if "FROM order_resolution_proposals" in query and "FOR UPDATE" in query:
                         proposal_requested.set()

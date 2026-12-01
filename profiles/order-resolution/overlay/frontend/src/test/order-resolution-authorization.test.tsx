@@ -26,6 +26,9 @@ function projection(
 function clientWithView(studioView?: WorkflowClient["studioView"]): WorkflowClient {
   return {
     submit: vi.fn(), read: vi.fn().mockResolvedValue(record),
+    studioSubmissionCapabilities: vi.fn().mockResolvedValue({
+      schema_version: "workflow-studio-capabilities/1", approval_mode: "assigned_reviewer",
+    }),
     decide: vi.fn().mockImplementation(async (_id: string, decision: DecisionOutcome) =>
       ({ ...record, status: decision, decision, execution_complete: true })),
     listHistory: vi.fn().mockResolvedValue({
@@ -42,6 +45,27 @@ async function selectCase(client: WorkflowClient) {
 }
 
 describe("Order Resolution decision-specific availability", () => {
+  it.each(["assigned_reviewer", "app_users"] as const)(
+    "uses case eligibility rather than the %s submission default",
+    async (approval_mode) => {
+      const client = clientWithView(async () => projection(["approved"]));
+      client.studioSubmissionCapabilities = vi.fn().mockResolvedValue({
+        schema_version: "workflow-studio-capabilities/1", approval_mode,
+      });
+      await selectCase(client);
+      expect(await screen.findByRole("button", { name: "Approve" })).toBeEnabled();
+      expect(screen.getByRole("button", { name: "Reject" })).toBeDisabled();
+    },
+  );
+
+  it("allows an eligible existing case to be decided even when the new-submission capability is unavailable", async () => {
+    const client = clientWithView(async () => projection(["approved"]));
+    client.studioSubmissionCapabilities = vi.fn().mockRejectedValue(new Error("Unavailable"));
+    await selectCase(client);
+    expect(await screen.findByRole("button", { name: "Approve" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Submit issue" })).toBeDisabled();
+  });
+
   it("requests v2 and hides both decisions when no grant is available", async () => {
     const studioView = vi.fn(async (_id: string, _options?: { signal?: AbortSignal; schemaVersion?: 2 }) => projection([]));
     const client = clientWithView(studioView);

@@ -12,6 +12,34 @@ retains the copied FastAPI authentication and authorization boundary, React
 client, PostgreSQL business store, local MAF checkpoint host, and canonical
 backend and frontend lock files.
 
+## Planned approval modes
+
+**In progress; not yet verified or deployed.** The selected isolated
+synthetic MVP plans server-selected `assigned_reviewer` (default) and
+`app_users` (opt-in) policies. `app_users` requires server-verified app
+admission, preferably the existing `Workflow.User` entitlement when verified
+suitable, and delegated read/write/approve scopes. An admitted user may
+submit and decide shared cases, including their own; tenant membership or
+login alone is insufficient. Shared mode needs no separate reviewer,
+`Workflow.Approver` assignment or legacy operator database grant.
+
+Persist mode and policy version with each case and proposal at submission.
+Existing strict and legacy cases keep their original policy even if the
+deployment default changes; missing, unknown or inconsistent new-policy
+bindings fail closed, while unbound legacy cases retain strict interpretation.
+The proposed reviewer field is nullable only for shared cases. Decisions
+remain bound to the authenticated human, tenant, proposal version, handle,
+channel and expiry. The UI must use server capability and per-case decision
+eligibility, not a caller-supplied mode. Keep
+`ORDER_RESOLUTION_POC_SELF_DECISION` disabled; reject conflicting settings.
+Before shared submissions, prove mixed-revision safety or quiesce and drain
+old API/hosted sessions and queued effects, including during rollback.
+
+Next: integrate the candidate and verify focused authorization, persistence,
+callback, replay and effect tests, full local checks, exact-head CI and
+security evidence, then separately record live synthetic outcomes. Existing
+tests below describe strict behavior and do not establish this new mode.
+
 ## Request shape
 
 Submit an `order` object and exactly one `policy_evidence` item. The synthetic
@@ -54,8 +82,10 @@ transport or cloud isolation.
 
 ## Optional generic development reviewer
 
-The current POC requires distinct requester and reviewer identities. Leave
-`ORDER_RESOLUTION_POC_SELF_DECISION` disabled on both workloads. The generic
+The existing strict-mode POC requires distinct requester and reviewer
+identities. This reviewer setup is not needed for the planned shared-mode
+milestone. Leave `ORDER_RESOLUTION_POC_SELF_DECISION` disabled on both
+workloads. The generic
 reviewer may be reused across isolated nonproduction projects, but this
 profile's setup adds only the existing Order Resolution API
 `Workflow.Approver` app role. It neither creates an app registration nor

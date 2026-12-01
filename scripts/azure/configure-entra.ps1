@@ -287,10 +287,10 @@ $scopeDefinitions = @(
     }
     @{
         value = 'workflow.approve'
-        adminConsentDisplayName = 'Decide assigned workflow cases'
-        adminConsentDescription = 'Approve or reject workflow cases assigned to the signed-in user.'
-        userConsentDisplayName = 'Decide assigned workflow cases'
-        userConsentDescription = 'Approve or reject workflow cases assigned to you.'
+        adminConsentDisplayName = 'Decide authorized workflow cases'
+        adminConsentDescription = 'Approve or reject workflow cases permitted by application policy.'
+        userConsentDisplayName = 'Decide authorized workflow cases'
+        userConsentDescription = 'Approve or reject workflow cases permitted by application policy.'
     }
 )
 $scopes = @(
@@ -313,7 +313,7 @@ $roleDefinitions = @(
     @{
         value = 'Workflow.User'
         displayName = 'Workflow user'
-        description = 'Submit and read workflow cases permitted by record authorization.'
+        description = 'Access workflow cases permitted by the application authorization policy.'
         allowedMemberTypes = @('User')
     }
     @{

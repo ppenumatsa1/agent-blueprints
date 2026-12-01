@@ -40,10 +40,12 @@ class OrderResolutionService(WorkflowService):
     async def submit(
         self,
         actor: Principal,
-        reviewer_id: str,
+        reviewer_id: str | None,
         payload: dict[str, Any],
         idempotency_key: str,
     ) -> Case:
+        if (self.store.approval_mode == "app_users") != (reviewer_id is None):
+            raise AccessDenied("Submission is not authorized.")
         self_review = actor.subject == reviewer_id
         if not self_review or not self.hosted_mode or not self.store.permits_poc_submission(actor):
             self.policy.authorize_submission(actor, reviewer_id)
@@ -64,8 +66,12 @@ class OrderResolutionService(WorkflowService):
             identity_payload = self.rules.request_identity(source)
 
         def request_digest(value: dict[str, Any]) -> str:
+            identity = {"reviewer_id": reviewer_id, "payload": value}
+            if self.store.approval_mode == "app_users":
+                identity["approval_mode"] = "app_users"
+                identity["approval_policy_version"] = 1
             canonical = json.dumps(
-                {"reviewer_id": reviewer_id, "payload": value},
+                identity,
                 ensure_ascii=False,
                 sort_keys=True,
                 separators=(",", ":"),

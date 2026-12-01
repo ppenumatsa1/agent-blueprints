@@ -1,11 +1,12 @@
 import asyncio
 from collections.abc import AsyncIterator
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 import psycopg
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
+from pydantic import BaseModel
 
 from app.api.dependencies import current_identity, poll_read, workflow_service
 from app.api.routes import activity_stream as activity
@@ -33,6 +34,21 @@ from app.order_resolution.studio import StudioProjection
 from app.usecases.service import WorkflowService
 
 router = APIRouter(prefix="/studio/cases", tags=["studio"])
+capabilities_router = APIRouter(prefix="/studio", tags=["studio"])
+
+
+class StudioCapabilities(BaseModel):
+    schema_version: Literal["workflow-studio-capabilities/1"] = "workflow-studio-capabilities/1"
+    approval_mode: Literal["assigned_reviewer", "app_users"]
+
+
+@capabilities_router.get("/capabilities", response_model=StudioCapabilities)
+def capabilities(
+    actor: Annotated[AuthenticatedRequest, Depends(current_identity)],
+    service: Annotated[WorkflowService, Depends(workflow_service)],
+) -> StudioCapabilities:
+    del actor
+    return StudioCapabilities(approval_mode=_projection(service).store.approval_mode)
 
 
 def _projection(service: WorkflowService) -> StudioProjection:

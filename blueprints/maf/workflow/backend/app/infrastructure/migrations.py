@@ -119,6 +119,8 @@ def _run(dsn, root, migrate, connect=None):
             schema = connection.exec_driver_sql("SELECT current_schema()").scalar_one()
             if not schema:
                 raise SchemaDriftError("The database search path has no current schema.")
+            connection.exec_driver_sql("SET LOCAL lock_timeout = '10s'")
+            connection.exec_driver_sql("SET LOCAL statement_timeout = '60s'")
             lock = "pg_advisory_xact_lock" if migrate else "pg_advisory_xact_lock_shared"
             connection.exec_driver_sql(
                 f"SELECT {lock}(hashtextextended(current_database() || ':' || %s, 0))", (schema,)

@@ -155,22 +155,22 @@ class _HostedWorkflowStore:
         self._caller = caller
         self._conversation_id = conversation_id
 
-    def _bound(self, principal_kind: str) -> HostedBusinessStore:
+    def _bound(self, binding_kind: str) -> HostedBusinessStore:
         return _bound_store(
             self._store,
             self._caller,
             self._conversation_id,
-            principal_kind,
+            binding_kind,
         )
 
     def get(self, case_id: UUID) -> Any:
         return self._bound("owner").get(case_id)
 
     def get_for_decision(self, case_id: UUID) -> Any:
-        return self._bound("reviewer").get(case_id)
+        return self._bound("decision").get(case_id)
 
     def get_current_proposal(self, case_id: str) -> Any:
-        return self._bound("reviewer").get_current_proposal(case_id)
+        return self._bound("decision").get_current_proposal(case_id)
 
     def commit_resolution(self, case_id: UUID, candidate: dict[str, Any], *, hosted: bool) -> Any:
         if hosted is not True:
@@ -178,11 +178,15 @@ class _HostedWorkflowStore:
         return self._bound("owner").commit_resolution(case_id, candidate)
 
     def prepare_workflow_approval(self, case_id: UUID, request_id: str) -> None:
-        proposal = self._bound("owner").prepare_hosted_approval(
+        store = self._bound("owner")
+        case = store.get(case_id)
+        _validate_case_identity(case, case_id)
+        proposal = store.prepare_hosted_approval(
             case_id,
             request_id,
             channel=FOUNDRY_RESPONSES_CHANNEL,
         )
+        _validate_case_proposal(case, proposal)
         expected_digest = hashlib.sha256(request_id.encode("utf-8")).hexdigest()
         if (
             not hmac.compare_digest(
@@ -211,7 +215,7 @@ class _HostedWorkflowStore:
     def apply_once(self, case_id: UUID, approved: bool, action: Any) -> None:
         from app.order_resolution.observability import workflow_business_stage
 
-        store = self._bound("reviewer")
+        store = self._bound("decision")
         store.apply_once(case_id, approved, action)
         with workflow_business_stage(
             "persistence",
@@ -226,11 +230,11 @@ def _bound_store(
     store: HostedBusinessStore,
     caller: CallerContext,
     conversation_id: str,
-    principal_kind: str,
+    binding_kind: str,
 ) -> HostedBusinessStore:
     factory = getattr(store, "for_binding", None)
     if callable(factory):
-        return factory(caller, conversation_id, principal_kind)
+        return factory(caller, conversation_id, binding_kind)
     return store
 
 
@@ -239,7 +243,59 @@ def _require_application_principal(value: Any) -> Any:
 
     if not isinstance(value, Principal):
         raise TypeError("The hosted identity resolver must return an application Principal.")
+    if any(
+        not isinstance(item, str) or not item.strip() or len(item) > 256
+        for item in (value.tenant_id, value.subject)
+    ) or any(
+        not isinstance(items, frozenset)
+        or any(not isinstance(item, str) or not item.strip() for item in items)
+        for items in (value.scopes, value.roles)
+    ):
+        raise PermissionError("The bound application principal is invalid.")
     return value
+
+
+def _validate_approval_policy(record: Any) -> None:
+    def field(name: str) -> Any:
+        return record.get(name) if isinstance(record, dict) else getattr(record, name, None)
+
+    mode = field("approval_mode")
+    version = field("approval_policy_version")
+    reviewer = field("reviewer_id")
+    if (
+        mode not in ("assigned_reviewer", "app_users")
+        or type(version) is not int
+        or version != 1
+        or (mode == "assigned_reviewer" and reviewer is None)
+        or (mode == "app_users" and reviewer is not None)
+        or (reviewer is not None and (not isinstance(reviewer, str) or not reviewer.strip()))
+    ):
+        raise PermissionError("The persisted approval policy is invalid.")
+
+
+def _validate_case_identity(case: Any, case_id: UUID) -> None:
+    _validate_approval_policy(case)
+    if getattr(case, "id", None) != case_id or any(
+        not isinstance(value, str) or not value.strip()
+        for value in (getattr(case, "tenant_id", None), getattr(case, "owner_id", None))
+    ):
+        raise PermissionError("The persisted case identity is invalid.")
+
+
+def _validate_case_proposal(case: Any, proposal: Any) -> None:
+    _validate_approval_policy(case)
+    _validate_approval_policy(proposal)
+    if getattr(proposal, "case_id", None) != str(case.id) or any(
+        getattr(case, name, None) != getattr(proposal, name, None)
+        for name in (
+            "tenant_id",
+            "owner_id",
+            "reviewer_id",
+            "approval_mode",
+            "approval_policy_version",
+        )
+    ):
+        raise PermissionError("The case and proposal approval bindings do not match.")
 
 
 def _validate_hosted_decision(record: Any, command: Any, principal: Any) -> None:
@@ -342,6 +398,7 @@ class GeneratedOrderResolutionApplication:
                 )
                 store = _bound_store(self._store, caller, conversation_id, "owner")
                 case = store.get(case_id)
+                _validate_case_identity(case, case_id)
                 self._policy.authorize_read(principal, case)
             if case.status not in ("created", "pending"):
                 raise ValueError("The case is not eligible for a new hosted workflow run.")
@@ -413,18 +470,24 @@ class GeneratedOrderResolutionApplication:
                         channel=response.channel,
                     )
                 )
-                store = _bound_store(self._store, caller, conversation_id, "reviewer")
+                store = _bound_store(self._store, caller, conversation_id, "decision")
                 case = store.get(response.case_id)
+                _validate_case_identity(case, response.case_id)
                 from .business import _BoundBusinessStore
 
                 # Only the authenticated API callback can decide a protected self-review.
                 if not (
                     self._protected_self_decision_enabled
                     and type(store) is _BoundBusinessStore
+                    and case.approval_mode == "assigned_reviewer"
                     and case.owner_id == case.reviewer_id == principal.subject
                     and case.tenant_id == principal.tenant_id
                 ):
                     self._policy.authorize_decision(principal, case)
+                proposal = store.get_current_proposal(str(response.case_id))
+                _validate_case_proposal(case, proposal)
+                if proposal.proposal_version != response.proposal_version:
+                    raise PermissionError("The decision proposal version does not match.")
             command = DecisionCommand(
                 case_id=str(response.case_id),
                 proposal_version=response.proposal_version,
@@ -449,7 +512,7 @@ class GeneratedOrderResolutionApplication:
                 else:
                     record_decision(
                         _HostedDecisionStore(store),
-                        store.get_current_proposal(str(response.case_id)),
+                        proposal,
                         Actor(
                             principal.tenant_id,
                             principal.subject,
@@ -484,7 +547,7 @@ def build_generated_application() -> GeneratedOrderResolutionApplication:
     routing is implemented. No automatic drain or cutover gate is provided here.
     """
 
-    from app.domain.policy import CaseAccessPolicy
+    from app.order_resolution.approval_policy import OrderResolutionAccessPolicy
     from app.order_resolution.poc import poc_self_decision_enabled
     from app.order_resolution.workflow import build_order_resolution_workflow
 
@@ -494,7 +557,7 @@ def build_generated_application() -> GeneratedOrderResolutionApplication:
     return GeneratedOrderResolutionApplication(
         store=store,
         action=object(),
-        policy=CaseAccessPolicy(),
+        policy=OrderResolutionAccessPolicy(),
         identity_bindings=store,
         workflow_factory=build_order_resolution_workflow,
         protected_self_decision_enabled=poc_self_decision_enabled(),

@@ -83,6 +83,7 @@ def stream_store(service: WorkflowService) -> PostgresStore:
     store = getattr(service, "store", None)
     canonical = type(service) is WorkflowService and type(store) is PostgresStore
     supported = canonical
+    profile_supported = False
     if not supported:
         # A profile must opt into the canonical read-only capability explicitly.
         try:
@@ -91,7 +92,8 @@ def stream_store(service: WorkflowService) -> PostgresStore:
             if exc.name not in ("app.order_resolution", "app.order_resolution.activity_stream"):
                 raise
         else:
-            supported = supports_activity_stream(service)
+            profile_supported = supports_activity_stream(service)
+            supported = profile_supported
     if (
         not supported
         or not isinstance(store, PostgresStore)
@@ -108,7 +110,7 @@ def stream_store(service: WorkflowService) -> PostgresStore:
         or store._connector.options.auth_mode not in ("password", "managed-identity")
         or type(store._connector._stream_token_provider) is not AsyncManagedIdentityTokenProvider
         or "get_token" in vars(store._connector._stream_token_provider)
-        or type(service.policy) is not CaseAccessPolicy
+        or (type(service.policy) is not CaseAccessPolicy and not profile_supported)
         or "authorize_read" in vars(service.policy)
     ):
         raise ActivityStreamCapacityError()

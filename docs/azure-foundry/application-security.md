@@ -4,42 +4,68 @@ This document defines the cloud application boundary for the generated MAF
 FastAPI and Order Resolution profile. It does not provision Azure resources,
 grant roles, deploy a hosted agent, or establish live readiness.
 
-## Planned GitHub and application security gate
+## GitHub and application security gate
 
-**Status: backlog, not implemented or verified.** After the current
-synthetic-only development POC cycle, establish a repeatable security gate
-using GitHub Advanced Security capabilities and application security tests;
-do not require an AI-model assessment as the gate. The earlier model review
-was blocked and returned no verdict. Deferring this new gate does not turn
-that review into a pass or remove existing critical and security-critical
-checks.
+**Status: implemented locally; GitHub execution and exact-head evidence are
+unverified.** The owner selected a GitHub-native and application security
+gate for the current isolated synthetic development MVP. It must pass before
+the planned rollout; do not require an AI-model assessment. The earlier model
+review returned HTTP 422 and no verdict, not a pass. Production readiness
+rules remain unchanged.
 
-The next iteration must implement and verify, for the exact candidate:
+The gate must verify, for the exact candidate:
 
 - CodeQL code scanning for the supported Python, JavaScript/TypeScript and
   workflow sources, including the blueprint, Order Resolution overlays,
   hosted agent and generated application as applicable. Verify actual
   extraction coverage rather than assuming generated files were analyzed.
-- Dependency review and Dependabot vulnerability alerts for supported
-  manifests and lockfiles, plus secret scanning and push protection where
-  available. Record coverage gaps, including any artifacts or container
-  dependencies these checks do not inspect.
+- Dependency review with a critical threshold for PR-introduced changes and
+  OSV scanning of supported checked-in and generated-profile lockfiles for
+  candidate-level critical dependency exposure. GitHub Dependabot alerts and
+  updates are not enabled, so the workflow does not pretend an unavailable
+  Dependabot alert inventory is empty. Record actual coverage, unsupported
+  lockfiles, generated artifacts, image layers and other blind spots.
+- Run checksum-pinned Gitleaks against the checked-out working tree and
+  generated source; retain its redacted report. It does not scan full Git
+  history. GitHub secret scanning and push protection remain separately
+  enabled repository controls, not findings verdicts from this workflow.
+  Record actual scan coverage and any historical or image-layer gaps.
 - Application security tests for authenticated access, case and actor
-  authorization, distinct-actor approval and self-decision denial, callback
-  binding, idempotency, privacy-safe telemetry, secret handling, CSP and
-  non-root execution. Record which checks use fixtures and which exercise the
-  deployed environment.
-- Human triage of findings and coverage: block unresolved confirmed high or
-  critical findings, record lower-severity dispositions and applicable scoped
-  risk acceptance, and never waive critical or security-critical checks.
-  A failed, skipped or unavailable check is not a pass. Bind evidence to the
-  commit and relevant artifacts and environment.
+  authorization, strict-mode distinct-actor/self-decision denial and the
+  planned shared-mode admission and per-case binding, callback binding,
+  idempotency, privacy-safe telemetry, secret handling, CSP and non-root
+  execution. Distinguish fixture checks from deployed checks.
+- Fail closed for critical or unclassified findings, verified secrets, failed
+  security-critical application checks regardless of scanner severity, and
+  missing, stale, failed or unavailable required evidence. Record high and
+  lower findings with disposition, owner and follow-up for this synthetic
+  scope unless they meet a hard stop. Do not dismiss alerts to manufacture a
+  pass or silently change thresholds. Verify gate decisions with safe
+  fixtures and actual GitHub results.
+- Bind scan findings and verdicts to the exact deployment head. A completed
+  scan/upload is not a findings verdict; PR merge-ref results supplement but
+  do not replace exact-head evidence. Verify merge enforcement separately
+  from the release gate. Use least-privilege pinned Actions without Azure
+  credentials and verify coverage and permission availability.
 
-The present POC retains its existing safety controls, including self-approval
-disabled, separate authenticated actors, authorization, idempotency, and
-privacy-safe handling. Existing local CI includes application security tests,
-but it is not the planned GitHub scanning gate and does not establish live or
-production security. SDK privacy [#66](https://github.com/ppenumatsa1/agent-blueprints/issues/66)
+On 2026-12-01, read-only repository settings showed CodeQL default setup and
+Dependabot alerts were not configured, Dependabot security updates were
+disabled, and secret scanning and push protection were enabled. No rulesets
+were visible. These settings are not scan verdicts or proof of merge
+enforcement. The workflow adds explicit CodeQL scans for Python,
+JavaScript/TypeScript and Actions, dependency review, lockfile scanning,
+Gitleaks, and exact-head CI evidence. Local implementation, fixtures and
+application tests are present, but the workflow has not run on the uncommitted
+candidate. Exact-head GitHub results, effective CodeQL source extraction, and
+branch enforcement remain unverified. Next: publish the reviewed candidate,
+run the gate, and record its actual coverage, findings, and enforcement gaps.
+
+The existing strict policy and legacy protected self-decision flag remain
+unchanged. The proposed isolated `app_users` policy permits admitted users
+with delegated read/write/approve scopes to decide shared-mode cases,
+including their own, only when server-side per-case binding authorizes it.
+Existing local CI does not establish this new behavior, a passed security
+gate, or live or production security. SDK privacy [#66](https://github.com/ppenumatsa1/agent-blueprints/issues/66)
 and Azure Policy [#65](https://github.com/ppenumatsa1/agent-blueprints/issues/65)
 remain open. An authorized POC test is not a production release.
 
@@ -51,6 +77,10 @@ available. No consent grant, app registration, role, or business record was
 changed to bypass that result.
 
 ## Identity and authorization matrix
+
+The matrix describes the existing strict-mode boundary. The planned shared
+mode above changes only shared-case admission and decision authorization;
+it has no verified live evidence and does not alter legacy cases.
 
 | Identity | Credential boundary | Authorized purpose | Validation and binding |
 | --- | --- | --- | --- |

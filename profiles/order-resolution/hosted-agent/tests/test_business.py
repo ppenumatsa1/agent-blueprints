@@ -1,5 +1,6 @@
+import hashlib
 import unittest
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import datetime, timezone
 from types import SimpleNamespace
 from uuid import uuid4
@@ -11,13 +12,14 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 from unittest.mock import patch
 
 from app.domain.models import Case
+from app.order_resolution.approval_policy import OrderResolutionAccessPolicy
 from app.order_resolution.durability import (
     Decision,
     DecisionCommand,
     DecisionRecord,
     Proposal,
 )
-from order_resolution_hosted.application import CallerContext
+from order_resolution_hosted.application import CallerContext, GeneratedOrderResolutionApplication
 from order_resolution_hosted.business import (
     AmbiguousBusinessOperation,
     ApiTokenProvider,
@@ -231,7 +233,7 @@ class BusinessStoreTests(unittest.TestCase):
             conversation_id="conversation",
             channel="foundry-responses",
         )
-        bound_reviewer = store.for_binding(self.caller, "conversation", "reviewer")
+        bound_reviewer = store.for_binding(self.caller, "conversation", "decision")
         decision = bound_reviewer.record_hosted_decision(
             DecisionCommand(
                 case_id=str(self.case_id),
@@ -279,7 +281,7 @@ class BusinessStoreTests(unittest.TestCase):
             if url.endswith("/read") or url.endswith("/proposal/read")
         ]
         self.assertEqual(
-            [payload["principal_kind"] for payload in read_payloads],
+            [payload["binding_kind"] for payload in read_payloads],
             ["owner", "owner"],
         )
 
@@ -305,6 +307,161 @@ class BusinessStoreTests(unittest.TestCase):
                 channel="foundry-responses",
             )
         self.assertEqual(len(calls), 2)
+
+    def test_wire_requires_exact_persisted_policy_on_case_and_proposal(self):
+        store = self.store()
+        for label, body, decode in (
+            ("case", self.serialized_case(), store._case),
+            ("proposal", self.serialized(self.proposal), store._proposal),
+        ):
+            for mode, version, reviewer, valid in (
+                ("assigned_reviewer", 1, "reviewer", True),
+                ("app_users", 1, None, True),
+                ("assigned_reviewer", 1, None, False),
+                ("app_users", 1, "reviewer", False),
+                ("unknown", 1, "reviewer", False),
+                ("app_users", True, None, False),
+                ("app_users", "1", None, False),
+                ("app_users", 2, None, False),
+                ("app_users", 1, "", False),
+            ):
+                value = body | {
+                    "approval_mode": mode,
+                    "approval_policy_version": version,
+                    "reviewer_id": reviewer,
+                }
+                with self.subTest(label=label, mode=mode, version=version, reviewer=reviewer):
+                    if valid:
+                        decoded = decode(value)
+                        self.assertEqual(decoded.approval_mode, mode)
+                        self.assertEqual(decoded.reviewer_id, reviewer)
+                    else:
+                        with self.assertRaises((PermissionError, ValueError, TypeError)):
+                            decode(value)
+            for key in ("approval_mode", "approval_policy_version"):
+                value = dict(body)
+                del value[key]
+                with self.subTest(label=label, missing=key), self.assertRaises(TypeError):
+                    decode(value)
+            with self.subTest(label=label, extra=True), self.assertRaises(TypeError):
+                decode(body | {"unrecognized": "value"})
+
+    def test_wire_rejects_malformed_bound_principal(self):
+        store = self.store()
+        valid = {
+            "tenant_id": "tenant",
+            "subject": "person",
+            "scopes": ["workflow.read", "workflow.write", "workflow.approve"],
+            "roles": ["Workflow.User"],
+        }
+        self.assertEqual(store._principal(valid).subject, "person")
+        for key, value in (
+            ("tenant_id", ""),
+            ("subject", " "),
+            ("scopes", "workflow.approve"),
+            ("scopes", [None]),
+            ("roles", "Workflow.User"),
+            ("roles", [""]),
+        ):
+            with self.subTest(key=key, value=value), self.assertRaises(TypeError):
+                store._principal(valid | {key: value})
+
+    def test_shared_wire_keeps_authenticated_binding_on_decision_callback(self):
+        self.case = replace(self.case, approval_mode="app_users", reviewer_id=None)
+        self.proposal = replace(self.proposal, approval_mode="app_users", reviewer_id=None)
+        self.decision = replace(self.decision, actor_id="owner")
+        store = self.store()
+        bound = store.for_binding(self.caller, "conversation", "decision")
+        command = DecisionCommand(
+            case_id=str(self.case_id),
+            proposal_version=1,
+            action="partial_refund_10",
+            destination_id="synthetic-refund",
+            handle="approval-request",
+            decision=Decision.APPROVED,
+            scope="workflow.approve",
+            channel="foundry-responses",
+        )
+        self.assertEqual(bound.get(self.case_id).approval_mode, "app_users")
+        self.assertEqual(bound.get_current_proposal(str(self.case_id)).approval_mode, "app_users")
+        reads = [
+            kwargs["json"]
+            for url, kwargs in self.calls
+            if url.endswith("/read") or url.endswith("/proposal/read")
+        ]
+        self.assertEqual(
+            [payload["binding_kind"] for payload in reads],
+            ["decision", "decision"],
+        )
+        self.assertEqual(bound.record_hosted_decision(command).actor_id, "owner")
+        url, request = self.calls[-1]
+        self.assertTrue(url.endswith("/decisions/claim"))
+        self.assertEqual(request["json"]["platform_user_id"], self.caller.user_id)
+        self.assertEqual(request["json"]["platform_session_id"], self.caller.session_id)
+        self.assertEqual(request["json"]["conversation_id"], "conversation")
+        self.assertEqual(request["json"]["channel"], "foundry-responses")
+        self.assertNotIn("actor_id", request["json"])
+        self.assertNotIn("approval_mode", request["json"])
+
+    def test_shared_resume_uses_bound_human_and_rejects_missing_binding_before_claim(self):
+        self.case = replace(
+            self.case, approval_mode="app_users", reviewer_id=None, status="pending"
+        )
+        self.proposal = replace(
+            self.proposal,
+            approval_mode="app_users",
+            reviewer_id=None,
+            decision_handle_digest=hashlib.sha256(b"approval-request").hexdigest(),
+        )
+        self.decision = replace(self.decision, actor_id="owner")
+        allowed = True
+
+        def request(method, url, **kwargs):
+            if url.endswith("/bindings/resume"):
+                self.calls.append((url, kwargs))
+                if not allowed:
+                    return Response(403, {"detail": "binding not found"})
+                return Response(
+                    200,
+                    {
+                        "tenant_id": "tenant",
+                        "subject": "owner",
+                        "scopes": ["workflow.read", "workflow.write", "workflow.approve"],
+                        "roles": ["Workflow.User"],
+                    },
+                )
+            return self.response(method, url, **kwargs)
+
+        store = self.store(request)
+        application = GeneratedOrderResolutionApplication(
+            store=store,
+            action=object(),
+            policy=OrderResolutionAccessPolicy(),
+            identity_bindings=store,
+            workflow_factory=lambda *_args: object(),
+        )
+        response = {
+            "case_id": str(self.case_id),
+            "proposal_version": 1,
+            "action": "partial_refund_10",
+            "destination_id": "synthetic-refund",
+            "handle": "approval-request",
+            "channel": "foundry-responses",
+            "decision": "approved",
+            "conversation_id": "conversation",
+        }
+        application.authorize_resume(self.caller, "conversation", "approval-request", response)
+        claims = [call for call in self.calls if call[0].endswith("/decisions/claim")]
+        self.assertEqual(len(claims), 1)
+        self.assertNotIn("actor_id", claims[0][1]["json"])
+        self.assertEqual(claims[0][1]["json"]["platform_user_id"], self.caller.user_id)
+        self.assertEqual(claims[0][1]["json"]["conversation_id"], "conversation")
+
+        allowed = False
+        self.calls.clear()
+        with self.assertRaises(httpx.HTTPStatusError):
+            application.authorize_resume(self.caller, "conversation", "approval-request", response)
+        self.assertFalse(any(url.endswith("/decisions/claim") for url, _ in self.calls))
 
     def test_failed_callback_preserves_status_without_exposing_url_in_parent_span(self):
         query_canary = "synthetic-private-query"
@@ -360,7 +517,7 @@ class BusinessStoreTests(unittest.TestCase):
             calls.append((args, kwargs))
             raise TimeoutError("lost")
 
-        bound = self.store(timeout).for_binding(self.caller, "conversation", "reviewer")
+        bound = self.store(timeout).for_binding(self.caller, "conversation", "decision")
         for _ in range(2):
             with self.assertRaises(AmbiguousBusinessOperation):
                 bound.apply_once(self.case_id, True, object())

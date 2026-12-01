@@ -8,6 +8,9 @@ interface RequestComposerProps {
   reviewer: string;
   payload: string;
   busy: boolean;
+  reviewerRequired: boolean;
+  submissionReady: boolean;
+  sharedSubmission?: boolean;
   exampleId?: string;
   focusOnMount?: boolean;
   onClear(): void;
@@ -21,6 +24,9 @@ export function RequestComposer({
   reviewer,
   payload,
   busy,
+  reviewerRequired,
+  submissionReady,
+  sharedSubmission = false,
   exampleId = "",
   focusOnMount = false,
   onClear,
@@ -70,7 +76,9 @@ export function RequestComposer({
   return (
     <section className="card request-composer" aria-labelledby="request-heading">
       <h2 id="request-heading" tabIndex={-1} ref={heading}>{profile.labels.newRequest}</h2>
-      <p>{profile.labels.requestGuidance}</p>
+      <p>{sharedSubmission
+        ? "Review the input before submitting. Decision eligibility is determined separately for each case."
+        : profile.labels.requestGuidance}</p>
       <form onSubmit={onSubmit}>
         {catalog?.status === "available" && (
           <div className="use-case-picker">
@@ -105,20 +113,24 @@ export function RequestComposer({
         {catalog?.status === "unavailable" && (
           <p className="alert" role="status">Synthetic use cases are unavailable for the selected assets.</p>
         )}
-        <label htmlFor="reviewer">{profile.labels.reviewer}</label>
-        <input
-          id="reviewer"
-          value={reviewer}
-          onChange={(event) => onReviewerChange(event.target.value)}
-          autoComplete="off"
-          required
-          disabled={busy}
-          aria-describedby="reviewer-help"
-        />
-        <p id="reviewer-help" className="hint">The reviewer is authorized separately by the service.</p>
+        {reviewerRequired && (
+          <>
+            <label htmlFor="reviewer">{profile.labels.reviewer}</label>
+            <input
+              id="reviewer"
+              value={reviewer}
+              onChange={(event) => onReviewerChange(event.target.value)}
+              autoComplete="off"
+              required
+              disabled={busy}
+              aria-describedby="reviewer-help"
+            />
+            <p id="reviewer-help" className="hint">The reviewer is authorized separately by the service.</p>
+          </>
+        )}
         {payloadControl}
         <div className="actions">
-          <button type="submit" disabled={busy}>{profile.labels.submit}</button>
+          <button type="submit" disabled={busy || !submissionReady}>{profile.labels.submit}</button>
           <button type="button" className="secondary" disabled={busy} onClick={onClear}>Clear</button>
         </div>
         {busy && <p role="status">Working…</p>}

@@ -191,7 +191,8 @@ class StudioStore:
             raise AccessDenied("Record access is not authorized.")
         if schema_version not in (1, 2):
             raise InvalidInput("The workflow event schema version is invalid.")
-        binding = (case_id, actor.tenant_id, actor.subject, actor.subject)
+        read_filter, filter_parameters = self._read_filter(actor)
+        binding = (case_id, actor.tenant_id, *filter_parameters)
         with self.connect() as connection:
             coverage = connection.execute(
                 """
@@ -201,8 +202,8 @@ class StudioStore:
                 ) AS legacy
                 FROM wf_cases c CROSS JOIN order_resolution_event_schema s
                 WHERE c.id = %s AND c.tenant_id = %s
-                    AND (c.owner_id = %s OR c.reviewer_id = %s) AND s.version = 1
-                """,
+                    AND {read_filter} AND s.version = 1
+                """.format(read_filter=read_filter),
                 binding,
             ).fetchone()
             if coverage is None:
@@ -212,8 +213,8 @@ class StudioStore:
                     """
                     SELECT 1 FROM order_resolution_events e JOIN wf_cases c ON c.id = e.case_id
                     WHERE c.id = %s AND c.tenant_id = %s
-                        AND (c.owner_id = %s OR c.reviewer_id = %s) AND e.position = %s
-                    """,
+                        AND {read_filter} AND e.position = %s
+                    """.format(read_filter=read_filter),
                     (*binding, position),
                 ).fetchone()
                 if valid is None:
@@ -223,10 +224,10 @@ class StudioStore:
                 SELECT e.position, e.event_id, e.event_type, e.body, e.recorded_at
                 FROM order_resolution_events e JOIN wf_cases c ON c.id = e.case_id
                 WHERE c.id = %s AND c.tenant_id = %s
-                    AND (c.owner_id = %s OR c.reviewer_id = %s) AND e.position > %s
+                    AND {read_filter} AND e.position > %s
                     AND (%s = 2 OR e.event_type NOT IN ('executor.observed', 'decision.denied'))
                 ORDER BY e.position LIMIT %s
-                """,
+                """.format(read_filter=read_filter),
                 (*binding, position, schema_version, limit + 1),
             ).fetchall()
         return (
@@ -242,6 +243,7 @@ class StudioStore:
             raise AccessDenied("Record access is not authorized.")
         if schema_version not in (1, 2):
             raise InvalidInput("The workflow event schema version is invalid.")
+        read_filter, filter_parameters = self._read_filter(actor)
         async with await self._connector.connect_for_activity_stream() as connection:
             cursor = await connection.execute(
                 """
@@ -260,16 +262,15 @@ class StudioStore:
                     ORDER BY position LIMIT 1
                 ) e ON TRUE
                 WHERE c.id = %s AND c.tenant_id = %s
-                    AND (c.owner_id = %s OR c.reviewer_id = %s)
-                """,
+                    AND {read_filter}
+                """.format(read_filter=read_filter),
                 (
                     position,
                     position,
                     schema_version,
                     case_id,
                     actor.tenant_id,
-                    actor.subject,
-                    actor.subject,
+                    *filter_parameters,
                 ),
             )
             row = await cursor.fetchone()
@@ -289,16 +290,16 @@ class StudioStore:
     ) -> tuple[list[StepEvent | ExecutorObservation], bool, str]:
         if schema_version not in (1, 2):
             raise InvalidInput("The workflow event schema version is invalid.")
+        read_filter, filter_parameters = self._read_filter(actor)
         conditions = [
             "o.case_id = %s",
             "c.tenant_id = %s",
-            "(c.owner_id = %s OR c.reviewer_id = %s)",
+            read_filter,
         ]
         parameters: list[object] = [
             case_id,
             actor.tenant_id,
-            actor.subject,
-            actor.subject,
+            *filter_parameters,
         ]
         if schema_version == 1:
             conditions.append("COALESCE(o.body->>'kind', '') <> 'executor'")
@@ -317,22 +318,21 @@ class StudioStore:
                 parameters,
             ).fetchall()
             coverage = connection.execute(
-                """
+                f"""
                 SELECT
-                    EXISTS (
-                        SELECT 1 FROM wf_cases c
-                        JOIN order_resolution_observation_schema s ON s.version = 1
-                        WHERE c.id = %s AND c.created_at < s.enabled_at
+                    c.created_at < (
+                        SELECT enabled_at FROM order_resolution_observation_schema
+                        WHERE version = 1
                     ) AS legacy,
-                    EXISTS (SELECT 1 FROM order_resolution_observation_batches
-                        WHERE case_id = %s) AS captured,
-                    EXISTS (SELECT 1 FROM order_resolution_observations
-                        WHERE case_id = %s) AS observed,
-                    EXISTS (SELECT 1 FROM order_resolution_observations
-                        WHERE case_id = %s AND body->>'kind' = 'executor') AS native,
+                    EXISTS (SELECT 1 FROM order_resolution_observation_batches b
+                        WHERE b.case_id = c.id) AS captured,
+                    EXISTS (SELECT 1 FROM order_resolution_observations o
+                        WHERE o.case_id = c.id) AS observed,
+                    EXISTS (SELECT 1 FROM order_resolution_observations o
+                        WHERE o.case_id = c.id AND o.body->>'kind' = 'executor') AS native,
                     EXISTS (
                         SELECT 1 FROM order_resolution_observation_batches b
-                        WHERE b.case_id = %s AND (
+                        WHERE b.case_id = c.id AND (
                             b.capture_status = 'incomplete'
                             OR NOT EXISTS (
                                 SELECT 1 FROM order_resolution_observation_batches done
@@ -344,7 +344,7 @@ class StudioStore:
                         )
                     ) AS unfinished,
                     EXISTS (
-                        SELECT 1 FROM order_resolution_observations WHERE case_id = %s
+                        SELECT 1 FROM order_resolution_observations o WHERE o.case_id = c.id
                         GROUP BY stage_instance_id
                         HAVING count(*) <> 2
                             OR count(*) FILTER (WHERE state = 'started') <> 1
@@ -352,14 +352,18 @@ class StudioStore:
                     ) AS unpaired,
                     EXISTS (
                         SELECT 1 FROM wf_decisions d
-                        WHERE d.case_id = %s AND NOT EXISTS (
+                        WHERE d.case_id = c.id AND NOT EXISTS (
                             SELECT 1 FROM order_resolution_observation_batches b
                             WHERE b.case_id = d.case_id AND b.phase = 'resume'
                         )
                     ) AS missing_resume
+                FROM wf_cases c
+                WHERE c.id = %s AND c.tenant_id = %s AND {read_filter}
                 """,
-                (case_id, case_id, case_id, case_id, case_id, case_id, case_id),
+                (case_id, actor.tenant_id, *filter_parameters),
             ).fetchone()
+            if coverage is None:
+                raise AccessDenied("Record access is not authorized.")
         completeness = (
             "legacy_lifecycle_only"
             if not coverage["captured"] and coverage["legacy"]

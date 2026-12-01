@@ -17,7 +17,7 @@ from .application import CallerContext
 from .credentials import application_credential, application_credential_prewarm
 
 
-PrincipalKind = Literal["owner", "reviewer"]
+BindingKind = Literal["owner", "reviewer", "approver", "decision"]
 Outcome = Literal["automatic", "approved", "rejected"]
 
 
@@ -85,6 +85,8 @@ class HttpHostedBusinessStore:
         "tenant_id",
         "owner_id",
         "reviewer_id",
+        "approval_mode",
+        "approval_policy_version",
         "payload",
         "status",
         "decision",
@@ -98,6 +100,8 @@ class HttpHostedBusinessStore:
         "tenant_id",
         "owner_id",
         "reviewer_id",
+        "approval_mode",
+        "approval_policy_version",
         "input_digest",
         "policy_evidence_digest",
         "policy_version",
@@ -287,14 +291,23 @@ class HttpHostedBusinessStore:
         self,
         caller: CallerContext,
         conversation_id: str,
-        principal_kind: PrincipalKind,
+        binding_kind: BindingKind,
     ) -> "_BoundBusinessStore":
-        return _BoundBusinessStore(self, caller, conversation_id, principal_kind)
+        return _BoundBusinessStore(self, caller, conversation_id, binding_kind)
 
     def _principal(self, body: dict[str, Any]) -> Any:
         from app.domain.models import Principal
 
         value = _exact(body, self._PRINCIPAL_KEYS, "principal")
+        if any(
+            not isinstance(value[key], str) or not value[key].strip() or len(value[key]) > 256
+            for key in ("tenant_id", "subject")
+        ) or any(
+            not isinstance(value[key], list)
+            or any(not isinstance(item, str) or not item.strip() for item in value[key])
+            for key in ("scopes", "roles")
+        ):
+            raise TypeError("The internal API principal contract is invalid.")
         return Principal(
             tenant_id=value["tenant_id"],
             subject=value["subject"],
@@ -356,13 +369,17 @@ class HttpHostedBusinessStore:
 
     def _case(self, body: dict[str, Any]) -> Any:
         from app.domain.models import Case
+        from .application import _validate_approval_policy
 
         value = _exact(body, self._CASE_KEYS, "case")
+        _validate_approval_policy(value)
         return Case(
             id=UUID(value["id"]),
             tenant_id=value["tenant_id"],
             owner_id=value["owner_id"],
             reviewer_id=value["reviewer_id"],
+            approval_mode=value["approval_mode"],
+            approval_policy_version=value["approval_policy_version"],
             payload=value["payload"],
             status=value["status"],
             decision=value["decision"],
@@ -375,8 +392,10 @@ class HttpHostedBusinessStore:
 
     def _proposal(self, body: dict[str, Any]) -> Any:
         from app.order_resolution.durability import Proposal
+        from .application import _validate_approval_policy
 
         value = _exact(body, self._PROPOSAL_KEYS, "proposal")
+        _validate_approval_policy(value)
         return Proposal(
             **(
                 value
@@ -408,12 +427,12 @@ class _BoundBusinessStore:
         api: HttpHostedBusinessStore,
         caller: CallerContext,
         conversation_id: str,
-        principal_kind: PrincipalKind,
+        binding_kind: BindingKind,
     ) -> None:
         self._api = api
         self._caller = caller
         self._conversation_id = conversation_id
-        self._principal_kind = principal_kind
+        self._binding_kind = binding_kind
         self._outcome: Outcome | None = None
 
     def _binding(self) -> dict[str, str]:
@@ -423,6 +442,9 @@ class _BoundBusinessStore:
             "channel": "foundry-responses",
         }
 
+    def _read_kind(self) -> Literal["owner", "decision"]:
+        return "owner" if self._binding_kind == "owner" else "decision"
+
     def get(self, case_id: UUID) -> Any:
         return self._api._case(
             self._api._request_json(
@@ -430,13 +452,13 @@ class _BoundBusinessStore:
                 f"/cases/{case_id}/read",
                 payload={
                     **self._binding(),
-                    "principal_kind": self._principal_kind,
+                    "binding_kind": self._read_kind(),
                 },
             )
         )
 
     def commit_resolution(self, case_id: UUID, candidate: dict[str, Any]) -> Any:
-        if self._principal_kind != "owner":
+        if self._binding_kind != "owner":
             raise PermissionError("Only the bound owner may commit a resolution.")
         return self._api._case(
             self._api._request_json(
@@ -483,7 +505,7 @@ class _BoundBusinessStore:
                 f"/cases/{value}/proposal/read",
                 payload={
                     **self._binding(),
-                    "principal_kind": self._principal_kind,
+                    "binding_kind": self._read_kind(),
                 },
             )
         )

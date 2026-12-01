@@ -1,3 +1,4 @@
+import asyncio
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
@@ -6,7 +7,7 @@ from uuid import UUID, uuid4
 import psycopg
 
 from app.api.studio_schemas import ObservationBatch, StepEvent
-from app.domain.errors import InvalidInput
+from app.domain.errors import AccessDenied, InvalidInput
 from app.domain.models import Principal
 from app.order_resolution.migrations import upgrade
 from app.usecases.history import decode_history_cursor
@@ -29,7 +30,8 @@ class StudioApiTests(unittest.TestCase):
 
     def case(self, client):
         record = self.submit(
-            client, fixtures.payload("private-order", "50.00", 5, [fixtures.late_policy()])
+            client,
+            fixtures.payload("private-order", "50.00", 5, [fixtures.late_policy()]),
         )
         case_id = UUID(record["id"])
         self.store.bind_hosted_principal(
@@ -135,6 +137,99 @@ class StudioApiTests(unittest.TestCase):
             other_history = client.get("/api/studio/cases", headers=self.headers(other_token))
             self.assertEqual(other_history.json()["items"], [])
 
+    def test_studio_reads_follow_strict_and_shared_case_policy(self):
+        owner = Principal(TENANT, OWNER, frozenset({"workflow.read"}), frozenset())
+        case = self.store.create(
+            owner,
+            "synthetic-reviewer",
+            fixtures.payload("studio-read-policy", "50.00", 5, [fixtures.late_policy()]),
+            uuid4().hex,
+            "a" * 64,
+        )
+        case_id = case.id
+        self.store.bind_hosted_principal(
+            case_id,
+            owner,
+            conversation_id="bound-conversation",
+            principal_kind="owner",
+        )
+        self.store.append_observations(case_id, self.batch())
+        reviewer = Principal(
+            TENANT, "synthetic-reviewer", frozenset({"workflow.read"}), frozenset()
+        )
+        admitted = Principal(
+            TENANT,
+            "synthetic-shared-user",
+            frozenset({"workflow.read", "workflow.write", "workflow.approve"}),
+            frozenset({"Workflow.User"}),
+        )
+
+        for actor in (owner, reviewer):
+            with self.subTest(mode="assigned_reviewer", actor=actor.subject):
+                events, _, _ = self.store.list_workflow_events(actor, case_id, 0, 100)
+                self.assertTrue(events)
+                self.assertIsNotNone(
+                    asyncio.run(self.store.next_workflow_event_for_stream(actor, case_id, 0))
+                )
+                steps, _, completeness = self.store.list_steps(actor, case_id, None, 100)
+                self.assertEqual(len(steps), 2)
+                self.assertEqual(completeness, "complete")
+
+        with self.assertRaises(AccessDenied):
+            self.store.list_workflow_events(admitted, case_id, 0, 100)
+        with self.assertRaises(AccessDenied):
+            asyncio.run(self.store.next_workflow_event_for_stream(admitted, case_id, 0))
+        with self.assertRaises(AccessDenied):
+            self.store.list_steps(admitted, case_id, None, 100)
+
+        with self.store.connect() as connection:
+            connection.execute(
+                """
+                UPDATE wf_cases
+                SET reviewer_id = NULL, approval_mode = 'app_users', approval_policy_version = 1
+                WHERE id = %s
+                """,
+                (case_id,),
+            )
+
+        events, _, _ = self.store.list_workflow_events(admitted, case_id, 0, 100)
+        self.assertTrue(events)
+        self.assertIsNotNone(
+            asyncio.run(self.store.next_workflow_event_for_stream(admitted, case_id, 0))
+        )
+        steps, _, completeness = self.store.list_steps(admitted, case_id, None, 100)
+        self.assertEqual(len(steps), 2)
+        self.assertEqual(completeness, "complete")
+
+        with self.assertRaises(psycopg.errors.CheckViolation):
+            with self.store.connect() as connection:
+                connection.execute(
+                    "UPDATE wf_cases SET approval_policy_version = 2 WHERE id = %s",
+                    (case_id,),
+                )
+        with self.store.connect() as connection:
+            policy = connection.execute(
+                """
+                SELECT approval_mode, approval_policy_version
+                FROM wf_cases WHERE id = %s
+                """,
+                (case_id,),
+            ).fetchone()
+        self.assertEqual(policy, {"approval_mode": "app_users", "approval_policy_version": 1})
+
+        denied_actors = (
+            Principal(TENANT, "synthetic-outsider", admitted.scopes, frozenset()),
+            Principal("other-tenant", admitted.subject, admitted.scopes, admitted.roles),
+        )
+        for actor in denied_actors:
+            with self.subTest(denied_actor=actor.subject, tenant=actor.tenant_id):
+                with self.assertRaises(AccessDenied):
+                    self.store.list_workflow_events(actor, case_id, 0, 100)
+                with self.assertRaises(AccessDenied):
+                    asyncio.run(self.store.next_workflow_event_for_stream(actor, case_id, 0))
+                with self.assertRaises(AccessDenied):
+                    self.store.list_steps(actor, case_id, None, 100)
+
     def test_frozen_batch_retry_is_idempotent_and_conflicts_roll_back(self):
         with self.client() as client:
             case_id = self.case(client)
@@ -145,7 +240,10 @@ class StudioApiTests(unittest.TestCase):
                 self.assertEqual(response.json()["accepted"], 2)
             with ThreadPoolExecutor(max_workers=4) as executor:
                 results = list(
-                    executor.map(lambda _: self.store.append_observations(case_id, batch), range(4))
+                    executor.map(
+                        lambda _: self.store.append_observations(case_id, batch),
+                        range(4),
+                    )
                 )
             self.assertEqual(results, [2, 2, 2, 2])
             changed = batch.model_copy(update={"capture_status": "incomplete"})
@@ -248,7 +346,10 @@ class StudioApiTests(unittest.TestCase):
         with self.client() as client:
             case_id = self.case(client)
             self.assertEqual(self.append(client, case_id, self.batch()).status_code, 200)
-            for table in ("order_resolution_observations", "order_resolution_observation_batches"):
+            for table in (
+                "order_resolution_observations",
+                "order_resolution_observation_batches",
+            ):
                 with self.assertRaises(psycopg.errors.RaiseException):
                     with self.store.connect() as connection:
                         connection.execute(f"DELETE FROM {table} WHERE case_id = %s", (case_id,))

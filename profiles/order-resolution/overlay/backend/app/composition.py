@@ -7,7 +7,7 @@ from fastapi import FastAPI
 from app.api.app import create_api_app
 from app.api.routes.hosted_service import router as hosted_service_router
 from app.api.routes.acceptance import router as acceptance_router
-from app.api.routes.studio import router as studio_router
+from app.api.routes.studio import capabilities_router, router as studio_router
 from app.api.routes.isolated_tests import router as isolated_tests_router
 from app.application import ApplicationComponents
 from app.config import Settings
@@ -25,6 +25,10 @@ from app.order_resolution.hosted_authority import PostgresHostedAuthorityBinding
 from app.order_resolution.hosted_journal import PostgresOperationJournal
 from app.order_resolution.persistence import OrderResolutionStore
 from app.order_resolution.poc import poc_self_decision_enabled
+from app.order_resolution.approval_policy import (
+    OrderResolutionAccessPolicy,
+    approval_mode,
+)
 from app.order_resolution.rules import OrderResolutionRules
 from app.order_resolution.service import OrderResolutionService
 from app.usecases.service import WorkflowService
@@ -62,6 +66,8 @@ def create_app(
 ) -> FastAPI:
     order_resolution = isinstance(components.rules, OrderResolutionRules)
     poc_enabled = poc_self_decision_enabled()
+    mode = approval_mode() if order_resolution else "assigned_reviewer"
+    policy = OrderResolutionAccessPolicy(mode) if order_resolution else components.policy
     token_provider = None
     if poc_enabled:
         database = urlsplit(settings.database_url)
@@ -100,6 +106,7 @@ def create_app(
     )
     try:
         if isinstance(repository, OrderResolutionStore):
+            repository.approval_mode = mode
             repository.poc_enabled = poc_enabled
             repository.acceptance_faults = AcceptanceFaults(
                 enabled=settings.acceptance_mode,
@@ -135,7 +142,7 @@ def create_app(
                 repository,
                 workflow_host,
                 components.rules,
-                components.policy,
+                policy,
                 hosted_mode=settings.host_mode == "hosted",
             )
         else:
@@ -158,7 +165,11 @@ def create_app(
             lifespan,
             telemetry,
             additional_routers=(hosted_service_router, acceptance_router),
-            public_routers=(studio_router, isolated_tests_router) if order_resolution else (),
+            public_routers=(
+                (studio_router, capabilities_router, isolated_tests_router)
+                if order_resolution
+                else ()
+            ),
         )
     except BaseException:
         telemetry.shutdown()

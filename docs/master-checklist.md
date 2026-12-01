@@ -11,6 +11,61 @@ The original [interactive architecture](software-factory.html) is a preserved
 historical source; this checklist records current status. The 2–3 hour
 prototype objective has not yet been measured.
 
+## PR #62: shared approval MVP and security gate
+
+**Status: In Progress.** The implementation is integrated locally. The profile
+keeps `assigned_reviewer` as the default and allows `app_users` only as an
+isolated synthetic-development opt-in. The server binds mode and policy version
+to each new case; existing strict and legacy cases retain their original
+semantics. An admitted `Workflow.User` with delegated read/write/approve
+scopes may submit and decide shared cases, including their own. Login or
+tenant membership alone does not grant access. The legacy protected
+self-decision flag remains off.
+
+- **Acceptance, locally verified:** focused backend, hosted-agent and Studio
+  tests cover server-side admission and case-bound authorization; strict and
+  legacy preservation; authenticated proposal-bound decisions; history/event
+  boundaries; idempotent synthetic effects; and fail-closed callback/replay.
+  Compose smoke checks also passed for both generated candidates. These checks
+  do not prove live Entra/Foundry behavior, cross-user Azure evidence or
+  mixed-revision safety.
+- **Security gate, implemented locally:** a workflow defines exact-head
+  CodeQL coverage for supported Python, JS/TS and Actions, critical-only PR
+  dependency review, OSV scanning of candidate lockfiles, Gitleaks source
+  scanning, application security CI evidence and a named fail-closed gate.
+  GitHub Dependabot alerts are disabled, so OSV covers candidate-level active
+  dependency exposure instead of treating missing alert inventory as empty.
+  Block critical or unclassified findings, verified
+  secrets, failed security-critical checks and missing/stale/failed required
+  evidence; track lower findings with owner, disposition and follow-up for
+  this MVP. Production rules do not change; no model-review verdict exists.
+  GitHub execution and merge enforcement remain unverified. See
+  [security details](azure-foundry/application-security.md#github-and-application-security-gate).
+- **Evidence:** local root contracts passed **121 tests (2 skipped)**;
+  default/profile backend suites passed **188 / 424 tests (1 skipped)**;
+  default/profile frontend suites passed **188 / 218 tests**; hosted SDK
+  tests passed **140**; isolated browser suites passed **11 / 8**; publisher
+  and infrastructure suites passed **20 / 9**. The generated Compose checks
+  passed for both candidates. The deterministic evidence runner passed all
+  nine scenarios, while the independent readiness report correctly remains
+  `unverified` (validator exit 1). The previous exact-head CI for `5e5d53e4` passed
+  [8/8 jobs](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46687482716);
+  it does not cover the uncommitted candidate. At intake CodeQL default setup
+  and Dependabot alerts/updates were disabled, secret scanning and push
+  protection enabled, and no rulesets were visible. These settings are not
+  scan verdicts or proof of enforcement. Exact-head CI/security, branch
+  enforcement, rollout and live shared-mode evidence remain unverified.
+- **Next:** publish the reviewed local candidate to the existing draft PR,
+  require exact-head CI and security-gate results, review findings and verify
+  enforcement. Only then consider the scoped authorized existing-resource
+  rollout, after its separate reviewer/MFA and operational prerequisites.
+  Prove revision compatibility or quiesce/drain old sessions and queued
+  effects before shared submissions; account for in-flight work on rollback.
+  Keep PR draft.
+
+The following distinct-identity closeout is a historical baseline, not the
+selected shared-mode execution sequence.
+
 ## PR #62: distinct-identity development POC parity
 
 **Status: In Progress.** Acceptance: execute real MAF triage → policy →
@@ -87,21 +142,21 @@ scenarios using separate authenticated requester and reviewer identities.
   rollout; a scoped app rollout adapter remains pending. A bounded profile
   migration helper has local PostgreSQL coverage but is not live-verified.
   A 2026-12-01 read-only check found the database server `Ready`.
-- Next: use the trusted-terminal reviewer handoff, pause for first sign-in
-  and MFA, validate exact-head CI, and finish the scoped rollout path. Keep
-  the PR draft.
+- Historical next action: the trusted-terminal reviewer handoff and MFA apply
+  only if strict-mode live evidence is separately pursued. The selected
+  shared-mode milestone does not require that reviewer.
 
 ### Backlog: GitHub and application security gate
 
-**Status: Planned.** Acceptance: implement and verify the
-[security gate](azure-foundry/application-security.md#planned-github-and-application-security-gate)
+**Historical status: Planned; now in progress before the selected MVP rollout.**
+Acceptance: implement and verify the
+[security gate](azure-foundry/application-security.md#github-and-application-security-gate)
 with exact-candidate code scanning, supported dependency and secret checks,
 application security tests and human finding triage. No AI-model assessment is
 required. Evidence: a 2026-12-01 read-only GitHub check reported CodeQL
 default setup not configured, vulnerability alerts and Dependabot security
 updates disabled, and secret scanning and push protection enabled. These are
-settings, not scan results. Next: configure and verify the gate in the next
-iteration after the development POC cycle; do not weaken existing safeguards.
+settings, not scan results. The current gate and next action are above.
 
 The following sections record earlier snapshots and do not supersede this
 current status.

@@ -23,6 +23,39 @@ it("uses the requested delegated scope and sends the idempotency key", async () 
   expect(fetcher.mock.calls[0][1].redirect).toBe("error");
 });
 
+it("reads the authenticated uncached submission capability and sends a nullable reviewer", async () => {
+  const tokenFor = vi.fn().mockResolvedValue("synthetic-token");
+  const fetcher = vi.fn()
+    .mockResolvedValueOnce(Response.json({ schema_version: "workflow-studio-capabilities/1", approval_mode: "app_users" }))
+    .mockResolvedValueOnce(Response.json({
+      id: "id", correlation_id: "id", status: "pending", decision: "pending",
+      payload: {}, execution_complete: false, failure_code: null,
+    }));
+  vi.stubGlobal("fetch", fetcher);
+  const client = new HttpWorkflowClient(tokenFor);
+  expect(await client.studioSubmissionCapabilities()).toEqual({
+    schema_version: "workflow-studio-capabilities/1", approval_mode: "app_users",
+  });
+  expect(tokenFor).toHaveBeenNthCalledWith(1, "read");
+  expect(fetcher.mock.calls[0][0]).toBe("/api/studio/capabilities");
+  expect(fetcher.mock.calls[0][1]).toMatchObject({
+    cache: "no-store", credentials: "omit", redirect: "error", headers: { Authorization: "Bearer synthetic-token" },
+  });
+  await client.submit(null, { order: "synthetic" }, "key");
+  expect(JSON.parse(fetcher.mock.calls[1][1].body)).toEqual({ reviewer_id: null, payload: { order: "synthetic" } });
+});
+
+it.each([
+  { schema_version: "workflow-studio-capabilities/2", approval_mode: "app_users" },
+  { schema_version: "workflow-studio-capabilities/1", approval_mode: "unknown" },
+  { schema_version: "workflow-studio-capabilities/1" },
+  { schema_version: "workflow-studio-capabilities/1", approval_mode: "app_users", extra: true },
+])("rejects malformed or unsupported submission capabilities", async (body) => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(body)));
+  await expect(new HttpWorkflowClient(async () => "synthetic-token").studioSubmissionCapabilities())
+    .rejects.toThrow("invalid response");
+});
+
 it("reports an authorization failure without reflecting the response", async () => {
   const fetcher = vi.fn().mockResolvedValue({ ok: false, status: 403 });
   const signal = new AbortController().signal;

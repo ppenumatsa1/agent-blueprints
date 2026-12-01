@@ -56,10 +56,47 @@ class ExistingPocMigrationTests(unittest.TestCase):
             if keep_events:
                 connection.execute(migrations._event_sql())
 
+    def restore_approval_policy_v0(self):
+        with psycopg.connect(self.dsn) as connection:
+            for name in (
+                "order_resolution_proposals_approval_mode_check",
+                "order_resolution_proposals_approval_policy_version_check",
+                "order_resolution_proposals_reviewer_policy_check",
+            ):
+                connection.execute(
+                    sql.SQL("ALTER TABLE order_resolution_proposals DROP CONSTRAINT {}").format(
+                        sql.Identifier(name)
+                    )
+                )
+            connection.execute(
+                """
+                ALTER TABLE order_resolution_proposals
+                    DROP COLUMN approval_mode,
+                    DROP COLUMN approval_policy_version,
+                    ALTER COLUMN reviewer_id SET NOT NULL
+                """
+            )
+            connection.execute(
+                """
+                ALTER TABLE order_resolution_hosted_bindings
+                    DROP CONSTRAINT order_resolution_hosted_bindings_principal_kind_check
+                """
+            )
+            connection.execute(
+                """
+                ALTER TABLE order_resolution_hosted_bindings
+                    ADD CONSTRAINT order_resolution_hosted_bindings_principal_kind_check
+                    CHECK (principal_kind IN ('owner', 'reviewer'))
+                """
+            )
+
     def test_only_missing_migrations_are_applied_and_reruns_are_noops(self):
         self.restore_v1(keep_events=False)
         preview = migrations.inspect_existing(self.dsn)
-        self.assertEqual(preview, {"0007": "needed", "0008": "needed"})
+        self.assertEqual(
+            preview,
+            {"0007": "needed", "0008": "needed", "0009": "already_present"},
+        )
         with psycopg.connect(self.dsn) as connection:
             self.assertIsNone(
                 connection.execute(
@@ -68,7 +105,7 @@ class ExistingPocMigrationTests(unittest.TestCase):
             )
         self.assertEqual(
             migrations.upgrade_existing(self.dsn, runtime_role=self.role),
-            {"0007": "applied", "0008": "applied"},
+            {"0007": "applied", "0008": "applied", "0009": "already_present"},
         )
         with psycopg.connect(self.dsn) as connection:
             migrations.validate_connection(connection)
@@ -77,7 +114,11 @@ class ExistingPocMigrationTests(unittest.TestCase):
             ).fetchone()[0]
         self.assertEqual(
             migrations.upgrade_existing(self.dsn, runtime_role=self.role),
-            {"0007": "already_present", "0008": "already_present"},
+            {
+                "0007": "already_present",
+                "0008": "already_present",
+                "0009": "already_present",
+            },
         )
         with psycopg.connect(self.dsn) as connection:
             self.assertEqual(
@@ -91,12 +132,41 @@ class ExistingPocMigrationTests(unittest.TestCase):
         self.restore_v1(keep_events=True)
         self.assertEqual(
             migrations.inspect_existing(self.dsn),
-            {"0007": "already_present", "0008": "needed"},
+            {
+                "0007": "already_present",
+                "0008": "needed",
+                "0009": "already_present",
+            },
         )
         self.assertEqual(
             migrations.upgrade_existing(self.dsn, runtime_role=self.role),
-            {"0007": "already_present", "0008": "applied"},
+            {
+                "0007": "already_present",
+                "0008": "applied",
+                "0009": "already_present",
+            },
         )
+
+    def test_missing_approval_policy_migration_is_reported_and_applied(self):
+        self.restore_approval_policy_v0()
+        self.assertEqual(
+            migrations.inspect_existing(self.dsn),
+            {
+                "0007": "already_present",
+                "0008": "already_present",
+                "0009": "needed",
+            },
+        )
+        self.assertEqual(
+            migrations.upgrade_existing(self.dsn, runtime_role=self.role),
+            {
+                "0007": "already_present",
+                "0008": "already_present",
+                "0009": "applied",
+            },
+        )
+        with psycopg.connect(self.dsn) as connection:
+            migrations.validate_connection(connection)
 
     def test_schema_drift_stops_before_creating_event_tables(self):
         self.restore_v1(keep_events=False)
@@ -228,7 +298,10 @@ class ExistingPocMigrationTests(unittest.TestCase):
             timeout=30,
         )
         self.assertEqual(preview.returncode, 0, preview.stderr)
-        self.assertEqual(json.loads(preview.stdout), {"0007": "needed", "0008": "needed"})
+        self.assertEqual(
+            json.loads(preview.stdout),
+            {"0007": "needed", "0008": "needed", "0009": "already_present"},
+        )
         denied = subprocess.run(
             [*command, "upgrade-existing"],
             env=environment,
@@ -254,7 +327,10 @@ class ExistingPocMigrationTests(unittest.TestCase):
             timeout=30,
         )
         self.assertEqual(approved.returncode, 0, approved.stderr)
-        self.assertEqual(json.loads(approved.stdout), {"0007": "applied", "0008": "applied"})
+        self.assertEqual(
+            json.loads(approved.stdout),
+            {"0007": "applied", "0008": "applied", "0009": "already_present"},
+        )
 
 
 if __name__ == "__main__":

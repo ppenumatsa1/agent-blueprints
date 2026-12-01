@@ -47,7 +47,7 @@ class BindingInput(BaseModel):
 
 
 class BoundReadInput(BindingInput):
-    principal_kind: Literal["owner", "reviewer"]
+    binding_kind: Literal["owner", "decision"]
 
 
 class CommitResolutionInput(BindingInput):
@@ -85,7 +85,9 @@ class HostedCaseOutput(BaseModel):
     id: UUID
     tenant_id: str
     owner_id: str
-    reviewer_id: str
+    reviewer_id: str | None
+    approval_mode: Literal["assigned_reviewer", "app_users"]
+    approval_policy_version: int
     payload: dict
     status: str
     decision: Literal["approved", "rejected"] | None
@@ -99,7 +101,9 @@ class ProposalOutput(BaseModel):
     proposal_version: int
     tenant_id: str
     owner_id: str
-    reviewer_id: str
+    reviewer_id: str | None
+    approval_mode: Literal["assigned_reviewer", "app_users"]
+    approval_policy_version: int
     input_digest: str
     policy_evidence_digest: str
     policy_version: str
@@ -153,6 +157,8 @@ def _case(case) -> HostedCaseOutput:
         tenant_id=case.tenant_id,
         owner_id=case.owner_id,
         reviewer_id=case.reviewer_id,
+        approval_mode=case.approval_mode,
+        approval_policy_version=case.approval_policy_version,
         payload=case.payload,
         status=case.status,
         decision=case.decision,
@@ -231,13 +237,13 @@ def _authorize_binding(
     store: OrderResolutionStore,
     case_id: UUID,
     body: BindingInput,
-    principal_kind: Literal["owner", "reviewer"],
+    binding_kind: Literal["owner", "decision"],
 ) -> Principal:
     return store.authorize_hosted_binding(
         case_id,
         conversation_id=body.conversation_id,
         channel=body.channel,
-        principal_kind=principal_kind,
+        binding_kind=binding_kind,
     )
 
 
@@ -314,7 +320,7 @@ def read_case(
     service: Annotated[WorkflowService, Depends(workflow_service)],
 ) -> HostedCaseOutput:
     store = _store(service)
-    _authorize_binding(store, case_id, body, body.principal_kind)
+    _authorize_binding(store, case_id, body, body.binding_kind)
     return _case(store.get(case_id))
 
 
@@ -326,7 +332,7 @@ def read_proposal(
     service: Annotated[WorkflowService, Depends(workflow_service)],
 ) -> ProposalOutput:
     store = _store(service)
-    _authorize_binding(store, case_id, body, body.principal_kind)
+    _authorize_binding(store, case_id, body, body.binding_kind)
     return _proposal(store.get_current_proposal(str(case_id)))
 
 
@@ -396,7 +402,7 @@ def claim_decision(
 ) -> DecisionOutput:
     service = _service(workflow)
     store = _store(service)
-    actor = _authorize_binding(store, case_id, body, "reviewer")
+    actor = _authorize_binding(store, case_id, body, "decision")
     return _idempotent(
         store,
         case_id,
@@ -429,8 +435,8 @@ def apply_effect(
     service: Annotated[WorkflowService, Depends(workflow_service)],
 ) -> HostedCaseOutput:
     store = _store(service)
-    principal_kind = "owner" if body.mode == "automatic" else "reviewer"
-    _authorize_binding(store, case_id, body, principal_kind)
+    binding_kind = "owner" if body.mode == "automatic" else "decision"
+    _authorize_binding(store, case_id, body, binding_kind)
     return _idempotent(
         store,
         case_id,
@@ -451,8 +457,8 @@ def finish_hosted(
     service: Annotated[WorkflowService, Depends(workflow_service)],
 ) -> HostedCaseOutput:
     store = _store(service)
-    principal_kind = "owner" if body.mode == "automatic" else "reviewer"
-    _authorize_binding(store, case_id, body, principal_kind)
+    binding_kind = "owner" if body.mode == "automatic" else "decision"
+    _authorize_binding(store, case_id, body, binding_kind)
     return _idempotent(
         store,
         case_id,

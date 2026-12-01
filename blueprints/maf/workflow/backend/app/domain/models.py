@@ -22,7 +22,7 @@ class Case:
     id: UUID
     tenant_id: str
     owner_id: str
-    reviewer_id: str
+    reviewer_id: str | None
     payload: dict[str, Any]
     status: str
     decision: Decision | None
@@ -31,6 +31,8 @@ class Case:
     terminal_checkpoint_id: str | None
     execution_complete: bool
     failure_code: str | None
+    approval_mode: str = "assigned_reviewer"
+    approval_policy_version: int = 1
 
 
 @dataclass(frozen=True)

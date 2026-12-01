@@ -4,6 +4,43 @@ This log records significant implementation and deployment corrections together
 with their evidence and remaining validation gaps. An entry does not change a
 plan or release status unless the corresponding validation is complete.
 
+## PR #62 - Shared approval MVP and security gate decision
+
+- On 2026-12-01 the owner selected a server-selected, per-case-bound
+  `assigned_reviewer` default and opt-in `app_users` policy for isolated
+  synthetic development. Admitted `Workflow.User` principals with the
+  required delegated read/write/approve scopes may decide shared cases,
+  including their own. Existing strict and legacy cases retain their policy;
+  the legacy protected self-decision flag remains off. No reviewer setup is
+  needed for the selected shared milestone.
+- The new GitHub and application security gate is required before that
+  milestone, superseding the earlier deferral below. Block critical findings,
+  verified secrets, failed security-critical checks and missing/stale/failed
+  required evidence; track lower findings with owner and follow-up. Production
+  rules do not change. The earlier HTTP 422 produced no model-review verdict.
+- Local validation completed: root contracts passed 121 tests with 2 optional
+  skips; generated default/profile backend tests passed 188/424 (one profile
+  skip); frontend tests passed 188/218; hosted SDK tests passed 140; isolated
+  browser suites passed 11/8; publisher and infrastructure tests passed 20/9.
+  Both generated Compose candidates passed migration, startup, health/auth,
+  CSP, non-root and checkpoint-permission checks. Nine deterministic scenarios
+  passed, but the independent unsigned readiness report remains `unverified`
+  with validator exit 1.
+- Intake settings reported CodeQL default setup not configured, Dependabot
+  alerts/updates disabled and secret scanning/push protection enabled; no
+  rulesets were visible. This does not establish scanning coverage, results
+  or merge enforcement. The prior CI at `5e5d53e4` applies only to that
+  committed head; the local candidate is not committed or pushed. Exact-head
+  CI/security results, branch enforcement and Azure results remain unverified.
+- Next: publish the reviewed candidate to the existing draft PR and verify
+  exact-head CI, security findings, scan coverage and enforcement. Only then
+  reassess the authorized existing-resource rollout and its separate human
+  reviewer/MFA and operational prerequisites. Prove mixed-revision safety or
+  quiesce and drain old sessions and queued effects.
+
+The sections immediately below describe the previous distinct-identity plan
+and security-gate deferral, retained as historical evidence.
+
 ## PR #62 - Owner-attested personal synthetic POC
 
 - The owner confirmed this is a personal, single-operator nonproduction tenant
@@ -41,7 +78,7 @@ MFA, and verify exact-head CI before the scoped rollout.
 
 - The user selected GitHub Advanced Security capabilities plus application
   security tests and human finding triage as the future
-  [security gate](azure-foundry/application-security.md#planned-github-and-application-security-gate);
+  [security gate](azure-foundry/application-security.md#github-and-application-security-gate);
   an AI-model assessment is not required. The earlier model-review attempt
   was blocked and returned no verdict, not a clean result.
 - The new gate is backlog for the iteration after the synthetic development

@@ -49,6 +49,9 @@ if (grant === "approved" || grant === "rejected" || grant === "none") {
 
 const client: WorkflowClient = {
   submit: async () => { throw new Error("Not implemented."); },
+  studioSubmissionCapabilities: async () => ({
+    schema_version: "workflow-studio-capabilities/1", approval_mode: "assigned_reviewer",
+  }),
   read: async (id) => {
     const record = cases.find((item) => item.id === id);
     if (!record) throw new Error("Unknown fixture case.");

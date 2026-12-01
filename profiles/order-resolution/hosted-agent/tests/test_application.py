@@ -4,6 +4,7 @@ import unittest
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import Mock, patch
 from uuid import uuid4
 
@@ -15,6 +16,7 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 from app.domain.errors import AccessDenied
 from app.domain.models import Case, Principal
 from app.domain.policy import CaseAccessPolicy
+from app.order_resolution.approval_policy import OrderResolutionAccessPolicy
 from app.order_resolution.durability import DecisionRecord, Proposal
 from app.order_resolution.rules import OrderResolutionRules
 from app.order_resolution.workflow import (
@@ -359,6 +361,11 @@ class ApplicationTests(unittest.IsolatedAsyncioTestCase):
             patch.object(bound, "get", return_value=case),
             patch.object(
                 bound,
+                "get_current_proposal",
+                return_value=replace(self.proposal, reviewer_id="owner"),
+            ),
+            patch.object(
+                bound,
                 "record_hosted_decision",
                 side_effect=PermissionError("The protected grant was denied."),
             ) as callback,
@@ -386,6 +393,127 @@ class ApplicationTests(unittest.IsolatedAsyncioTestCase):
         callback.assert_called_once()
         self.assertEqual(callback.call_args.args[0].handle, "request")
         self.assertEqual(local.decisions, [])
+
+    def test_shared_mode_bound_owner_and_other_admitted_user_can_decide(self):
+        for subject in ("owner", "other-user"):
+            for decision in ("approved", "rejected"):
+                with self.subTest(subject=subject, decision=decision):
+                    case = replace(self.case, approval_mode="app_users", reviewer_id=None)
+                    proposal = replace(self.proposal, approval_mode="app_users", reviewer_id=None)
+                    store = FakeStore(case, proposal)
+                    principal = Principal(
+                        "tenant",
+                        subject,
+                        frozenset({"workflow.read", "workflow.write", "workflow.approve"}),
+                        frozenset({"Workflow.User"}),
+                    )
+                    application = GeneratedOrderResolutionApplication(
+                        store=store,
+                        action=object(),
+                        policy=OrderResolutionAccessPolicy(),
+                        identity_bindings=FakeBindings(principal),
+                        workflow_factory=Mock(),
+                    )
+                    store.prepare_hosted_approval(
+                        self.case_id, "request-1", channel="foundry-responses"
+                    )
+                    application.authorize_resume(
+                        self.caller,
+                        "conversation-1",
+                        "request-1",
+                        self.decision(decision=decision),
+                    )
+                    self.assertEqual(store.decisions[0].actor_id, subject)
+                    self.assertEqual(store.decisions[0].decision.value, decision)
+
+    def test_shared_mode_denies_unadmitted_or_malformed_bound_humans(self):
+        required = frozenset({"workflow.read", "workflow.write", "workflow.approve"})
+        for principal in (
+            Principal("other-tenant", "owner", required, frozenset({"Workflow.User"})),
+            Principal("tenant", "owner", required, frozenset({"Workflow.Approver"})),
+            *(
+                Principal("tenant", "owner", required - {scope}, frozenset({"Workflow.User"}))
+                for scope in sorted(required)
+            ),
+            Principal("tenant", "", required, frozenset({"Workflow.User"})),
+            Principal("", "owner", required, frozenset({"Workflow.User"})),
+        ):
+            with self.subTest(principal=principal):
+                store = FakeStore(
+                    replace(self.case, approval_mode="app_users", reviewer_id=None),
+                    replace(self.proposal, approval_mode="app_users", reviewer_id=None),
+                )
+                store.prepare_hosted_approval(
+                    self.case_id, "request-1", channel="foundry-responses"
+                )
+                application = GeneratedOrderResolutionApplication(
+                    store=store,
+                    action=object(),
+                    policy=OrderResolutionAccessPolicy(),
+                    identity_bindings=FakeBindings(principal),
+                    workflow_factory=Mock(),
+                )
+                with self.assertRaises((PermissionError, AccessDenied)):
+                    application.authorize_resume(
+                        self.caller, "conversation-1", "request-1", self.decision()
+                    )
+                self.assertEqual(store.decisions, [])
+
+    def test_conflicting_case_proposal_policy_fails_before_claim(self):
+        for changes in (
+            {"approval_mode": "app_users", "reviewer_id": None},
+            {"approval_policy_version": 2},
+            {"reviewer_id": "different-reviewer"},
+            {"owner_id": "different-owner"},
+            {"tenant_id": "other-tenant"},
+            {"case_id": str(uuid4())},
+        ):
+            with self.subTest(changes=changes):
+                store = FakeStore(self.case, self.proposal)
+                store.prepare_hosted_approval(
+                    self.case_id, "request-1", channel="foundry-responses"
+                )
+                store.proposal = SimpleNamespace(**(vars(store.proposal) | changes))
+                application = GeneratedOrderResolutionApplication(
+                    store=store,
+                    action=object(),
+                    policy=OrderResolutionAccessPolicy(),
+                    identity_bindings=self.bindings,
+                    workflow_factory=Mock(),
+                )
+                with (
+                    patch.object(store, "get_current_proposal", return_value=store.proposal),
+                    self.assertRaises(PermissionError),
+                ):
+                    application.authorize_resume(
+                        self.caller, "conversation-1", "request-1", self.decision()
+                    )
+                self.assertEqual(store.decisions, [])
+
+    def test_shared_mode_never_uses_protected_self_decision_bypass(self):
+        case = replace(self.case, approval_mode="app_users", reviewer_id="owner")
+        principal = replace(
+            self.principal, subject="owner", roles=frozenset({"Acceptance.Operator"})
+        )
+        bound = _BoundBusinessStore(Mock(), self.caller, "conversation-1", "reviewer")
+        remote = Mock(for_binding=Mock(return_value=bound))
+        application = GeneratedOrderResolutionApplication(
+            store=remote,
+            action=object(),
+            policy=OrderResolutionAccessPolicy(),
+            identity_bindings=FakeBindings(principal),
+            workflow_factory=Mock(),
+            protected_self_decision_enabled=True,
+        )
+        with (
+            patch.object(bound, "get", return_value=case),
+            patch.object(bound, "record_hosted_decision") as callback,
+            self.assertRaises(PermissionError),
+        ):
+            application.authorize_resume(
+                self.caller, "conversation-1", "request-1", self.decision()
+            )
+        callback.assert_not_called()
 
     def test_repeated_start_reuses_business_pending_request(self):
         first = self.application.authorize_start(

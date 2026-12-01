@@ -1,6 +1,32 @@
 # Azure/Foundry Workstream A: native MAF hosting
 
-## Current PR #62 development POC follow-up
+## PR #62 shared-mode hosting boundary
+
+**Integrated locally; not deployed or verified on GitHub.** The selected
+isolated synthetic milestone adds an opt-in `app_users` policy, with default
+`assigned_reviewer` unchanged. App admission and delegated read/write/approve
+scopes must be verified server-side; a separate reviewer, approver-role
+assignment or legacy operator grant is not required for shared cases. Keep
+the legacy protected self-decision flag disabled. Cases retain their original
+mode and policy version; do not relabel existing strict or legacy cases.
+
+The full local verification matrix has passed, but exact-head CI and
+[security evidence](application-security.md#github-and-application-security-gate)
+remain pending. The prior `5e5d53e4` CI is historical, not evidence for it. The intended
+rollout uses existing resources and serialized, journaled writes; no new
+infrastructure, consent, RBAC, firewall or grant changes are in scope.
+Review both migration layers and preserve configuration, secrets and
+identities. Mixed-revision compatibility is unverified: prove it or
+quiesce and drain old API/hosted sessions and queued effects before shared
+submissions. Rollback must account for in-flight work, not only routes.
+Record same-account, rejection, telemetry and cross-user evidence separately.
+
+The strict-mode reviewer procedure below is historical for this selected
+milestone, but remains applicable when separately pursuing strict-mode live
+evidence. The deployment skill now distinguishes the strict and shared
+branches; its changes and any deployment remain unverified.
+
+## Historical PR #62 strict-mode development POC follow-up
 
 Native graph, durable replay and telemetry changes passed local checks;
 distinct-identity live acceptance remains unverified. The previously deployed
@@ -74,7 +100,7 @@ authorize or prove any operation.
   administrator access. No migration was applied. Effective registry push
   and hosted telemetry access remain unverified. The model-based security
   review was blocked and returned no verdict. The user deferred the new
-  [GitHub and application security gate](application-security.md#planned-github-and-application-security-gate)
+  [GitHub and application security gate](application-security.md#github-and-application-security-gate)
   to the next iteration; it is not passed. Existing critical and
   security-critical checks remain required. A subsequent read-only reviewer
   preflight matched the owner-attested tenant, API and requester, found the
@@ -113,29 +139,41 @@ two accounts controlled by one person are not independent human oversight.
 
 Only after explicit Azure, migration and synthetic-test authorization:
 
-1. As an existing schema owner, coordinate writers and run the generated
-   profile's scoped migration helper. Configure `MIGRATION_DATABASE_URL`
-   for that owner with verified TLS and a bounded connection timeout; supply
-   any short-lived credential only in the invoking process, never in the URL,
-   command history, journal or logs. From the generated `backend` directory:
+1. As an existing schema owner, coordinate writers and use the exact
+   candidate's migration manifests. Configure `MIGRATION_DATABASE_URL` for
+   that owner with verified TLS and a bounded connection timeout; supply any
+   short-lived credential only in the invoking process, never in the URL,
+   command history, journal or logs. From the generated `backend` directory,
+   read the existing `alembic_version` and verify the candidate's migration
+   head is `0002`. If and only if the existing base revision is `0001`, apply
+   the reviewed base migration:
+
+   ```sh
+   python -m app.infrastructure.migrations upgrade
+   ```
+
+   Then inspect the Order Resolution profile migrations and, only after
+   separate authorization and review, apply those reported `needed`:
 
    ```sh
    python -m app.order_resolution.migrations inspect-existing
-   # Only after separate authorization and review:
    ORDER_RESOLUTION_RUNTIME_DATABASE_ROLE="<existing-runtime-role>" \
      python -m app.order_resolution.migrations upgrade-existing --confirm-authorized
    ```
 
-   The read-only inspection checks the base migration head, prior profile
-   markers and known event-table/constraint/trigger shape; it is not a
-   complete database audit. The authorized operation verifies pinned SQL
-   hashes and applies only missing `0007`/`0008` in one transaction with
-   bounded lock and statement timeouts. It checks existing runtime schema and
-   event-table privileges before commit, rolling back if they are absent.
-   It neither changes firewall rules nor grants privileges. An uncertain
-   commit requires read-only reconciliation before any retry. Independently
-   match the supplied runtime role to the API's actual database identity;
-   checking an arbitrary role does not prove that the API can use the tables.
+   The base command applies only the pending reviewed base revision and uses
+   bounded lock and statement timeouts. The profile inspection checks the
+   base head, prior markers and known event-table/constraint/trigger shape; it
+   is not a complete database audit. The authorized profile operation verifies
+   pinned SQL hashes and applies only missing `0007`, `0008` or `0009` in one
+   transaction with bounded timeouts. Base `0002` binds case policy; profile
+   `0009` binds proposal and hosted-decision policy. It checks existing runtime
+   schema and event-table privileges before commit, rolling back if they are
+   absent. Neither layer changes firewall rules nor grants privileges. If one
+   layer succeeds and the other fails, stop and inspect actual state; do not
+   downgrade or replay an ambiguous write. Independently match the supplied
+   runtime role to the API's actual database identity; checking an arbitrary
+   role does not prove that the API can use the tables.
 2. Build the three images from the exact reviewed CI head, verify registry
    digests and privately retain the currently serving images, route, revision,
    configuration and secret references. Use the existing journaled publisher

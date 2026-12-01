@@ -8,7 +8,50 @@ contracts and documented engineering patterns where they have demonstrated
 value; do not hide MAF, LangGraph, or a harness behind a universal runtime.
 Generated projects must not import this repository at runtime.
 
-## Current PR #62 POC architecture (in progress)
+## PR #62 approval policy boundary
+
+The selected synthetic development MVP keeps one Order Resolution
+implementation with server-selected `assigned_reviewer` (default) and
+isolated opt-in `app_users` policies. Each new case and its proposal carry
+`approval_mode` and an integer policy version. The mode cannot be selected by
+the caller or changed for an existing case; legacy and strict records must
+retain their original authorization, never be relabeled as shared. Missing,
+unknown or inconsistent new-policy bindings must fail closed; existing
+unbound legacy records retain their strict interpretation.
+
+Shared mode requires authenticated, server-established app admission,
+preferably the existing `Workflow.User` entitlement if verified suitable,
+and delegated read/write/approve scopes. An admitted user may submit and
+decide any shared-mode case in that tenant, including their own. Tenant
+membership alone, hosted identity and model output are not human authority.
+No separate reviewer or `Workflow.Approver` assignment is needed for shared
+mode. Assigned-reviewer and legacy semantics remain strict; the legacy
+protected self-decision flag remains off for this milestone.
+
+The business store remains authoritative for case policy, proposal, actual
+deciding actor and audit. Hosted callbacks must preserve case, tenant,
+proposal version, handle, channel and expiry bindings; effects remain
+idempotent and a rejection has no effect. Studio receives a server capability
+for the submission interface and per-case server eligibility for decisions.
+Until mixed-revision safety is proven, quiesce and drain old API/hosted
+sessions and queued effects before admitting shared submissions; rollback
+must consider in-flight cases and effects, not just routing.
+
+This architecture and its
+[security gate](azure-foundry/application-security.md#github-and-application-security-gate)
+are implemented locally but not deployed or verified on GitHub. Local
+regression tests cover the new contracts; the unsigned readiness report
+remains unverified. The gate blocks critical or unclassified findings,
+verified secrets, failed security-critical checks and missing or stale
+required evidence for the synthetic MVP; lower findings are tracked and
+production rules remain unchanged. The previous exact-head CI at `5e5d53e4`
+does not validate the uncommitted candidate. Next: publish the reviewed
+candidate, run exact-head checks and record live evidence separately.
+
+The current-POC description immediately below is the historical strict-mode
+baseline, not a description of the selected shared milestone.
+
+## Historical PR #62 strict-mode POC architecture
 
 The development POC runs deterministic triage, policy, resolution and HITL
 in real MAF executors and edges. Foundry owns hosted checkpoints;
@@ -50,16 +93,19 @@ checkpoint records progress but neither authenticates the reviewer nor
 performs a deployment. Existing broad deployment and migration scripts
 cannot be used as unattended existing-resource adapters because they also
 change identity/RBAC or firewall/grants. The generated profile's scoped
-migration helper applies only missing `0007`/`0008` transactionally and
-checks existing runtime access without changing grants; it has local
-PostgreSQL evidence only. These migrations are forward-only, so image/route
-rollback requires schema compatibility.
+migration helper in this historical snapshot applies only missing `0007`/
+`0008` transactionally and checks existing runtime access without changing
+grants; it has local PostgreSQL evidence only. The selected shared-mode scope
+adds base `0002` and profile `0009`; do not reuse the historical migration
+sequence. These migrations are forward-only, so image/route rollback requires
+schema compatibility.
 
-The future [security gate](azure-foundry/application-security.md#planned-github-and-application-security-gate)
-combines GitHub scanning, application security tests and human triage rather
-than an AI-model assessment. It is backlog for the next iteration, not a
-passed gate. The synthetic POC retains the existing security boundaries and
-does not imply production readiness.
+At this historical snapshot the
+[security gate](azure-foundry/application-security.md#github-and-application-security-gate)
+was backlog for the next iteration. The selected shared-mode scope above
+brings it into local implementation; exact GitHub results remain unverified
+and no AI-model assessment is required. The synthetic POC retains the
+existing security boundaries and does not imply production readiness.
 
 The following observation and rollout sections include historical snapshots.
 

@@ -33,6 +33,10 @@ EVENT_MIGRATION = ROOT / "0007_order_resolution_workflow_events.sql"
 EVENT_MIGRATION_SHA256 = "7eee176ebc88f3981f9d9f373726c2eeb3aa6d0d3ee1f6da6afa1f4426350ca9"
 NATIVE_STAGES_MIGRATION = ROOT / "0008_order_resolution_native_stages.sql"
 NATIVE_STAGES_MIGRATION_SHA256 = "82cfaef455cdef1886dd036163e218acb4138c7d9d67a8ee73b76cf67ae902fb"
+APPROVAL_POLICY_MIGRATION = ROOT / "0009_order_resolution_approval_policy.sql"
+APPROVAL_POLICY_MIGRATION_SHA256 = (
+    "f3581c06b02de24abf17c12773c7dd91b356b72d915d44a9e102ff468af5000c"
+)
 TABLES = (
     "order_resolution_requests",
     "order_resolution_proposals",
@@ -110,6 +114,13 @@ def _native_stages_sql() -> str:
     value = NATIVE_STAGES_MIGRATION.read_text(encoding="utf-8")
     if hashlib.sha256(value.encode("utf-8")).hexdigest() != NATIVE_STAGES_MIGRATION_SHA256:
         raise OrderResolutionSchemaError("The native stage migration has changed.")
+    return value
+
+
+def _approval_policy_sql() -> str:
+    value = APPROVAL_POLICY_MIGRATION.read_text(encoding="utf-8")
+    if hashlib.sha256(value.encode("utf-8")).hexdigest() != APPROVAL_POLICY_MIGRATION_SHA256:
+        raise OrderResolutionSchemaError("The approval policy migration has changed.")
     return value
 
 
@@ -197,10 +208,18 @@ def validate_connection(connection) -> None:
         is None
     ):
         raise OrderResolutionSchemaError("The native event migration is required.")
+    if not _approval_policy_state(connection):
+        raise OrderResolutionSchemaError("The approval policy migration is required.")
 
 
 def _scalar(row, key):
     return row[key] if isinstance(row, dict) else row[0]
+
+
+def _named_row(cursor, row):
+    if row is None or isinstance(row, dict):
+        return row
+    return dict(zip((column.name for column in cursor.description), row))
 
 
 def _constraint(connection, table: str, name: str) -> str | None:
@@ -219,6 +238,88 @@ def _constraint(connection, table: str, name: str) -> str | None:
 def _allowed_values(column: str, values: tuple[str, ...]) -> str:
     rendered = ", ".join(f"'{value}'::text" for value in values)
     return f"CHECK (({column} = ANY (ARRAY[{rendered}])))"
+
+
+def _approval_policy_state(connection) -> bool:
+    column_cursor = connection.execute(
+        """
+        SELECT attname, format_type(atttypid, atttypmod) AS type, attnotnull,
+            pg_get_expr(d.adbin, d.adrelid) AS default_value
+        FROM pg_attribute a
+        LEFT JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum
+        WHERE attrelid = 'order_resolution_proposals'::regclass
+            AND attname IN ('reviewer_id', 'approval_mode', 'approval_policy_version')
+            AND attnum > 0 AND NOT attisdropped
+        """
+    )
+    columns = [_named_row(column_cursor, row) for row in column_cursor.fetchall()]
+    actual_columns = {
+        row["attname"]: (row["type"], row["attnotnull"], row["default_value"]) for row in columns
+    }
+    constraint_cursor = connection.execute(
+        """
+        SELECT conname, convalidated, pg_get_constraintdef(oid) AS definition
+        FROM pg_constraint
+        WHERE conrelid = 'order_resolution_proposals'::regclass
+            AND conname IN (
+                'order_resolution_proposals_approval_mode_check',
+                'order_resolution_proposals_approval_policy_version_check',
+                'order_resolution_proposals_reviewer_policy_check'
+            )
+        """
+    )
+    constraints = [_named_row(constraint_cursor, row) for row in constraint_cursor.fetchall()]
+    actual_constraints = {
+        row["conname"]: row["definition"] for row in constraints if row["convalidated"]
+    }
+    principal_cursor = connection.execute(
+        """
+        SELECT convalidated, pg_get_constraintdef(oid) AS definition
+        FROM pg_constraint
+        WHERE conrelid = 'order_resolution_hosted_bindings'::regclass
+            AND conname = 'order_resolution_hosted_bindings_principal_kind_check'
+        """
+    )
+    principal_kind = _named_row(principal_cursor, principal_cursor.fetchone())
+    policy_names = {
+        "order_resolution_proposals_approval_mode_check",
+        "order_resolution_proposals_approval_policy_version_check",
+        "order_resolution_proposals_reviewer_policy_check",
+    }
+    if not any(name in actual_columns for name in ("approval_mode", "approval_policy_version")):
+        if (
+            set(actual_columns) != {"reviewer_id"}
+            or actual_columns["reviewer_id"] != ("text", True, None)
+            or actual_constraints
+            or principal_kind is None
+            or not principal_kind["convalidated"]
+            or principal_kind["definition"]
+            != "CHECK ((principal_kind = ANY (ARRAY['owner'::text, 'reviewer'::text])))"
+        ):
+            raise OrderResolutionSchemaError("The prior approval policy schema has drifted.")
+        return False
+    expected_columns = {
+        "reviewer_id": ("text", False, None),
+        "approval_mode": ("text", True, "'assigned_reviewer'::text"),
+        "approval_policy_version": ("integer", True, "1"),
+    }
+    expected_constraints = {
+        "order_resolution_proposals_approval_mode_check": "CHECK ((approval_mode = ANY (ARRAY['assigned_reviewer'::text, 'app_users'::text])))",
+        "order_resolution_proposals_approval_policy_version_check": "CHECK ((approval_policy_version = 1))",
+        "order_resolution_proposals_reviewer_policy_check": "CHECK ((((approval_mode = 'assigned_reviewer'::text) AND (reviewer_id IS NOT NULL)) "
+        "OR ((approval_mode = 'app_users'::text) AND (reviewer_id IS NULL))))",
+    }
+    if (
+        actual_columns != expected_columns
+        or set(actual_constraints) != policy_names
+        or actual_constraints != expected_constraints
+        or principal_kind is None
+        or not principal_kind["convalidated"]
+        or principal_kind["definition"]
+        != "CHECK ((principal_kind = ANY (ARRAY['owner'::text, 'reviewer'::text, 'approver'::text])))"
+    ):
+        raise OrderResolutionSchemaError("The approval policy schema has drifted.")
+    return True
 
 
 def _validate_event_shape(connection) -> None:
@@ -421,7 +522,7 @@ def _validate_event_shape(connection) -> None:
             raise OrderResolutionSchemaError("The existing event schema indexes have drifted.")
 
 
-def _existing_state(connection) -> tuple[bool, bool]:
+def _existing_state(connection) -> tuple[bool, bool, bool]:
     _validate_prior_connection(connection)
     observation = connection.execute(
         """
@@ -498,7 +599,7 @@ def _existing_state(connection) -> tuple[bool, bool]:
             event_present and event_old != _allowed_values("event_type", events_v1)
         ):
             raise OrderResolutionSchemaError("The prior stage or event constraint has drifted.")
-        return event_present, False
+        return event_present, False, _approval_policy_state(connection)
     if (
         not event_present
         or stage_old is not None
@@ -508,7 +609,7 @@ def _existing_state(connection) -> tuple[bool, bool]:
         != _allowed_values("event_type", (*events_v1, "executor.observed", "decision.denied"))
     ):
         raise OrderResolutionSchemaError("The native stage or event constraint has drifted.")
-    return True, True
+    return True, True, _approval_policy_state(connection)
 
 
 def _lock_existing(connection, *, read_only: bool) -> str:
@@ -562,16 +663,18 @@ def inspect_existing(dsn: str, *, connect=None) -> dict[str, str]:
     bounded_connect = _bounded_factory(dsn, connect)
     _event_sql()
     _native_stages_sql()
+    _approval_policy_sql()
     with bounded_connect() as guard:
         schema = _lock_base_guard(guard)
         validate_base(dsn, connect=bounded_connect)
         with bounded_connect() as connection:
             if _lock_existing(connection, read_only=True) != schema:
                 raise OrderResolutionSchemaError("The database schema changed during inspection.")
-            events, native = _existing_state(connection)
+            events, native, approval_policy = _existing_state(connection)
     return {
         "0007": "already_present" if events else "needed",
         "0008": "already_present" if native else "needed",
+        "0009": "already_present" if approval_policy else "needed",
     }
 
 
@@ -611,23 +714,27 @@ def upgrade_existing(dsn: str, *, runtime_role: str, connect=None) -> dict[str, 
     bounded_connect = _bounded_factory(dsn, connect)
     event_sql = _event_sql()
     native_sql = _native_stages_sql()
+    approval_policy_sql = _approval_policy_sql()
     with bounded_connect() as guard:
         schema = _lock_base_guard(guard)
         validate_base(dsn, connect=bounded_connect)
         with bounded_connect() as connection:
             if _lock_existing(connection, read_only=False) != schema:
                 raise OrderResolutionSchemaError("The database schema changed during migration.")
-            events, native = _existing_state(connection)
+            events, native, approval_policy = _existing_state(connection)
             if not events:
                 connection.execute(event_sql)
             if not native:
                 connection.execute(native_sql)
+            if not approval_policy:
+                connection.execute(approval_policy_sql)
             validate_connection(connection)
             _existing_state(connection)
             _validate_runtime_access(connection, runtime_role)
     return {
         "0007": "already_present" if events else "applied",
         "0008": "already_present" if native else "applied",
+        "0009": "already_present" if approval_policy else "applied",
     }
 
 
@@ -649,6 +756,7 @@ def upgrade(dsn: str, *, connect=None) -> None:
         connection.execute(_observation_sql())
         connection.execute(_event_sql())
         connection.execute(_native_stages_sql())
+        connection.execute(_approval_policy_sql())
         validate_connection(connection)
 
 

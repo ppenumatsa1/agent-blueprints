@@ -84,6 +84,145 @@ class FakeConnection:
 
 
 class AcceptanceFaultTests(unittest.TestCase):
+    def test_shared_mode_requires_admitted_actor_and_separate_acceptance_authority(
+        self,
+    ):
+        actor_id, tenant_id = str(uuid4()), str(uuid4())
+        auth = {
+            "owner": {"object_id": actor_id, "access_token": "synthetic-token"},
+            "operator": {"object_id": actor_id, "access_token": "synthetic-token"},
+        }
+        claims = {
+            "oid": actor_id,
+            "tid": tenant_id,
+            "scp": "workflow.read workflow.write workflow.approve",
+            "roles": ["Workflow.User", "Acceptance.Operator"],
+        }
+        with (
+            patch.dict("os.environ", {"MAF_LIVE_AUTHORIZED_ORIGIN": "https://example.invalid"}),
+            patch("tests.live_acceptance._read_auth", return_value=auth),
+            patch("tests.live_acceptance._jwt_claims", return_value=claims),
+        ):
+            client = LiveClient(
+                "https://example.invalid", "unused", REVISION, approval_mode="app_users"
+            )
+            self.assertIs(client.reviewer, client.owner)
+            for role in ("Workflow.User", "Acceptance.Operator"):
+                with (
+                    self.subTest(missing_role=role),
+                    patch(
+                        "tests.live_acceptance._jwt_claims",
+                        return_value={
+                            **claims,
+                            "roles": [v for v in claims["roles"] if v != role],
+                        },
+                    ),
+                ):
+                    with self.assertRaisesRegex(ValueError, "required authorization"):
+                        LiveClient(
+                            "https://example.invalid",
+                            "unused",
+                            REVISION,
+                            approval_mode="app_users",
+                        )
+            with self.assertRaisesRegex(ValueError, "cannot use"):
+                LiveClient(
+                    "https://example.invalid",
+                    "unused",
+                    REVISION,
+                    approval_mode="app_users",
+                    poc_owner_database_url="synthetic-poc-url",
+                )
+
+    def test_shared_mode_verifies_capability_before_submissions(self):
+        client = object.__new__(LiveClient)
+        client.owner = {"object_id": str(uuid4())}
+        client.request = Mock(
+            return_value=(
+                200,
+                {
+                    "schema_version": "workflow-studio-capabilities/1",
+                    "approval_mode": "app_users",
+                },
+                {},
+            )
+        )
+        client.verify_shared_mode()
+        client.request.assert_called_once_with("GET", "/api/studio/capabilities", client.owner)
+        client.request.return_value = (200, {"approval_mode": "assigned_reviewer"}, {})
+        with self.assertRaisesRegex(RuntimeError, "did not confirm"):
+            client.verify_shared_mode()
+
+    def test_shared_results_use_owner_without_grants_or_distinct_actor_claims(self):
+        actor = {"object_id": str(uuid4())}
+        client = Mock(owner=actor, reviewer=actor)
+        pending = {"id": str(CASE_ID), "status": "pending"}
+        completed = {"id": str(CASE_ID), "status": "completed"}
+        client.submit.return_value = (pending, {})
+        client.wait_for_pending.return_value = pending
+        client.decide.return_value = (200, completed, {})
+        client.wait_for_completion.return_value = completed
+        client.snapshot.return_value = {
+            "status": "completed",
+            "counts": {"rejected": 1},
+        }
+        with (
+            patch.dict(
+                "os.environ",
+                {
+                    "MAF_LIVE_APPROVAL_MODE": "app_users",
+                    "MAF_LIVE_POC_OWNER_DATABASE_URL": "",
+                },
+            ),
+            patch("tests.live_acceptance.LiveClient", return_value=client) as factory,
+            patch(
+                "tests.live_acceptance._result",
+                return_value={
+                    "business_outcome": {},
+                    "technical_execution": {"authorized_decision_count": 1},
+                },
+            ),
+        ):
+            results = create_results(
+                base_url="https://example.invalid",
+                auth_file="unused",
+                source_revision=REVISION,
+                deployment_revision=REVISION,
+                case_ids=["ORS-002", "ORS-003", "ORS-005", "ORS-009"],
+            )
+        factory.assert_called_once_with(
+            "https://example.invalid", "unused", REVISION, approval_mode="app_users"
+        )
+        client.verify_shared_mode.assert_called_once()
+        self.assertTrue(
+            all(call.kwargs == {"reviewer_id": None} for call in client.submit.call_args_list)
+        )
+        client.grant_poc_decision.assert_not_called()
+        self.assertEqual(client.decide.call_count, 2)
+        self.assertTrue(all(call.args[2] is actor for call in client.decide.call_args_list))
+        self.assertEqual(results["ORS-005"]["status"], "blocked")
+        self.assertEqual(results["ORS-009"]["status"], "blocked")
+        self.assertEqual(
+            results["ORS-002"]["extensions"]["producer"],
+            {
+                "approval_mode": "app_users_development_poc",
+                "distinct_actors_verified": False,
+            },
+        )
+
+    def test_shared_submission_never_supplies_reviewer(self):
+        client = object.__new__(LiveClient)
+        client.approval_mode = "app_users"
+        client.poc_owner_database_url = None
+        client.owner = {"object_id": str(uuid4())}
+        client.request = Mock(return_value=(200, {"id": str(CASE_ID)}, {}))
+        payload = {"order": {"id": "synthetic-order"}}
+        client.submit(payload, "synthetic-key")
+        self.assertEqual(client.request.call_args.kwargs["body"], {"payload": payload})
+        with self.assertRaisesRegex(ValueError, "cannot assign"):
+            client.submit(payload, "synthetic-key", reviewer_id=str(uuid4()))
+        self.assertEqual(client.request.call_count, 1)
+
     def test_poc_owner_grant_uses_pending_case_and_exact_handle_digest(self):
         client = object.__new__(LiveClient)
         client.poc_owner_database_url = "synthetic-poc-owner-url"
@@ -159,7 +298,10 @@ class AcceptanceFaultTests(unittest.TestCase):
                 altered["roles"] = ["Acceptance.Operator"]
             with (
                 self.subTest(missing=missing),
-                patch.dict("os.environ", {"MAF_LIVE_AUTHORIZED_ORIGIN": "https://example.invalid"}),
+                patch.dict(
+                    "os.environ",
+                    {"MAF_LIVE_AUTHORIZED_ORIGIN": "https://example.invalid"},
+                ),
                 patch("tests.live_acceptance._read_auth", return_value=auth),
                 patch("tests.live_acceptance._jwt_claims", return_value=altered),
                 self.assertRaisesRegex(ValueError, "required authorization"),
@@ -195,6 +337,7 @@ class AcceptanceFaultTests(unittest.TestCase):
         app.dependency_overrides[workflow_service] = lambda: service
         client = object.__new__(LiveClient)
         client.base_url = "https://example.invalid"
+        client.approval_mode = "assigned_reviewer"
         client.owner = {"object_id": owner_id, "access_token": "synthetic"}
         client.correlations = []
         request_bodies = []
@@ -244,6 +387,7 @@ class AcceptanceFaultTests(unittest.TestCase):
 
     def test_poc_unassigned_reviewer_cannot_equal_operator(self):
         client = object.__new__(LiveClient)
+        client.approval_mode = "assigned_reviewer"
         client.owner = {"object_id": str(UUID(int=0))}
         client.reviewer = client.owner
         client.poc_owner_database_url = "synthetic-poc-url"
@@ -261,7 +405,10 @@ class AcceptanceFaultTests(unittest.TestCase):
         completed = {"id": str(CASE_ID), "status": "completed"}
         client.decide.return_value = (200, completed, {})
         client.wait_for_completion.return_value = completed
-        client.snapshot.return_value = {"status": "completed", "counts": {"rejected": 1}}
+        client.snapshot.return_value = {
+            "status": "completed",
+            "counts": {"rejected": 1},
+        }
         with (
             patch.dict("os.environ", {"MAF_LIVE_POC_OWNER_DATABASE_URL": "synthetic-poc-url"}),
             patch("tests.live_acceptance.LiveClient", return_value=client) as factory,
@@ -402,7 +549,8 @@ class AcceptanceFaultTests(unittest.TestCase):
         self.assertTrue(result["technical_execution"]["denial_response_privacy_safe"])
         self.assertEqual(result["technical_execution"]["side_effect_count"], 0)
         self.assertEqual(
-            result["extensions"]["producer"]["approval_mode"], "same_user_development_poc"
+            result["extensions"]["producer"]["approval_mode"],
+            "same_user_development_poc",
         )
 
         for scenario in ("accepted", "effect", "missing_audit"):
@@ -422,7 +570,10 @@ class AcceptanceFaultTests(unittest.TestCase):
             client.snapshot.side_effect = [deepcopy(before), invalid]
             with (
                 self.subTest(scenario=scenario),
-                patch.dict("os.environ", {"MAF_LIVE_POC_OWNER_DATABASE_URL": "synthetic-poc-url"}),
+                patch.dict(
+                    "os.environ",
+                    {"MAF_LIVE_POC_OWNER_DATABASE_URL": "synthetic-poc-url"},
+                ),
                 patch("tests.live_acceptance.LiveClient", return_value=client),
                 self.assertRaises(RuntimeError),
             ):
@@ -1077,6 +1228,7 @@ class AcceptanceFaultTests(unittest.TestCase):
     def test_single_identity_no_decision_subset_never_grants_or_decides(self):
         actor_id = str(uuid4())
         client = object.__new__(LiveClient)
+        client.approval_mode = "assigned_reviewer"
         client.owner = {"object_id": actor_id}
         client.reviewer = client.owner
         client.poc_owner_database_url = "synthetic-poc-url"
@@ -1190,7 +1342,8 @@ class AcceptanceFaultTests(unittest.TestCase):
         self.assertEqual(len(repeated), 3)
         self.assertTrue(all(item == repeated[0] for item in repeated))
         self.assertEqual(
-            {body["reviewer_id"] for _, body in submissions}, {repeated[0][1]["reviewer_id"]}
+            {body["reviewer_id"] for _, body in submissions},
+            {repeated[0][1]["reviewer_id"]},
         )
         self.assertTrue(results["ORS-004"]["technical_execution"]["request_identity_reused"])
 
@@ -1380,7 +1533,12 @@ class AcceptanceFaultTests(unittest.TestCase):
             asyncio.run(client._read_for_poll(str(CASE_ID)))
         self.assertEqual(
             observed,
-            [(f"https://api.example.test/api/cases/{CASE_ID}", "Bearer synthetic-canary")],
+            [
+                (
+                    f"https://api.example.test/api/cases/{CASE_ID}",
+                    "Bearer synthetic-canary",
+                )
+            ],
         )
 
     def test_poll_does_not_mislabel_an_early_transport_timeout_as_deadline_expiry(self):
@@ -1423,12 +1581,14 @@ class AcceptanceFaultTests(unittest.TestCase):
             "start_claim_request_id": first_request_id,
         }
         with patch.dict(
-            "os.environ", {"HOSTED_AGENT_NAME": "synthetic-agent", "HOSTED_AGENT_VERSION": "1"}
+            "os.environ",
+            {"HOSTED_AGENT_NAME": "synthetic-agent", "HOSTED_AGENT_VERSION": "1"},
         ):
             result = adapter.correlations()
         self.assertEqual(result[0]["hosted_phase"], "start")
         self.assertEqual(
-            result[0]["extensions"]["producer"]["hosted_start_claim_request_id"], first_request_id
+            result[0]["extensions"]["producer"]["hosted_start_claim_request_id"],
+            first_request_id,
         )
         self.assertNotIn("hosted_phase", result[1])
 

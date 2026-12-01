@@ -28,7 +28,9 @@ export function ApprovalPanel({
       {pending ? (
         <>
           <p>Decision: <strong>{label}</strong></p>
-          <p className="hint">Only the authorized reviewer can decide. Review the request details before approving or rejecting.</p>
+          <p className="hint">{profile.studioSubmissionPolicy
+            ? "Only an actor authorized for this case can decide. Review the request details before approving or rejecting."
+            : "Only the authorized reviewer can decide. Review the request details before approving or rejecting."}</p>
           <div className="actions">
             <button type="button" disabled={busy || !allowedDecisions.includes("approved")}
               onClick={() => onDecide("approved")}>{profile.labels.approve}</button>

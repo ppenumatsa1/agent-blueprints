@@ -200,7 +200,7 @@ class Proposal:
     proposal_version: int
     tenant_id: str
     owner_id: str
-    reviewer_id: str
+    reviewer_id: str | None
     input_digest: str
     policy_evidence_digest: str
     policy_version: str
@@ -211,18 +211,26 @@ class Proposal:
     decision_handle_digest: str | None
     decision_expires_at: datetime | None
     decision_channel: str | None
+    approval_mode: str = "assigned_reviewer"
+    approval_policy_version: int = 1
 
     def __post_init__(self) -> None:
         _case_id(self.case_id)
         for value, label in (
             (self.tenant_id, "Tenant identity"),
             (self.owner_id, "Owner identity"),
-            (self.reviewer_id, "Reviewer identity"),
             (self.policy_version, "Policy version"),
             (self.action, "Action identity"),
             (self.destination_id, "Destination identity"),
         ):
             _safe(value, label)
+        if self.approval_policy_version != 1 or not (
+            (self.approval_mode == "assigned_reviewer" and self.reviewer_id is not None)
+            or (self.approval_mode == "app_users" and self.reviewer_id is None)
+        ):
+            raise DurabilityError("invalid_approval_policy", "The approval policy is invalid.")
+        if self.reviewer_id is not None:
+            _safe(self.reviewer_id, "Reviewer identity")
         if self.proposal_version < 1:
             raise DurabilityError("invalid_proposal_version", "Proposal version must be positive.")
         if not self.reason_codes or any(not _SAFE_ID.fullmatch(code) for code in self.reason_codes):
@@ -275,6 +283,8 @@ class Proposal:
             self.tenant_id,
             self.owner_id,
             self.reviewer_id,
+            self.approval_mode,
+            self.approval_policy_version,
             self.input_digest,
             self.policy_evidence_digest,
             self.policy_version,
@@ -386,14 +396,27 @@ def record_decision(
             "approval_not_ready",
             "The native approval pause has not been durably bound.",
         )
-    if (
-        DECISION_SCOPE not in actor.scopes
-        or "Workflow.Approver" not in actor.roles
-        or actor.tenant_id != proposal.tenant_id
-        or actor.subject != proposal.reviewer_id
-        or (actor.subject == proposal.owner_id and not protected_self_decision)
-        or command.scope != DECISION_SCOPE
-    ):
+    shared = proposal.approval_mode == "app_users"
+    authorized = (
+        bool(actor.subject)
+        and actor.tenant_id == proposal.tenant_id
+        and DECISION_SCOPE in actor.scopes
+        and command.scope == DECISION_SCOPE
+        and (
+            (
+                shared
+                and "Workflow.User" in actor.roles
+                and {"workflow.read", "workflow.write", "workflow.approve"} <= actor.scopes
+            )
+            or (
+                not shared
+                and "Workflow.Approver" in actor.roles
+                and actor.subject == proposal.reviewer_id
+                and (actor.subject != proposal.owner_id or protected_self_decision)
+            )
+        )
+    )
+    if not authorized:
         raise AuthorizationDenied("authorization_denied", "Decision is not authorized.")
     if (
         command.case_id != proposal.case_id
@@ -465,8 +488,14 @@ def require_action_authorization(
         or decision.decision is not Decision.APPROVED
         or decision.action_identity != proposal.action_identity
         or decision.tenant_id != proposal.tenant_id
-        or decision.actor_id != proposal.reviewer_id
-        or (decision.actor_id == proposal.owner_id and not protected_self_decision)
+        or not decision.actor_id
+        or (
+            proposal.approval_mode == "assigned_reviewer"
+            and (
+                decision.actor_id != proposal.reviewer_id
+                or (decision.actor_id == proposal.owner_id and not protected_self_decision)
+            )
+        )
         or decision.scope != DECISION_SCOPE
         or decision.channel != proposal.decision_channel
     ):

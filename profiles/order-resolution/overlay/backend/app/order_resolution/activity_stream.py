@@ -1,4 +1,5 @@
 from app.domain.policy import CaseAccessPolicy
+from app.order_resolution.approval_policy import OrderResolutionAccessPolicy
 from app.order_resolution.persistence import OrderResolutionStore
 from app.order_resolution.service import OrderResolutionService
 from app.order_resolution.studio_store import StudioStore
@@ -12,7 +13,7 @@ def supports_activity_stream(service: object) -> bool:
     return (
         type(service) is OrderResolutionService
         and type(service.store) is OrderResolutionStore
-        and type(service.policy) is CaseAccessPolicy
+        and type(service.policy) in (CaseAccessPolicy, OrderResolutionAccessPolicy)
     )
 
 

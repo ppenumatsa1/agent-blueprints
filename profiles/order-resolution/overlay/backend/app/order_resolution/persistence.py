@@ -40,6 +40,7 @@ from app.order_resolution.events import (
     append_effect,
 )
 from app.order_resolution.poc import decision_allowed, operator_allowed
+from app.order_resolution.approval_policy import admitted
 from app.order_resolution.studio_store import StudioStore
 
 
@@ -98,6 +99,8 @@ def _proposal(row) -> Proposal:
         decision_handle_digest=row["decision_handle_digest"],
         decision_expires_at=row["decision_expires_at"],
         decision_channel=row["decision_channel"],
+        approval_mode=row["approval_mode"],
+        approval_policy_version=row["approval_policy_version"],
     )
 
 
@@ -141,6 +144,79 @@ class OrderResolutionStore(StudioStore, PostgresStore):
 
     acceptance_faults = None
     poc_enabled = False
+    approval_mode = "assigned_reviewer"
+
+    def _read_filter(self, actor: Principal) -> tuple[str, list[object]]:
+        return (
+            "(c.approval_policy_version = 1 AND "
+            "((c.approval_mode = 'assigned_reviewer' AND c.reviewer_id IS NOT NULL "
+            "AND (c.owner_id = %s OR c.reviewer_id = %s)) OR "
+            "(c.approval_mode = 'app_users' AND c.reviewer_id IS NULL AND %s)))",
+            [actor.subject, actor.subject, admitted(actor)],
+        )
+
+    @staticmethod
+    def hosted_decision_kind(case) -> str:
+        if case.approval_policy_version != 1:
+            raise AccessDenied("The hosted approval policy is invalid.")
+        if case.approval_mode == "assigned_reviewer" and case.reviewer_id:
+            return "reviewer"
+        if case.approval_mode == "app_users" and case.reviewer_id is None:
+            return "approver"
+        raise AccessDenied("The hosted approval policy is invalid.")
+
+    def _verify_hosted_decision_authority(self, connection, case, decision) -> None:
+        binding = connection.execute(
+            """
+            SELECT tenant_id, subject_id, scopes, roles, principal_kind, channel
+            FROM order_resolution_hosted_bindings
+            WHERE case_id = %s FOR UPDATE
+            """,
+            (case.id,),
+        ).fetchone()
+        if binding is None:
+            raise Conflict("The hosted decision binding is missing.")
+        principal = Principal(
+            binding["tenant_id"],
+            binding["subject_id"],
+            frozenset(binding["scopes"]),
+            frozenset(binding["roles"]),
+        )
+        shared = case.approval_mode == "app_users"
+        strict_reviewer = (
+            case.approval_mode == "assigned_reviewer"
+            and principal.subject == case.reviewer_id
+            and "workflow.approve" in principal.scopes
+            and "Workflow.Approver" in principal.roles
+        )
+        protected_self = (
+            case.approval_mode == "assigned_reviewer"
+            and case.owner_id == case.reviewer_id == principal.subject
+            and self.poc_enabled
+            and decision_allowed(
+                connection,
+                case.id,
+                principal.tenant_id,
+                principal.subject,
+                decision.decision.value,
+                require_audit=False,
+            )
+        )
+        valid = (
+            admitted(principal) and binding["principal_kind"] == "approver"
+            if shared
+            else (strict_reviewer or protected_self) and binding["principal_kind"] == "reviewer"
+        )
+        if (
+            not valid
+            or principal.tenant_id != case.tenant_id
+            or principal.subject != decision.actor_id
+            or principal.tenant_id != decision.tenant_id
+            or decision.scope != "workflow.approve"
+            or decision.channel != HOSTED_CHANNEL
+            or binding["channel"] != decision.channel
+        ):
+            raise Conflict("The hosted decision binding is not authorized.")
 
     def permits_poc_submission(self, actor: Principal) -> bool:
         if not self.poc_enabled:
@@ -206,7 +282,7 @@ class OrderResolutionStore(StudioStore, PostgresStore):
     def create(
         self,
         actor: Principal,
-        reviewer_id: str,
+        reviewer_id: str | None,
         payload: dict,
         idempotency_key: str,
         input_digest: str,
@@ -217,8 +293,9 @@ class OrderResolutionStore(StudioStore, PostgresStore):
                 """
                 INSERT INTO wf_cases
                     (id, tenant_id, owner_id, reviewer_id, payload,
-                     idempotency_key, input_digest, status)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, 'created')
+                     idempotency_key, input_digest, status, approval_mode,
+                     approval_policy_version)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, 'created', %s, 1)
                 ON CONFLICT (tenant_id, owner_id, idempotency_key) DO NOTHING
                 RETURNING id
                 """,
@@ -230,6 +307,7 @@ class OrderResolutionStore(StudioStore, PostgresStore):
                     Jsonb(payload),
                     idempotency_key,
                     input_digest,
+                    self.approval_mode,
                 ),
             ).fetchone()
             if inserted:
@@ -430,6 +508,8 @@ class OrderResolutionStore(StudioStore, PostgresStore):
             decision_handle_digest=None,
             decision_expires_at=None,
             decision_channel=None,
+            approval_mode=case.approval_mode,
+            approval_policy_version=case.approval_policy_version,
         )
         if insert:
             connection.execute(
@@ -437,8 +517,9 @@ class OrderResolutionStore(StudioStore, PostgresStore):
                 INSERT INTO order_resolution_proposals
                     (case_id, proposal_version, tenant_id, owner_id, reviewer_id,
                      input_digest, policy_evidence_digest, policy_version, action,
-                     destination_id, approval_required, reason_codes)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                     destination_id, approval_required, reason_codes, approval_mode,
+                     approval_policy_version)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                 ON CONFLICT DO NOTHING
                 """,
                 (
@@ -454,6 +535,8 @@ class OrderResolutionStore(StudioStore, PostgresStore):
                     requested.destination_id,
                     requested.approval_required,
                     Jsonb(list(requested.reason_codes)),
+                    requested.approval_mode,
+                    requested.approval_policy_version,
                 ),
             )
         current = connection.execute(
@@ -807,10 +890,7 @@ class OrderResolutionStore(StudioStore, PostgresStore):
     def claim_decision(self, decision: DecisionRecord, *, hosted: bool = False) -> DecisionRecord:
         case_id = UUID(decision.case_id)
         with self.connect() as connection:
-            case = connection.execute(
-                "SELECT status, checkpoint_id, request_id FROM wf_cases WHERE id = %s FOR UPDATE",
-                (case_id,),
-            ).fetchone()
+            case = connection.execute(_CASE_FOR_UPDATE, (case_id,)).fetchone()
             proposal = connection.execute(
                 """
                 SELECT * FROM order_resolution_proposals
@@ -821,16 +901,81 @@ class OrderResolutionStore(StudioStore, PostgresStore):
             ).fetchone()
             if proposal is None or _proposal(proposal).action_identity != decision.action_identity:
                 raise Conflict("The decision does not match the current proposal.")
-            if decision.actor_id == proposal["owner_id"] and not (
-                hosted
-                and self.poc_enabled
-                and decision_allowed(
-                    connection,
-                    case_id,
-                    decision.tenant_id,
-                    decision.actor_id,
-                    decision.decision.value,
-                    require_audit=False,
+            proposal_record = _proposal(proposal)
+            case_record = _case(case) if case is not None else None
+            if (
+                case_record is None
+                or proposal_record.tenant_id != case_record.tenant_id
+                or proposal_record.owner_id != case_record.owner_id
+                or proposal_record.reviewer_id != case_record.reviewer_id
+                or proposal_record.approval_mode != case_record.approval_mode
+                or proposal_record.approval_policy_version != case_record.approval_policy_version
+            ):
+                raise Conflict("The proposal approval policy conflicts with the case.")
+            bound_shared_authority = False
+            if hosted:
+                binding = connection.execute(
+                    """
+                    SELECT tenant_id, subject_id, scopes, roles, principal_kind,
+                        conversation_id, channel
+                    FROM order_resolution_hosted_bindings
+                    WHERE case_id = %s FOR UPDATE
+                    """,
+                    (case_id,),
+                ).fetchone()
+                expected_kind = (
+                    "approver" if proposal_record.approval_mode == "app_users" else "reviewer"
+                )
+                principal = (
+                    Principal(
+                        binding["tenant_id"],
+                        binding["subject_id"],
+                        frozenset(binding["scopes"]),
+                        frozenset(binding["roles"]),
+                    )
+                    if binding is not None
+                    else None
+                )
+                shared = proposal_record.approval_mode == "app_users"
+                strict = proposal_record.approval_mode == "assigned_reviewer"
+                bound_shared_authority = bool(
+                    shared
+                    and principal is not None
+                    and admitted(principal)
+                    and binding["principal_kind"] == expected_kind
+                )
+                reviewer_authority = bool(
+                    strict
+                    and principal is not None
+                    and principal.subject == proposal_record.reviewer_id
+                    and "workflow.approve" in principal.scopes
+                    and "Workflow.Approver" in principal.roles
+                    and binding["principal_kind"] == expected_kind
+                )
+                if (
+                    binding is None
+                    or not (bound_shared_authority or reviewer_authority)
+                    or principal.tenant_id != proposal_record.tenant_id
+                    or principal.subject != decision.actor_id
+                    or principal.tenant_id != decision.tenant_id
+                    or binding["channel"] != decision.channel
+                    or decision.channel != HOSTED_CHANNEL
+                    or decision.scope != "workflow.approve"
+                ):
+                    raise AccessDenied("Decision is not authorized.")
+            if decision.actor_id == proposal_record.owner_id and not (
+                bound_shared_authority
+                or (
+                    hosted
+                    and self.poc_enabled
+                    and decision_allowed(
+                        connection,
+                        case_id,
+                        decision.tenant_id,
+                        decision.actor_id,
+                        decision.decision.value,
+                        require_audit=False,
+                    )
                 )
             ):
                 raise AccessDenied("Decision is not authorized.")
@@ -1224,6 +1369,14 @@ class OrderResolutionStore(StudioStore, PostgresStore):
         case = self.get(case_id)
         try:
             proposal = self.get_current_proposal(str(case_id))
+            if (
+                proposal.tenant_id != case.tenant_id
+                or proposal.owner_id != case.owner_id
+                or proposal.reviewer_id != case.reviewer_id
+                or proposal.approval_mode != case.approval_mode
+                or proposal.approval_policy_version != case.approval_policy_version
+            ):
+                raise Conflict("The proposal approval policy conflicts with the case.")
         except (Conflict, NotFound):
             proposal = None
         proposal_payload = case.payload.get("proposal")
@@ -1318,6 +1471,8 @@ class OrderResolutionStore(StudioStore, PostgresStore):
             if case_row is None:
                 raise NotFound("The case was not found.")
             case = _case(case_row)
+            principal_kind = self.hosted_decision_kind(case)
+            shared_mode = case.approval_mode == "app_users"
             failed_response = connection.execute(
                 """
                 SELECT 1 FROM order_resolution_hosted_operations
@@ -1329,9 +1484,16 @@ class OrderResolutionStore(StudioStore, PostgresStore):
             ).fetchone()
             if not (
                 principal.tenant_id == case.tenant_id
-                and principal.subject == case.reviewer_id
                 and (
-                    principal.subject != case.owner_id
+                    admitted(principal)
+                    if shared_mode
+                    else principal.subject == case.reviewer_id
+                    and "workflow.approve" in principal.scopes
+                    and "Workflow.Approver" in principal.roles
+                )
+                and (
+                    shared_mode
+                    or principal.subject != case.owner_id
                     or self.permits_poc_decision(
                         case_id,
                         principal,
@@ -1339,8 +1501,6 @@ class OrderResolutionStore(StudioStore, PostgresStore):
                         connection=connection,
                     )
                 )
-                and "workflow.approve" in principal.scopes
-                and "Workflow.Approver" in principal.roles
                 and case.checkpoint_id is None
                 and case.request_id == decision_command.handle
                 and case.failure_code != "hosted_response_failed"
@@ -1387,7 +1547,7 @@ class OrderResolutionStore(StudioStore, PostgresStore):
                 principal.subject,
                 scopes,
                 roles,
-                "reviewer",
+                principal_kind,
             )
             current = (
                 row["tenant_id"],
@@ -1483,13 +1643,15 @@ class OrderResolutionStore(StudioStore, PostgresStore):
                 raise Conflict("The hosted decision intent conflicts with an existing intent.")
             if current == requested:
                 return
-            if row["principal_kind"] != "owner":
-                raise Conflict("The hosted reviewer binding cannot change identity.")
+            if row["principal_kind"] != "owner" and not (
+                shared_mode and row["principal_kind"] == "approver"
+            ):
+                raise Conflict("The hosted approver binding cannot change identity.")
             connection.execute(
                 """
                 UPDATE order_resolution_hosted_bindings
                 SET tenant_id = %s, subject_id = %s,
-                    scopes = %s, roles = %s, principal_kind = 'reviewer',
+                    scopes = %s, roles = %s, principal_kind = %s,
                     updated_at = now()
                 WHERE case_id = %s
                 """,
@@ -1498,6 +1660,7 @@ class OrderResolutionStore(StudioStore, PostgresStore):
                     principal.subject,
                     Jsonb(scopes),
                     Jsonb(roles),
+                    principal_kind,
                     case_id,
                 ),
             )
@@ -1522,10 +1685,16 @@ class OrderResolutionStore(StudioStore, PostgresStore):
         *,
         conversation_id: str,
         channel: str,
-        principal_kind: str,
+        binding_kind: str,
     ) -> Principal:
         conversation_id = self._hosted_value(conversation_id, "Hosted conversation identity")
         with self.connect() as connection:
+            principal_kind = binding_kind
+            if binding_kind == "decision":
+                case_row = connection.execute(_CASE_FOR_UPDATE, (case_id,)).fetchone()
+                if case_row is None:
+                    raise NotFound("The case was not found.")
+                principal_kind = self.hosted_decision_kind(_case(case_row))
             row = connection.execute(
                 """
                 SELECT conversation_id, channel, principal_kind,
@@ -1562,7 +1731,7 @@ class OrderResolutionStore(StudioStore, PostgresStore):
             case_id,
             conversation_id=conversation_id,
             channel=channel,
-            principal_kind="owner",
+            binding_kind="owner",
         )
 
     def authorize_hosted_resume(
@@ -1576,7 +1745,7 @@ class OrderResolutionStore(StudioStore, PostgresStore):
             case_id,
             conversation_id=conversation_id,
             channel=channel,
-            principal_kind="reviewer",
+            binding_kind="decision",
         )
 
     def prepare_hosted_approval(
@@ -1745,6 +1914,23 @@ class OrderResolutionStore(StudioStore, PostgresStore):
                 outcome = "automatic"
             else:
                 outcome = row["decision"]
+                case_row = connection.execute(
+                    _CASE_FOR_UPDATE,
+                    (case_id,),
+                ).fetchone()
+                decision_row = connection.execute(
+                    """
+                    SELECT * FROM order_resolution_decisions
+                    WHERE case_id = %s
+                    ORDER BY proposal_version DESC LIMIT 1
+                    """,
+                    (case_id,),
+                ).fetchone()
+                if case_row is None or decision_row is None:
+                    raise Conflict("The hosted decision is missing.")
+                self._verify_hosted_decision_authority(
+                    connection, _case(case_row), _decision(decision_row)
+                )
             expected_status = "completed" if outcome != "rejected" else "rejected"
             if (
                 row["status"] != expected_status
@@ -1943,9 +2129,28 @@ class OrderResolutionStore(StudioStore, PostgresStore):
                 raise NotFound("Record not found.")
             case = _case(row)
             proposal = self.get_current_proposal(str(case_id))
+            if (
+                proposal.tenant_id != case.tenant_id
+                or proposal.owner_id != case.owner_id
+                or proposal.reviewer_id != case.reviewer_id
+                or proposal.approval_mode != case.approval_mode
+                or proposal.approval_policy_version != case.approval_policy_version
+            ):
+                raise Conflict("The proposal approval policy conflicts with the case.")
             ledger = connection.execute(
                 "SELECT action_key FROM wf_action_ledger WHERE case_id = %s", (case_id,)
             ).fetchone()
+            if not automatic and case.approval_mode == "app_users":
+                decision_row = connection.execute(
+                    """
+                    SELECT * FROM order_resolution_decisions
+                    WHERE case_id = %s AND proposal_version = %s
+                    """,
+                    (case_id, proposal.proposal_version),
+                ).fetchone()
+                if decision_row is None:
+                    raise Conflict("The shared approval decision is missing.")
+                self._verify_hosted_decision_authority(connection, case, _decision(decision_row))
             if ledger:
                 expected_decision = None if automatic else "approved"
                 if case.status != "completed" or case.decision != expected_decision:
