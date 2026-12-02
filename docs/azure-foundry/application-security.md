@@ -54,30 +54,37 @@ disabled, and secret scanning and push protection were enabled. No rulesets
 were visible. These settings are not scan verdicts or proof of merge
 enforcement. The workflow adds explicit CodeQL scans for Python,
 JavaScript/TypeScript and Actions, dependency review, lockfile scanning,
-Gitleaks, and exact-head CI evidence. Local implementation, fixtures and
-application tests are present, but the exact-head security gate remains
-blocked as described below. Effective CodeQL source extraction and branch
-enforcement remain unverified. Next: resolve Dependency Review availability,
-rerun the gate, and record its actual coverage, findings, and enforcement gaps.
+Gitleaks, and exact-head CI evidence. Effective CodeQL source extraction and
+branch enforcement remain unverified.
 
 The first exact-head run for `ab4194c` ([run 46755237201](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46755237201))
 found critical `certifi==2026.7.22` exposure (`GHSA-6q48-6c7w-9gw2`) in hosted
 dependency resolution. The source now pins `certifi==2026.10.23`; the
 generated hosted image passed offline startup as non-root and `pip check`.
-CodeQL analysis and Gitleaks completed, but the CodeQL SARIF evaluator needed
-to include extension-defined rules; that parser fix and a regression test are
-local. Dependency Review returned HTTP 403. A repository settings request did not
-produce a dependency-graph status in the subsequent API response, so that
-feature's availability and the review job remain unverified. Readiness CI
-passed 8/8 jobs at `9ec78ce` after isolating the default/profile databases.
-Its security run passed OSV, CodeQL, Gitleaks and application-evidence jobs.
-The head and merge OSV reports had no critical or unclassified vulnerabilities;
-the evaluator compatibility fix for expected `requirements*.txt` source types
-and omitted empty vulnerability arrays is committed. Browser settings access
-is blocked here because WSL has no Linux browser and installing one requires
-sudo; a Windows browser requires Copilot CLI running natively on Windows. No
-dependency-graph status is verified, no finding was waived, thresholds were
-not reduced, and no Azure deployment occurred.
+The CodeQL SARIF evaluator now includes extension-defined rules, and the OSV
+evaluator accepts the expected `requirements*.txt` source type and omitted
+empty vulnerability arrays. Both fixes are committed.
+
+At exact head `010f801`, readiness CI passed 8/8
+([run 46766213150](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46766213150)).
+The security run ([46766213193](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46766213193))
+passed OSV, CodeQL, Gitleaks and application-evidence jobs, but Dependency
+Review returned HTTP 403 and the required security gate failed. The OSV head
+and merge reports had no critical or unclassified vulnerabilities. A
+repository-settings API request did not establish Dependency Graph status.
+No browser was connected in this WSL session; system installation requires
+sudo, and Windows browser access requires Copilot CLI running natively on
+Windows. No setting change was verified, no finding was waived, no threshold
+was reduced, and no Azure deployment occurred.
+
+**Next steps for 2026-12-02:** first check the workflow results for the latest
+pushed documentation head; do not rely on evidence for a previous SHA. Then
+verify/enable Dependency Graph through a connected browser from native Windows
+Copilot CLI or the repository administrator UI; rerun the exact-head security
+gate; record exact SHA, run IDs, findings and enforcement evidence. Keep PR #62
+draft and do not deploy unless the complete gate and separate reviewer/MFA and
+operational prerequisites are satisfied. If the 403 persists, keep the gate
+fail-closed and make no Azure changes.
 
 The existing strict policy and legacy protected self-decision flag remain
 unchanged. The proposed isolated `app_users` policy permits admitted users

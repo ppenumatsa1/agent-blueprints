@@ -51,15 +51,16 @@ self-decision flag remains off.
   Its security run [46758990965](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46758990965)
   produced OSV reports with no critical or unclassified vulnerabilities, but
   the evaluator rejected valid `requirements*.txt` entries and omitted empty
-  vulnerability arrays. Commit `9ec78ce` fixes that parser; the next security
-  run [46760942396](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46760942396)
-  passed OSV, CodeQL, Gitleaks and application-evidence jobs, but
-  Dependency Review still returns HTTP 403. Readiness CI passed
-  [8/8 jobs](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46760942401).
-  The repository API has not confirmed dependency-graph availability.
-  Browser diagnostics found no Linux browser in WSL, and installing one
-  requires sudo; no setting change has been verified. No finding was waived
-  and no Azure change was made.
+  vulnerability arrays. Commit `9ec78ce` fixes that parser. The last fully
+  verified exact-head candidate before this documentation-only closeout update,
+  `010f801`, passed readiness CI
+  [8/8 jobs](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46766213150).
+  Its security run
+  [46766213193](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46766213193)
+  passed OSV, CodeQL, Gitleaks and application-evidence jobs, but Dependency
+  Review returned HTTP 403 and the fail-closed gate failed. Dependency-graph
+  availability remains unverified. No finding was waived, no threshold was
+  reduced, and no Azure change was made.
 - **Evidence:** local root contracts passed **121 tests (2 skipped)**;
   default/profile backend suites passed **188 / 424 tests (1 skipped)**;
   default/profile frontend suites passed **188 / 218 tests**; hosted SDK
@@ -68,22 +69,25 @@ self-decision flag remains off.
   passed for both candidates. The deterministic evidence runner passed all
   nine scenarios, while the independent readiness report correctly remains
   `unverified` (validator exit 1). The previous exact-head CI for `5e5d53e4` passed
-  [8/8 jobs](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46687482716);
-  it does not cover the uncommitted candidate. At intake CodeQL default setup
-  and Dependabot alerts/updates were disabled, secret scanning and push
-  protection enabled, and no rulesets were visible. These settings are not
-  scan verdicts or proof of enforcement. Readiness CI passed 8/8 for
-  `9ec78ce`, but the security gate has not passed because Dependency Review
-  remains unavailable. Branch enforcement,
+  [8/8 jobs](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46687482716).
+  At intake CodeQL default setup and Dependabot alerts/updates were disabled,
+  secret scanning and push protection enabled, and no rulesets were visible.
+  These settings are not scan verdicts or proof of enforcement. Exact-head
+  readiness passed at `010f801`, but the security gate has not passed because
+  Dependency Review remains unavailable. This documentation-only update
+  requires fresh exact-head checks. Branch enforcement,
   rollout and live shared-mode evidence remain unverified.
-- **Next:** resolve Dependency Review availability through the repository
-  dependency-graph setting using Copilot CLI with a connected browser, rerun the
-  exact-head gate, review findings and verify
-  enforcement. Only then consider the scoped authorized existing-resource
-  rollout, after its separate reviewer/MFA and operational prerequisites.
-  Prove revision compatibility or quiesce/drain old sessions and queued
-  effects before shared submissions; account for in-flight work on rollback.
-  Keep PR draft.
+- **Next (2026-12-02):** first check exact-head workflow results for the latest
+  pushed documentation commit. Then verify/enable Dependency Graph using a
+  connected browser from Copilot CLI running natively on Windows, or the
+  repository administrator UI. Rerun the exact-head gate and verify every
+  required job and merge enforcement. If it passes, keep PR draft while
+  rechecking the separate reviewer/MFA and operational prerequisites in the
+  [closeout runbook](azure-foundry/hosting.md#pr-62-resumable-distinct-identity-closeout);
+  only then reassess the scoped existing-resource rollout. If the 403 persists,
+  retain the fail-closed gate and make no Azure changes. Prove revision
+  compatibility or quiesce/drain old sessions and queued effects before shared
+  submissions; account for in-flight work on rollback.
 
 The following distinct-identity closeout is a historical baseline, not the
 selected shared-mode execution sequence.

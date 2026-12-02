@@ -63,11 +63,28 @@ plan or release status unless the corresponding validation is complete.
   browser in WSL, and installing one requires sudo; no setting change has
   been verified. A Windows browser requires Copilot CLI running natively on
   Windows.
-- Next: enable or verify dependency-graph availability through a connected
-  Copilot Browser session, rerun the exact-head security gate, and only then reassess
-  the authorized existing-resource rollout and its separate human reviewer/MFA
-  and operational prerequisites. Prove mixed-revision safety or quiesce and
-  drain old sessions and queued effects.
+- **Closeout (2026-12-01):** PR #62 remains draft. At closeout, its exact head
+  was `010f801`; this documentation-only update requires fresh exact-head
+  workflow checks after it is pushed.
+  Readiness CI passed 8/8
+  ([run 46766213150](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46766213150)).
+  The security run
+  ([46766213193](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46766213193))
+  passed OSV, CodeQL, Gitleaks and application-evidence jobs, but Dependency
+  Review returned HTTP 403, so the fail-closed gate is blocked. The critical
+  `certifi` advisory is fixed; no critical or unclassified OSV findings were
+  reported at this head. No browser connection or dependency-graph setting
+  change was available/verified, and no Azure changes were made.
+- **Next steps for 2026-12-02:** first check readiness and security workflow
+  results for the latest pushed documentation commit; do not rely on evidence
+  for a previous SHA. Then use a connected browser from Copilot CLI running
+  natively on Windows, or the repository administrator UI, to verify/enable
+  Dependency Graph. Rerun the exact-head gate and record SHA, run IDs, findings
+  and merge-enforcement evidence. Keep PR #62 draft. If the gate passes,
+  reassess the scoped existing-resource rollout only after separate
+  reviewer/MFA and operational prerequisites; if the 403 persists, keep the
+  gate fail-closed and make no Azure changes. Prove mixed-revision safety or
+  quiesce and drain old sessions and queued effects before shared submissions.
 
 The sections immediately below describe the previous distinct-identity plan
 and security-gate deferral, retained as historical evidence.

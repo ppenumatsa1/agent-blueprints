@@ -2,8 +2,9 @@
 
 ## Current PR #62 shared approval MVP and security gate
 
-**The implementation and critical dependency fix are committed; readiness CI
-passed 8/8. The security gate and Azure rollout remain pending.** One profile selects
+**The implementation and critical dependency fix are committed; exact-head
+readiness CI passed 8/8 at `010f801`. The security gate and Azure rollout
+remain blocked.** One profile selects
 `assigned_reviewer` by default or opts in to `app_users` only for
 isolated synthetic development. Selection is server-side for new cases;
 persist each case's policy and version and fail closed for absent, unknown or
@@ -70,15 +71,38 @@ rollout exists.
 
 The owner provided scoped authorization for this planned existing-resource
 rollout after its gates, not for new resources, widened consent/RBAC or future
-work. Use one coordinated cloud writer and journal mutations. The last
-verified exact-head CI was `5e5d53e4`
-([8/8](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46687482716));
-the initial exact-head attempt for `ab4194c` failed as described above;
-readiness CI passed 8/8 at `9ec78ce`, but the security gate remains blocked by
-Dependency Review. Next: enable or verify the dependency-graph setting through
-a connected Copilot Browser session, rerun the gate, then reassess
-rollout prerequisites. Keep PR #62 draft and record live cross-user/strict,
-`ORS-005`, #65 and #66 gaps honestly.
+work. Use one coordinated cloud writer and journal mutations. The last fully
+verified exact-head candidate before this documentation-only closeout update
+was `010f801`: readiness CI passed all 8 jobs
+([run 46766213150](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46766213150)).
+The security run ([46766213193](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46766213193))
+passed OSV, CodeQL, Gitleaks and application-evidence jobs, but Dependency
+Review returned HTTP 403, so the fail-closed security gate remains blocked.
+No finding was waived, no threshold was reduced, and no Azure changes occurred.
+
+**Closeout for 2026-12-01:** PR #62 remains draft. At closeout, its head was
+`010f801`; the latest completed readiness and security workflow outcomes are
+recorded above. The critical `certifi` advisory is remediated. No connected
+browser was available in this WSL session, and no dependency-graph setting
+change was verified. This documentation-only update requires a fresh exact-head
+workflow check after it is pushed.
+
+**Next steps for 2026-12-02:**
+1. Check readiness and security workflow results for the latest pushed
+   documentation head; do not rely on evidence for a previous SHA.
+2. Use a connected browser from Copilot CLI running natively on Windows, or
+   the repository administrator UI, to verify/enable Dependency Graph. Do not
+   infer its state from the failed API read.
+3. Rerun the exact-head security gate and confirm Dependency Review plus every
+   required evidence job succeeds. Record the SHA, run IDs and findings; verify
+   merge enforcement separately.
+4. If the gate passes, keep PR #62 draft while reviewing findings and
+   rechecking the separate reviewer/MFA and operational prerequisites in the
+   [POC closeout runbook](azure-foundry/hosting.md#pr-62-resumable-distinct-identity-closeout).
+   Only then reassess the scoped existing-resource rollout.
+5. If Dependency Review still returns 403, keep the gate fail-closed and make
+   no Azure changes. Keep PR #62 draft and record live cross-user/strict,
+   `ORS-005`, #65 and #66 gaps honestly.
 
 ## Historical PR #62 distinct-identity development POC
 
