@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 import psycopg
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
@@ -17,6 +17,7 @@ from app.api.studio_schemas import (
     StudioViewOutputV2,
     WorkflowEventsOutput,
     WorkflowEventsOutputV2,
+    WorkflowEventsOutputV3,
 )
 from app.domain.errors import (
     AccessDenied,
@@ -35,6 +36,7 @@ from app.usecases.service import WorkflowService
 
 router = APIRouter(prefix="/studio/cases", tags=["studio"])
 capabilities_router = APIRouter(prefix="/studio", tags=["studio"])
+_EVENTS_MAX_VERSION = 3
 
 
 class StudioCapabilities(BaseModel):
@@ -97,24 +99,30 @@ def steps(
         return _projection(service).steps(actor.principal, case_id, cursor=cursor, limit=limit)
 
 
-@router.get("/{case_id}/events", response_model=WorkflowEventsOutput | WorkflowEventsOutputV2)
+@router.get(
+    "/{case_id}/events",
+    response_model=WorkflowEventsOutput | WorkflowEventsOutputV2 | WorkflowEventsOutputV3,
+)
 def events(
     case_id: UUID,
     actor: Annotated[AuthenticatedRequest, Depends(current_identity)],
     service: Annotated[WorkflowService, Depends(workflow_service)],
+    response: Response,
     limit: Annotated[int, Query(ge=1, le=100)] = 100,
     after: Annotated[str | None, Query(max_length=128)] = None,
-    schema_version: Annotated[int, Query(ge=1, le=2)] = 1,
-) -> WorkflowEventsOutput:
+    schema_version: Annotated[int, Query(ge=1, le=_EVENTS_MAX_VERSION)] = 1,
+) -> WorkflowEventsOutput | WorkflowEventsOutputV2 | WorkflowEventsOutputV3:
     try:
         with poll_read(service):
-            return _projection(service).events(
+            page = _projection(service).events(
                 actor.principal,
                 case_id,
                 after=after,
                 limit=limit,
                 schema_version=schema_version,
             )
+            response.headers["X-Workflow-Event-Max-Version"] = str(_EVENTS_MAX_VERSION)
+            return page
     except (psycopg.Error, TimeoutError) as exc:
         raise HTTPException(
             status_code=503, detail="Workflow events are temporarily unavailable."
@@ -144,7 +152,7 @@ async def events_stream(
     service: Annotated[WorkflowService, Depends(activity.activity_stream_service)],
     last_event_id: Annotated[str | None, Header(alias="Last-Event-ID", max_length=128)] = None,
     after: Annotated[str | None, Query(max_length=128)] = None,
-    schema_version: Annotated[int, Query(ge=1, le=2)] = 1,
+    schema_version: Annotated[int, Query(ge=1, le=_EVENTS_MAX_VERSION)] = 1,
 ) -> StreamingResponse:
     try:
         await activity._activity_stream_runtime.call(

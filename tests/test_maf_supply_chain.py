@@ -14,6 +14,38 @@ SPEC.loader.exec_module(VERIFY)
 
 
 class MafSupplyChainTests(unittest.TestCase):
+    def test_python_images_reinstall_hash_verified_pip_before_dependencies(self):
+        dockerfiles = (
+            BACKEND / "Dockerfile",
+            ROOT / "blueprints" / "maf" / "workflow" / "scripts" / "offline" / "Dockerfile",
+            ROOT / "profiles" / "order-resolution" / "hosted-agent" / "Dockerfile",
+        )
+        for path in dockerfiles:
+            with self.subTest(dockerfile=path):
+                dockerfile = path.read_text(encoding="utf-8")
+                self.assertRegex(
+                    dockerfile,
+                    r"pip==26\.2 --hash=sha256:[0-9a-f]{64}",
+                )
+                bootstrap = next(
+                    line for line in dockerfile.splitlines() if "-r pip-bootstrap.txt" in line
+                )
+                for flag in (
+                    "--require-hashes",
+                    "--no-deps",
+                    "--force-reinstall",
+                    "--only-binary=:all:",
+                    '--index-url "$PYTHON_PACKAGE_INDEX"',
+                ):
+                    self.assertIn(flag, bootstrap)
+                dependencies = (
+                    "uv==0.9.26" if "uv==0.9.26" in dockerfile else "-r requirements.txt"
+                )
+                self.assertLess(
+                    dockerfile.index("-r pip-bootstrap.txt"), dockerfile.index(dependencies)
+                )
+                self.assertIn("rm pip-bootstrap.txt", dockerfile)
+
     def test_approved_core_pin_and_hash_are_consistent(self):
         version = VERIFY.verify_manifests(BACKEND)
         filename, digest = VERIFY.read_approval(BACKEND, version)

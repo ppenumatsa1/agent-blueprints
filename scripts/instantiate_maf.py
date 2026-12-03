@@ -39,8 +39,13 @@ IGNORE = shutil.ignore_patterns(
     "__pycache__",
     "*.pyc",
     "node_modules",
+    "node-compile-cache",
     "dist",
     "coverage",
+    "playwright-report",
+    "test-results",
+    "test-results-history",
+    "test-results-studio",
 )
 
 CATALOG_SCHEMA = "workflow-use-cases/1"

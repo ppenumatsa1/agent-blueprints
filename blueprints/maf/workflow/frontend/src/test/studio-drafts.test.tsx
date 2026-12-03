@@ -129,6 +129,26 @@ describe("independent studio shell and drafts", () => {
     expect(client.decide).not.toHaveBeenCalled();
   });
 
+  it("preserves the selected request intent when loading and submitting a Test Tools input", async () => {
+    const client = setup({}, {
+      ...profile,
+      requestIntent: {
+        field: "summary_intent",
+        label: "Information to request",
+        options: [{ label: "Payment summary", value: "payment_summary" }],
+      },
+    });
+    fireEvent.change(screen.getByLabelText("Information to request"), { target: { value: "payment_summary" } });
+    fireEvent.click(screen.getByText("Test Tools", { selector: "summary" }));
+    fireEvent.click(screen.getByRole("button", { name: "Load input INPUT-1" }));
+    expect(screen.getByLabelText("Information to request")).toHaveValue("payment_summary");
+    fireEvent.change(screen.getByLabelText("Reviewer object ID"), { target: { value: reviewer } });
+    submit();
+    await waitFor(() => expect(client.submit).toHaveBeenCalledWith(
+      reviewer, { order: { amount: "12.00" }, summary_intent: "payment_summary" }, expect.any(String),
+    ));
+  });
+
   it("preserves default profile metadata and evidence fallback", async () => {
     setup({}, defaultWorkflowStudioProfile);
     await select();

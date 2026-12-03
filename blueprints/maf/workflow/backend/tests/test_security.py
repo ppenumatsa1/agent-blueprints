@@ -583,6 +583,27 @@ class IdentityTests(unittest.TestCase):
         )
         self.identity = EntraIdentity(self.settings, self.tokens.client())
 
+    def test_only_verified_delegated_token_expiry_is_retained(self):
+        expiry = int(time.time()) + 300
+        token = self.tokens.token(exp=expiry)
+        principal = self.identity.authenticate(token).principal
+        self.assertEqual(principal.token_expires_at, datetime.fromtimestamp(expiry, timezone.utc))
+        self.assertNotIn(token, repr(principal))
+        self.assertEqual(
+            principal,
+            Principal(principal.tenant_id, principal.subject, principal.scopes, principal.roles),
+        )
+        service_token = self.tokens.token(
+            subject=HOSTED_SERVICE, scopes=None, roles=[HOSTED_SERVICE_ROLE], exp=expiry
+        )
+        self.assertIsNone(
+            self.identity.authenticate_service(service_token).principal.token_expires_at
+        )
+        with self.assertRaises(AuthenticationFailed):
+            self.identity.authenticate(self.tokens.token(exp=int(time.time()) - 1))
+        numeric_string = self.identity.authenticate(self.tokens.token(exp=str(expiry)))
+        self.assertIsNone(numeric_string.principal.token_expires_at)
+
     def test_signature_issuer_audience_tenant_lifetime_and_delegated_claims(self):
         valid = self.identity.authenticate(self.tokens.token())
         self.assertEqual(valid.principal.subject, OWNER)

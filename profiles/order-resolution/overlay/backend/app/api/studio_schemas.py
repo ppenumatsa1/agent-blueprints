@@ -250,6 +250,45 @@ class ExecutorObservedEventData(StudioModel):
         return value.astimezone(timezone.utc)
 
 
+class ToolObservedEventData(StudioModel):
+    tool: Literal["get_order_summary", "get_payment_summary"] | None
+    state: Literal["requested", "allowed", "denied", "started", "succeeded", "failed", "no-call"]
+    correlation_id: UUID
+    reason: (
+        Literal[
+            "not_authorized",
+            "policy_unavailable",
+            "tool_unavailable",
+            "execution_error",
+            "timeout",
+        ]
+        | None
+    ) = None
+    policy_digest: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+
+    @model_validator(mode="after")
+    def valid_observation(self):
+        if self.correlation_id.version != 4:
+            raise ValueError("An opaque UUIDv4 correlation identifier is required.")
+        if self.state == "no-call" and self.tool is not None:
+            raise ValueError("A no-call observation cannot name a tool.")
+        if self.tool is None and self.state not in ("no-call", "denied", "failed"):
+            raise ValueError("This observation requires a tool.")
+        valid_reasons = {
+            "denied": {"not_authorized", "policy_unavailable"},
+            "failed": {"tool_unavailable", "execution_error", "timeout"},
+        }
+        if self.reason is not None and self.reason not in valid_reasons.get(self.state, set()):
+            raise ValueError("The reason does not match the observation state.")
+        if self.tool is None and self.state in ("denied", "failed") and self.reason is None:
+            raise ValueError("A turn-level denial or failure requires a reason.")
+        if self.policy_digest is not None and self.state not in ("allowed", "denied"):
+            raise ValueError("A policy digest is only valid for a policy decision.")
+        if self.policy_digest is not None and self.tool is None:
+            raise ValueError("A policy digest requires a tool decision.")
+        return self
+
+
 EventData = (
     CaseCreatedEventData
     | CaseStatusEventData
@@ -270,6 +309,8 @@ EventType = Literal[
     "case.created", "case.status", "decision.recorded", "effect.status", "step.observed"
 ]
 EventTypeV2 = EventType | Literal["executor.observed", "decision.denied"]
+EventDataV3 = EventDataV2 | ToolObservedEventData
+EventTypeV3 = EventTypeV2 | Literal["tool.observed"]
 EVENT_DATA_TYPES = {
     "case.created": CaseCreatedEventData,
     "case.status": CaseStatusEventData,
@@ -282,6 +323,7 @@ EVENT_DATA_TYPES_V2 = {
     "executor.observed": ExecutorObservedEventData,
     "decision.denied": DecisionDeniedEventData,
 }
+EVENT_DATA_TYPES_V3 = {**EVENT_DATA_TYPES_V2, "tool.observed": ToolObservedEventData}
 
 
 class WorkflowEvent(StudioModel):
@@ -295,9 +337,11 @@ class WorkflowEvent(StudioModel):
 
     @model_validator(mode="after")
     def matching_type(self):
-        data_types = (
-            EVENT_DATA_TYPES_V2 if self.schema_version == "workflow-event/2" else EVENT_DATA_TYPES
-        )
+        data_types = {
+            "workflow-event/1": EVENT_DATA_TYPES,
+            "workflow-event/2": EVENT_DATA_TYPES_V2,
+            "workflow-event/3": EVENT_DATA_TYPES_V3,
+        }[self.schema_version]
         if type(self.data) is not data_types[self.type]:
             raise ValueError("The workflow event data does not match its type.")
         return self
@@ -307,6 +351,12 @@ class WorkflowEventV2(WorkflowEvent):
     schema_version: Literal["workflow-event/2"] = "workflow-event/2"
     type: EventTypeV2
     data: EventDataV2
+
+
+class WorkflowEventV3(WorkflowEvent):
+    schema_version: Literal["workflow-event/3"] = "workflow-event/3"
+    type: EventTypeV3
+    data: EventDataV3
 
 
 class WorkflowEventsOutput(StudioModel):
@@ -322,3 +372,8 @@ class WorkflowEventsOutput(StudioModel):
 class WorkflowEventsOutputV2(WorkflowEventsOutput):
     schema_version: Literal["workflow-events/2"] = "workflow-events/2"
     items: list[WorkflowEventV2]
+
+
+class WorkflowEventsOutputV3(WorkflowEventsOutput):
+    schema_version: Literal["workflow-events/3"] = "workflow-events/3"
+    items: list[WorkflowEventV3]

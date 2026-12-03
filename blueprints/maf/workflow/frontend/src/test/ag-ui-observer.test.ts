@@ -230,11 +230,11 @@ describe("read-only AG-UI workflow observer", () => {
     const connected = vi.fn();
 
     await expect(observeWorkflowEvents(caseId,
-      (signal, receive, confirm) => client.eventStream(caseId, "c1", signal, receive, confirm),
+      (signal, receive, confirm) => client.eventStream(caseId, "c1", signal, receive, confirm, 3),
       new AbortController().signal, received, connected,
     )).rejects.toMatchObject({ authorizationFailure: true });
     expect(fetcher).toHaveBeenCalledOnce();
-    expect(fetcher.mock.calls[0][0]).toBe(`/api/studio/cases/${caseId}/events/stream?schema_version=2`);
+    expect(fetcher.mock.calls[0][0]).toBe(`/api/studio/cases/${caseId}/events/stream?schema_version=3`);
     expect(fetcher.mock.calls[0][1]).toMatchObject({
       headers: { Authorization: "Bearer synthetic-token", "Last-Event-ID": "c1", Accept: "text/event-stream" },
       credentials: "omit", redirect: "error", cache: "no-store",

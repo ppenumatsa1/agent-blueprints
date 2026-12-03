@@ -58,7 +58,7 @@ def create_api_app(
                 "Idempotency-Key",
                 "traceparent",
             ],
-            expose_headers=["X-Correlation-ID", "traceparent"],
+            expose_headers=["X-Correlation-ID", "traceparent", "X-Workflow-Event-Max-Version"],
         )
 
     install_request_middleware(app, telemetry)

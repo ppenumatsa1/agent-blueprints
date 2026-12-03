@@ -25,6 +25,7 @@ from app.order_resolution.durability import (
     Proposal,
     RequestClaim,
 )
+from app.order_resolution.demo_data import bind_case_order
 from app.order_resolution.effects import (
     EffectIdentity,
     EffectLedgerRecord,
@@ -271,7 +272,21 @@ class OrderResolutionStore(StudioStore, PostgresStore):
                 """,
                 (sorted(POLICY_FAILURE_CODES),),
             ).fetchall()
-        return cases + [(row["id"], row["status"]) for row in failures]
+            cases += [(row["id"], row["status"]) for row in failures]
+        return cases
+
+    def has_matching_tool_binding(self, case_id: UUID) -> bool:
+        with self.connect() as connection:
+            row = connection.execute(
+                """
+                SELECT 1 FROM wf_cases c
+                JOIN order_demo_case_orders b
+                    ON b.case_id = c.id AND b.tenant_id = c.tenant_id
+                WHERE c.id = %s AND b.order_id = c.payload -> 'order' ->> 'id'
+                """,
+                (case_id,),
+            ).fetchone()
+        return row is not None
 
     def connect(self):
         if self.acceptance_faults is not None and self.acceptance_faults.postgres_transient():
@@ -286,7 +301,19 @@ class OrderResolutionStore(StudioStore, PostgresStore):
         payload: dict,
         idempotency_key: str,
         input_digest: str,
+        *,
+        demo_order_id: str | None = None,
     ):
+        if demo_order_id is not None:
+            order = payload.get("order") if isinstance(payload, dict) else None
+            if (
+                not isinstance(demo_order_id, str)
+                or not demo_order_id
+                or len(demo_order_id) > 128
+                or not isinstance(order, dict)
+                or order.get("id") != demo_order_id
+            ):
+                raise Conflict("The case cannot be bound to the requested order.")
         case_id = uuid4()
         with self.connect() as connection:
             inserted = connection.execute(
@@ -319,7 +346,7 @@ class OrderResolutionStore(StudioStore, PostgresStore):
             else:
                 existing = connection.execute(
                     """
-                    SELECT id, input_digest FROM wf_cases
+                    SELECT id, input_digest, payload FROM wf_cases
                     WHERE tenant_id = %s AND owner_id = %s AND idempotency_key = %s
                     """,
                     (actor.tenant_id, actor.subject, idempotency_key),
@@ -331,6 +358,31 @@ class OrderResolutionStore(StudioStore, PostgresStore):
                         "The idempotency key was already used for a different request."
                     )
                 case_id = existing["id"]
+                if demo_order_id is not None:
+                    stored_order = (
+                        existing["payload"].get("order")
+                        if isinstance(existing["payload"], dict)
+                        else None
+                    )
+                    binding = connection.execute(
+                        """
+                        SELECT 1 FROM order_demo_case_orders b
+                        JOIN wf_cases c ON c.id = b.case_id AND c.tenant_id = b.tenant_id
+                        WHERE b.tenant_id = %s AND b.case_id = %s AND b.order_id = %s
+                        """,
+                        (actor.tenant_id, case_id, demo_order_id),
+                    ).fetchone()
+                    if (
+                        not isinstance(stored_order, dict)
+                        or stored_order.get("id") != demo_order_id
+                        or binding is None
+                    ):
+                        raise Conflict("The case cannot be bound to the requested order.")
+            if inserted and demo_order_id is not None:
+                if not bind_case_order(
+                    connection, tenant_id=actor.tenant_id, case_id=case_id, order_id=demo_order_id
+                ):
+                    raise Conflict("The case cannot be bound to the requested order.")
         case = self.get(case_id)
         claim = RequestClaim(
             actor.tenant_id,
@@ -618,6 +670,8 @@ class OrderResolutionStore(StudioStore, PostgresStore):
                 "order": payload.get("order"),
                 "policy_evidence": payload.get("policy_evidence"),
             }
+            if "summary_intent" in payload:
+                source["summary_intent"] = payload["summary_intent"]
             try:
                 expected = OrderResolutionRules().validate(source)
             except InvalidInput:
@@ -638,10 +692,7 @@ class OrderResolutionStore(StudioStore, PostgresStore):
                 separators=(",", ":"),
                 allow_nan=False,
             )
-            if stored_json != expected_json and set(payload) != {
-                "order",
-                "policy_evidence",
-            }:
+            if stored_json != expected_json and set(payload) != set(source):
                 raise Conflict("The stored resolution conflicts with the candidate.")
             if expected["proposal"] is not None:
                 if case.status != "created" or case.execution_complete or case.decision is not None:

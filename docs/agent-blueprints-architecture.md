@@ -8,11 +8,203 @@ contracts and documented engineering patterns where they have demonstrated
 value; do not hide MAF, LangGraph, or a harness behind a universal runtime.
 Generated projects must not import this repository at runtime.
 
+## Proposed Order Resolution permissioned tools
+
+The reviewer provisioning client projects bounded Graph errors to fixed
+diagnostic categories without exposing service-returned messages, credentials
+or user identifiers. A request ID is private diagnostic correlation only,
+not authority or proof of a successful write. Unknown failures and ambiguous
+writes retain their explicit reconciliation boundary. Generated source and
+container contexts exclude transient compile/browser artifacts; neither
+generation success nor local identity tests establishes hosted delegation.
+
+**Status as of 2026-12-02 21:44 CST:** the local run-consistency guard,
+summary-payload recovery and model-failure handling are verified in fixtures;
+hosted integration, authority and live operation are not.
+
+Studio request intent survives Test Tools input loading. Event replay can
+validate and disclose a limited v1 baseline after a sanitized v2 probe
+rejection; the rejection alone does not establish the server's maximum
+version. A confirmed heartbeat-only stream also binds its external cursor to
+the selected projection unless confirmation was aborted. Fresh generated
+frontend and isolated browser checks passed for both profiles; see the
+[change history](issues-fixes-changes.md).
+
+Fresh generated default and profile projects passed their offline backend,
+frontend, browser, infrastructure and isolated Compose checks. The profile's
+deterministic scenarios passed while model quality, browser evidence and
+producer provenance remained unverified in readiness. The hosted image passed
+its offline SDK suite with writable temporary state and working directory.
+These independent checks do not prove that the browser, API, Foundry and MCP
+are connected in a live run; exact-head security and image provenance remain
+open. See the [change history](issues-fixes-changes.md) for scope and warnings.
+
+The local resolution payload retains validated summary intent as request
+metadata across commits and recovery; deterministic proposal and digest
+semantics are unchanged. Four focused generated tests passed on disposable
+PostgreSQL, including hosted/local persistence and both approval-policy
+fixtures. A synthetic content-filter error that previously advanced the graph
+now fails closed. Intermediate responses are checked before further tool
+dispatch, and the final response before stage success; explicit errors,
+truncation, continuation and unresolved calls cannot advance the graph.
+A fresh generated profile passed 127 graph, stage, MCP, binding and event
+tests on disposable PostgreSQL. These checks do not establish hosted
+human/run authority or live model behavior.
+
+Synthetic data and tool events use separate profile migrations `0010` and
+`0011`, beyond the existing-resource `0009` operation. The read-only
+`inspect-tooling` action checks prior state, pinned files and known schema
+shape before any separately authorized upgrade; runtime privileges and seed
+authorization are checked separately. Twenty-two generated-profile migration
+and demo-data tests passed on disposable PostgreSQL, not Azure.
+
+The Studio selector supplies optional request intent to the opt-in model stage,
+not authorization. With no selection, the stage makes no model or tool call.
+The hosted MCP boundary stays default-deny until it can verify workload and
+case/run-bound human authority independently.
+
+The existing API-to-Foundry bridge authenticates with the API's managed
+identity. Its stored human binding is separate from the Foundry caller.
+The [delegated-session contract](https://learn.microsoft.com/azure/foundry/agents/how-to/isolate-sessions-per-user)
+places fencing of delegated users sharing a session on the application.
+`x-ms-user-identity` is not a downstream authorization token; requester,
+reviewer, case, run and session bindings still require independent checks.
+Toolbox user delegation therefore cannot be assumed to identify the submitting
+human without a separately verified end-to-end delegation design. For custom
+MCP, Foundry's documented `AgentOnBehalfOfUser` path requires a preview
+`AgentBlueprint` endpoint, an incoming user context and a delegated downstream
+scope; the distinct `OAuth2` path requires separate interactive per-user
+consent. Neither proves our exact case/run binding or recovery by itself.
+With the current Azure-RBAC managed-identity invocation, per-user OAuth
+isolation also requires an explicit `UserIdentityImpersonation/action` data
+permission. The platform does not fence delegated users sharing a session;
+the API must authorize the user/session mapping independently. The presence
+of an effective permission and the required consent remain unverified: the
+inspected direct agent-scoped role lacks the explicit action, but other grants
+and deny assignments were not established.
+Read-only Foundry agent configuration inspection reported an endpoint
+authorization scheme type of `Entra` and a blueprint reference present.
+Neither establishes `AgentBlueprint` endpoint authorization, delegated
+credentials, consent, RBAC, per-run identity or safe recovery. The separate
+documented OAuth identity-isolation path is not implemented or verified.
+Pinned AgentServer persists forwarded client headers, so they cannot carry
+bearer-like authority. The model-to-hosted-tool path remains disconnected.
+
+Profile-owned request, response and binding types are shared by the API MCP
+server and the portable hosted stage without importing the server runtime in
+the hosted image. This is a package boundary, not a shared deployed runtime
+or evidence of hosted authorization.
+
+The local graph may receive a host-supplied per-turn context resolver; an
+invalid or crossed fixture context denies before model dispatch. The stage
+requires the requested summary, rather than a different successful read,
+before deterministic resolution continues. MCP authentication is offloaded
+from the event loop. Before the run-ID guard, a generated profile passed 69
+related tests against disposable PostgreSQL. Source search found `ToolStage`
+and `BoundMCPTransport` constructors only in synthetic tests; the production
+hosted graph has no wired stage, authenticated per-run resolver or MCP
+client factory. The local seam and passing tests are not a connected hosted
+demo.
+
+A separate loopback probe with deliberately mismatched custom wiring returned
+same-human, same-case synthetic data for another run. This did not demonstrate
+cross-user or cross-case access. The local fix requires `ReadRequest.run_id`
+and compares it with the independently resolved MCP binding before case/DB
+reads. A generated profile passed 70 graph, stage, MCP and binding tests
+against disposable PostgreSQL plus Ruff. This is a consistency guard, not
+proof that the human or run is authenticated. Default composition leaves MCP
+unmounted and the opt-in resolver denies by default. No durable server
+execution receipt exists; lost-response recovery is unverified. Do not treat
+caller-supplied run identifiers as authority or fabricate receipts.
+
+The current generated hosted image passed a normal build using the approved
+HTTPS proxy argument and cached dependency layer, and a network-isolated,
+non-root host/import smoke including required `run_id` and missing-ID denial.
+An earlier fully offline build of this context failed because the
+dependency-install layer was not cached for network-none and the approved
+proxy could not resolve with networking disabled. The smoke's exporter
+logged a failed DNS retry under deliberate isolation; remote telemetry is
+unproven. The first current hosted SDK run failed while trying to write under
+read-only `/app`; the rerun passed 143/143 with `--network none`, read-only
+root and writable `/tmp` working directory. This local image is not registry
+provenance.
+
+With portable PowerShell, source identity tests passed 53/53, but a generated
+identity test failed because it referenced a repository-only bootstrap script
+intentionally absent from standalone output. The unchanged assertion moved to
+the root suite; source and freshly generated identity checks each passed
+52/52 with PowerShell available and no generated skip. Root ran 125 tests
+with two adapter-not-selected skips, and Ruff passed on the affected test
+files. The first complete generated scripts suite failed TLS during offline
+image setup using direct PyPI; the fresh generated profile's complete suite
+subsequently passed 68/68 with PowerShell and the approved HTTPS proxy via
+`OFFLINE_TEST_PACKAGE_INDEX`. Earlier failures remain recorded. Earlier
+source/generated runs each had 53 tests with one PowerShell skip.
+
+**In progress; final integration and live behavior unverified; exact-head CI
+and security not yet run.** Source is uncommitted on baseline `8166f213`. The
+approved local increment proposes a bounded model read stage under native MAF
+function middleware, with a matching default-deny policy independently
+enforced by co-hosted MCP against trusted human/case authority and scoped
+synthetic PostgreSQL data. It must preserve deterministic business rules and
+approval boundaries, and report actual correlated observations through the
+existing durable timeline. No provider-side remote tool may bypass the
+interceptor. Identity provisioning must be explicit code, not a runtime privilege.
+See the [profile architecture and acceptance](../profiles/order-resolution/overlay/docs/order-resolution.md#permissioned-read-tool-increment)
+for actors, failure behavior, generated ownership and verification limits.
+
+The owner-approved proxy build used canonical hosted locks selecting
+`httpx2`/`httpcore2` `2.16.2` and three other available transitive versions,
+with hashes, TLS and the fixed `certifi` pin preserved. The generated hosted
+image passed `pip check`, non-root offline mock-server construction and 142
+SDK tests from a writable temporary test directory. A focused OSV query found
+no matches for the changed versions. These results do not prove live hosted
+identity, full security or exact-head CI.
+The independent profile offline image also built with the unchanged Dockerfile
+and stock base via the approved proxy, and its isolated decision smoke passed.
+The Dockerfiles now hash-pin `pip==26.2`; five updated local images were built
+and passed reported offline checks, but the build logs were not retained and
+the contexts were under the checkout. Reproduce independently after integration.
+Inherited pip remains in lower layers and performs the bootstrap; advisory
+applicability and full image security remain unverified.
+
+The disposable four-case proof used fixture model responses, identities and
+policy with real loopback transport and PostgreSQL, not live inference or
+Entra. Partial generated, hosted, frontend and fixture-identity MCP/PostgreSQL
+test results are recorded in the profile design, not proof of the final
+candidate. An earlier Chromium v3 assertion failure was fixed; isolated fixture
+history/studio checks passed for both generated candidates, default Compose
+smoke passed with teardown, and separate origin-security (3) and profile
+signed-out (1) browser tests passed. An earlier offline hosted image build failed because
+the approved proxy lacked the then-locked package and a separate official-index
+attempt encountered Docker TLS failure; startup was not run for those failed
+builds. A separate private Dockerfile/wheelhouse passed offline build and
+non-root startup, not unchanged-repository or exact-head image verification.
+The later owner-approved downgrade is recorded above; hashes remain required.
+Hosted authority is blocked by unproven user-to-run binding and recovery; the
+local structured input is not wired to the hosted stage. PR #62 intake
+readiness success, the initial Dependency Review HTTP 403 and the successful
+security-gate rerun apply only to baseline `8166f213`, not this candidate.
+Next: resolve the blockers and rerun affected local and exact-head CI/security
+checks. Read-only Azure configuration was inspected; no current-candidate
+deployment, live model call, permission change or cloud write occurred. Cloud
+operations must remain within recorded authorizations, with additional scoped
+approval for any identity, consent, migration/seed or live-test changes not
+already authorized.
+
+Subsequent regression fixes passed 115 targeted backend tests, 196 frontend
+tests and frontend type-check; configured Ruff passed. Schema/drift/privilege
+tests passed 3/3; MCP-enabled startup and legacy recovery passed 2/2. The
+earlier full root suite passed 124 with 2 skips using `TMPDIR=/tmp`; its earlier
+seven errors were due to a test temp directory inside the checkout, not a
+product failure. Exact-head CI/security and hosted identity remain unverified.
+
 ## PR #62 approval policy boundary
 
-The selected synthetic development MVP keeps one Order Resolution
-implementation with server-selected `assigned_reviewer` (default) and
-isolated opt-in `app_users` policies. Each new case and its proposal carry
+The synthetic development MVP keeps one Order Resolution implementation with
+server-selected `assigned_reviewer` (default) and isolated opt-in `app_users`
+policies. The owner selected `assigned_reviewer` for the current POC; the
+dedicated reviewer and MFA remain pending. Each new case and its proposal carry
 `approval_mode` and an integer policy version. The mode cannot be selected by
 the caller or changed for an existing case; legacy and strict records must
 retain their original authorization, never be relabeled as shared. Missing,

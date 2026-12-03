@@ -1,9 +1,11 @@
+from __future__ import annotations
+
 import hashlib
 import hmac
 import re
 from contextlib import contextmanager, nullcontext
 from datetime import datetime, timezone
-from typing import Any, Iterator, Literal, Protocol
+from typing import TYPE_CHECKING, Any, Iterator, Literal, Protocol
 from uuid import UUID, uuid4
 
 from agent_framework import (
@@ -18,6 +20,7 @@ from agent_framework import (
 from opentelemetry import trace
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.domain.errors import ToolReadUnavailable
 from app.domain.models import StateRepository, TransactionalAction
 from app.order_resolution.observability import (
     stage_completion_observer,
@@ -29,7 +32,11 @@ from app.order_resolution.observability import (
 from app.order_resolution.rules import OrderResolutionRules
 from app.workflows.workflow import WORKFLOW_NAME
 
+if TYPE_CHECKING:
+    from app.order_resolution.tool_stage import ToolStage
+
 POLICY_FAILURE_OUTPUT_STATE = "order_resolution.policy_failure_output"
+TOOL_STAGE_WORKFLOW_NAME = f"{WORKFLOW_NAME}.tool-stage-v1"
 
 
 @contextmanager
@@ -274,10 +281,17 @@ class OrderResolutionExecutor(Executor):
 
 
 class TriageExecutor(Executor):
-    def __init__(self, store: AutomaticResolutionStore, rules: OrderResolutionRules):
+    def __init__(
+        self,
+        store: AutomaticResolutionStore,
+        rules: OrderResolutionRules,
+        *,
+        tool_stage_available: bool,
+    ):
         super().__init__(id="triage")
         self._store = store
         self._rules = rules
+        self._tool_stage_available = tool_stage_available
 
     @handler
     async def triage(self, message: dict[str, Any], ctx: WorkflowContext[dict[str, Any]]) -> None:
@@ -290,6 +304,8 @@ class TriageExecutor(Executor):
         ):
             case = self._store.get(case_id)
             source = self._rules.normalize_input(case.payload)
+            if "summary_intent" in source and not self._tool_stage_available:
+                raise ToolReadUnavailable("Requested summary is unavailable.")
             result = {
                 "case_id": str(case_id),
                 "conversation_id": conversation_id,
@@ -323,6 +339,24 @@ class PolicyExecutor(Executor):
             ):
                 policy = self._rules.evaluate_policy(message["source"], message["triage"])
             await ctx.send_message({**message, "policy": policy})
+
+
+class ToolStageExecutor(Executor):
+    def __init__(self, tool_stage: ToolStage):
+        super().__init__(id="tool_stage")
+        self._tool_stage = tool_stage
+
+    @handler
+    async def gather(self, message: dict[str, Any], ctx: WorkflowContext[dict[str, Any]]) -> None:
+        summary_intent = message["source"].get("summary_intent")
+        outcome = await self._tool_stage.run(
+            message["case_id"],
+            message["conversation_id"],
+            summary_intent=summary_intent,
+        )
+        if summary_intent is not None and getattr(outcome, "status", None) != "success":
+            raise ToolReadUnavailable("Requested summary is unavailable.")
+        await ctx.send_message(message)
 
 
 class ResolutionExecutor(Executor):
@@ -389,24 +423,26 @@ def build_order_resolution_workflow(
     store: StateRepository,
     action: TransactionalAction,
     checkpoint_storage: CheckpointStorage | None = None,
+    *,
+    tool_stage: ToolStage | None = None,
 ) -> Workflow:
     """Compose the application with MAF's native workflow and host-owned checkpoints."""
     rules = OrderResolutionRules()
-    triage = TriageExecutor(store, rules)
+    triage = TriageExecutor(store, rules, tool_stage_available=tool_stage is not None)
     policy = PolicyExecutor(rules)
     resolution = ResolutionExecutor(store, rules)
     approval = OrderResolutionExecutor(store, action, native_graph=True)
-    return (
-        WorkflowBuilder(
-            name=WORKFLOW_NAME,
-            start_executor=triage,
-            checkpoint_storage=checkpoint_storage,
-        )
-        .add_edge(triage, policy)
-        .add_edge(policy, resolution)
-        .add_edge(resolution, approval)
-        .build()
+    builder = WorkflowBuilder(
+        name=WORKFLOW_NAME if tool_stage is None else TOOL_STAGE_WORKFLOW_NAME,
+        start_executor=triage,
+        checkpoint_storage=checkpoint_storage,
     )
+    if tool_stage is None:
+        builder.add_edge(triage, policy)
+    else:
+        stage = ToolStageExecutor(tool_stage)
+        builder.add_edge(triage, stage).add_edge(stage, policy)
+    return builder.add_edge(policy, resolution).add_edge(resolution, approval).build()
 
 
 def build_legacy_order_resolution_workflow(

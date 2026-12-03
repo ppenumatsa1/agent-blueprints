@@ -39,10 +39,35 @@ const denied = {
   type: "decision.denied", recorded_at: "2026-01-01T00:00:03Z",
   data: { operation: "decision", reason: "authorization_denied" },
 };
+const toolDenied = {
+  schema_version: "workflow-event/3", case_id: caseId,
+  event_id: "80000000-0000-4000-8000-000000000008", cursor: "c8",
+  type: "tool.observed", recorded_at: "2026-01-01T00:00:04Z",
+  data: {
+    tool: "get_payment_summary", state: "denied", correlation_id: caseId,
+    reason: "not_authorized", policy_digest: null,
+  },
+};
+const noCall = {
+  schema_version: "workflow-event/3", case_id: caseId,
+  event_id: "90000000-0000-4000-8000-000000000009", cursor: "c9",
+  type: "tool.observed", recorded_at: "2026-01-01T00:00:05Z",
+  data: { tool: null, state: "no-call", correlation_id: caseId, reason: null, policy_digest: null },
+};
 
-test("authenticated replay and SSE resume show recorded events accessibly", async ({ page }) => {
+for (const version of [3, 2, 1] as const) {
+test(`authenticated v${version} replay and SSE resume use negotiated event versions`, async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const requests: Array<{ path: string; method: string; token: string; cursor: string | null; version: string | null }> = [];
+  const project = <T extends { schema_version: string }>(event: T) =>
+    ({ ...event, schema_version: `workflow-event/${version}` });
+  const projectedCreated = project(created);
+  const liveEvents = [
+    project(observed),
+    ...(version >= 2 ? [...executorEvents, denied].map(project) : []),
+    ...(version === 3 ? [toolDenied, noCall] : []),
+  ];
+  const lastCursor = liveEvents[liveEvents.length - 1].cursor;
   await page.route("**/api/studio/cases/*/events**", async (route) => {
     const request = route.request();
     const url = new URL(request.url());
@@ -50,11 +75,32 @@ test("authenticated replay and SSE resume show recorded events accessibly", asyn
     const cursor = live ? request.headers()["last-event-id"] ?? null : url.searchParams.get("after");
     requests.push({ path: live ? "stream" : "replay", method: request.method(), token: request.headers().authorization ?? "", cursor,
       version: url.searchParams.get("schema_version") });
+    const requestedVersion = url.searchParams.get("schema_version");
+    if (!live && cursor === null && requestedVersion === "2" && version === 3) {
+      await route.fulfill({
+        status: 200, contentType: "application/json",
+        headers: { "X-Workflow-Event-Max-Version": "3" },
+        body: JSON.stringify({
+          schema_version: "workflow-events/2", case_id: caseId,
+          items: [created], next_cursor: "c1", has_more: false,
+          history_coverage: "since_enabled", step_completeness: "incomplete",
+        }),
+      });
+      return;
+    }
+    if (requestedVersion !== String(version)) {
+      if (!live && cursor === null && version === 1 && requestedVersion === "2") {
+        await route.fulfill({ status: 422, json: { detail: "Invalid request." } });
+      } else {
+        await route.fulfill({ status: 400, json: { error: "unexpected version" } });
+      }
+      return;
+    }
     if (live) {
       await route.fulfill({
         status: 200, contentType: "text/event-stream",
         body: cursor === "c1"
-          ? [observed, ...executorEvents, denied].map((event) =>
+          ? liveEvents.map((event) =>
             `event: workflow.event\nid: ${event.cursor}\ndata: ${JSON.stringify(event)}\n\n`).join("")
           : ": heartbeat\n\n",
       });
@@ -62,8 +108,8 @@ test("authenticated replay and SSE resume show recorded events accessibly", asyn
       await route.fulfill({
         status: 200, contentType: "application/json",
         body: JSON.stringify({
-          schema_version: "workflow-events/2", case_id: caseId,
-          items: cursor ? [] : [created], next_cursor: cursor ?? "c1", has_more: false,
+          schema_version: `workflow-events/${version}`, case_id: caseId,
+          items: cursor ? [] : [projectedCreated], next_cursor: cursor ?? "c1", has_more: false,
           history_coverage: "since_enabled", step_completeness: "incomplete",
         }),
       });
@@ -74,22 +120,44 @@ test("authenticated replay and SSE resume show recorded events accessibly", asyn
   await expect(timeline.getByText("Case created", { exact: true })).toBeVisible();
   await expect(timeline.getByText("Policy", { exact: true })).toBeVisible();
   for (const executor of ["Triage", "Policy", "Resolution", "HITL"]) {
-    await expect(timeline.getByRole("heading", { name: `${executor} executor` })).toBeVisible();
+    const heading = timeline.getByRole("heading", { name: `${executor} executor` });
+    if (version >= 2) await expect(heading).toBeVisible();
+    else await expect(heading).toHaveCount(0);
   }
-  await expect(timeline.getByRole("heading", { name: "Decision authorization denied" })).toBeVisible();
+  if (version >= 2) {
+    await expect(timeline.getByRole("heading", { name: "Decision authorization denied" })).toBeVisible();
+  } else {
+    await expect(timeline.getByRole("heading", { name: "Decision authorization denied" })).toHaveCount(0);
+  }
+  if (version === 3) {
+    await expect(timeline.getByRole("heading", { name: "Tool: get payment summary" })).toBeVisible();
+    await expect(timeline.getByRole("heading", { name: "Model turn: no tool call" })).toBeVisible();
+  } else {
+    await expect(timeline.getByRole("heading", { name: "Tool: get payment summary" })).toHaveCount(0);
+    await expect(timeline.getByRole("heading", { name: "Model turn: no tool call" })).toHaveCount(0);
+  }
   await expect(timeline.getByRole("heading", { name: "Approval", exact: true })).toHaveCount(0);
   await expect(timeline.getByRole("heading", { name: "Review decision recorded" })).toHaveCount(0);
   await expect(timeline.getByRole("heading", { name: "Effect status recorded" })).toHaveCount(0);
-  await expect.poll(() => requests.some((item) => item.path === "replay" && item.cursor === "c7")).toBe(true);
-  await expect.poll(() => requests.some((item) => item.path === "stream" && item.cursor === "c7")).toBe(true);
+  await expect.poll(() => requests.some((item) => item.path === "replay" && item.cursor === lastCursor)).toBe(true);
+  await expect.poll(() => requests.some((item) => item.path === "stream" && item.cursor === lastCursor)).toBe(true);
   expect(requests.every((item) => item.token === "Bearer synthetic-token")).toBe(true);
   expect(requests.every((item) => item.method === "GET")).toBe(true);
-  expect(requests.every((item) => item.version === "2")).toBe(true);
+  expect(requests[0]).toMatchObject({ path: "replay", cursor: null, version: "2" });
+  expect(requests.slice(1).every((item) => item.version === String(version))).toBe(true);
   expect(requests.find((item) => item.path === "stream")?.cursor).toBe("c1");
-  await expect(timeline.getByRole("listitem")).toHaveCount(7);
-  await expect(page.getByText(/AG-UI observer lifecycle describes this read-only subscription, not workflow execution/)).toBeVisible();
+  await expect(timeline.getByRole("listitem")).toHaveCount(1 + liveEvents.length);
+  if (version >= 2) {
+    await expect(page.getByText(/AG-UI observer lifecycle describes this read-only subscription, not workflow execution/)).toBeVisible();
+  } else {
+    await expect(page.getByText(/AG-UI observer lifecycle describes this read-only subscription/)).toHaveCount(0);
+    await expect(page.getByText(/v1 projection does not include executor callbacks/)).toBeVisible();
+  }
   await expect(page.getByText(/Stage capture is incomplete/)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await page.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
-  expect(await page.evaluate(async () => (await window.axe.run()).violations)).toEqual([]);
+  if (version === 3) {
+    await page.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
+    expect(await page.evaluate(async () => (await window.axe.run()).violations)).toEqual([]);
+  }
 });
+}

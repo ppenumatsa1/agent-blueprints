@@ -11,13 +11,19 @@ from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from unittest.mock import patch
 
-from app.domain.models import Case
+from app.domain.errors import AccessDenied
+from app.domain.models import Case, Principal
+from app.infrastructure.identity import AuthenticatedRequest
 from app.order_resolution.approval_policy import OrderResolutionAccessPolicy
 from app.order_resolution.durability import (
     Decision,
     DecisionCommand,
     DecisionRecord,
     Proposal,
+)
+from app.order_resolution.hosted_authority import (
+    HostedToolBindingRequest,
+    UnavailableHostedToolAuthority,
 )
 from order_resolution_hosted.application import CallerContext, GeneratedOrderResolutionApplication
 from order_resolution_hosted.business import (
@@ -51,6 +57,25 @@ class Response:
         request = httpx.Request("POST", "https://api.example.test/internal")
         response = httpx.Response(self.status_code, request=request)
         raise httpx.HTTPStatusError("request failed", request=request, response=response)
+
+
+class HostedToolAuthorityTests(unittest.TestCase):
+    def test_unavailable_resolver_never_grants_workload_or_claimed_human_authority(self):
+        workload = AuthenticatedRequest(
+            Principal("tenant", "service", frozenset(), frozenset({"Order.Supervisor"})),
+            "workload-token",
+        )
+        request = HostedToolBindingRequest(
+            case_id=uuid4(),
+            conversation_id="conversation",
+            channel="foundry-responses",
+            run_id="run",
+            purpose="order-tool-read",
+            binding_proof="sensitive-proof",
+        )
+        self.assertNotIn("sensitive-proof", repr(request))
+        with self.assertRaises(AccessDenied):
+            UnavailableHostedToolAuthority().resolve(workload, request)
 
 
 class BusinessStoreTests(unittest.TestCase):

@@ -1,11 +1,12 @@
 import hashlib
 import json
+import os
 import re
 from datetime import datetime, timezone
 from typing import Any
 from uuid import UUID
 
-from app.domain.errors import AccessDenied, Conflict, InvalidInput
+from app.domain.errors import AccessDenied, Conflict, InvalidInput, ToolReadUnavailable
 from app.domain.models import AccessPolicy, BusinessRules, Case, Principal, WorkflowHost
 from app.order_resolution.durability import (
     Actor,
@@ -36,6 +37,10 @@ class OrderResolutionService(WorkflowService):
     ) -> None:
         super().__init__(store, host, rules, policy)
         self.hosted_mode = hosted_mode
+        tool_feature = os.environ.get("ORDER_RESOLUTION_TOOL_MCP_ENABLED", "false")
+        if tool_feature not in ("true", "false"):
+            raise ValueError("Invalid Order Resolution tool feature configuration.")
+        self.tool_reads_enabled = tool_feature == "true"
 
     async def submit(
         self,
@@ -54,16 +59,27 @@ class OrderResolutionService(WorkflowService):
         source = self.rules.normalize_input(payload)
         # Reject results that cannot be persisted; the graph recomputes its own proposal.
         preview = self.rules.validate(source)
+        requires_binding = "summary_intent" in source
+        if requires_binding and (
+            not self.tool_reads_enabled
+            or getattr(self.host, "supports_summary_intent", False) is not True
+        ):
+            raise ToolReadUnavailable("Requested summary is unavailable.")
         initial_payload = source
         if self_review:
             if (preview.get("proposal") or {}).get("approval_required") is not True:
                 raise AccessDenied(
                     "POC self-review requires a synthetic proposal awaiting approval."
                 )
-            initial_payload = preview
-            identity_payload = preview
+            initial_payload = (
+                {**preview, "summary_intent": source["summary_intent"]}
+                if "summary_intent" in source
+                else preview
+            )
+            identity_payload = initial_payload
         else:
             identity_payload = self.rules.request_identity(source)
+        binding = {"demo_order_id": source["order"]["id"]} if requires_binding else {}
 
         def request_digest(value: dict[str, Any]) -> str:
             identity = {"reviewer_id": reviewer_id, "payload": value}
@@ -86,9 +102,10 @@ class OrderResolutionService(WorkflowService):
                 initial_payload,
                 idempotency_key,
                 request_digest(identity_payload),
+                **binding,
             )
         except IdempotencyDigestConflict:
-            if self_review:
+            if self_review or "summary_intent" in source:
                 raise
             case = None
             if identity_payload != source:
@@ -100,6 +117,7 @@ class OrderResolutionService(WorkflowService):
                         source,
                         idempotency_key,
                         request_digest(source),
+                        **binding,
                     )
                 except IdempotencyDigestConflict:
                     pass
@@ -111,9 +129,20 @@ class OrderResolutionService(WorkflowService):
                     source,
                     idempotency_key,
                     request_digest(legacy),
+                    **binding,
                 )
         if case.status == "failed" and case.execution_complete:
             return self.store.get(case.id)
+        if requires_binding:
+            order_id = source["order"]["id"]
+            stored_order = case.payload.get("order") if isinstance(case.payload, dict) else None
+            if (
+                case.tenant_id != actor.tenant_id
+                or case.owner_id != actor.subject
+                or not isinstance(stored_order, dict)
+                or stored_order.get("id") != order_id
+            ):
+                raise Conflict("The case cannot be bound to the requested order.")
         try:
             await self.host.start(case.id, actor)
         except Conflict:

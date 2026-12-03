@@ -605,13 +605,30 @@ class ReviewerReconciliationTests(unittest.TestCase):
         graph = FakeGraph()
         post = graph.post
         path = Path(self.temporary.name) / "rejected-user.json"
-        graph.post = Mock(side_effect=reviewer.GraphError("rejected", 400))
-        with self.assertRaises(reviewer.GraphError):
-            self.execute(graph, self.target, lambda: secrets.token_urlsafe(24), path)
-        self.assertEqual(
-            json.loads(path.read_text(encoding="utf-8"))["user"]["status"],
-            "rejected",
+        request_id = "80000000-0000-4000-8000-000000000008"
+        password = secrets.token_urlsafe(24)
+        client = reviewer.GraphClient("synthetic-token")
+        client._opener = Mock()
+        client._opener.open.side_effect = HTTPError(
+            "https://graph.microsoft.com/v1.0/users",
+            400,
+            "error",
+            {"request-id": request_id},
+            io.BytesIO(password.encode()),
         )
+        graph.post = client.post
+        with self.assertRaises(reviewer.GraphError) as caught:
+            self.execute(graph, self.target, lambda: password, path)
+        journal_contents = path.read_text(encoding="utf-8")
+        journal_data = json.loads(journal_contents)
+        self.assertEqual(journal_data["schema_version"], "2")
+        record = journal_data["user"]
+        self.assertEqual(record["status"], "rejected")
+        self.assertEqual(record["request_id"], request_id)
+        self.assertNotIn(password, journal_contents)
+        self.assertNotIn(password, str(caught.exception))
+        with reviewer.ReviewerJournal(path, self.target):
+            pass
         graph.post = post
         self.assertEqual(
             self.execute(graph, self.target, lambda: secrets.token_urlsafe(24), path),
@@ -630,6 +647,30 @@ class ReviewerReconciliationTests(unittest.TestCase):
             self.execute(unknown, self.target, unused_password, unknown_path)
         unused_password.assert_not_called()
         self.assertEqual(unknown.post.call_count, 1)
+
+    def test_rejected_journal_rejects_malformed_request_id(self):
+        graph = FakeGraph()
+        path = Path(self.temporary.name) / "malformed-request-id.json"
+        graph.post = Mock(side_effect=reviewer.GraphError("rejected", 400))
+        with self.assertRaises(reviewer.GraphError):
+            self.execute(graph, self.target, lambda: secrets.token_urlsafe(24), path)
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data["schema_version"] = "2"
+        for invalid in (None, "not-a-guid", "00000000-0000-0000-0000-000000000000"):
+            with self.subTest(invalid=invalid):
+                data["user"]["request_id"] = invalid
+                path.write_text(json.dumps(data), encoding="utf-8")
+                with self.assertRaisesRegex(
+                    reviewer.ReviewerError, "invalid operation"
+                ):
+                    with reviewer.ReviewerJournal(path, self.target):
+                        pass
+        data["schema_version"] = "1"
+        data["user"]["request_id"] = "80000000-0000-4000-8000-000000000008"
+        path.write_text(json.dumps(data), encoding="utf-8")
+        with self.assertRaisesRegex(reviewer.ReviewerError, "invalid operation"):
+            with reviewer.ReviewerJournal(path, self.target):
+                pass
 
     def test_partial_user_creation_never_repeats_a_pending_assignment(self):
         graph = FakeGraph()
@@ -739,19 +780,147 @@ class ReviewerReconciliationTests(unittest.TestCase):
 
     def test_graph_errors_do_not_expose_request_or_response_secrets(self):
         secret = secrets.token_urlsafe(24)
+        request_id = "80000000-0000-4000-8000-000000000008"
         client = reviewer.GraphClient(secrets.token_urlsafe(24))
         client._opener = Mock()
         client._opener.open.side_effect = HTTPError(
             "https://graph.microsoft.com/v1.0/users",
             400,
             "error",
-            {},
+            {"request-id": request_id},
             io.BytesIO(secret.encode()),
         )
         with self.assertRaises(reviewer.GraphError) as caught:
             client.post("/users", {"passwordProfile": {"password": secret}})
         self.assertNotIn(secret, str(caught.exception))
+        self.assertNotIn(request_id, str(caught.exception))
+        self.assertEqual(caught.exception.request_id, request_id)
         self.assertEqual(client._opener.open.call_count, 1)
+
+    def test_graph_rejects_untrusted_request_id_header(self):
+        client = reviewer.GraphClient("synthetic-token")
+        client._opener = Mock()
+        client._opener.open.side_effect = HTTPError(
+            "https://graph.microsoft.com/v1.0/users",
+            400,
+            "error",
+            {"request-id": "sensitive-or-invalid"},
+            io.BytesIO(b""),
+        )
+        with self.assertRaises(reviewer.GraphError) as caught:
+            client.post("/users", {})
+        self.assertIsNone(caught.exception.request_id)
+        self.assertNotIn("sensitive-or-invalid", str(caught.exception))
+
+    def test_graph_rejections_give_fixed_remediation_without_echoing_details(self):
+        secret = secrets.token_urlsafe(24)
+        examples = (
+            (
+                400,
+                "The specified password does not comply with password complexity requirements.",
+                "password_policy",
+            ),
+            (
+                400,
+                "Another object with the same value for property userPrincipalName already exists.",
+                "duplicate_user",
+            ),
+            (
+                400,
+                "The domain portion of the userPrincipalName property is invalid.",
+                "upn_domain",
+            ),
+            (
+                403,
+                "Insufficient privileges to complete the operation.",
+                "authorization",
+            ),
+            (401, "Access token is expired.", "authentication"),
+            (400, "An unknown validation failed.", "unclassified"),
+        )
+        for status, message, reason in examples:
+            with self.subTest(reason=reason):
+                client = reviewer.GraphClient("synthetic-token")
+                client._opener = Mock()
+                client._opener.open.side_effect = HTTPError(
+                    "https://graph.microsoft.com/v1.0/users",
+                    status,
+                    "error",
+                    {},
+                    io.BytesIO(
+                        json.dumps(
+                            {"error": {"message": f"{message} {secret} {UPN}"}}
+                        ).encode()
+                    ),
+                )
+                with self.assertRaises(reviewer.GraphError) as caught:
+                    client.post("/users", {"passwordProfile": {"password": secret}})
+                self.assertEqual(caught.exception.reason_code, reason)
+                self.assertIn(f"({reason})", str(caught.exception))
+                self.assertNotIn(secret, str(caught.exception))
+                self.assertNotIn(UPN, str(caught.exception))
+                self.assertEqual(client._opener.open.call_count, 1)
+
+    def test_graph_body_request_id_is_private_and_never_retains_secret_matches(self):
+        request_id = "80000000-0000-4000-8000-000000000008"
+        for password in (secrets.token_urlsafe(24), request_id.replace("-", "")):
+            with self.subTest(matches_secret=password == request_id.replace("-", "")):
+                client = reviewer.GraphClient("synthetic-token")
+                client._opener = Mock()
+                client._opener.open.side_effect = HTTPError(
+                    "https://graph.microsoft.com/v1.0/users",
+                    400,
+                    "error",
+                    {},
+                    io.BytesIO(
+                        json.dumps(
+                            {"error": {"innerError": {"request-id": request_id}}}
+                        ).encode()
+                    ),
+                )
+                with self.assertRaises(reviewer.GraphError) as caught:
+                    client.post("/users", {"passwordProfile": {"password": password}})
+                self.assertEqual(
+                    caught.exception.request_id,
+                    None if password == request_id.replace("-", "") else request_id,
+                )
+                self.assertNotIn(request_id, str(caught.exception))
+
+    def test_graph_oversized_error_is_unclassified_and_response_is_closed(self):
+        client = reviewer.GraphClient("synthetic-token")
+        client._opener = Mock()
+        body = io.BytesIO(b"x" * (reviewer.MAX_RESPONSE_BYTES + 2))
+        client._opener.open.side_effect = HTTPError(
+            "https://graph.microsoft.com/v1.0/users",
+            400,
+            "error",
+            {},
+            body,
+        )
+        with self.assertRaises(reviewer.GraphError) as caught:
+            client.post("/users", {})
+        self.assertEqual(caught.exception.reason_code, "unclassified")
+        self.assertTrue(body.closed)
+
+    def test_graph_does_not_retain_request_id_matching_a_secret(self):
+        request_id = "80000000-0000-4000-8000-000000000008"
+        for token, password in (
+            ("synthetic-token", request_id.replace("-", "")),
+            (f"synthetic-token-{request_id}", "synthetic-password"),
+        ):
+            with self.subTest(token_has_id=request_id in token):
+                client = reviewer.GraphClient(token)
+                client._opener = Mock()
+                client._opener.open.side_effect = HTTPError(
+                    "https://graph.microsoft.com/v1.0/users",
+                    400,
+                    "error",
+                    {"request-id": request_id},
+                    io.BytesIO(b""),
+                )
+                with self.assertRaises(reviewer.GraphError) as caught:
+                    client.post("/users", {"passwordProfile": {"password": password}})
+                self.assertIsNone(caught.exception.request_id)
 
     def test_graph_user_password_is_only_in_the_request_body(self):
         secret = secrets.token_urlsafe(24)

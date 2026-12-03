@@ -1,5 +1,17 @@
 # Azure/Foundry Workstream A: native MAF hosting
 
+## Current requested milestone
+
+The current permissioned-tool development target uses **`assigned_reviewer`**:
+distinct requester/reviewer accounts, self-decision disabled and reviewer
+first sign-in/MFA remain required. The shared-mode section below records an
+earlier branch, not authorization to switch this target to `app_users`.
+Private target-bound operational status is retained outside Git. Supported
+hosted human/case/run delegation and connected MCP execution remain
+unverified; do not replace them with a model argument or persisted bearer
+header. Exact-candidate CI/security and immutable image provenance are still
+required before the journaled rollout.
+
 ## PR #62 shared-mode hosting boundary
 
 **Integrated locally; not deployed or verified on GitHub.** The selected
@@ -21,10 +33,9 @@ quiesce and drain old API/hosted sessions and queued effects before shared
 submissions. Rollback must account for in-flight work, not only routes.
 Record same-account, rejection, telemetry and cross-user evidence separately.
 
-The strict-mode reviewer procedure below is historical for this selected
-milestone, but remains applicable when separately pursuing strict-mode live
-evidence. The deployment skill now distinguishes the strict and shared
-branches; its changes and any deployment remain unverified.
+This shared-mode branch does not supersede the current strict-mode choice.
+The deployment skill distinguishes strict and shared authorization boundaries;
+its local changes do not themselves prove either branch deployed.
 
 ## Historical PR #62 strict-mode development POC follow-up
 
@@ -110,6 +121,13 @@ authorize or prove any operation.
   No live Entra or Azure changes occurred in these preflights. The owner's
   isolation attestation is not independent proof.
 
+The owner subsequently ran the authorized reviewer handoff, which returned
+HTTP 400 on user creation. Its private journal recorded the user write as
+rejected and no assignment attempt; a read-only check matched the target and
+found the reviewer absent. The original Graph error body was not retained,
+so diagnose the cause and reconcile state before an authorized retry. First
+sign-in and MFA remain incomplete.
+
 ### Phase 1: reviewed reviewer and MFA handoff
 
 After the applicable independent review or the narrow recorded owner
@@ -174,6 +192,47 @@ Only after explicit Azure, migration and synthetic-test authorization:
    downgrade or replay an ambiguous write. Independently match the supplied
    runtime role to the API's actual database identity; checking an arbitrary
    role does not prove that the API can use the tables.
+
+   For the permissioned synthetic-tool candidate, profile revisions `0010`
+   (synthetic data tables and tenant-binding trigger) and `0011` (tool event
+   constraint) are separate from `upgrade-existing`. Confirm the existing
+   authorization explicitly covers those revisions, and separately confirm
+   authorization for synthetic seeding. After `0009` is validated, inspect
+   their state without writes:
+
+   ```sh
+   python -m app.order_resolution.migrations inspect-tooling
+   ```
+
+   The command checks the pinned migration files, prior schema, supported
+   event constraint and, when present, the demo schema manifest. It reports
+   `needed` or `already_present`; it does not check the runtime role's demo
+   privileges or seed data. If separately authorized and `0010` is `needed`,
+   apply it, then validate the actual API runtime role:
+
+   ```sh
+   python -m app.order_resolution.migrations upgrade-demo --confirm-authorized
+   ORDER_RESOLUTION_RUNTIME_DATABASE_ROLE="<existing-runtime-role>" \
+     python -m app.order_resolution.migrations validate-demo
+   ```
+
+   Run `validate-demo` even when `0010` was already present. The upgrade
+   commits before this separate privilege check; if validation fails, stop,
+   inspect and record the actual schema, and do not add grants without
+   separate authorization. If `0011` is `needed` and separately authorized,
+   apply it using the same verified role:
+
+   ```sh
+   ORDER_RESOLUTION_RUNTIME_DATABASE_ROLE="<existing-runtime-role>" \
+     python -m app.order_resolution.migrations upgrade-tool-events --confirm-authorized
+   python -m app.order_resolution.migrations inspect-tooling
+   ```
+
+   Both actions verify the pinned SQL and known schema; `0011` checks the
+   prior profile/demo state and event privileges in its transaction. Neither
+   action grants privileges or seeds data. Inspect again and reconcile any
+   ambiguous outcome before retrying. These commands have local PostgreSQL
+   coverage only; live permissions and schema remain unverified.
 2. Build the three images from the exact reviewed CI head, verify registry
    digests and privately retain the currently serving images, route, revision,
    configuration and secret references. Use the existing journaled publisher

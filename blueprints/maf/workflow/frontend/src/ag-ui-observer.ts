@@ -45,7 +45,7 @@ export class WorkflowEventObserver extends AbstractAgent {
         if (this.failed) return;
         try {
           if (event.name !== customEventName || !isWorkflowEvent(event.value)
-            || event.value.schema_version !== "workflow-event/2" || event.value.case_id !== this.caseId) {
+            || event.value.schema_version === "workflow-event/1" || event.value.case_id !== this.caseId) {
             throw new WorkflowObserverValidationError();
           }
           this.receive(event.value);
@@ -127,7 +127,7 @@ export class WorkflowEventObserver extends AbstractAgent {
           return this.source(controller.signal, (event) => {
             if (subscriber.closed || controller.signal.aborted) return;
             if (!started || !isWorkflowEvent(event)
-              || event.schema_version !== "workflow-event/2" || event.case_id !== this.caseId) {
+              || event.schema_version === "workflow-event/1" || event.case_id !== this.caseId) {
               const reason = new WorkflowObserverValidationError();
               fail(reason);
               throw reason;

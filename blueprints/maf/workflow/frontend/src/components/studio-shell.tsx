@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { isStudioSubmissionCapabilities, isStudioView, WorkflowClientError, type ApprovalMode, type DecisionOutcome, type StudioView, type WorkflowCase, type WorkflowClient } from "../api";
 import { abortableRead } from "../abortable-read";
 import { decisionLabel } from "../decision-label";
+import { parseRequestDraft, withSelectedRequestIntent } from "../request-intent";
 import type { StudioUseCase, WorkflowStudioProfile } from "../studio-profile";
 import { ApprovalPanel } from "./approval-panel";
 import { CaseMetadataPanel } from "./case-metadata-panel";
@@ -366,7 +367,9 @@ export function StudioShell({
 
   function loadTestInput(input: StudioUseCase) {
     submission.current = null;
-    setPayload(JSON.stringify(input.payload, null, 2));
+    setPayload(JSON.stringify(
+      withSelectedRequestIntent(input.payload, parseRequestDraft(payload), profile.requestIntent), null, 2,
+    ));
     setExampleId(input.id);
     setComposerRevision((value) => value + 1);
     setError("");

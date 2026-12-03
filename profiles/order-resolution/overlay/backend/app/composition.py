@@ -1,4 +1,6 @@
 from importlib import import_module
+import os
+from dataclasses import replace
 from typing import cast
 from urllib.parse import parse_qs, urlsplit
 
@@ -149,6 +151,26 @@ def create_app(
             service = WorkflowService(
                 repository, workflow_host, components.rules, components.policy
             )
+        mcp_app = None
+        mcp_lifespan = None
+        if order_resolution:
+            mcp_enabled = os.environ.get("ORDER_RESOLUTION_TOOL_MCP_ENABLED", "false")
+            if mcp_enabled not in ("true", "false"):
+                raise ValueError("Invalid Order Resolution MCP configuration.")
+            if mcp_enabled == "true":
+                from app.order_resolution.order_mcp import (
+                    create_order_mcp,
+                    validate_mcp_schema,
+                )
+
+                mcp_app, mcp_lifespan = create_order_mcp(service, identity_provider)
+                initialize = components.initialize
+
+                def initialize_with_mcp(store):
+                    initialize(store)
+                    validate_mcp_schema(store)
+
+                components = replace(components, initialize=initialize_with_mcp)
         lifespan = create_lifespan(
             repository,
             components,
@@ -157,7 +179,11 @@ def create_app(
             close_store=store is None,
             recover_workflows=settings.host_mode == "local",
         )
-        return create_api_app(
+        if mcp_lifespan is not None:
+            from app.order_resolution.order_mcp import with_mcp_lifespan
+
+            lifespan = with_mcp_lifespan(lifespan, mcp_lifespan)
+        api = create_api_app(
             settings,
             service,
             identity_provider,
@@ -171,6 +197,9 @@ def create_app(
                 else ()
             ),
         )
+        if mcp_app is not None:
+            api.mount("/api/order-tools", mcp_app)
+        return api
     except BaseException:
         telemetry.shutdown()
         raise

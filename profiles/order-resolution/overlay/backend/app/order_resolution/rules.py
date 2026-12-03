@@ -30,6 +30,12 @@ def _required_string(value: object, name: str) -> str:
     return value
 
 
+def _summary_intent(value: object) -> str:
+    if not isinstance(value, str) or value not in ("order_summary", "payment_summary"):
+        raise InvalidInput("summary_intent must be order_summary or payment_summary.")
+    return value
+
+
 def _valid_policy_evidence(evidence: list[Any], policy_id: str) -> list[dict[str, object]] | None:
     if len(evidence) != 1 or not isinstance(evidence[0], dict):
         return None
@@ -99,6 +105,8 @@ class OrderResolutionRules:
         if delay_days is not None:
             normalized_order["delay_days"] = delay_days
         normalized = {"order": normalized_order, "policy_evidence": evidence}
+        if "summary_intent" in payload:
+            normalized["summary_intent"] = _summary_intent(payload["summary_intent"])
         encoded = _canonical(normalized)
         if len(encoded) > 16_384:
             raise InvalidInput("The payload exceeds the 16 KiB limit.")
@@ -146,7 +154,9 @@ class OrderResolutionRules:
             raise InvalidInput("The policy result does not match the stored evidence.")
         order = source["order"]
         if "failure" in policy:
-            return self._failure(order, source["policy_evidence"], policy["failure"])
+            return self._with_summary_intent(
+                source, self._failure(order, source["policy_evidence"], policy["failure"])
+            )
 
         amount = Decimal(order["amount"])
         if order["issue"] == "late_delivery":
@@ -184,9 +194,15 @@ class OrderResolutionRules:
             "policy_evidence": evidence,
             "proposal": proposal,
         }
-        if len(_canonical(normalized)) > 16_384:
+        return self._with_summary_intent(source, normalized)
+
+    @staticmethod
+    def _with_summary_intent(source: dict[str, Any], result: dict[str, Any]) -> dict[str, Any]:
+        if "summary_intent" in source:
+            result["summary_intent"] = _summary_intent(source["summary_intent"])
+        if len(_canonical(result)) > 16_384:
             raise InvalidInput("The payload exceeds the 16 KiB limit.")
-        return normalized
+        return result
 
     def validate(self, payload: dict[str, Any]) -> dict[str, Any]:
         source = self.normalize_input(payload)
@@ -196,12 +212,9 @@ class OrderResolutionRules:
 
     @staticmethod
     def _failure(order: dict[str, object], evidence: list[object], code: str) -> dict[str, Any]:
-        normalized = {
+        return {
             "order": order,
             "policy_evidence": evidence,
             "proposal": None,
             "resolution_failure": code,
         }
-        if len(_canonical(normalized)) > 16_384:
-            raise InvalidInput("The payload exceeds the 16 KiB limit.")
-        return normalized

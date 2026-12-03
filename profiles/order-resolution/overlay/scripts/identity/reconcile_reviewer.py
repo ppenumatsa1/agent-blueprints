@@ -37,10 +37,70 @@ class ReviewerError(RuntimeError):
     pass
 
 
+def graph_request_id(value: Any) -> str | None:
+    if not isinstance(value, str):
+        return None
+    try:
+        parsed = UUID(value)
+    except ValueError:
+        return None
+    return str(parsed) if parsed.int else None
+
+
 class GraphError(ReviewerError):
-    def __init__(self, message: str, status: int | None = None):
+    def __init__(
+        self,
+        message: str,
+        status: int | None = None,
+        request_id: str | None = None,
+        reason_code: str | None = None,
+    ):
         super().__init__(message)
         self.status = status
+        self.request_id = graph_request_id(request_id)
+        self.reason_code = reason_code
+
+
+def graph_failure_reason(status: int, detail: Any) -> tuple[str, str]:
+    """Project untrusted Graph errors to fixed, privacy-safe remediation."""
+    if status == 401:
+        return "authentication", "Sign in again to the selected tenant."
+    if status == 403:
+        return "authorization", (
+            "Verify both the signed-in user's active directory role and the "
+            "client's delegated Graph permissions; Azure resource Owner is not sufficient."
+        )
+    if not isinstance(detail, dict):
+        return "unclassified", "Inspect the private request ID and Entra audit status."
+    message = detail.get("message")
+    message = message.casefold() if isinstance(message, str) else ""
+    if (
+        status == 400
+        and "password" in message
+        and any(
+            word in message
+            for word in ("complexity", "password policy", "password policies", "banned")
+        )
+    ):
+        return "password_policy", (
+            "Entra rejected the initial password. Choose a new unique password "
+            "that meets tenant complexity and banned-password rules; do not share it."
+        )
+    if (
+        status == 400
+        and "userprincipalname" in message
+        and any(word in message for word in ("already exists", "same value"))
+    ):
+        return "duplicate_user", (
+            "Read back the proposed user and reconcile it; do not blindly recreate it."
+        )
+    if (
+        status == 400
+        and "domain" in message
+        and any(word in message for word in ("verified", "invalid", "not exist"))
+    ):
+        return "upn_domain", "Use a verified managed domain in the selected tenant."
+    return "unclassified", "Inspect the private request ID and Entra audit status."
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -75,13 +135,29 @@ class GraphClient:
     def __init__(self, token: str):
         self._token = token
         self._opener = build_opener(NoRedirect())
+        self.allow_demo_cleanup = False
 
     def request(
         self, method: str, path: str, body: dict[str, Any] | None = None
     ) -> dict[str, Any]:
         url = graph_url(path)
         route = urlsplit(url).path
-        if method not in ("GET", "POST") or (
+        cleanup_disable = (
+            self.allow_demo_cleanup
+            and method == "PATCH"
+            and re.fullmatch(r"/v1\.0/users/[0-9a-f-]{36}", route)
+            and body == {"accountEnabled": False}
+        )
+        cleanup_assignment = (
+            self.allow_demo_cleanup
+            and method == "DELETE"
+            and re.fullmatch(
+                r"/v1\.0/servicePrincipals/[0-9a-f-]{36}/appRoleAssignedTo/[A-Za-z0-9_-]{1,256}",
+                route,
+            )
+            and body is None
+        )
+        if not (method in ("GET", "POST") or cleanup_disable or cleanup_assignment) or (
             method == "POST"
             and route != "/v1.0/users"
             and not re.fullmatch(
@@ -117,19 +193,52 @@ class GraphClient:
         )
         try:
             with self._opener.open(request, timeout=30) as response:
+                status = (
+                    getattr(response, "status", None) if method == "DELETE" else None
+                )
                 raw = response.read(MAX_RESPONSE_BYTES + 1)
         except HTTPError as error:
             status = error.code
-            error.close()
+            request_id = (
+                graph_request_id(error.headers.get("request-id"))
+                if error.headers is not None
+                else None
+            )
+            detail: Any = None
+            try:
+                error_body = error.read(MAX_RESPONSE_BYTES + 1)
+                if len(error_body) <= MAX_RESPONSE_BYTES:
+                    parsed_error = json.loads(error_body)
+                    if isinstance(parsed_error, dict):
+                        detail = parsed_error.get("error")
+            except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+                pass
+            finally:
+                error.close()
+            if request_id is None and isinstance(detail, dict):
+                inner = detail.get("innerError")
+                if isinstance(inner, dict):
+                    request_id = graph_request_id(inner.get("request-id"))
+            if request_id:
+                compact_id = request_id.replace("-", "")
+                request_data = data.decode("utf-8") if data is not None else ""
+                if any(
+                    compact_id in value.casefold().replace("-", "")
+                    for value in (self._token, request_data)
+                ):
+                    request_id = None
+            reason_code, remediation = graph_failure_reason(status, detail)
             raise GraphError(
-                f"Microsoft Graph {method} {operation} failed with HTTP {status}; verify "
-                "permissions and reconcile any previous write before retrying.",
+                f"Microsoft Graph {method} {operation} failed with HTTP {status} "
+                f"({reason_code}). {remediation} Reconcile any previous write before retrying.",
                 status,
+                request_id,
+                reason_code,
             ) from None
         except (URLError, TimeoutError, OSError):
             outcome = (
                 "a write may have an unknown outcome."
-                if method == "POST"
+                if method != "GET"
                 else "the read did not complete."
             )
             raise GraphError(
@@ -137,6 +246,12 @@ class GraphClient:
             ) from None
         if len(raw) > MAX_RESPONSE_BYTES:
             raise GraphError("Microsoft Graph response exceeded the size limit.")
+        if method == "DELETE":
+            if status != 204 or raw:
+                raise GraphError("Microsoft Graph deletion outcome is unconfirmed.")
+            return {}
+        if not raw and method == "PATCH":
+            return {}
         try:
             result = json.loads(raw)
         except (UnicodeDecodeError, json.JSONDecodeError):
@@ -150,6 +265,21 @@ class GraphClient:
 
     def post(self, path: str, body: dict[str, Any]) -> dict[str, Any]:
         return self.request("POST", path, body)
+
+    def disable_demo_user(self, identifier: str) -> None:
+        self.request(
+            "PATCH",
+            f"/users/{guid(identifier, 'Demo user ID')}",
+            {"accountEnabled": False},
+        )
+
+    def delete_demo_assignment(self, service_id: str, receipt: str) -> None:
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,256}", receipt):
+            raise ReviewerError("Invalid demo assignment receipt.")
+        self.request(
+            "DELETE",
+            f"/servicePrincipals/{guid(service_id, 'Service principal ID')}/appRoleAssignedTo/{receipt}",
+        )
 
     def collection(self, path: str) -> list[dict[str, Any]]:
         url = graph_url(path)
@@ -288,17 +418,20 @@ class ReviewerJournal:
                     raise ReviewerError("The reviewer journal is invalid.") from None
                 self._validate()
             else:
-                self.data = {
-                    "schema_version": "1",
-                    "target_hash": self.target_hash,
-                    "user": None,
-                    "assignment": None,
-                }
+                self.data = self._initial_data()
                 self._save()
         except (ReviewerError, OSError):
             self.lock.rmdir()
             raise
         return self
+
+    def _initial_data(self) -> dict[str, Any]:
+        return {
+            "schema_version": "1",
+            "target_hash": self.target_hash,
+            "user": None,
+            "assignment": None,
+        }
 
     def __exit__(self, exc_type, exc_value, traceback) -> None:
         try:
@@ -312,7 +445,7 @@ class ReviewerJournal:
         if (
             not isinstance(self.data, dict)
             or set(self.data) != {"schema_version", "target_hash", "user", "assignment"}
-            or self.data["schema_version"] != "1"
+            or self.data["schema_version"] not in ("1", "2")
             or self.data["target_hash"] != self.target_hash
         ):
             raise ReviewerError(
@@ -322,9 +455,26 @@ class ReviewerJournal:
             record = self.data[key]
             if record is None:
                 continue
+            allowed_keys = {"status", "binding_hash"}
+            if (
+                isinstance(record, dict)
+                and key == "user"
+                and record.get("status") == "rejected"
+                and "request_id" in record
+            ):
+                normalized = graph_request_id(record["request_id"])
+                if (
+                    self.data["schema_version"] != "2"
+                    or normalized is None
+                    or normalized != record["request_id"]
+                ):
+                    raise ReviewerError(
+                        "The reviewer journal contains an invalid operation."
+                    )
+                allowed_keys.add("request_id")
             if (
                 not isinstance(record, dict)
-                or set(record) != {"status", "binding_hash"}
+                or set(record) != allowed_keys
                 or record["status"] not in ("pending", "confirmed", "rejected")
                 or (record["status"] == "rejected" and key != "user")
                 or not isinstance(record["binding_hash"], str)
@@ -383,11 +533,18 @@ class ReviewerJournal:
         self.data[operation] = {"status": "pending", "binding_hash": binding_hash}
         self._save()
 
-    def rejected_user(self, binding_hash: str) -> None:
+    def rejected_user(self, binding_hash: str, request_id: str | None = None) -> None:
         record = self.data["user"]
         if record != {"status": "pending", "binding_hash": binding_hash}:
             raise ReviewerError("The rejected user creation has a different binding.")
-        self.data["user"] = {"status": "rejected", "binding_hash": binding_hash}
+        rejected = {"status": "rejected", "binding_hash": binding_hash}
+        if request_id is not None:
+            normalized = graph_request_id(request_id)
+            if normalized is None:
+                raise ReviewerError("The Graph request ID is invalid.")
+            rejected["request_id"] = normalized
+            self.data["schema_version"] = "2"
+        self.data["user"] = rejected
         self._save()
 
     def confirmed(self, operation: str, binding_hash: str) -> None:
@@ -752,14 +909,14 @@ def inspect_target(
     )
 
 
-def prompt_password() -> str:
+def prompt_password(label: str = "reviewer") -> str:
     if not sys.stdin.isatty() or not sys.stderr.isatty():
         raise ReviewerError("Initial password entry requires an interactive terminal.")
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("error", getpass.GetPassWarning)
-            password = getpass.getpass("Initial reviewer password (not echoed): ")
-            confirmation = getpass.getpass("Confirm initial reviewer password: ")
+            password = getpass.getpass(f"Initial {label} password (not echoed): ")
+            confirmation = getpass.getpass(f"Confirm initial {label} password: ")
     except getpass.GetPassWarning:
         raise ReviewerError(
             "Password entry cannot safely disable terminal echo."
@@ -810,7 +967,7 @@ def reconcile(
                 )
             except GraphError as error:
                 if error.status == 400:
-                    journal.rejected_user(user_binding)
+                    journal.rejected_user(user_binding, error.request_id)
                 raise
         finally:
             del password
@@ -884,7 +1041,849 @@ def reconcile(
     return user_status, assignment_status, reviewer_id
 
 
+DEMO_SPEC_PATH = Path(__file__).with_name("demo-users.json")
+DEMO_MATRIX = {
+    "alice": (True, ("Workflow.User", "Order.Support")),
+    "bob": (True, ("Workflow.User", "Order.Supervisor")),
+    "charlie": (True, ("Workflow.User",)),
+    "dana": (False, ()),
+}
+
+
+def load_demo_spec(path: Path) -> dict[str, tuple[bool, tuple[str, ...]]]:
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        raise ReviewerError("Demo specification cannot be read as JSON.") from None
+    if (
+        not isinstance(value, dict)
+        or set(value) != {"schema_version", "kind", "scope", "users"}
+        or (value["schema_version"], value["kind"], value["scope"])
+        != ("1", "order-resolution-demo-users", "isolated-development")
+        or not isinstance(value["users"], list)
+    ):
+        raise ReviewerError("Demo specification has an unexpected shape.")
+    matrix = {}
+    for item in value["users"]:
+        if not isinstance(item, dict) or set(item) != {
+            "alias",
+            "account_enabled",
+            "roles",
+        }:
+            raise ReviewerError("Demo user specification has an unexpected shape.")
+        alias, enabled, roles = item["alias"], item["account_enabled"], item["roles"]
+        if (
+            not isinstance(alias, str)
+            or alias in matrix
+            or type(enabled) is not bool
+            or not isinstance(roles, list)
+            or not all(isinstance(role, str) for role in roles)
+        ):
+            raise ReviewerError("Demo user specification is invalid.")
+        matrix[alias] = (enabled, tuple(roles))
+    if matrix != DEMO_MATRIX:
+        raise ReviewerError("Demo specification must match the approved actor matrix.")
+    return matrix
+
+
+class DemoJournal(ReviewerJournal):
+    """Reuse the protected, locked and atomically persisted reviewer journal."""
+
+    def __init__(
+        self, path: Path, tenant: str, api: str, service: str, domain: str, prefix: str
+    ):
+        super().__init__(path, Target(tenant, api, tenant, f"{prefix}@{domain}", None))
+        self.target_hash = fingerprint("demo-1", tenant, api, service, domain, prefix)
+
+    def _initial_data(self) -> dict[str, Any]:
+        return {
+            "schema_version": "demo-1",
+            "target_hash": self.target_hash,
+            "users": {},
+            "assignments": {},
+        }
+
+    def _validate(self) -> None:
+        data = self.data
+        if (
+            not isinstance(data, dict)
+            or set(data) != {"schema_version", "target_hash", "users", "assignments"}
+            or data["schema_version"] != "demo-1"
+            or data["target_hash"] != self.target_hash
+            or not isinstance(data["users"], dict)
+            or not isinstance(data["assignments"], dict)
+        ):
+            raise ReviewerError("The demo journal does not match the selected target.")
+        ids = set()
+        for alias, item in data["users"].items():
+            if (
+                alias not in DEMO_MATRIX
+                or not isinstance(item, dict)
+                or set(item) != {"status", "id"}
+                or item["status"]
+                not in (
+                    "pending",
+                    "rejected",
+                    "received",
+                    "created",
+                    "adopted",
+                    "disable_pending",
+                    "disabled",
+                )
+                or (
+                    item["status"] in ("pending", "rejected") and item["id"] is not None
+                )
+            ):
+                raise ReviewerError("The demo journal contains an invalid user record.")
+            if item["status"] not in ("pending", "rejected"):
+                identifier = guid(item["id"], "Journal user ID")
+                if identifier in ids:
+                    raise ReviewerError("Demo journal users must have distinct IDs.")
+                ids.add(identifier)
+        for key, item in data["assignments"].items():
+            if (
+                not isinstance(item, dict)
+                or set(item)
+                != {"alias", "role", "principal", "role_id", "status", "receipt"}
+                or item["alias"] not in DEMO_MATRIX
+                or item["role"] not in DEMO_MATRIX[item["alias"]][1]
+                or key != f"{item['alias']}:{item['role']}"
+                or item["status"]
+                not in (
+                    "pending",
+                    "received",
+                    "created",
+                    "observed",
+                    "delete_pending",
+                    "deleted",
+                )
+            ):
+                raise ReviewerError(
+                    "The demo journal contains an invalid assignment record."
+                )
+            guid(item["principal"], "Journal principal ID")
+            guid(item["role_id"], "Journal role ID")
+            user = data["users"].get(item["alias"])
+            if (
+                not user
+                or user["id"] != item["principal"]
+                or user["status"] in ("pending", "rejected")
+            ):
+                raise ReviewerError(
+                    "A demo assignment does not match its journal user."
+                )
+            if item["status"] in ("received", "created", "delete_pending", "deleted"):
+                if not isinstance(item["receipt"], str) or not re.fullmatch(
+                    r"[A-Za-z0-9_-]{1,256}", item["receipt"]
+                ):
+                    raise ReviewerError(
+                        "The demo journal contains an invalid assignment receipt."
+                    )
+            elif item["receipt"] is not None:
+                raise ReviewerError(
+                    "The demo journal contains an invalid assignment receipt."
+                )
+
+    def put_user(self, alias: str, status: str, identifier: str | None) -> None:
+        self.data["users"][alias] = {"status": status, "id": identifier}
+        self._validate()
+        self._save()
+
+    def put_assignment(
+        self,
+        alias: str,
+        role: str,
+        principal: str,
+        role_id: str,
+        status: str,
+        receipt: str | None,
+    ) -> None:
+        self.data["assignments"][f"{alias}:{role}"] = {
+            "alias": alias,
+            "role": role,
+            "principal": principal,
+            "role_id": role_id,
+            "status": status,
+            "receipt": receipt,
+        }
+        self._validate()
+        self._save()
+
+
+def inspect_demo(
+    client: GraphClient,
+    tenant: str,
+    api: str,
+    service_id: str,
+    domain: str,
+    prefix: str,
+    adoptions: dict[str, str] | None = None,
+    *,
+    cleanup: bool = False,
+) -> tuple[
+    dict[str, str], dict[str, dict[str, Any] | None], dict[str, list[dict[str, Any]]]
+]:
+    organizations = client.collection("/organization?$select=id,verifiedDomains")
+    if (
+        len(organizations) != 1
+        or str(organizations[0].get("id", "")).casefold() != tenant
+    ):
+        raise ReviewerError(
+            "Microsoft Graph tenant does not match the selected tenant."
+        )
+    domains = organizations[0].get("verifiedDomains")
+    if not isinstance(domains, list) or not any(
+        isinstance(item, dict)
+        and str(item.get("name", "")).casefold() == domain
+        and item.get("type") == "Managed"
+        for item in domains
+    ):
+        raise ReviewerError("Demo domain must be a verified managed tenant domain.")
+    application = client.get(
+        selected_path(f"/applications(appId='{api}')", "id", "appId", "signInAudience")
+    )
+    service = client.get(
+        selected_path(
+            f"/servicePrincipals(appId='{api}')",
+            "id",
+            "appId",
+            "appOwnerOrganizationId",
+            "accountEnabled",
+            "servicePrincipalType",
+            "appRoles",
+        )
+    )
+    if (
+        str(application.get("appId", "")).casefold() != api
+        or application.get("signInAudience") != "AzureADMyOrg"
+        or str(service.get("id", "")).casefold() != service_id
+        or str(service.get("appId", "")).casefold() != api
+        or str(service.get("appOwnerOrganizationId", "")).casefold() != tenant
+        or service.get("accountEnabled") is not True
+        or service.get("servicePrincipalType") != "Application"
+    ):
+        raise ReviewerError(
+            "The selected API application and service principal do not match."
+        )
+    roles = service.get("appRoles")
+    if not isinstance(roles, list):
+        raise ReviewerError("The API app roles could not be verified.")
+    role_ids = {}
+    for role in ("Workflow.User", "Order.Support", "Order.Supervisor"):
+        matches = [
+            item
+            for item in roles
+            if isinstance(item, dict) and item.get("value") == role
+        ]
+        if (
+            len(matches) != 1
+            or matches[0].get("isEnabled") is not True
+            or matches[0].get("allowedMemberTypes") != ["User"]
+        ):
+            raise ReviewerError("A required demo role is missing or not user-only.")
+        role_ids[role] = guid(matches[0].get("id"), "Demo role ID")
+        if (
+            sum(
+                str(item.get("id", "")).casefold() == role_ids[role]
+                for item in roles
+                if isinstance(item, dict)
+            )
+            != 1
+        ):
+            raise ReviewerError("A required demo role ID is not unique.")
+    query = urlencode(
+        {
+            "$filter": f"startswith(userPrincipalName,'{prefix}-')",
+            "$select": "id,userPrincipalName,userType,accountEnabled,onPremisesSyncEnabled",
+        }
+    )
+    inventory = client.collection(f"/users?{query}")
+    adoptions = adoptions or {}
+    users = {}
+    grants = {}
+    for alias, (enabled, _) in DEMO_MATRIX.items():
+        upn = f"{prefix}-{alias}@{domain}"
+        matches = [
+            item
+            for item in inventory
+            if str(item.get("userPrincipalName", "")).casefold() == upn
+        ]
+        if len(matches) > 1:
+            raise ReviewerError(f"Duplicate demo user UPN for {alias}.")
+        # A direct lookup catches an eventually-consistent inventory omission.
+        try:
+            direct = client.get(
+                selected_path(
+                    f"/users/{quote(upn, safe='')}",
+                    "id",
+                    "userPrincipalName",
+                    "userType",
+                    "accountEnabled",
+                    "onPremisesSyncEnabled",
+                )
+            )
+        except GraphError as error:
+            if error.status != 404:
+                raise
+            direct = None
+        if matches and (direct is None or matches[0].get("id") != direct.get("id")):
+            raise ReviewerError(
+                f"Inconsistent demo inventory for {alias}; retry inspection."
+            )
+        if direct is not None:
+            identifier = guid(direct.get("id"), "Demo user object ID")
+            if adoptions.get(alias) != identifier:
+                raise ReviewerError(
+                    f"Existing demo user {alias} collides; explicit adoption with its expected object ID is required."
+                )
+            if (
+                str(direct.get("userPrincipalName", "")).casefold() != upn
+                or direct.get("userType") != "Member"
+                or (not cleanup and direct.get("accountEnabled") is not enabled)
+                or (cleanup and type(direct.get("accountEnabled")) is not bool)
+                or "onPremisesSyncEnabled" not in direct
+                or (
+                    direct["onPremisesSyncEnabled"] is not False
+                    and direct["onPremisesSyncEnabled"] is not None
+                )
+            ):
+                raise ReviewerError(
+                    f"Demo user {alias} has incompatible account properties."
+                )
+            query = urlencode(
+                {"$filter": f"resourceId eq {service_id}", "$count": "true"}
+            )
+            assigned = client.collection(
+                f"/users/{identifier}/appRoleAssignments?{query}"
+            )
+            allowed = {role_ids[role] for role in DEMO_MATRIX[alias][1]}
+            seen = set()
+            for item in assigned:
+                role_id = str(item.get("appRoleId", "")).casefold()
+                if (
+                    str(item.get("resourceId", "")).casefold() != service_id
+                    or str(item.get("principalId", "")).casefold() != identifier
+                    or item.get("principalType") != "User"
+                    or (not cleanup and role_id not in allowed)
+                    or (not cleanup and role_id in seen)
+                ):
+                    raise ReviewerError(
+                        f"Demo user {alias} has conflicting API assignments; no assignments were removed."
+                    )
+                seen.add(role_id)
+            grants[alias] = assigned
+        elif alias in adoptions:
+            raise ReviewerError(f"The expected demo user {alias} was not found.")
+        users[alias] = direct
+    return role_ids, users, grants
+
+
+def demo_snapshot(
+    client: GraphClient,
+    journal: DemoJournal,
+    tenant: str,
+    api: str,
+    service: str,
+    domain: str,
+    prefix: str,
+    adoptions: dict[str, str],
+    *,
+    cleanup: bool = False,
+) -> tuple[
+    dict[str, str], dict[str, dict[str, Any] | None], dict[str, list[dict[str, Any]]]
+]:
+    expected = dict(adoptions)
+    for alias, item in journal.data["users"].items():
+        identifier = item["id"]
+        if identifier is not None:
+            if alias in expected and expected[alias] != identifier:
+                raise ReviewerError(f"Adoption conflicts with the journal for {alias}.")
+            expected[alias] = identifier
+    return inspect_demo(
+        client, tenant, api, service, domain, prefix, expected, cleanup=cleanup
+    )
+
+
+def demo_apply(
+    client: GraphClient,
+    journal: DemoJournal,
+    tenant: str,
+    api: str,
+    service: str,
+    domain: str,
+    prefix: str,
+    adoptions: dict[str, str],
+    password_provider: Callable[[str], str],
+) -> list[dict[str, Any]]:
+    def snapshot():
+        return demo_snapshot(
+            client, journal, tenant, api, service, domain, prefix, adoptions
+        )
+
+    roles, users, grants = snapshot()
+    # Refuse unresolved writes before starting any new operation.
+    for alias, record in journal.data["users"].items():
+        if record["status"] in ("disabled", "disable_pending"):
+            raise ReviewerError(
+                "A cleaned-up demo account cannot be recreated or re-enabled automatically."
+            )
+        if record["status"] == "pending" and users[alias] is None:
+            raise ReviewerError(
+                f"User creation for {alias} has an unresolved outcome; do not retry."
+            )
+    for record in journal.data["assignments"].values():
+        if record["status"] in ("deleted", "delete_pending"):
+            raise ReviewerError("A cleanup operation cannot be reversed automatically.")
+        if record["role_id"] != roles[record["role"]]:
+            raise ReviewerError("A demo role ID changed since the journal was written.")
+        observed = [
+            item
+            for item in grants.get(record["alias"], [])
+            if str(item.get("appRoleId", "")).casefold() == record["role_id"]
+        ]
+        if not observed:
+            raise ReviewerError(
+                "A journaled demo assignment is missing or unresolved; do not retry."
+            )
+        if (
+            record["status"] in ("received", "created")
+            and observed[0].get("id") != record["receipt"]
+        ):
+            raise ReviewerError("A journaled demo assignment receipt changed.")
+    output = []
+    for alias, (enabled, desired_roles) in DEMO_MATRIX.items():
+        current = users[alias]
+        record = journal.data["users"].get(alias)
+        if current is None:
+            password = password_provider(alias)
+            try:
+                journal.put_user(alias, "pending", None)
+                try:
+                    response = client.post(
+                        "/users",
+                        {
+                            "accountEnabled": enabled,
+                            "displayName": f"Order demo {alias.title()}",
+                            "mailNickname": f"{prefix}-{alias}",
+                            "userPrincipalName": f"{prefix}-{alias}@{domain}",
+                            "passwordProfile": {
+                                "forceChangePasswordNextSignIn": True,
+                                "password": password,
+                            },
+                        },
+                    )
+                except GraphError as error:
+                    if error.status in (400, 403):
+                        journal.put_user(alias, "rejected", None)
+                    raise
+            finally:
+                del password
+            identifier = guid(response.get("id"), "Created demo user ID")
+            journal.put_user(alias, "received", identifier)
+            roles, users, grants = snapshot()
+            current = users[alias]
+            if current is None or guid(current.get("id"), "Demo user ID") != identifier:
+                raise ReviewerError(f"Created user {alias} is not yet verified.")
+            journal.put_user(alias, "created", identifier)
+            user_status = "created"
+        else:
+            identifier = guid(current.get("id"), "Demo user ID")
+            if record is None or record["status"] in ("pending", "rejected"):
+                if adoptions.get(alias) != identifier:
+                    raise ReviewerError(
+                        f"Existing user {alias} requires explicit adoption by object ID."
+                    )
+                journal.put_user(alias, "adopted", identifier)
+                user_status = "adopted"
+            elif record["status"] == "received":
+                journal.put_user(alias, "created", identifier)
+                user_status = "reconciled"
+            else:
+                user_status = "existing"
+        for role in desired_roles:
+            role_id = roles[role]
+            key = f"{alias}:{role}"
+            record = journal.data["assignments"].get(key)
+            matches = [
+                item
+                for item in grants.get(alias, [])
+                if str(item.get("appRoleId", "")).casefold() == role_id
+            ]
+            if record and (
+                record["principal"] != identifier or record["role_id"] != role_id
+            ):
+                raise ReviewerError(
+                    "A demo assignment does not match its journal binding."
+                )
+            if matches:
+                if record and record["status"] == "received":
+                    if matches[0].get("id") != record["receipt"]:
+                        raise ReviewerError(
+                            "The observed assignment does not match its receipt."
+                        )
+                    journal.put_assignment(
+                        alias, role, identifier, role_id, "created", record["receipt"]
+                    )
+                elif record and record["status"] == "created":
+                    if matches[0].get("id") != record["receipt"]:
+                        raise ReviewerError("The owned assignment receipt has changed.")
+                elif record is None or record["status"] == "pending":
+                    # A lost acknowledgement cannot establish ownership.
+                    journal.put_assignment(
+                        alias, role, identifier, role_id, "observed", None
+                    )
+                continue
+            if record is not None:
+                raise ReviewerError(
+                    f"Assignment for {alias} has an unresolved or missing receipt; do not retry."
+                )
+            journal.put_assignment(alias, role, identifier, role_id, "pending", None)
+            response = client.post(
+                f"/servicePrincipals/{service}/appRoleAssignedTo",
+                {
+                    "principalId": identifier,
+                    "resourceId": service,
+                    "appRoleId": role_id,
+                },
+            )
+            receipt = response.get("id")
+            if (
+                str(response.get("principalId", "")).casefold() != identifier
+                or str(response.get("resourceId", "")).casefold() != service
+                or str(response.get("appRoleId", "")).casefold() != role_id
+                or not isinstance(receipt, str)
+                or not re.fullmatch(r"[A-Za-z0-9_-]{1,256}", receipt)
+            ):
+                raise ReviewerError(
+                    "Assignment response is not a valid ownership receipt."
+                )
+            journal.put_assignment(
+                alias, role, identifier, role_id, "received", receipt
+            )
+            roles, users, grants = snapshot()
+            found = [
+                item for item in grants.get(alias, []) if item.get("id") == receipt
+            ]
+            if (
+                len(found) != 1
+                or str(found[0].get("appRoleId", "")).casefold() != role_id
+            ):
+                raise ReviewerError(f"Assignment for {alias} is not yet verified.")
+            journal.put_assignment(alias, role, identifier, role_id, "created", receipt)
+        output.append({"alias": alias, "user": user_status})
+    return output
+
+
+def demo_cleanup(
+    client: GraphClient,
+    journal: DemoJournal,
+    tenant: str,
+    api: str,
+    service: str,
+    domain: str,
+    prefix: str,
+    aliases: list[str],
+    *,
+    apply: bool,
+) -> list[dict[str, str]]:
+    if (
+        not aliases
+        or len(set(aliases)) != len(aliases)
+        or any(alias not in DEMO_MATRIX for alias in aliases)
+    ):
+        raise ReviewerError("Cleanup requires distinct explicit demo aliases.")
+
+    def snapshot():
+        return demo_snapshot(
+            client, journal, tenant, api, service, domain, prefix, {}, cleanup=True
+        )
+
+    roles, users, grants = snapshot()
+    actions = []
+    # Inspect the complete selection before any mutation.
+    for alias in aliases:
+        user = journal.data["users"].get(alias)
+        if not user or user["status"] in ("pending", "rejected", "received"):
+            raise ReviewerError(f"User {alias} lacks a confirmed ownership record.")
+        for record in journal.data["assignments"].values():
+            if record["alias"] != alias:
+                continue
+            if (
+                record["principal"] != user["id"]
+                or record["role_id"] != roles[record["role"]]
+            ):
+                raise ReviewerError(
+                    "Cleanup assignment no longer matches its journal binding."
+                )
+            if record["status"] in ("pending", "received"):
+                raise ReviewerError(
+                    "Cleanup cannot use an unresolved assignment receipt."
+                )
+            if record["status"] == "delete_pending":
+                raise ReviewerError(
+                    "Assignment deletion has an unresolved outcome; independently reconcile it before cleanup."
+                )
+            if record["status"] == "created":
+                observed = [
+                    item
+                    for item in grants.get(alias, [])
+                    if item.get("id") == record["receipt"]
+                ]
+                if observed and (
+                    len(observed) != 1
+                    or str(observed[0].get("appRoleId", "")).casefold()
+                    != record["role_id"]
+                ):
+                    raise ReviewerError(
+                        "Cleanup receipt no longer matches its assignment."
+                    )
+                if not observed:
+                    raise ReviewerError(
+                        "Owned assignment is not observable; reconcile before cleanup."
+                    )
+                actions.append(
+                    {
+                        "alias": alias,
+                        "action": "remove owned assignment",
+                        "role": record["role"],
+                    }
+                )
+        if user["status"] == "disabled" and users[alias]["accountEnabled"]:
+            raise ReviewerError(
+                f"Previously disabled user {alias} is enabled; independently reconcile before cleanup."
+            )
+        if (
+            user["status"] in ("created", "disable_pending")
+            and users[alias]["accountEnabled"]
+        ):
+            if user["status"] == "disable_pending":
+                raise ReviewerError(
+                    "Account disablement has an unresolved outcome; do not retry."
+                )
+            actions.append({"alias": alias, "action": "disable owned account"})
+    if not apply:
+        return actions
+    for alias in aliases:
+        user = journal.data["users"][alias]
+        for record in list(journal.data["assignments"].values()):
+            if record["alias"] != alias or record["status"] != "created":
+                continue
+            journal.put_assignment(
+                alias,
+                record["role"],
+                record["principal"],
+                record["role_id"],
+                "delete_pending",
+                record["receipt"],
+            )
+            client.delete_demo_assignment(service, record["receipt"])
+            journal.put_assignment(
+                alias,
+                record["role"],
+                record["principal"],
+                record["role_id"],
+                "deleted",
+                record["receipt"],
+            )
+        if user["status"] in ("created", "disable_pending"):
+            if user["status"] == "created" and users[alias]["accountEnabled"]:
+                journal.put_user(alias, "disable_pending", user["id"])
+                client.disable_demo_user(user["id"])
+            _, users, grants = snapshot()
+            if users[alias]["accountEnabled"]:
+                raise ReviewerError(
+                    "Disabled account remains enabled; inspect before retrying."
+                )
+            journal.put_user(alias, "disabled", user["id"])
+    return actions
+
+
+def demo_main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(
+        description="Plan or explicitly reconcile isolated development demo identities."
+    )
+    parser.add_argument("--spec", type=Path, default=DEMO_SPEC_PATH)
+    parser.add_argument("--inspect", action="store_true")
+    parser.add_argument("--apply", action="store_true")
+    parser.add_argument(
+        "--cleanup",
+        action="store_true",
+        help="Plan cleanup; combine with --apply and --confirm-cleanup to execute.",
+    )
+    parser.add_argument(
+        "--cleanup-alias",
+        action="append",
+        default=[],
+        metavar="ALIAS",
+        help="Select an explicit journaled alias for cleanup; may be repeated.",
+    )
+    parser.add_argument("--confirm-cleanup", action="store_true")
+    parser.add_argument(
+        "--journal", type=Path, help="Absolute private journal outside the project."
+    )
+    parser.add_argument("--confirm-isolated-development", action="store_true")
+    parser.add_argument("--tenant-id")
+    parser.add_argument("--api-client-id")
+    parser.add_argument("--service-principal-id")
+    parser.add_argument("--domain")
+    parser.add_argument("--prefix")
+    parser.add_argument(
+        "--adopt", action="append", default=[], metavar="ALIAS=OBJECT_ID"
+    )
+    args = parser.parse_args(argv)
+    try:
+        matrix = load_demo_spec(args.spec)
+        if args.inspect and (args.apply or args.cleanup):
+            raise ReviewerError("Choose inspection, apply, or cleanup.")
+        if args.confirm_cleanup and not (args.cleanup and args.apply):
+            raise ReviewerError("Cleanup confirmation requires --cleanup --apply.")
+        if args.cleanup_alias and not args.cleanup:
+            raise ReviewerError("Cleanup aliases require --cleanup.")
+        if args.cleanup and args.apply and not args.confirm_cleanup:
+            raise ReviewerError("Cleanup apply requires --confirm-cleanup.")
+        if args.cleanup and args.adopt:
+            raise ReviewerError("Cleanup uses journal ownership, not adoption inputs.")
+        connected = args.inspect or args.apply or args.cleanup
+        if args.adopt and not connected:
+            raise ReviewerError("Adoption inputs require connected operation.")
+        if (args.apply or args.cleanup) and args.journal is None:
+            raise ReviewerError("Apply and cleanup require a private journal.")
+        if (
+            args.journal is not None
+            and (args.cleanup or args.inspect)
+            and not args.journal.is_file()
+        ):
+            raise ReviewerError(
+                "Read-only inspection and cleanup require an existing journal."
+            )
+        result: dict[str, Any] = {
+            "mode": "offline-plan",
+            "users": [
+                {"alias": alias, "account_enabled": enabled, "roles": list(roles)}
+                for alias, (enabled, roles) in matrix.items()
+            ],
+            "live_state": "not inspected",
+            "apply": "explicit authorization required",
+            "cleanup": "explicit aliases and separate authorization required",
+        }
+        if connected:
+            if not args.confirm_isolated_development:
+                raise ReviewerError(
+                    "Connected inspection requires --confirm-isolated-development."
+                )
+            tenant = guid(args.tenant_id, "Tenant ID")
+            api = guid(args.api_client_id, "API client ID")
+            service_id = guid(args.service_principal_id, "Service principal ID")
+            domain = (args.domain or "").casefold()
+            prefix = (args.prefix or "").casefold()
+            if not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{1,28}[a-z0-9])", prefix):
+                raise ReviewerError(
+                    "Prefix must contain 3 to 30 lowercase letters, digits or internal hyphens."
+                )
+            if (
+                not re.fullmatch(r"[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?", domain)
+                or ".." in domain
+            ):
+                raise ReviewerError("Demo domain is invalid.")
+            adoptions = {}
+            for entry in args.adopt:
+                alias, separator, identifier = entry.partition("=")
+                if not separator or alias not in matrix or alias in adoptions:
+                    raise ReviewerError(
+                        "Each adoption must name one distinct demo alias and expected object ID."
+                    )
+                adoptions[alias] = guid(identifier, "Expected demo user object ID")
+            if len(set(adoptions.values())) != len(adoptions):
+                raise ReviewerError(
+                    "Demo aliases must use distinct expected object IDs."
+                )
+            target = Target(tenant, api, tenant, f"{prefix}@{domain}", None)
+            client = graph_client(target)
+            if args.cleanup:
+                if args.apply:
+                    client.allow_demo_cleanup = True
+                with DemoJournal(
+                    args.journal, tenant, api, service_id, domain, prefix
+                ) as journal:
+                    actions = demo_cleanup(
+                        client,
+                        journal,
+                        tenant,
+                        api,
+                        service_id,
+                        domain,
+                        prefix,
+                        args.cleanup_alias,
+                        apply=args.apply,
+                    )
+                result = {
+                    "mode": "cleanup-applied" if args.apply else "cleanup-plan",
+                    "actions": actions,
+                    "sign_in": "not verified",
+                    "assignment_consistency": "eventually consistent; verify cleanup independently",
+                }
+            elif args.apply:
+                with DemoJournal(
+                    args.journal, tenant, api, service_id, domain, prefix
+                ) as journal:
+                    actions = demo_apply(
+                        client,
+                        journal,
+                        tenant,
+                        api,
+                        service_id,
+                        domain,
+                        prefix,
+                        adoptions,
+                        lambda alias: prompt_password(f"demo {alias}"),
+                    )
+                result = {
+                    "mode": "applied",
+                    "users": actions,
+                    "sign_in": "not verified",
+                }
+            else:
+                if args.journal:
+                    with DemoJournal(
+                        args.journal, tenant, api, service_id, domain, prefix
+                    ) as journal:
+                        roles, users, grants = demo_snapshot(
+                            client,
+                            journal,
+                            tenant,
+                            api,
+                            service_id,
+                            domain,
+                            prefix,
+                            adoptions,
+                        )
+                else:
+                    roles, users, grants = inspect_demo(
+                        client, tenant, api, service_id, domain, prefix, adoptions
+                    )
+                result["mode"] = "read-only-inspection"
+                result["live_state"] = "inspected; sign-in not verified"
+                for item in result["users"]:
+                    alias = item["alias"]
+                    item["user"] = "existing" if users[alias] else "absent"
+                    assigned = {
+                        str(grant.get("appRoleId", "")).casefold()
+                        for grant in grants.get(alias, [])
+                    }
+                    item["missing_roles"] = [
+                        role for role in item["roles"] if roles[role] not in assigned
+                    ]
+        print(json.dumps(result, indent=2))
+        return 0
+    except ReviewerError as error:
+        print(f"Demo identity setup failed: {error}", file=sys.stderr)
+        return 1
+
+
 def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] == "demo":
+        return demo_main(argv[1:])
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--spec", type=Path, default=SPEC_PATH)
     parser.add_argument(

@@ -185,11 +185,16 @@ class StudioStore:
         return len(batch.events)
 
     def list_workflow_events(
-        self, actor: Principal, case_id: UUID, position: int, limit: int, schema_version: int = 1
+        self,
+        actor: Principal,
+        case_id: UUID,
+        position: int,
+        limit: int,
+        schema_version: int = 1,
     ) -> tuple[list, bool, str]:
         if "workflow.read" not in actor.scopes:
             raise AccessDenied("Record access is not authorized.")
-        if schema_version not in (1, 2):
+        if schema_version not in (1, 2, 3):
             raise InvalidInput("The workflow event schema version is invalid.")
         read_filter, filter_parameters = self._read_filter(actor)
         binding = (case_id, actor.tenant_id, *filter_parameters)
@@ -225,10 +230,11 @@ class StudioStore:
                 FROM order_resolution_events e JOIN wf_cases c ON c.id = e.case_id
                 WHERE c.id = %s AND c.tenant_id = %s
                     AND {read_filter} AND e.position > %s
-                    AND (%s = 2 OR e.event_type NOT IN ('executor.observed', 'decision.denied'))
+                    AND (%s >= 2 OR e.event_type NOT IN ('executor.observed', 'decision.denied'))
+                    AND (%s >= 3 OR e.event_type <> 'tool.observed')
                 ORDER BY e.position LIMIT %s
                 """.format(read_filter=read_filter),
-                (*binding, position, schema_version, limit + 1),
+                (*binding, position, schema_version, schema_version, limit + 1),
             ).fetchall()
         return (
             [project_event(case_id, row, schema_version) for row in rows[:limit]],
@@ -241,7 +247,7 @@ class StudioStore:
     ):
         if "workflow.read" not in actor.scopes:
             raise AccessDenied("Record access is not authorized.")
-        if schema_version not in (1, 2):
+        if schema_version not in (1, 2, 3):
             raise InvalidInput("The workflow event schema version is invalid.")
         read_filter, filter_parameters = self._read_filter(actor)
         async with await self._connector.connect_for_activity_stream() as connection:
@@ -258,7 +264,8 @@ class StudioStore:
                     SELECT position, event_id, event_type, body, recorded_at
                     FROM order_resolution_events
                     WHERE case_id = c.id AND position > %s
-                        AND (%s = 2 OR event_type NOT IN ('executor.observed', 'decision.denied'))
+                        AND (%s >= 2 OR event_type NOT IN ('executor.observed', 'decision.denied'))
+                        AND (%s >= 3 OR event_type <> 'tool.observed')
                     ORDER BY position LIMIT 1
                 ) e ON TRUE
                 WHERE c.id = %s AND c.tenant_id = %s
@@ -267,6 +274,7 @@ class StudioStore:
                 (
                     position,
                     position,
+                    schema_version,
                     schema_version,
                     case_id,
                     actor.tenant_id,

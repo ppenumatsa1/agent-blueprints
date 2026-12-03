@@ -2,7 +2,7 @@ from uuid import UUID
 
 from agent_framework import FileCheckpointStorage, WorkflowCheckpointException
 
-from app.domain.errors import ActionError, CheckpointError
+from app.domain.errors import ActionError, CheckpointError, ToolReadUnavailable
 from app.domain.models import Principal
 from app.infrastructure.telemetry import instrumented
 from app.order_resolution.persistence import OrderResolutionStore
@@ -10,7 +10,9 @@ from app.order_resolution.rules import POLICY_FAILURE_CODES
 from app.order_resolution.workflow import (
     OrderResolutionDecision,
     POLICY_FAILURE_OUTPUT_STATE,
+    TOOL_STAGE_WORKFLOW_NAME,
     build_legacy_order_resolution_workflow,
+    build_order_resolution_workflow,
 )
 from app.workflows.host import LocalWorkflowHost
 from app.workflows.workflow import WORKFLOW_NAME
@@ -18,6 +20,9 @@ from app.workflows.workflow import WORKFLOW_NAME
 
 class OrderResolutionWorkflowHost(LocalWorkflowHost):
     """Allow either automatic completion or the base host's native approval pause."""
+
+    checkpoint_workflow_names = frozenset({WORKFLOW_NAME, TOOL_STAGE_WORKFLOW_NAME})
+    supports_summary_intent = False
 
     @staticmethod
     def _validate_request_data(data: object, case_id: UUID) -> None:
@@ -35,6 +40,12 @@ class OrderResolutionWorkflowHost(LocalWorkflowHost):
             directory,
             allowed_checkpoint_types=["app.order_resolution.workflow:OrderResolutionDecision"],
         )
+
+    async def _checkpoints(self, storage: FileCheckpointStorage):
+        checkpoints = await super()._checkpoints(storage)
+        if len({item.workflow_name for item in checkpoints}) > 1:
+            raise CheckpointError("A case has checkpoints from different workflow versions.")
+        return checkpoints
 
     async def _events(self, stream, case_id: UUID) -> tuple[list[str], list[object]]:
         requests: list[str] = []
@@ -56,19 +67,47 @@ class OrderResolutionWorkflowHost(LocalWorkflowHost):
         return requests
 
     async def _restore(self, storage, checkpoint_id: str, case_id: UUID):
-        workflow = self._workflow(storage)
         try:
-            requests, outputs = await self._events(
-                workflow.run(checkpoint_id=checkpoint_id, stream=True), case_id
+            checkpoint = await storage.load(checkpoint_id)
+        except Exception as exc:
+            raise CheckpointError("A checkpoint is unreadable or corrupt.") from exc
+        if (
+            checkpoint.checkpoint_id != checkpoint_id
+            or checkpoint.workflow_name not in self.checkpoint_workflow_names
+        ):
+            raise CheckpointError("A checkpoint belongs to a different workflow.")
+
+        configured = self._workflow(storage)
+        if configured.name not in self.checkpoint_workflow_names:
+            raise CheckpointError("The configured workflow version is not supported.")
+        if checkpoint.workflow_name == TOOL_STAGE_WORKFLOW_NAME:
+            if configured.name != TOOL_STAGE_WORKFLOW_NAME:
+                raise CheckpointError("The checkpoint's tool-stage workflow is unavailable.")
+            candidates = [configured]
+        else:
+            candidates = []
+            if configured.name == WORKFLOW_NAME:
+                candidates.append(configured)
+            candidates.extend(
+                (
+                    build_order_resolution_workflow(self.store, self.action, storage),
+                    build_legacy_order_resolution_workflow(self.store, self.action, storage),
+                )
             )
-        except WorkflowCheckpointException as exc:
-            if "Workflow graph has changed since the checkpoint was created." not in str(exc):
-                raise
-            workflow = build_legacy_order_resolution_workflow(self.store, self.action, storage)
-            requests, outputs = await self._events(
-                workflow.run(checkpoint_id=checkpoint_id, stream=True), case_id
-            )
-        return workflow, requests, outputs
+
+        for index, workflow in enumerate(candidates):
+            try:
+                requests, outputs = await self._events(
+                    workflow.run(checkpoint_id=checkpoint_id, stream=True), case_id
+                )
+                return workflow, requests, outputs
+            except WorkflowCheckpointException as exc:
+                graph_changed = (
+                    "Workflow graph has changed since the checkpoint was created." in str(exc)
+                )
+                if index == len(candidates) - 1 or not graph_changed:
+                    raise CheckpointError("The workflow checkpoint cannot be restored.") from exc
+        raise CheckpointError("The workflow checkpoint cannot be restored.")
 
     @instrumented("workflow.start")
     async def start(self, case_id: UUID, actor: Principal | None = None) -> None:
@@ -83,19 +122,34 @@ class OrderResolutionWorkflowHost(LocalWorkflowHost):
             )
             if case.status != "created" and not failed_policy:
                 return
+            if isinstance(case.payload, dict) and "summary_intent" in case.payload:
+                if (
+                    self.supports_summary_intent is not True
+                    or not isinstance(self.store, OrderResolutionStore)
+                    or not self.store.has_matching_tool_binding(case_id)
+                ):
+                    raise ToolReadUnavailable("Requested summary is unavailable.")
             storage = self._storage(case_id)
             checkpoints = await self._checkpoints(storage)
             if checkpoints:
-                latest = await storage.get_latest(workflow_name=WORKFLOW_NAME)
-                if latest is None or latest.checkpoint_id not in {
-                    item.checkpoint_id for item in checkpoints
-                }:
+                workflow_name = checkpoints[0].workflow_name
+                try:
+                    latest = await storage.get_latest(workflow_name=workflow_name)
+                except Exception as exc:
+                    raise CheckpointError("The latest checkpoint could not be selected.") from exc
+                if (
+                    latest is None
+                    or latest.workflow_name != workflow_name
+                    or latest.checkpoint_id not in {item.checkpoint_id for item in checkpoints}
+                ):
                     raise CheckpointError("The latest checkpoint could not be selected.")
                 workflow, requests, outputs = await self._restore(
                     storage, latest.checkpoint_id, case_id
                 )
             else:
                 workflow = self._workflow(storage)
+                if workflow.name not in self.checkpoint_workflow_names:
+                    raise CheckpointError("The configured workflow version is not supported.")
                 requests, outputs = await self._events(
                     workflow.run({"case_id": str(case_id)}, stream=True), case_id
                 )

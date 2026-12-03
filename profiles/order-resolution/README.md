@@ -5,6 +5,37 @@ blueprint by `scripts/instantiate_maf.py --profile order-resolution`.
 It is application source, not a registry, plugin system, specification
 compiler, or shared runtime dependency.
 
+## In-progress permissioned read tools
+
+An approved **local** increment for two permission-controlled synthetic
+read tools and four demo actors is in progress. Source is uncommitted on
+baseline `8166f213`; final integration and live behavior remain unverified,
+and exact-head CI/security have not run. See the
+[profile design and acceptance matrix](overlay/docs/order-resolution.md#permissioned-read-tool-increment)
+for policy, trust boundaries, timeline, identity-as-code and generated artifact
+requirements. The disposable four-case proof used fixture model responses,
+identities and policy with real loopback MCP transport and PostgreSQL, not
+live inference or Entra. PR #62 intake readiness success and the Dependency
+Review HTTP 403 followed by a successful security-gate rerun apply only to
+baseline `8166f213`. Partial local test results do not prove the final
+candidate. An earlier Chromium history v3 assertion failure was fixed; latest
+isolated fixture history and studio tests passed for both generated candidates,
+as did default Compose smoke with teardown and separate origin-security (3)
+and profile signed-out (1) browser tests. An earlier offline hosted image build failed
+because the approved proxy lacked the then-locked package and a separate official
+index attempt encountered Docker TLS failure; startup was not run for those
+failed builds. A separate private Dockerfile/wheelhouse passed offline build and
+non-root startup, not a build of the unchanged repository Dockerfile; exact-head
+image verification remains unverified. The later owner-approved downgraded
+hosted build passed through the approved proxy without cache, preserving TLS
+and hashes; `pip check`, mocked non-root server construction and 142 SDK tests
+passed offline. It is local evidence only. Hosted authority remains blocked by
+capability-header persistence; the local Order/Payment selector does not
+establish hosted input or authority. Next: verify the independent offline
+image's inherited pip advisories, resolve blockers, rerun affected tests and run exact-head
+CI/security. No Azure operations were performed for this increment; all cloud
+operations require separate authorization.
+
 The overlay adds deterministic Order Resolution validation and proposal rules,
 database-owned action records, a native `WorkflowBuilder` workflow that
 auto-completes low-risk proposals and pauses approval-required proposals, and a

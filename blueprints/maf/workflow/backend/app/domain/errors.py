@@ -38,6 +38,10 @@ class HostedWorkflowError(BlueprintError):
     pass
 
 
+class ToolReadUnavailable(BlueprintError):
+    pass
+
+
 class InvalidInput(BlueprintError):
     pass
 

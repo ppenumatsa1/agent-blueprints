@@ -493,9 +493,13 @@ class TelemetryTests(unittest.TestCase):
         self.assertNotIn("*", allowed_headers)
         self.assertEqual(response.status_code, 204)
         self.assertEqual(response.headers["access-control-allow-origin"], origin)
+        exposed_headers = {
+            value.strip().lower()
+            for value in response.headers["access-control-expose-headers"].split(",")
+        }
         self.assertEqual(
-            response.headers["access-control-expose-headers"],
-            "X-Correlation-ID, traceparent",
+            exposed_headers,
+            {"x-correlation-id", "traceparent", "x-workflow-event-max-version"},
         )
         self.assertNotIn("traceparent", response.headers)
         self.assertTrue(response.headers["X-Correlation-ID"])

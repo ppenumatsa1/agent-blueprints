@@ -1,5 +1,316 @@
 # Phased implementation plan
 
+## In progress: permissioned Order Resolution read tools
+
+**2026-12-03 next slice:** complete the owner's private reviewer handoff and
+sign-in/MFA while resolving supported hosted delegation in parallel.
+The reconciler now reports fixed privacy-safe Graph failure categories;
+source/generated identity subsets each passed 55 tests. Generated-project
+and frontend-image contexts exclude build/test caches without dropping E2E
+definitions or lockfiles. The root suite passed 126 tests with two
+adapter-not-selected skips. Freeze the integrated candidate before committing
+and obtaining its exact-head CI/security and immutable-image evidence; do not
+deploy the older green baseline as a substitute.
+
+**Status as of 2026-12-02 21:44 CST:** fresh generated-project local suites,
+isolated stacks and deterministic scenarios passed; three independently
+reviewed Studio defects were fixed locally. Hosted integration, independent
+authority, current-candidate CI/security and live proof remain incomplete.
+
+Test Tools loading preserves selected summary intent, a sanitized v2 probe
+rejection can use a validated v1 baseline with explicit projection limits, and
+confirmed heartbeat-only streams retain their cursor version. A generic 422
+does not prove the server's maximum version. Five focused checks failed before
+the fixes; the generated profile then passed 72 selected tests. Fresh
+default/profile frontend suites passed 218/248, build/CSP and 10 isolated
+browser checks each; both frontend images built locally. Continue with
+hosted-authority integration and a complete reviewed candidate before
+candidate-bound gates and registry provenance.
+
+The earlier generated default/profile backend suites passed 189/528 tests with
+one profile real-provider skip. Both Compose stacks passed health,
+unauthenticated denial, CSP and non-root checks; offline infrastructure
+checks passed. Hosted SDK tests
+passed 143 after correcting read-only test paths. Profile deterministic
+scenarios passed while readiness remained unverified for model quality,
+browser evidence and provenance. A pinned local secret scan found zero
+findings but does not replace exact-head GitHub security evidence. Complete
+the Studio review, then obtain candidate-bound gates and registry provenance;
+see the [change history](issues-fixes-changes.md) for warnings and failed
+attempts.
+
+The summary-bearing case shape previously conflicted with the resolution
+commit guard. The local fix retains validated intent across resolution and
+recovery without changing deterministic proposals or their digests; four
+focused generated-profile tests passed on disposable PostgreSQL, including
+both approval-mode fixtures and interrupted checkpoint recovery. A fixture
+also reproduced an error-bearing content-filtered model response incorrectly
+advancing the graph. The corrected stage rejects error or incomplete model
+responses, and the graph regression records no proposal or effect. A fresh
+generated profile passed 127 graph, stage, MCP, binding and event tests on
+disposable PostgreSQL plus Ruff lint/format; root ran 125 tests with two
+adapter-not-selected skips. Next, complete candidate review and exact-head
+gates; hosted authority and live tool proof remain unverified.
+
+The `0007`–`0009` existing-resource operation does not apply the new
+synthetic-tool revisions `0010`/`0011`. The generated profile now has a
+read-only `inspect-tooling` action, and the hosting runbook describes their
+separately authorized operations and runtime-role checks. Twenty-two
+generated-profile migration and demo-data tests passed on disposable
+PostgreSQL. `0010` commits before its separate runtime-role validation; live
+schema, privileges, migration authorization and seeding remain unverified.
+
+The owner selected `assigned_reviewer` for the current POC. Use a distinct,
+least-privilege reviewer and retain the disabled self-decision setting.
+Foundry's [delegated-session guidance](https://learn.microsoft.com/azure/foundry/agents/how-to/isolate-sessions-per-user)
+requires application-enforced fencing when delegated users share a session;
+the represented-user header alone does not grant downstream tool access.
+Reviewer preparation is pending. Earlier source and generated
+reviewer/identity runs each ran 53 tests with one PowerShell skip. With
+portable PowerShell, source identity tests passed 53/53 but the generated
+suite failed 1/53: a copied test references repository-only
+`configure-entra.ps1`, intentionally absent from standalone output. The
+unchanged bootstrap assertion moved to `tests/test_azure_entra_bootstrap.py`;
+source and freshly generated identity tests then each passed 52/52 with
+PowerShell available and no generated skip. Ruff lint/format passed on the
+two affected test files. The first full generated scripts suite failed TLS
+during offline image setup using direct PyPI; the fresh generated profile's
+complete suite subsequently passed 68/68 with PowerShell and the approved
+HTTPS proxy via `OFFLINE_TEST_PACKAGE_INDEX`. The failed unconfigured attempt
+remains recorded. These tests do not establish Graph write access or MFA. The
+authorized handoff returned HTTP 400 on user creation; the journal recorded
+rejection and no assignment attempt, and a read-only check found the reviewer
+absent. The original request ID/body was lost and a candidate audit record is
+not conclusively linked. Diagnose and reconcile before regenerating/revalidating
+the handoff; do not rerun the old handoff.
+In-memory probes found future request-ID retention and journal-save diagnostic
+gaps. Preserve and reconcile the private journal before any authorized retry,
+then address these non-blocking diagnostic improvements after the first
+synthetic cycle. See the [change history](issues-fixes-changes.md).
+
+The local selector submits bounded, optional intent to the opt-in model stage
+without altering approvals. No selection skips model and tool calls. Before
+enabling hosted reads, prove workload authentication and independent
+case/run-bound user verification; keep the MCP hosted path default-deny.
+The current API invokes Foundry with a managed-identity token, not the
+authenticated person's token. Foundry's documented custom-MCP
+`AgentOnBehalfOfUser` delegation requires an `AgentBlueprint` endpoint
+(preview), downstream delegated scope and user context on the incoming
+request. A separate `OAuth2` connection requires interactive per-user consent.
+Neither establishes our case/run binding or recovery behavior by configuration
+alone. No supported authenticated end-to-end path has been verified here;
+do not enable a resolver based on a stored binding or forwarded client header.
+Read-only Foundry agent configuration inspection reported endpoint
+authorization scheme type `Entra` and a blueprint reference present. These
+do not prove `AgentBlueprint` endpoint authorization, delegated credentials,
+consent, RBAC, per-run identity or safe recovery. The separate documented
+OAuth path is not implemented or verified.
+
+The request, response and binding types are now portable profile-owned
+modules, so the hosted stage no longer imports the API-only FastMCP server.
+The generated archive and a local non-root, network-isolated hosted image
+verified that import; 143 hosted SDK tests and 40 generated MCP/stage checks
+passed. This removes a packaging blocker only, not the identity or live-tool
+integration blockers.
+
+The local graph can request per-turn context through a host-supplied resolver
+seam, and rejects crossed fixture contexts before model dispatch. A different
+successful summary cannot satisfy the requested one, and MCP authentication
+no longer blocks the event loop. Before the run-ID guard, the generated graph,
+stage, MCP and binding selection passed 69 tests against disposable
+PostgreSQL. Source search found `ToolStage` and `BoundMCPTransport`
+constructors only in synthetic tests; the production hosted graph has no
+wired stage, authenticated per-run resolver or MCP client factory. The local
+seam and tests are not a connected hosted demo.
+
+The latest generated-profile checks passed 27 seed/binding tests and 72
+event-compatibility tests plus build/CSP. Deliberately crossed custom wiring
+reproduced a same-human, same-case read for another run; it did not
+demonstrate cross-user or cross-case access. The local fix requires
+`ReadRequest.run_id` and compares it with the independently resolved MCP
+binding before case/DB reads. A generated profile passed 70 graph, stage,
+MCP and binding tests against disposable PostgreSQL plus Ruff. This is a
+consistency guard, not authenticated human/run authority. Default MCP remains
+unmounted/deny-all; no durable server execution receipt exists and lost-response
+recovery remains unverified. The current reviewer reconciler can privately
+retain a validated request ID for a future rejected creation, but cannot
+recover the earlier ID/body. The existing handoff remains pinned to the older
+script.
+
+After the run-binding change and before the test move, the isolated root
+suite ran 124 tests with two expected adapter-not-selected skips, and the
+focused hosted publisher suite passed 20. After the move, root ran 125 tests
+with the same two skips and passed the PowerShell check without a PowerShell
+skip. The new generated hosted context's network-none build failed
+because its dependency-install layer was not cached for that mode and the
+approved proxy could not resolve without networking. A normal build then
+passed using the approved HTTPS proxy argument and cached dependency layer.
+Its `--network none`, non-root host/import smoke passed, including required
+`run_id` and missing-ID rejection. The exporter logged a failed DNS retry
+under deliberate isolation, so remote telemetry is unproven. The first current
+hosted SDK run failed while trying to write under read-only `/app`; the rerun
+passed 143/143 with `--network none`, read-only root and writable `/tmp`
+working directory. This local image is not registry provenance.
+
+For the managed-identity/Azure-RBAC alternative, Microsoft's per-user OAuth
+guidance requires interactive sign-in, application-enforced user/session
+mapping, and an explicitly granted `UserIdentityImpersonation/action` data
+permission. The inspected direct agent-scoped role lacks that explicit action;
+effective grants, deny assignments and consent remain unverified. The documented
+direct token-forwarding example is foreground-only and prohibits persisted
+token-bearing headers; it does not resolve this background workflow's recovery.
+Inspect the target and prove the exact case/run binding before proposing any
+scoped permission or configuration change.
+
+The approved local increment has uncommitted source based on PR #62 baseline
+`8166f213`; it does not
+alter the earlier rollout authorization. Its
+[design and acceptance matrix](../profiles/order-resolution/overlay/docs/order-resolution.md#permissioned-read-tool-increment)
+state requirements and partial local evidence, not final-candidate
+verification. Exact-head CI/security have not run; live behavior is unverified.
+No current-candidate deployment, live model call, permission change or cloud
+write occurred. An earlier working-tree snapshot passed root contracts (123, 2 skips),
+publisher tests (20), generated default/profile backend suites (189/480;
+profile skips hosted-source integration and real-provider evaluation), hosted
+SDK tests (142), frontend suites (192/222, with a timed-out parallel profile
+test passing on serial rerun), builds, CSP and isolated history/Studio browser
+checks (2 each). Generated backend Ruff lint/format passed. An offline
+working-tree source scan found zero secrets, excluding the pre-existing
+untracked local validation directory; none of these are exact-head results.
+Generated profile script tests ran 63 tests with one skip, but the
+offline-isolation setup failed on a Docker-to-official-PyPI TLS handshake.
+Do not mark that suite passed.
+
+Subsequent regression fixes passed 115 targeted backend tests and 196
+frontend tests; frontend type-check and profile-configured Ruff passed. Schema,
+drift and privilege tests passed 3/3, and MCP-enabled startup plus legacy
+recovery passed 2/2. An earlier full root suite passed 124 with 2 skips when
+`TMPDIR=/tmp`; the earlier seven errors resulted from placing temporary
+instantiation destinations inside the checkout, which the generator forbids.
+These are local results, not exact-head CI/security or hosted identity proof.
+A bounded local security review found no vulnerabilities in the reviewed
+changes, but the API security class was not run without an isolated PostgreSQL
+URL, three tool/MCP modules failed import in the uninstantiated overlay layout,
+and at that point no external advisory scan or exact-head security gate had run.
+The generated profile later passed 83 security, MCP and tool-binding tests
+without skips against disposable PostgreSQL. The first generated rerun had
+four `fastmcp` import errors in the root environment; restoring the generated
+profile's locked dependencies offline enabled the passing rerun. These are
+still local fixture/database checks, not live authorization evidence.
+A fresh default generation passed all 189 backend tests and Ruff checks
+against disposable PostgreSQL after correcting the stale CORS exposed-header
+test expectation; its first full run failed that one test.
+Fresh generated default/profile frontend suites passed 196/226 tests, builds
+and CSP checks. The profile initially failed three tests during concurrent
+testing and passed on a single-worker rerun; its failure cause is unverified.
+Node engine and large-chunk warnings remain recorded in the change log.
+A fresh profile backend ran 507 tests with one real-provider skip, while nine
+canonical deterministic scenarios passed and the diagnostic readiness result
+remained unverified with release blocked. PostgreSQL connection warnings remain
+unexplained. Fresh default/profile browser suites each passed one Studio and
+eight history/event fixture tests after correcting stale negotiation mocks; the
+first browser run's failures are recorded in the change log.
+A fresh profile Compose stack also passed migrations, loopback health `204`,
+unauthenticated case denial `401`, CSP, non-root and checkpoint mode checks;
+its disposable containers and volumes were removed.
+Fresh default verification passed 52 tests without skips; its diagnostic
+readiness remained unverified, with approval/recovery passed locally and
+explanation/hint unverified.
+The local source/generated dependency scan reported one high Zod advisory in
+two lockfile copies and no critical or unclassified findings. Its actual
+application impact remains unverified; disposition and follow-up are in the
+[change log](issues-fixes-changes.md). This is not exact-head security.
+For this synthetic POC, the owner confirmed high and medium findings may be
+handled later; critical/unclassified findings, security-critical checks and
+missing, stale or failed required evidence retain their hard stops. Keep the
+Zod finding open and obtain exact-head gate evidence; production rules remain
+unchanged.
+
+The generated hosted image subsequently built without cache through the
+owner-approved proxy with hash and TLS checks intact. Its canonical lock
+selects `httpx2`/`httpcore2` `2.16.2`, plus proxy-available `openai`
+`3.59.0`, `regex` `2026.11.24`, and `uvicorn` `0.54.0`; `certifi`
+`2026.10.23` remains pinned. `pip check`, non-root offline mock-server
+construction and 142 hosted SDK tests passed, with a writable temporary test
+working directory. A targeted OSV query reported no matches for the five
+changed versions. These are local results for an uncommitted candidate, not
+full security, exact-head CI or hosted identity evidence.
+The generated profile offline image subsequently built without cache using the
+unchanged Dockerfile and stock base through the approved proxy. Both isolated
+synthetic decisions and `pip check` passed; 66 generated script tests ran with
+one PowerShell-unavailable skip. Dockerfiles now hash-pin `pip==26.2`; a fresh
+rebuild regenerated default and profile projects outside the checkout and
+built/smoke-checked all five base/profile API, offline and hosted images. All
+reported `pip==26.2` and clean `pip check`; evidence is under
+`/tmp/pr62-final-build-aKp3ty` with source archive SHA-256
+`71b917e2528ddbf0579b82365e30b4f407888d2d581e83000cfc955d068efa29`.
+These local build outputs are not registry digests or independent provenance.
+Inherited pip still performs the bootstrap and remains in lower layers;
+advisory applicability and full image security remain unverified.
+
+1. Connect the hosted stage and MCP client factory through independently
+   authenticated, fresh human/case/run authority and native function
+   middleware; maintain the default-deny policy and preserve deterministic
+   rules, approval and legacy checkpoints.
+2. Establish durable, privacy-safe server execution receipts and verify
+   lost-response recovery rather than inferring execution from a local call.
+3. Diagnose the reviewer Graph rejection, reconcile state and regenerate the
+   handoff before any authorized retry; then complete first sign-in and MFA.
+4. Review the integrated candidate and verify affected local checks, then
+   obtain exact-head CI/security and immutable image provenance. Record
+   failures and missing evidence without downgrading.
+5. Confirm the already granted rollout authorizations and obtain any
+   additional scoped authorization needed for identity operations, consent,
+   migration/seed and live tests. Perform the journaled rollout and verify
+   fresh sign-ins, live model requests, allowed/denied calls and traces.
+
+The assistant owns integration, reviewer reconciliation, candidate review,
+evidence collection and coordinated rollout. The owner or tenant
+administrator supplies only a sanitized audit-error category and the
+interactive sign-in/MFA, and acts on consent or RBAC only when a specific
+additional authorization is needed. CI/security and immutable provenance
+must match the candidate; the assistant must not treat a prior-head pass as
+evidence for it.
+
+The four-case disposable local proof used fixture identities, model responses
+and policy, but real loopback MCP transport and PostgreSQL; it did not use
+Entra or live inference and is not end-to-end integration evidence. Generated
+backend, hosted, frontend and fixture-identity real HTTP MCP/PostgreSQL runs
+have partial passing evidence, with the counts, warnings and skip in the linked
+profile design. The initial concurrent frontend run failed/timed out and was
+fixed and rerun serially. An earlier Chromium history v3-version assertion
+failure was fixed; latest isolated fixture history and studio passed for both
+generated candidates. Default Compose smoke passed with teardown. Additional
+isolated origin-security browser tests (3) and the profile signed-out browser
+test (1) passed. Offline hosted image build failed: the approved package proxy
+did not expose locked `httpcore2` `2.17.0`, and a separate official-index build
+failed the TLS handshake to `files.pythonhosted.org` inside Docker. Startup was
+not run for those failed builds; the later owner-approved downgrade and its
+evidence are recorded above. Do not weaken hashes. A separate private Dockerfile with a hash-verified wheelhouse passed
+network-disabled build and non-root startup, not the unchanged repository
+Dockerfile; exact-head image verification remains unverified. A later
+diagnostic built the unchanged Dockerfile with the existing HTTPS index
+override pointed at an alternate public package mirror and verified the
+locked `httpcore2` and non-root offline startup. This is not an approved
+dependency source or the generated CI build context; the official index
+failed TLS locally and the approved proxy lacked the earlier `2.17.0` wheel.
+Hosted authority
+is blocked because the app-only Foundry invocation cannot attest the signed-in
+human, and pinned AgentServer persists forwarded capability headers for
+recovery; the new bounded intent is local only. Neither fixture tests nor an earlier source
+snapshot proves final behavior. Intake CI success, the initial Dependency
+Review HTTP 403 and the later successful security-gate rerun apply only to
+baseline `8166f213`. The dependency-diff endpoint recovered after the owner
+updated settings on the correct repository; the individual setting responsible
+was not isolated. Keep the gate fail-closed. Next: resolve hosted authority
+and connect the local input contract to hosted execution, rerun affected
+local checks and obtain exact-head CI/security and provenance. Track
+non-blocking inherited advisories and warnings separately. Read-only Azure
+configuration was inspected; no current-candidate deployment, live model
+call, permission change or cloud write occurred. Follow recorded
+authorizations and obtain additional scoped approval only for operations
+outside them.
+
 ## Current PR #62 shared approval MVP and security gate
 
 **The implementation and critical dependency fix are committed; exact-head

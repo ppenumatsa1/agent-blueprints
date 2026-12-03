@@ -140,8 +140,18 @@ checks or any safeguards below. See the
    `upgrade-existing --confirm-authorized` actions to apply only the missing
    profile migrations among `0007`, `0008`, and `0009`, after verifying each
    SQL checksum and the existing runtime role. `0002` binds case policy;
-   `0009` binds proposal and hosted-decision policy. Do not start the new
-   application until both migration layers validate at their reviewed heads.
+   `0009` binds proposal and hosted-decision policy. The permissioned
+   synthetic-tool candidate also needs profile migrations `0010` and `0011`;
+   they are not included in `upgrade-existing` or in an authorization scoped
+   only through `0009`. After confirming explicit authorization for those
+   revisions, use the read-only `inspect-tooling` and the separate
+   `upgrade-demo`, `validate-demo`, and `upgrade-tool-events` actions as
+   described in the [closeout runbook](../../../docs/azure-foundry/hosting.md#phase-2-one-existing-resource-rollout-and-verification).
+   `upgrade-demo` commits before the separate runtime-role validation; if that
+   validation fails, stop and reconcile the actual schema without granting
+   privileges. Synthetic seeding requires its own confirmed authorization.
+   Do not start the new application until both migration layers and the
+   intended feature schemas validate at their reviewed heads.
    If one layer succeeds and the next fails, stop, inspect the actual schema,
    and do not downgrade or replay an ambiguous write. The migration actions
    use bounded lock and statement timeouts and make no firewall, grant,

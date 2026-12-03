@@ -49,6 +49,14 @@ function eventText(event: WorkflowEvent): { title: string; state: string; detail
         title: workflowExecutorLabels[event.data.executor_id], state: event.data.state,
         detail: `Application-observed executor callback · ${event.data.phase === "resume" ? "Resume" : "Start"} phase · observed ${eventTime.format(new Date(event.data.observed_at))}`,
       };
+    case "tool.observed":
+      return {
+        title: event.data.tool ? `Tool: ${event.data.tool.replaceAll("_", " ")}`
+          : event.data.state === "no-call" ? "Model turn: no tool call"
+          : event.data.state === "denied" ? "Model turn: authorization denied" : "Model turn: failed",
+        state: event.data.state,
+        detail: `${event.data.reason ? event.data.reason.replaceAll("_", " ") : "Recorded observation"} · correlation ${event.data.correlation_id}`,
+      };
   }
 }
 
@@ -65,6 +73,7 @@ export function DurableEventTimeline({
   const [observerMode, setObserverMode] = useState(false);
   const [coverage, setCoverage] = useState<WorkflowEventsPage["history_coverage"]>("since_enabled");
   const [completeness, setCompleteness] = useState<WorkflowEventsPage["step_completeness"]>("incomplete");
+  const [projectionVersion, setProjectionVersion] = useState<WorkflowEvent["schema_version"] | null>(null);
   const [visible, setVisible] = useState(20);
   const [fallback, setFallback] = useState(false);
   const [fallbackReason, setFallbackReason] = useState("");
@@ -88,6 +97,7 @@ export function DurableEventTimeline({
     setObserverMode(false);
     setCoverage("since_enabled");
     setCompleteness("incomplete");
+    setProjectionVersion(null);
     setVisible(20);
     setFallback(false);
     setFallbackReason("");
@@ -123,6 +133,8 @@ export function DurableEventTimeline({
         try {
           page = await abortableRead(client.events!(caseId, {
             ...(before ? { after: before } : {}), limit: pageSize, signal: request.signal,
+            ...(eventVersion ? { schemaVersion: eventVersion === "workflow-event/1" ? 1 as const
+              : eventVersion === "workflow-event/2" ? 2 as const : 3 as const } : {}),
           }), request.signal);
         } finally {
           clearTimeout(timeout);
@@ -132,9 +144,11 @@ export function DurableEventTimeline({
         if (!active || controller.signal.aborted) return;
         if (!isWorkflowEventsPage(page) || page.case_id !== caseId
           || (!page.items.length && page.next_cursor !== before)) throw new WorkflowEventCursorError();
-        const pageVersion = page.schema_version === "workflow-events/1" ? "workflow-event/1" : "workflow-event/2";
+        const pageVersion = page.schema_version === "workflow-events/1" ? "workflow-event/1"
+          : page.schema_version === "workflow-events/2" ? "workflow-event/2" : "workflow-event/3";
         if (eventVersion !== null && pageVersion !== eventVersion) throw new WorkflowEventCursorError();
         eventVersion = pageVersion;
+        setProjectionVersion(pageVersion);
         let changed = false;
         for (const event of page.items) changed = accept(event) || changed;
         if (page.next_cursor !== cursor || (page.has_more && cursor === before)) throw new WorkflowEventCursorError();
@@ -195,7 +209,7 @@ export function DurableEventTimeline({
         try {
           await replay();
           if (!active || controller.signal.aborted) return;
-          const observing = eventVersion === "workflow-event/2";
+          const observing = eventVersion !== "workflow-event/1";
           setObserverMode(observing);
           setConnection(observing ? "Connecting AG-UI observer" : "Connecting to workflow events");
           const startedAt = Date.now();
@@ -211,7 +225,8 @@ export function DurableEventTimeline({
             }
           };
           const stream = (signal: AbortSignal, onEvent: typeof receive, onConnected: typeof connected) =>
-            client.eventStream!(caseId, cursor, signal, onEvent, onConnected);
+            client.eventStream!(caseId, cursor, signal, onEvent, onConnected,
+              eventVersion === "workflow-event/1" ? 1 : eventVersion === "workflow-event/2" ? 2 : 3);
           await abortableRead(
             observing
               ? import("../ag-ui-observer").then(({ observeWorkflowEvents }) =>
@@ -237,6 +252,7 @@ export function DurableEventTimeline({
               resynchronizations++;
               cursor = null;
               eventVersion = null;
+              setProjectionVersion(null);
               collected = [];
               seen = new Map();
               seenCursors = new Set();
@@ -297,6 +313,9 @@ export function DurableEventTimeline({
         {" "}{completeness === "complete" ? "Producer reported stage capture complete at last replay." : "Stage capture is incomplete or legacy-only at last replay."}
         {" "}Executor callbacks are shown only when recorded; stage completeness does not establish executor coverage.
       </p>
+      {projectionVersion === "workflow-event/1" && <p className="hint">
+        This v1 projection does not include executor callbacks, decision denials or tool observations.
+      </p>}
       {events.length === 0 ? <p>No workflow events were recorded in this replay.</p> : <>
         <p className="activity-count">Showing {events.length - start} of {events.length} recorded events</p>
         {start > 0 && <button className="secondary" type="button" onClick={() => setVisible((value) => value + 20)}>

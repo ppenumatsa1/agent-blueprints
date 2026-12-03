@@ -106,6 +106,11 @@ export interface WorkflowStudioProfile {
   projectEvidence?(record: WorkflowCase): EvidenceProjection;
   /** Static data only; loading an example does not run or authorize anything. */
   useCaseCatalog?: StudioUseCaseCatalog;
+  requestIntent?: {
+    field: string;
+    label: string;
+    options: ReadonlyArray<PayloadField>;
+  };
   /** @deprecated Manual test execution is disabled in all environments. */
   syntheticManualTests?: readonly SyntheticManualTest[];
   protocolAdapters?: {

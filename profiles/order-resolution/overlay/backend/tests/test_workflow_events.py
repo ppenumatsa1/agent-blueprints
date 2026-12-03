@@ -3,6 +3,7 @@ import threading
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from unittest.mock import AsyncMock, patch
 from uuid import UUID, uuid4
 
@@ -10,12 +11,24 @@ import psycopg
 from psycopg import sql
 from psycopg.types.json import Jsonb
 
-from app.api.studio_schemas import ExecutorObservation, ObservationBatchV2, StepEvent
+from pydantic import ValidationError
+
+from app.api.studio_schemas import (
+    ExecutorObservation,
+    ObservationBatchV2,
+    StepEvent,
+    ToolObservedEventData,
+)
 from app.domain.errors import AccessDenied, AuthenticationFailed, Conflict
 from app.domain.models import Principal
 from app.order_resolution.durability import Decision, DecisionRecord
 from app.order_resolution.effects import EffectRequest
-from app.order_resolution.events import decode_event_cursor
+from app.order_resolution.events import (
+    append_case_status,
+    append_decision_denied,
+    append_tool_observation,
+    decode_event_cursor,
+)
 from app.order_resolution.migrations import upgrade
 from app.order_resolution.persistence import (
     HOSTED_CHANNEL,
@@ -102,6 +115,7 @@ class WorkflowEventTests(unittest.TestCase):
         authenticate=None,
         header=True,
         schema_version=None,
+        timeout_seconds=0.4,
     ):
         auth = authenticate or (lambda request, value: self.identity.authenticate(value))
         headers = self.headers(token or self.owner_token)
@@ -118,7 +132,7 @@ class WorkflowEventTests(unittest.TestCase):
                 "app.api.routes.activity_stream.stream_authenticate",
                 new=AsyncMock(side_effect=auth),
             ),
-            patch("app.api.routes.activity_stream.STREAM_SECONDS", 0.4),
+            patch("app.api.routes.activity_stream.STREAM_SECONDS", timeout_seconds),
             patch("app.api.routes.activity_stream.HEARTBEAT_SECONDS", 0.05),
         ):
             return client.get(
@@ -150,6 +164,243 @@ class WorkflowEventTests(unittest.TestCase):
                     """
                 ).format(sql.Literal(event_type), sql.Literal(state))
             )
+
+    def test_event_version_capability_only_follows_a_valid_authorized_page(self):
+        with self.client() as client:
+            case_id = self.case(client)
+            path = f"/api/studio/cases/{case_id}/events"
+            headers = self.headers(self.owner_token)
+            response = client.get(path, headers=headers, params={"schema_version": 2})
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(response.json()["schema_version"], "workflow-events/2")
+            self.assertEqual(response.headers["X-Workflow-Event-Max-Version"], "3")
+            for params in ({"schema_version": 4}, {"schema_version": 2, "limit": 0}):
+                with self.subTest(params=params):
+                    invalid = client.get(path, headers=headers, params=params)
+                    self.assertEqual(invalid.status_code, 422)
+                    self.assertEqual(invalid.json(), {"detail": "Invalid request."})
+                    self.assertNotIn("X-Workflow-Event-Max-Version", invalid.headers)
+
+    def test_tool_observations_mixed_history_replay_and_authorization(self):
+        migration = (
+            Path(__file__).resolve().parents[1]
+            / "migrations"
+            / "0011_order_resolution_tool_events.sql"
+        ).read_text(encoding="utf-8")
+        with self.store.connect() as connection:
+            connection.execute(migration)
+            connection.execute(migration)
+
+        with self.client() as client:
+            case_id = self.case(client)
+            correlation = uuid4()
+            identifier = uuid4()
+            requested = ToolObservedEventData(
+                tool="get_payment_summary",
+                state="requested",
+                correlation_id=correlation,
+            )
+            with self.store.connect() as connection:
+                append_tool_observation(connection, case_id, identifier, requested)
+                append_tool_observation(connection, case_id, identifier, requested)
+                append_decision_denied(connection, case_id, 123456)
+                append_tool_observation(
+                    connection,
+                    case_id,
+                    uuid4(),
+                    ToolObservedEventData(
+                        tool="get_payment_summary",
+                        state="denied",
+                        correlation_id=correlation,
+                        reason="not_authorized",
+                        policy_digest="a" * 64,
+                    ),
+                )
+                append_tool_observation(
+                    connection,
+                    case_id,
+                    uuid4(),
+                    ToolObservedEventData(tool=None, state="no-call", correlation_id=uuid4()),
+                )
+                append_tool_observation(
+                    connection,
+                    case_id,
+                    uuid4(),
+                    ToolObservedEventData(
+                        tool=None, state="failed", correlation_id=uuid4(), reason="timeout"
+                    ),
+                )
+                append_tool_observation(
+                    connection,
+                    case_id,
+                    uuid4(),
+                    ToolObservedEventData(
+                        tool=None,
+                        state="denied",
+                        correlation_id=uuid4(),
+                        reason="not_authorized",
+                    ),
+                )
+                append_tool_observation(
+                    connection,
+                    case_id,
+                    uuid4(),
+                    ToolObservedEventData(
+                        tool="get_order_summary",
+                        state="failed",
+                        correlation_id=uuid4(),
+                        reason="execution_error",
+                    ),
+                )
+                successful_call = uuid4()
+                for state in ("requested", "allowed", "started", "succeeded"):
+                    append_tool_observation(
+                        connection,
+                        case_id,
+                        uuid4(),
+                        ToolObservedEventData(
+                            tool="get_order_summary", state=state, correlation_id=successful_call
+                        ),
+                    )
+                append_case_status(connection, case_id, "tool-test:status")
+            with self.assertRaises(Conflict), self.store.connect() as connection:
+                append_tool_observation(
+                    connection,
+                    case_id,
+                    identifier,
+                    requested.model_copy(update={"state": "failed"}),
+                )
+            rolled_back = uuid4()
+            with (
+                self.assertRaisesRegex(RuntimeError, "rollback"),
+                self.store.connect() as connection,
+            ):
+                append_tool_observation(connection, case_id, rolled_back, requested)
+                raise RuntimeError("rollback")
+            with self.store.connect() as connection:
+                self.assertIsNone(
+                    connection.execute(
+                        "SELECT 1 FROM order_resolution_events WHERE case_id = %s AND source_key = %s",
+                        (case_id, f"tool:{rolled_back}"),
+                    ).fetchone()
+                )
+
+            histories = {}
+            for version in (1, 2, 3):
+                items = []
+                cursor = None
+                while True:
+                    params = {"schema_version": version, "limit": 1}
+                    if cursor is not None:
+                        params["after"] = cursor
+                    result = self.page(client, case_id, **params)
+                    items.extend(result["items"])
+                    cursor = result["next_cursor"]
+                    if not result["has_more"]:
+                        break
+                histories[version] = items
+                self.assertEqual(len({event["event_id"] for event in items}), len(items))
+                self.assertEqual(
+                    [decode_event_cursor(case_id, event["cursor"]) for event in items],
+                    sorted(decode_event_cursor(case_id, event["cursor"]) for event in items),
+                )
+                self.assertEqual(
+                    self.frames(
+                        self.stream(client, case_id, schema_version=version, timeout_seconds=2)
+                    ),
+                    items,
+                )
+
+            v3 = histories[3]
+            tool_events = [event for event in v3 if event["type"] == "tool.observed"]
+            self.assertEqual(
+                [event["data"]["state"] for event in tool_events],
+                [
+                    "requested",
+                    "denied",
+                    "no-call",
+                    "failed",
+                    "denied",
+                    "failed",
+                    "requested",
+                    "allowed",
+                    "started",
+                    "succeeded",
+                ],
+            )
+            self.assertEqual(
+                [e["event_id"] for e in histories[2]],
+                [e["event_id"] for e in v3 if e["type"] != "tool.observed"],
+            )
+            self.assertEqual(
+                [e["event_id"] for e in histories[1]],
+                [
+                    e["event_id"]
+                    for e in v3
+                    if e["type"] not in ("tool.observed", "executor.observed", "decision.denied")
+                ],
+            )
+            hidden_cursor = tool_events[0]["cursor"]
+            for version in (1, 2):
+                after = self.page(client, case_id, after=hidden_cursor, schema_version=version)
+                expected = [
+                    e
+                    for e in histories[version]
+                    if decode_event_cursor(case_id, e["cursor"])
+                    > decode_event_cursor(case_id, hidden_cursor)
+                ]
+                self.assertEqual(after["items"], expected)
+                self.assertEqual(
+                    self.frames(
+                        self.stream(client, case_id, after=hidden_cursor, schema_version=version)
+                    ),
+                    expected,
+                )
+            for version in (1, 2, 3):
+                denied = client.get(
+                    f"/api/studio/cases/{case_id}/events",
+                    headers=self.headers(self.tokens.token(subject=STRANGER)),
+                    params={"schema_version": version},
+                )
+                self.assertEqual(denied.status_code, 403)
+                self.assertEqual(
+                    self.stream(
+                        client,
+                        case_id,
+                        token=self.tokens.token(subject=STRANGER),
+                        schema_version=version,
+                    ).status_code,
+                    403,
+                )
+
+    def test_tool_observation_rejects_untrusted_details_and_invalid_combinations(self):
+        valid = {
+            "tool": "get_order_summary",
+            "state": "requested",
+            "correlation_id": uuid4(),
+        }
+        for update in (
+            {"tool": "private-tool"},
+            {"state": "no-call"},
+            {"role": "secret"},
+            {"arguments": {"payment": "secret"}},
+            {"reason": "private identity"},
+            {"policy_digest": "a" * 64},
+            {"correlation_id": UUID(int=0)},
+            {"state": "no-call", "tool": None, "reason": "not_authorized"},
+            {"state": "no-call", "tool": None, "reason": "timeout"},
+            {"state": "failed", "tool": None},
+            {
+                "state": "denied",
+                "tool": None,
+                "reason": "not_authorized",
+                "policy_digest": "a" * 64,
+            },
+            {"state": "denied", "reason": "execution_error"},
+            {"state": "failed", "reason": "not_authorized"},
+        ):
+            with self.subTest(update=update), self.assertRaises(ValidationError):
+                ToolObservedEventData.model_validate({**valid, **update})
 
     def test_only_verified_request_digest_mismatch_uses_specific_conflict(self):
         actor = Principal(TENANT, OWNER, frozenset({"workflow.read"}), frozenset())
@@ -684,11 +935,11 @@ class WorkflowEventTests(unittest.TestCase):
                 client.get(
                     f"/api/studio/cases/{case_id}/events",
                     headers=self.headers(self.owner_token),
-                    params={"schema_version": 3},
+                    params={"schema_version": 4},
                 ).status_code,
                 422,
             )
-            self.assertEqual(self.stream(client, case_id, schema_version=3).status_code, 422)
+            self.assertEqual(self.stream(client, case_id, schema_version=4).status_code, 422)
 
     def test_executor_projection_failure_rolls_back_observation_batch(self):
         with self.client() as client:
@@ -887,6 +1138,88 @@ class WorkflowEventTests(unittest.TestCase):
                 channel=HOSTED_CHANNEL,
             )
             self.assertEqual(result.payload, hosted_candidate)
+
+    def test_summary_resolution_is_durable_and_rejects_changed_intent(self):
+        rules = OrderResolutionRules()
+        actor = Principal(
+            TENANT,
+            OWNER,
+            frozenset({"workflow.read", "workflow.write", "workflow.approve"}),
+            frozenset({"Workflow.User"}),
+        )
+        original = fixtures.payload("summary-source", "185.00", 5, [fixtures.late_policy()])
+        for intent, pre_resolved, hosted, mode in (
+            ("order_summary", False, False, "assigned_reviewer"),
+            ("payment_summary", True, True, "assigned_reviewer"),
+            ("order_summary", False, False, "app_users"),
+            ("payment_summary", True, True, "app_users"),
+        ):
+            with self.subTest(intent=intent, pre_resolved=pre_resolved, hosted=hosted, mode=mode):
+                source = rules.normalize_input({**original, "summary_intent": intent})
+                candidate = {**rules.validate(source), "summary_intent": intent}
+                self.store.approval_mode = mode
+                try:
+                    case = self.store.create(
+                        actor,
+                        None if mode == "app_users" else REVIEWER,
+                        candidate if pre_resolved else source,
+                        str(uuid4()),
+                        "a" * 64,
+                    )
+                finally:
+                    self.store.approval_mode = "assigned_reviewer"
+                binding = {}
+                if hosted:
+                    self.store.bind_hosted_principal(
+                        case.id,
+                        actor,
+                        conversation_id="summary-conversation",
+                        principal_kind="owner",
+                    )
+                    binding = {
+                        "conversation_id": "summary-conversation",
+                        "channel": HOSTED_CHANNEL,
+                    }
+                for _ in range(2):
+                    committed = self.store.commit_resolution(
+                        case.id, candidate, hosted=hosted, **binding
+                    )
+                    self.assertEqual(committed.payload, candidate)
+                    self.assertEqual(committed.approval_mode, mode)
+                for invalid in (
+                    {key: value for key, value in candidate.items() if key != "summary_intent"},
+                    {**candidate, "summary_intent": "forged"},
+                ):
+                    with self.assertRaises(Conflict):
+                        self.store.commit_resolution(case.id, invalid, hosted=hosted, **binding)
+                with self.store.connect() as connection:
+                    count = connection.execute(
+                        "SELECT count(*) AS n FROM order_resolution_proposals WHERE case_id = %s",
+                        (case.id,),
+                    ).fetchone()["n"]
+                self.assertEqual(count, 1)
+
+    def test_failed_summary_resolution_retains_intent_for_idempotent_recovery(self):
+        actor = Principal(TENANT, OWNER, frozenset({"workflow.read"}), frozenset())
+        rules = OrderResolutionRules()
+        source = rules.normalize_input(
+            {
+                **fixtures.payload("summary-failure", "185.00", 5, []),
+                "summary_intent": "payment_summary",
+            }
+        )
+        candidate = {**rules.validate(source), "summary_intent": "payment_summary"}
+        case = self.store.create(actor, REVIEWER, source, str(uuid4()), "a" * 64)
+        first = self.store.commit_resolution(case.id, candidate, hosted=False)
+        self.assertEqual((first.status, first.payload), ("failed", candidate))
+        self.assertEqual(self.store.commit_resolution(case.id, candidate, hosted=False), first)
+        with self.store.connect() as connection:
+            count = connection.execute(
+                "SELECT count(*) AS n FROM wf_audit WHERE case_id = %s "
+                "AND event = 'resolution_failed'",
+                (case.id,),
+            ).fetchone()["n"]
+        self.assertEqual(count, 1)
 
     def test_decision_and_resolution_replay_acquire_locks_in_the_same_order(self):
         with self.client() as client:

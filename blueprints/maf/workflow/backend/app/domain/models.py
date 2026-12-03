@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, ContextManager, Literal, Protocol
 from uuid import UUID
@@ -15,6 +15,7 @@ class Principal:
     subject: str
     scopes: frozenset[str]
     roles: frozenset[str]
+    token_expires_at: datetime | None = field(default=None, compare=False, repr=False)
 
 
 @dataclass(frozen=True)

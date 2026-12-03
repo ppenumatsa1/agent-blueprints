@@ -20,6 +20,8 @@ WorkflowFactory = Callable[
 class LocalWorkflowHost:
     """Run one native workflow per case with private, single-host checkpoints."""
 
+    checkpoint_workflow_names = frozenset({WORKFLOW_NAME})
+
     def __init__(
         self,
         store: StateRepository,
@@ -63,7 +65,10 @@ class LocalWorkflowHost:
                 checkpoint = await storage.load(path.stem)
             except Exception as exc:
                 raise CheckpointError("A checkpoint is unreadable or corrupt.") from exc
-            if checkpoint.workflow_name != WORKFLOW_NAME or checkpoint.checkpoint_id != path.stem:
+            if (
+                checkpoint.workflow_name not in self.checkpoint_workflow_names
+                or checkpoint.checkpoint_id != path.stem
+            ):
                 raise CheckpointError("A checkpoint belongs to a different workflow.")
             checkpoints.append(checkpoint)
         return checkpoints

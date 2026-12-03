@@ -8,6 +8,7 @@ import psycopg
 
 from app.infrastructure.migrations import upgrade as upgrade_base
 from app.infrastructure.migrations import validate as validate_base
+from app.infrastructure.migrations import _snapshot
 
 
 ROOT = Path(__file__).resolve().parents[2] / "migrations"
@@ -36,6 +37,18 @@ NATIVE_STAGES_MIGRATION_SHA256 = "82cfaef455cdef1886dd036163e218acb4138c7d9d67a8
 APPROVAL_POLICY_MIGRATION = ROOT / "0009_order_resolution_approval_policy.sql"
 APPROVAL_POLICY_MIGRATION_SHA256 = (
     "f3581c06b02de24abf17c12773c7dd91b356b72d915d44a9e102ff468af5000c"
+)
+DEMO_DATA_MIGRATION = ROOT / "0010_order_resolution_demo_data.sql"
+DEMO_DATA_MIGRATION_SHA256 = "28ea8ced9e7892beb3fa125d143475346a84876f55ca2ef70ded46a9c9df2994"
+DEMO_DATA_MANIFEST = ROOT / "manifests" / "0010_demo_data.json"
+DEMO_DATA_MANIFEST_SHA256 = "f0f34cfc0a77a27cedb451493cebd3a9e44cacf03da0f47dac331de8a563f9a6"
+TOOL_EVENTS_MIGRATION = ROOT / "0011_order_resolution_tool_events.sql"
+TOOL_EVENTS_MIGRATION_SHA256 = "4f08efd013e328925e84c5779bc651dc547a10316ef3788c90b76d6ed3cca142"
+DEMO_TABLES = (
+    "order_demo_customers",
+    "order_demo_orders",
+    "order_demo_payments",
+    "order_demo_case_orders",
 )
 TABLES = (
     "order_resolution_requests",
@@ -122,6 +135,117 @@ def _approval_policy_sql() -> str:
     if hashlib.sha256(value.encode("utf-8")).hexdigest() != APPROVAL_POLICY_MIGRATION_SHA256:
         raise OrderResolutionSchemaError("The approval policy migration has changed.")
     return value
+
+
+def _demo_data_sql() -> str:
+    value = DEMO_DATA_MIGRATION.read_text(encoding="utf-8")
+    if hashlib.sha256(value.encode("utf-8")).hexdigest() != DEMO_DATA_MIGRATION_SHA256:
+        raise OrderResolutionSchemaError("The demo data migration has changed.")
+    return value
+
+
+def _tool_events_sql() -> str:
+    value = TOOL_EVENTS_MIGRATION.read_text(encoding="utf-8")
+    if hashlib.sha256(value.encode("utf-8")).hexdigest() != TOOL_EVENTS_MIGRATION_SHA256:
+        raise OrderResolutionSchemaError("The tool event migration has changed.")
+    return value
+
+
+class _SnapshotConnection:
+    def __init__(self, connection):
+        self.connection = connection
+
+    def exec_driver_sql(self, query, parameters):
+        cursor = self.connection.execute(query, parameters)
+
+        class Result:
+            def all(self):
+                rows = cursor.fetchall()
+                return [tuple(row.values()) if isinstance(row, dict) else row for row in rows]
+
+        return Result()
+
+
+def _validate_demo_shape(connection) -> None:
+    text = DEMO_DATA_MANIFEST.read_text(encoding="utf-8")
+    if hashlib.sha256(text.encode("utf-8")).hexdigest() != DEMO_DATA_MANIFEST_SHA256:
+        raise OrderResolutionSchemaError("The demo data schema manifest has changed.")
+    manifest = json.loads(text)
+    if manifest.get("tables") != list(DEMO_TABLES):
+        raise OrderResolutionSchemaError("The demo data schema manifest is invalid.")
+    schema = _scalar(connection.execute("SELECT current_schema() AS schema").fetchone(), "schema")
+    if not schema:
+        raise OrderResolutionSchemaError("The database search path has no current schema.")
+    snapshot = _snapshot(_SnapshotConnection(connection), schema, DEMO_TABLES)
+    quoted = _scalar(
+        connection.execute("SELECT quote_ident(%s) AS name", (schema,)).fetchone(), "name"
+    )
+    for trigger in snapshot[4]:
+        trigger[3] = trigger[3].replace(f" ON {quoted}.", " ON ")
+    if snapshot != manifest.get("snapshot"):
+        raise OrderResolutionSchemaError("The demo data schema has drifted.")
+    cursor = connection.execute(
+        """
+        SELECT l.lanname, p.prosrc, p.prosecdef, p.proconfig,
+               p.pronargs, p.prorettype = 'trigger'::regtype AS returns_trigger,
+               p.provolatile, p.proparallel, p.proisstrict, p.proleakproof,
+               p.prokind, p.proretset, p.provariadic = 0 AS no_variadic
+        FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+        JOIN pg_language l ON l.oid = p.prolang
+        WHERE n.nspname = current_schema() AND p.proname = 'order_demo_check_case_tenant'
+        """
+    )
+    rows = cursor.fetchall()
+    actual = [tuple(row.values()) if isinstance(row, dict) else tuple(row) for row in rows]
+    body = (
+        "BEGIN\n"
+        "    PERFORM 1 FROM wf_cases WHERE id = NEW.case_id AND tenant_id = NEW.tenant_id;\n"
+        "    IF NOT FOUND THEN\n"
+        "        RAISE EXCEPTION 'Case and tenant do not match' USING ERRCODE = '23503';\n"
+        "    END IF;\n"
+        "    RETURN NEW;\n"
+        "END;"
+    )
+    if len(actual) != 1 or (
+        actual[0][0] != "plpgsql"
+        or actual[0][1].strip() != body
+        or actual[0][2:] != (False, None, 0, True, "v", "u", False, False, "f", False, True)
+    ):
+        raise OrderResolutionSchemaError("The demo data tenant trigger function has drifted.")
+
+
+def _demo_data_present(connection) -> bool:
+    present = [
+        _scalar(
+            connection.execute("SELECT to_regclass(%s) AS relation", (table,)).fetchone(),
+            "relation",
+        )
+        is not None
+        for table in DEMO_TABLES
+    ]
+    if any(present) and not all(present):
+        raise OrderResolutionSchemaError("The demo data schema is incomplete.")
+    return all(present)
+
+
+def validate_demo_connection(connection, *, runtime_role: str | None = None) -> None:
+    """Validate the optional 0010 schema and, when supplied, runtime-role privileges."""
+    _demo_data_sql()
+    if not _demo_data_present(connection):
+        raise OrderResolutionSchemaError("The demo data migration is required.")
+    _validate_demo_shape(connection)
+    if runtime_role is not None:
+        _validate_demo_runtime_access(connection, runtime_role)
+
+
+def _apply_demo_data(connection) -> bool:
+    migration_sql = _demo_data_sql()
+    if _demo_data_present(connection):
+        validate_demo_connection(connection)
+        return False
+    connection.execute(migration_sql)
+    validate_demo_connection(connection)
+    return True
 
 
 def _validate_prior_connection(connection) -> None:
@@ -238,6 +362,45 @@ def _constraint(connection, table: str, name: str) -> str | None:
 def _allowed_values(column: str, values: tuple[str, ...]) -> str:
     rendered = ", ".join(f"'{value}'::text" for value in values)
     return f"CHECK (({column} = ANY (ARRAY[{rendered}])))"
+
+
+_EVENTS_V2 = (
+    "case.created",
+    "case.status",
+    "decision.recorded",
+    "effect.status",
+    "step.observed",
+    "executor.observed",
+    "decision.denied",
+)
+
+
+def _tool_events_state(connection) -> bool:
+    event_type = _constraint(
+        connection, "order_resolution_events", "order_resolution_events_event_type_v2_check"
+    )
+    if event_type == _allowed_values("event_type", _EVENTS_V2):
+        return False
+    if event_type == _allowed_values("event_type", (*_EVENTS_V2, "tool.observed")):
+        return True
+    raise OrderResolutionSchemaError("The tool event constraint has drifted.")
+
+
+def validate_tool_events_connection(connection) -> None:
+    _tool_events_sql()
+    if _existing_state(connection) != (True, True, True):
+        raise OrderResolutionSchemaError("Earlier Order Resolution migrations are required.")
+    if not _tool_events_state(connection):
+        raise OrderResolutionSchemaError("The tool event migration is required.")
+
+
+def _apply_tool_events(connection) -> bool:
+    migration_sql = _tool_events_sql()
+    if _tool_events_state(connection):
+        return False
+    connection.execute(migration_sql)
+    validate_tool_events_connection(connection)
+    return True
 
 
 def _approval_policy_state(connection) -> bool:
@@ -477,15 +640,15 @@ def _validate_event_shape(connection) -> None:
                 if isinstance(row, dict)
                 else row
             )
+            if not valid:
+                raise OrderResolutionSchemaError(
+                    "The existing event schema has an unvalidated constraint."
+                )
             if table == "order_resolution_events" and name in {
                 "order_resolution_events_event_type_check",
                 "order_resolution_events_event_type_v2_check",
             }:
                 continue
-            if not valid:
-                raise OrderResolutionSchemaError(
-                    "The existing event schema has an unvalidated constraint."
-                )
             actual[name] = definition
         if actual != expected:
             raise OrderResolutionSchemaError("The existing event schema constraints have drifted.")
@@ -606,7 +769,10 @@ def _existing_state(connection) -> tuple[bool, bool, bool]:
         or event_old is not None
         or stage_new != _allowed_values("stage", (*stages_v1, "triage", "resolution", "hitl"))
         or event_new
-        != _allowed_values("event_type", (*events_v1, "executor.observed", "decision.denied"))
+        not in (
+            _allowed_values("event_type", _EVENTS_V2),
+            _allowed_values("event_type", (*_EVENTS_V2, "tool.observed")),
+        )
     ):
         raise OrderResolutionSchemaError("The native stage or event constraint has drifted.")
     return True, True, _approval_policy_state(connection)
@@ -678,6 +844,43 @@ def inspect_existing(dsn: str, *, connect=None) -> dict[str, str]:
     }
 
 
+def inspect_tooling(dsn: str, *, connect=None) -> dict[str, str]:
+    """Inspect the separately authorized synthetic-tool migrations without writes."""
+    bounded_connect = _bounded_factory(dsn, connect)
+    _demo_data_sql()
+    _tool_events_sql()
+    with bounded_connect() as guard:
+        schema = _lock_base_guard(guard)
+        validate_base(dsn, connect=bounded_connect)
+        with bounded_connect() as connection:
+            if _lock_existing(connection, read_only=True) != schema:
+                raise OrderResolutionSchemaError("The database schema changed during inspection.")
+            if _existing_state(connection) != (True, True, True):
+                raise OrderResolutionSchemaError(
+                    "Earlier Order Resolution migrations are required."
+                )
+            validate_connection(connection)
+            demo_present = _demo_data_present(connection)
+            if demo_present:
+                validate_demo_connection(connection)
+            elif _scalar(
+                connection.execute(
+                    "SELECT to_regprocedure('order_demo_check_case_tenant()') AS routine"
+                ).fetchone(),
+                "routine",
+            ):
+                raise OrderResolutionSchemaError("The demo data schema is incomplete.")
+            events_present = _tool_events_state(connection)
+            if events_present and not demo_present:
+                raise OrderResolutionSchemaError(
+                    "The tool event migration requires the demo data migration."
+                )
+    return {
+        "0010": "already_present" if demo_present else "needed",
+        "0011": "already_present" if events_present else "needed",
+    }
+
+
 def _validate_runtime_access(connection, runtime_role: str) -> None:
     if not isinstance(runtime_role, str) or not runtime_role.strip():
         raise OrderResolutionSchemaError("The existing runtime database role is required.")
@@ -708,6 +911,34 @@ def _validate_runtime_access(connection, runtime_role: str) -> None:
     ).fetchone()
     if not _scalar(row, "permitted"):
         raise OrderResolutionSchemaError("The existing runtime database role lacks schema usage.")
+
+
+def _validate_demo_runtime_access(connection, runtime_role: str) -> None:
+    if not isinstance(runtime_role, str) or not runtime_role.strip():
+        raise OrderResolutionSchemaError("The existing runtime database role is required.")
+    row = connection.execute(
+        "SELECT EXISTS(SELECT 1 FROM pg_roles WHERE rolname = %s) AS present",
+        (runtime_role,),
+    ).fetchone()
+    if not _scalar(row, "present"):
+        raise OrderResolutionSchemaError("The existing runtime database role was not found.")
+    row = connection.execute(
+        "SELECT has_schema_privilege(%s, current_schema(), 'USAGE') AS permitted",
+        (runtime_role,),
+    ).fetchone()
+    if not _scalar(row, "permitted"):
+        raise OrderResolutionSchemaError("The runtime database role lacks demo schema usage.")
+    for table in (*DEMO_TABLES, "wf_cases"):
+        privileges = ("SELECT", "INSERT") if table == "order_demo_case_orders" else ("SELECT",)
+        for privilege in privileges:
+            row = connection.execute(
+                "SELECT has_table_privilege(%s, to_regclass(%s), %s) AS permitted",
+                (runtime_role, table, privilege),
+            ).fetchone()
+            if not _scalar(row, "permitted"):
+                raise OrderResolutionSchemaError(
+                    "The runtime database role lacks demo data privileges."
+                )
 
 
 def upgrade_existing(dsn: str, *, runtime_role: str, connect=None) -> dict[str, str]:
@@ -758,11 +989,70 @@ def upgrade(dsn: str, *, connect=None) -> None:
         connection.execute(_native_stages_sql())
         connection.execute(_approval_policy_sql())
         validate_connection(connection)
+        _apply_demo_data(connection)
+        _apply_tool_events(connection)
+
+
+def upgrade_demo(dsn: str, *, connect=None) -> bool:
+    """Apply 0010 only after the existing profile schema has been validated."""
+    bounded_connect = _bounded_factory(dsn, connect)
+    with bounded_connect() as guard:
+        schema = _lock_base_guard(guard)
+        validate_base(dsn, connect=bounded_connect)
+        with bounded_connect() as connection:
+            if _lock_existing(connection, read_only=False) != schema:
+                raise OrderResolutionSchemaError("The database schema changed during migration.")
+            validate_connection(connection)
+            return _apply_demo_data(connection)
+
+
+def validate_demo(dsn: str, *, runtime_role: str, connect=None) -> None:
+    """Read-only 0010 and runtime privilege check, separate from migration."""
+    bounded_connect = _bounded_factory(dsn, connect)
+    with bounded_connect() as guard:
+        schema = _lock_base_guard(guard)
+        validate_base(dsn, connect=bounded_connect)
+        with bounded_connect() as connection:
+            if _lock_existing(connection, read_only=True) != schema:
+                raise OrderResolutionSchemaError("The database schema changed during validation.")
+            validate_connection(connection)
+            validate_demo_connection(connection, runtime_role=runtime_role)
+
+
+def upgrade_tool_events(dsn: str, *, runtime_role: str, connect=None) -> bool:
+    """Apply 0011 after validating all earlier profile migrations."""
+    bounded_connect = _bounded_factory(dsn, connect)
+    with bounded_connect() as guard:
+        schema = _lock_base_guard(guard)
+        validate_base(dsn, connect=bounded_connect)
+        with bounded_connect() as connection:
+            if _lock_existing(connection, read_only=False) != schema:
+                raise OrderResolutionSchemaError("The database schema changed during migration.")
+            if _existing_state(connection) != (True, True, True):
+                raise OrderResolutionSchemaError(
+                    "Earlier Order Resolution migrations are required."
+                )
+            validate_connection(connection)
+            validate_demo_connection(connection)
+            applied = _apply_tool_events(connection)
+            _validate_runtime_access(connection, runtime_role)
+            return applied
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=("upgrade", "inspect-existing", "upgrade-existing"))
+    parser.add_argument(
+        "action",
+        choices=(
+            "upgrade",
+            "inspect-existing",
+            "inspect-tooling",
+            "upgrade-existing",
+            "upgrade-demo",
+            "validate-demo",
+            "upgrade-tool-events",
+        ),
+    )
     parser.add_argument("--confirm-authorized", action="store_true")
     args = parser.parse_args()
     dsn = os.environ.get("MIGRATION_DATABASE_URL") or os.environ.get("DATABASE_URL")
@@ -779,6 +1069,30 @@ def main() -> None:
         upgrade(dsn, connect=connect)
     elif args.action == "inspect-existing":
         print(json.dumps(inspect_existing(dsn, connect=connect)))
+    elif args.action == "inspect-tooling":
+        print(json.dumps(inspect_tooling(dsn, connect=connect)))
+    elif args.action == "upgrade-demo":
+        if not args.confirm_authorized:
+            parser.error("upgrade-demo requires --confirm-authorized.")
+        print(
+            json.dumps(
+                {"0010": "applied" if upgrade_demo(dsn, connect=connect) else "already_present"}
+            )
+        )
+    elif args.action == "validate-demo":
+        role = os.environ.get("ORDER_RESOLUTION_RUNTIME_DATABASE_ROLE")
+        if not role:
+            parser.error("ORDER_RESOLUTION_RUNTIME_DATABASE_ROLE is required.")
+        validate_demo(dsn, runtime_role=role, connect=connect)
+        print(json.dumps({"0010": "validated"}))
+    elif args.action == "upgrade-tool-events":
+        if not args.confirm_authorized:
+            parser.error("upgrade-tool-events requires --confirm-authorized.")
+        role = os.environ.get("ORDER_RESOLUTION_RUNTIME_DATABASE_ROLE")
+        if not role:
+            parser.error("ORDER_RESOLUTION_RUNTIME_DATABASE_ROLE is required.")
+        applied = upgrade_tool_events(dsn, runtime_role=role, connect=connect)
+        print(json.dumps({"0011": "applied" if applied else "already_present"}))
     else:
         if not args.confirm_authorized:
             parser.error("upgrade-existing requires --confirm-authorized.")

@@ -1,4 +1,5 @@
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from typing import Protocol
 from uuid import UUID
 
@@ -94,7 +95,15 @@ class EntraIdentity:
                 raise AuthenticationFailed("A valid delegated access token is required.")
         except (ValueError, TypeError, KeyError, AttributeError) as exc:
             raise AuthenticationFailed("A valid delegated access token is required.") from exc
-        principal = Principal(tenant, subject, frozenset(scopes.split()), frozenset(roles))
+        expires_at = None
+        if type(claims["exp"]) is int:
+            try:
+                expires_at = datetime.fromtimestamp(claims["exp"], timezone.utc)
+            except (OverflowError, OSError, ValueError):
+                pass
+        principal = Principal(
+            tenant, subject, frozenset(scopes.split()), frozenset(roles), expires_at
+        )
         return AuthenticatedRequest(principal, access_token)
 
     def authenticate_service(self, access_token: str) -> AuthenticatedRequest:

@@ -183,6 +183,92 @@ class OrderResolutionApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200, response.text)
         return response.json()
 
+    def test_summary_unavailable_is_visible_and_ordinary_orders_still_submit(self):
+        body = payload("ORDER-LOW", "79.00", 4, [late_policy()])
+        for enabled in ("false", "true"):
+            with (
+                self.subTest(enabled=enabled),
+                patch.dict(
+                    os.environ,
+                    {
+                        "ORDER_RESOLUTION_TOOL_MCP_ENABLED": enabled,
+                        "ORDER_RESOLUTION_APPROVAL_MODE": "assigned_reviewer",
+                    },
+                ),
+            ):
+                with self.client() as client:
+                    summary_key = str(uuid4())
+                    summary = {**body, "summary_intent": "payment_summary"}
+                    response = client.post(
+                        "/api/cases",
+                        headers=self.headers(self.owner_token, summary_key),
+                        json={"reviewer_id": REVIEWER, "payload": summary},
+                    )
+                    self.assertEqual(response.status_code, 503)
+                    self.assertEqual(
+                        response.json(), {"detail": "Requested summary is unavailable."}
+                    )
+                    denied = client.post(
+                        "/api/cases",
+                        headers=self.headers(self.owner_token, str(uuid4())),
+                        json={"reviewer_id": OWNER, "payload": summary},
+                    )
+                    self.assertEqual(denied.status_code, 403)
+                    ordinary = self.submit(client, body)
+                    self.assertEqual(ordinary["status"], "completed")
+                    with self.store.connect() as connection:
+                        self.assertIsNone(
+                            connection.execute(
+                                "SELECT id FROM wf_cases WHERE idempotency_key = %s",
+                                (summary_key,),
+                            ).fetchone()
+                        )
+
+    def test_mcp_enabled_startup_recovers_legacy_unbound_pending_case(self):
+        with patch.dict(
+            os.environ,
+            {
+                "ORDER_RESOLUTION_TOOL_MCP_ENABLED": "false",
+                "ORDER_RESOLUTION_APPROVAL_MODE": "assigned_reviewer",
+            },
+        ):
+            with self.client() as client:
+                pending = self.submit(
+                    client, payload("ORDER-UNSEEDED", "185.00", 5, [late_policy()])
+                )
+                case_id = UUID(pending["id"])
+                self.assertEqual(pending["status"], "pending")
+                self.assertFalse(self.store.has_matching_tool_binding(case_id))
+
+        with patch.dict(
+            os.environ,
+            {
+                "ORDER_RESOLUTION_TOOL_MCP_ENABLED": "true",
+                "ORDER_RESOLUTION_APPROVAL_MODE": "assigned_reviewer",
+            },
+        ):
+            with self.client() as client:
+                recovered = client.get(
+                    f"/api/cases/{case_id}", headers=self.headers(self.owner_token)
+                )
+                self.assertEqual(recovered.status_code, 200, recovered.text)
+                self.assertEqual(recovered.json()["status"], "pending")
+                denied = client.post(
+                    f"/api/cases/{case_id}/decision",
+                    headers=self.headers(self.owner_token),
+                    json=self.decision_body(pending, "approved"),
+                )
+                self.assertEqual(denied.status_code, 403)
+                approved = client.post(
+                    f"/api/cases/{case_id}/decision",
+                    headers=self.headers(self.reviewer_token),
+                    json=self.decision_body(pending, "approved"),
+                )
+                self.assertEqual(approved.status_code, 200, approved.text)
+                self.assertTrue(approved.json()["execution_complete"])
+        self.assertFalse(self.store.has_matching_tool_binding(case_id))
+        self.assertEqual(self.durability_counts(case_id)["synthetic_effects"], 1)
+
     def test_healthy_poll_reads_at_minimum_pool_size(self):
         self.store.close()
         self.store = OrderResolutionStore(

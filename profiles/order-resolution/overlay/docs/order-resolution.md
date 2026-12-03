@@ -4,6 +4,275 @@ This generated application owns an explicit Order Resolution implementation on
 the copied MAF workflow blueprint. It has no import, mount, symlink, or runtime
 read back to the blueprint repository.
 
+## Permissioned read-tool increment
+
+**In progress; requirements and partial local evidence, not completion.**
+Source is uncommitted on PR #62 baseline `8166f213`. Final integrated behavior,
+exact-head CI/security and all live claims remain unverified. This increment is
+separate from the earlier PR #62 rollout. The owner has authorized deployment;
+confirm the recorded target and operations, and obtain any additional scoped
+authorization needed for identity, consent, migrations, seeds or live tests.
+Latest local regression evidence: 115 targeted backend and 196 frontend tests,
+frontend type-check and configured Ruff passed; schema/drift/privilege checks
+passed 3/3 and MCP-enabled startup/legacy recovery passed 2/2. The full root
+suite passed 124 with two skips when its temporary directory was outside the
+checkout. Hosted user/run binding remains unverified.
+
+The graph has an optional host-supplied per-run context resolver; fixture tests
+reject crossed contexts before model dispatch. The requested summary must be
+the one actually read, and MCP authentication runs off the event loop. A fresh
+generated profile passed 69 graph, stage, MCP and binding tests with disposable
+PostgreSQL. No hosted identity or lost-response server correlation is proven.
+
+### Scope and actor policy
+
+Studio accepts an optional Order summary or Payment summary intent. The API
+validates the two values and leaves deterministic resolution and approval
+unchanged. In the opt-in local graph, the selection supplies bounded model
+input; no selection skips model and tool calls. The selection grants no access.
+The hosted tool path remains disconnected and default-deny.
+
+The bounded model stage may request only `get_order_summary` and
+`get_payment_summary`. These are read-only synthetic-data tools; no refunds,
+replacement writes, threshold changes, arbitrary remote tools, new gateway,
+database server, deployment unit or generic policy service are in scope.
+Demo aliases below are not real account identifiers.
+
+| Actor | Admission | Order summary | Payment summary |
+| --- | --- | --- | --- |
+| Alice | `Workflow.User` + `Order.Support` | Allow | Deny |
+| Bob | `Workflow.User` + `Order.Supervisor` | Allow | Allow |
+| Charlie | `Workflow.User`, no tool role | Deny | Deny |
+| Dana | Disabled, no roles | No fresh sign-in | No fresh sign-in |
+
+Tool roles do not grant approval. Existing scopes, case access and per-case
+approval policy still apply. Strict/default cases require their assigned
+reviewer, separately from these four actors; do not switch approval mode or
+enable protected self-decision for the demo. Admission and a tool denial are
+different checks: Charlie must be admitted before a denial is demonstrated.
+
+The intended policy is a single safely loaded, immutable, versioned YAML
+snapshot with default deny: support and supervisor may read orders, only
+supervisor may read payments. Reject duplicate keys, unknown fields, tools,
+roles and unsupported versions; unknown roles/tools and empty grants confer
+no permission. Orchestrator and server must validate the same version and
+digest; mismatches fail closed. Policy never substitutes for authentication,
+scope, tenant, case or resource checks, and changes require controlled restart.
+
+### Architecture and trust boundaries
+
+```mermaid
+flowchart LR
+  UI[Existing Studio] --> API[Authenticated API and case access]
+  API --> WF[Native MAF workflow]
+  WF --> MODEL[Bounded model stage]
+  MODEL --> MW[Native function middleware]
+  POLICY[Versioned policy snapshot] --> MW
+  MW -->|allowed only| MCP[FastMCP in existing API]
+  POLICY --> MCP
+  MCP --> AUTH[Independent principal and resource checks]
+  AUTH --> DB[(Existing PostgreSQL)]
+  MW --> EVENTS[Durable typed events]
+  MCP --> EVENTS
+  EVENTS --> UI
+```
+
+Insert information gathering after triage and before deterministic policy,
+without introducing a second agent loop. Native MAF middleware must intercept
+every model-requested tool invocation before dispatch, including relevant
+streaming, retry and resume paths. A provider-managed remote tool must never
+execute around the interceptor; if native registered MCP functions cannot
+prove that property, a thin native registered function may delegate to the
+authenticated MCP client under the same middleware. If neither path proves it,
+stop rather than bypass it. Start sequentially, with at most two executions
+and three model responses per turn, bounded inputs/results and transport and
+overall deadlines; revisit limits only with measured latency.
+
+Model text, arguments, tool results and transport metadata are untrusted. The
+model cannot select identities, roles, credentials, tenant, policy, endpoint or
+SQL. Local calls require a validated human principal using a same-audience
+credential or server-owned authenticated boundary. Hosted calls authenticate
+the workload separately and resolve the verified **start** human from an
+active tenant/case/conversation/channel/run binding, checking caller, purpose,
+freshness and expiry for every invocation. A workload token, case identifier,
+client role list or reviewer/resume identity is not human authority. Never
+forward a bearer token across audiences; independently prove audience and
+binding isolation for concurrent requests. Fail closed if these cannot be
+established. Roles can remain stale for token and binding lifetimes: require a
+fresh sign-in and binding in live tests, not a claim of instant revocation.
+
+The server independently rechecks policy and resource access. Reads are scoped
+to a validated tenant and case-to-order association, not a model-selected
+order. Order summaries exclude payment and payment-derived fields. Use
+synthetic customers, orders and payments with composite tenant constraints,
+integer minor units and currency, and fake references only; no card data.
+Use ordered migrations and explicit idempotent seeding, never startup writes
+or a reset of case, approval or audit history.
+
+An actual no-call or refusal is distinct from a denial. Denial returns a safe
+typed outcome and dispatches no MCP tool request. A model or transport timeout,
+malformed result or server denial is explicit and bounded, never fabricated
+success or a fixture fallback. Only a verified server result can support a
+summary. Continue the existing workflow after these outcomes only when its
+original validated inputs independently suffice; otherwise report incomplete
+or failed through the existing lifecycle. Model text and newly read payment
+data must not drive existing approval, refund, recovery or effect rules.
+Preserve legacy checkpoint semantics; prove compatibility or route/drain before
+enabling the changed graph. Do not redispatch on approval resume merely to
+reconstruct evidence.
+
+### Evidence and acceptance
+
+The existing durable event stream and timeline should display server-backed,
+correlated requested, authorization and execution outcomes, as well as no-call,
+failure and refusal where applicable. Preserve typed event versions, ordering,
+deduplication and replay. Safe reason codes and policy digest may be shown;
+do not expose prompts, credentials, private identities, roles or payment
+values in telemetry. No model claim or uncorrelated missing log is proof of
+execution or zero dispatch.
+
+| Acceptance | Measurable evidence required; current status unverified |
+| --- | --- |
+| Tool path | Controlled actual function requests exercise native middleware and real MCP/PostgreSQL. Alice order and Bob order/payment succeed; Alice payment and Charlie both deny with zero downstream tool dispatch and protected reads. |
+| Isolation | Forged roles/arguments, wrong tenant, unrelated order, expired or swapped bindings and simultaneous Alice/Bob calls cannot leak or borrow authority. Direct unauthenticated and workload-only MCP calls deny. |
+| Failure handling | Missing/mismatched policy, invalid YAML, empty grant, no-call, refusal, timeouts, malformed results, bounded retries and duplicate calls have explicit outcomes; no synthetic fallback. A missing model call is inconclusive, not a denial pass. |
+| Existing behavior | Golden deterministic results, strict/legacy approvals, checkpoints, recovery, replay and single idempotent effects pass without using model output to change rules. |
+| Observability | Actual call ID, policy decision and correlated server execution support durable ordered replay and compatible clients; denial is distinguished from failure and no-call. |
+| Generation | Independently generate and build default and profile projects without checkout imports; verify pinned dependencies, ordered migrations, policy/prompt asset digest and documentation links in generated and hosted artifacts. Default behavior must remain unchanged. |
+| Identity | Test plan/apply, collisions, explicit adoption, pagination, lost acknowledgments, redaction, role preservation and cleanup ownership; a second unchanged apply has zero writes or password resets. Live read-back and fresh sign-in are separate evidence. |
+| Live demo | After separate authorization, capture actual model requests and correlated allow/deny and server observations for Alice and Bob; verify Charlie's admission/denial and Dana's fresh sign-in failure. Repeat an allow and denial with predeclared scoring; record exact revision, environment and sanitized correlation. |
+
+The earlier four-case disposable proof covered Bob payment allow, Alice payment
+deny, concurrent Alice/Bob isolation, and a forged Bob claim. It used fixture
+model responses, identities and policy with real loopback MCP transport and
+PostgreSQL, not live inference or Entra. It does not verify the integrated
+candidate. At PR #62 baseline `8166f213`, readiness CI succeeded and Dependency
+Review initially returned HTTP 403, failing the security gate. The unchanged
+security gate passed on attempt 3 after the owner updated the correct
+repository's settings. Neither result applies to this candidate; exact-head CI
+and security checks have not run for this work.
+
+**Partial local integration evidence, not a final-candidate attestation:**
+
+- Generated default backend: 189 tests passed with 22 psycopg
+  `ResourceWarning`s. Generated profile backend: 473 passed with one explicit
+  real-provider skip and 119 psycopg `ResourceWarning`s. Their cause remains
+  unverified.
+- Generated profile canonical Order Resolution contract/adapter suite passed
+  9 tests against disposable PostgreSQL with no skips. This is deterministic
+  local scenario evidence, not live model or hosted-tool evidence.
+- Hosted tests: 142 passed. Generated frontend tests passed serially: 191
+  default and 221 profile; builds and CSP checks passed. An initial concurrent
+  frontend run failed/timed out, was fixed and rerun.
+- An earlier Chromium history v3-version assertion failed and was fixed.
+  Latest isolated fixture history (8 tests) and studio (1 test) each passed
+  for both generated default and profile. Separate isolated origin-security
+  browser tests (3) and profile signed-out browser test (1) passed.
+- Generated default Compose smoke passed migration, synthetic seed, health
+  `204`, unauthenticated `401`, CSP and non-root checks, with teardown.
+- **Offline hosted image build failed:** the approved package proxy did not
+  expose locked `httpcore2` `2.17.0`; a separate official-index build failed
+  the TLS handshake to `files.pythonhosted.org` inside Docker. Startup was not
+  run for either failed build.
+- **Owner-approved downgrade:** a generated hosted image built without cache
+  through the approved proxy using `httpx2`/`httpcore2` `2.16.2` and three
+  additional proxy-available transitive versions. TLS, hashes, the approved
+  core wheel and `certifi` `2026.10.23` remained intact. `pip check`, non-root
+  offline mock-server construction and 142 hosted SDK tests passed; the tests
+  used a writable temporary working directory. A focused OSV query found no
+  matches for the five changed versions. The worktree remains uncommitted;
+  exact-head and live-hosted checks have not been performed.
+- **Stock offline profile build:** the unchanged Dockerfile and stock base built
+  through the approved proxy with a portable downgraded lock. Both isolated
+  synthetic decisions and `pip check` passed; the generated script suite ran
+  66 tests with one PowerShell-unavailable skip. Public inherited-pip
+  advisories require assessment and are not an established security pass.
+- **Separate alternate local proof:** a private Dockerfile using a host-downloaded,
+  `--require-hashes` verified Python 3.13 wheelhouse built with
+  `docker build --network none`. Its container passed non-root Responses-server
+  startup under `--network none`, with an expected offline telemetry-export
+  retry warning. This is not a successful build of the unchanged repository
+  Dockerfile; exact-head image verification remains unverified. No cloud
+  requests occurred.
+- **Local working-tree secret scan:** a clean snapshot of tracked and untracked
+  candidate source, excluding the pre-existing unrelated
+  `.hosted-validation-check` directory, plus a freshly generated profile, had
+  zero findings with CI-pinned Gitleaks 8.30.1 and official configuration,
+  verified checksums, redaction and ignore bypass. An initial tar snapshot
+  command had invalid option order and was discarded; the corrected snapshot
+  used pipefail and excluded that directory. This is not the exact-head GitHub
+  security gate, Dependency Review, a final-candidate attestation, or evidence
+  about live resources.
+- **Bounded toolbox experiment:** on Python 3.12.3 with MAF Core 1.26.0,
+  Foundry 1.16.2, Foundry Hosting 1.0.0b261112, AgentServer Responses 2.4.0
+  and MCP 2.3.0, controlled model and identity fixtures and a loopback MCP
+  server exercised actual public FoundryToolbox construction/discovery and
+  native MAF middleware. An allowed zero-argument call produced one MCP
+  dispatch and one terminal execution; denial produced zero of each; the
+  current nested profile request was rejected before dispatch, also zero of
+  each. This did not exercise the Foundry service, delegated or workload
+  authentication, or API-side run binding. It indicates that an adapter may
+  be feasible, not that an architecture or solution is authorized. Hosted
+  authority and model-input blockers remain.
+- Real HTTP MCP and disposable PostgreSQL passed with fixture identities; this
+  is not evidence of hosted authority, a live model, or Entra sign-in.
+
+These are observed local runs, not proof for a final source snapshot or all
+paths. Record their exact candidate and commands when assembling evidence; rerun
+affected checks after changes, and classify checks as passed, failed, blocked
+or unverified without relabeling failures or skips. Exact-head readiness evidence
+has not been produced because this worktree is uncommitted.
+
+### Identity provisioning and generated ownership
+
+Identity provisioning is explicit, disabled by default and separate from
+runtime. Extend the existing manifest-driven Graph reconciler and canonical
+role bootstrap, not a second provisioning stack. The checked-in manifest holds
+aliases, enabled state and desired app roles only; private operator inputs
+identify the target. Default to read-only planning; validate target and
+collision-safe prefix before separately authorized apply. Preserve stable role
+IDs, unrelated roles, scopes, redirects and assignments. Read paginated state;
+adopt only with explicit expected object identity and operator intent.
+Journal intended and observed writes privately, reconcile ambiguous outcomes
+before retrying, and make repeated apply a no-op. Handle first-use credentials
+securely, require password change, keep Dana disabled and respect MFA and
+Conditional Access. Runtime receives no Graph provisioning permissions.
+Cleanup is an explicit dry-run-first operation limited to owned receipts and
+accounts; never automatically delete or disable an adopted real account.
+Assignment read-back does not prove sign-in.
+
+Profile-owned source should contain policy, prompt, stage, MCP/data boundary,
+synthetic migrations and seeds, identity manifest/reconciler extensions, tests
+and documentation. Generation must copy required assets into independently
+buildable backend and hosted images, without reading the source checkout or
+introducing a shared runtime dependency. Final filenames and wiring remain
+implementation decisions, not evidence that these artifacts exist.
+
+**Next actions:** integrate and run the acceptance checks against one exact
+candidate; verify generated asset parity and legacy graph behavior; record
+security-gate failures and remaining unknowns. Separately authorize cloud
+identity planning/apply, credential handoff, migrations/seeds, deployment,
+live model calls, submissions and evidence queries before any such operation.
+Target selection, domain/prefix, adoption policy, credential delivery, live
+scoring and hosted binding/audience proof remain open.
+
+**Open input-contract gap:** the current normalized workflow inputs do not
+include a human request to inspect an order or payment. An explicit,
+separately approved bounded request or intent contract is needed, including
+admission, persistence, idempotency and protected transport, before comparable
+Alice/Bob prompts can be demonstrated. No such contract or live model behavior
+is claimed here. The hosted authority path is also blocked: the pinned
+AgentServer persists capability headers for recovery, so a safe authority
+transport has not been established. Do not bypass this boundary.
+
+Next, restore access to the locked package through an approved trusted path,
+rerun the offline hosted build and startup, investigate backend warnings, and
+resolve the hosted authority and approved input-contract blockers. Rerun
+affected local checks on the integrated candidate. Then run exact-head CI and
+the fail-closed security gate, investigating the baseline Dependency Review 403
+without downgrading it. Record source-bound evidence and warnings; no Azure
+operations have been performed for this increment.
+
 ## Runtime selection
 
 Compose selects

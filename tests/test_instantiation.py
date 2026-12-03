@@ -1,15 +1,19 @@
 import os
 import json
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 import unittest
+import zipfile
 from pathlib import Path
 from unittest.mock import patch
 from urllib.parse import unquote, urlsplit
 
 import scripts.instantiate_maf as instantiator
+from scripts.foundry import publish_order_resolution_hosted as publisher
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -17,6 +21,102 @@ GENERATOR = ROOT / "scripts" / "instantiate_maf.py"
 
 
 class InstantiationTests(unittest.TestCase):
+    def test_copy_excludes_local_frontend_validation_artifacts(self):
+        artifacts = (
+            "node-compile-cache",
+            "playwright-report",
+            "test-results",
+            "test-results-history",
+            "test-results-studio",
+        )
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "source" / "frontend"
+            for name in (*artifacts, "src", "e2e"):
+                directory = source / name
+                directory.mkdir(parents=True)
+                (directory / "fixture.txt").write_text(name, encoding="utf-8")
+            target = root / "generated"
+            shutil.copytree(source.parent, target, ignore=instantiator.IGNORE)
+            for name in artifacts:
+                with self.subTest(artifact=name):
+                    self.assertFalse((target / "frontend" / name).exists())
+            for name in ("src", "e2e"):
+                self.assertEqual(
+                    (target / "frontend" / name / "fixture.txt").read_text(),
+                    name,
+                )
+
+    def test_profile_locked_dependencies_preserve_core_wheel_approval(self):
+        profile = ROOT / "profiles" / "order-resolution"
+        baseline = ROOT / "blueprints" / "maf" / "workflow" / "backend"
+        approved = (baseline / "agent-framework-core.sha256").read_text().split()[0]
+        for directory in (profile / "backend", profile / "hosted-agent"):
+            project = tomllib.loads((directory / "pyproject.toml").read_text())
+            dependencies = project["project"]["dependencies"]
+            self.assertIn("agent-framework-core==1.26.0", dependencies)
+            self.assertIn("PyYAML==6.0.3", dependencies)
+            lock = tomllib.loads((directory / "uv.lock").read_text())
+            packages = {package["name"]: package for package in lock["package"]}
+            core = packages["agent-framework-core"]
+            self.assertEqual(core["version"], "1.26.0")
+            self.assertIn(f"sha256:{approved}", {wheel["hash"] for wheel in core["wheels"]})
+            self.assertNotIn("agent-framework", packages)
+        backend_dependencies = tomllib.loads(
+            (profile / "backend" / "pyproject.toml").read_text()
+        )["project"]["dependencies"]
+        self.assertIn("fastmcp-slim[server]==4.2.6", backend_dependencies)
+        self.assertIn("mcp==2.3.0", backend_dependencies)
+
+        hosted = profile / "hosted-agent"
+        requirements = (hosted / "requirements.txt").read_text()
+        entries = re.split(r"\n(?=[a-z0-9])", requirements.strip())
+        lock = tomllib.loads((hosted / "uv.lock").read_text())
+        packages = {package["name"]: package["version"] for package in lock["package"]}
+        packages.pop("order-resolution-hosted-agent")
+        installed = {}
+        for entry in entries:
+            match = re.match(r"^([a-z0-9-]+)==([^ ;\\]+)", entry)
+            self.assertIsNotNone(match, entry)
+            name, version = match.groups()
+            self.assertIn("--hash=sha256:", entry)
+            installed[name] = version
+        self.assertEqual(installed, packages)
+        core_entry = next(item for item in entries if item.startswith("agent-framework-core=="))
+        self.assertEqual(re.findall(r"--hash=sha256:([a-f0-9]{64})", core_entry), [approved])
+        self.assertIn("--require-hashes", (hosted / "Dockerfile").read_text())
+
+    def test_profile_assets_and_lock_in_generated_hosted_archive(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            target, _, _, _ = self.generate_order_resolution(root)
+            profile = ROOT / "profiles" / "order-resolution"
+            for name in ("pyproject.toml", "uv.lock"):
+                self.assertEqual(
+                    (profile / "backend" / name).read_bytes(),
+                    (target / "backend" / name).read_bytes(),
+                )
+            asset_source = profile / "overlay" / "backend" / "app" / "order_resolution" / "assets"
+            assets = sorted(path for path in asset_source.rglob("*") if path.is_file())
+            self.assertTrue(any(path.name == "order-tools.yaml" for path in assets))
+            archive = root / "hosted.zip"
+            publisher.build_source_archive(target, archive)
+            with zipfile.ZipFile(archive) as source:
+                for asset in assets:
+                    relative = Path("app/order_resolution/assets") / asset.relative_to(asset_source)
+                    content = asset.read_bytes()
+                    self.assertEqual((target / "backend" / relative).read_bytes(), content)
+                    self.assertEqual(source.read(relative.as_posix()), content)
+                for name in ("tool_contracts.py", "tool_stage.py"):
+                    relative = Path("app/order_resolution") / name
+                    content = (profile / "overlay" / "backend" / relative).read_bytes()
+                    self.assertEqual((target / "backend" / relative).read_bytes(), content)
+                    self.assertEqual(source.read(relative.as_posix()), content)
+                self.assertEqual(
+                    source.read("requirements.txt"),
+                    (profile / "hosted-agent" / "requirements.txt").read_bytes(),
+                )
+
     def test_isolated_test_catalog_has_rule_oracles_not_execution_commands(self):
         catalog = instantiator._order_resolution_test_catalog(
             instantiator.ORDER_RESOLUTION_CONTRACT, instantiator.ORDER_RESOLUTION_CASES

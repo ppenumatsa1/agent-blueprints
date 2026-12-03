@@ -1,15 +1,22 @@
 import hashlib
 import unittest
 from dataclasses import replace
+from functools import partial
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
 from uuid import uuid4
 
-from agent_framework import InMemoryCheckpointStorage, WorkflowCheckpointException
+from agent_framework import InMemoryCheckpointStorage, WorkflowBuilder, WorkflowCheckpointException
 
+from app.domain.errors import CheckpointError, ToolReadUnavailable
 from app.domain.models import Case
 from app.order_resolution.rules import OrderResolutionRules
 from app.order_resolution.workflow import (
     OrderResolutionDecision,
+    OrderResolutionExecutor,
+    TOOL_STAGE_WORKFLOW_NAME,
     build_order_resolution_workflow,
 )
 
@@ -144,6 +151,41 @@ class OrderResolutionGraphTests(unittest.IsolatedAsyncioTestCase):
             [{"case_id": str(store.case.id), "decision": "automatic"}],
         )
 
+    async def test_summary_is_not_silently_ignored_without_a_tool_stage(self):
+        store = GraphStore(
+            self.rules.normalize_input({**source(), "summary_intent": "order_summary"})
+        )
+        workflow = build_order_resolution_workflow(store, object())
+        with self.assertRaises(ToolReadUnavailable):
+            await collect(workflow.run({"case_id": str(store.case.id)}, stream=True))
+        self.assertEqual(store.commits, [])
+        self.assertEqual(store.effects, [])
+
+    async def test_unsuccessful_summary_stage_never_reaches_resolution(self):
+        for status in ("denied", "failed", "timeout", "no_call"):
+            with self.subTest(status=status):
+                store = GraphStore(
+                    self.rules.normalize_input({**source(), "summary_intent": "order_summary"})
+                )
+                stage = SimpleNamespace(run=AsyncMock(return_value=SimpleNamespace(status=status)))
+                workflow = build_order_resolution_workflow(store, object(), tool_stage=stage)
+                with self.assertRaises(ToolReadUnavailable):
+                    await collect(workflow.run({"case_id": str(store.case.id)}, stream=True))
+                self.assertEqual(store.commits, [])
+                self.assertEqual(store.effects, [])
+
+    async def test_successful_summary_stage_can_continue(self):
+        store = GraphStore(
+            self.rules.normalize_input(
+                {**source(amount="79.00"), "summary_intent": "order_summary"}
+            )
+        )
+        stage = SimpleNamespace(run=AsyncMock(return_value=SimpleNamespace(status="success")))
+        workflow = build_order_resolution_workflow(store, object(), tool_stage=stage)
+        await collect(workflow.run({"case_id": str(store.case.id)}, stream=True))
+        stage.run.assert_awaited_once()
+        self.assertEqual(store.effects, ["automatic"])
+
     async def test_failed_policy_is_recorded_without_approval_or_effect(self):
         store = GraphStore(self.rules.normalize_input(source(evidence=False)))
         workflow = build_order_resolution_workflow(store, object())
@@ -253,7 +295,8 @@ class OrderResolutionGraphTests(unittest.IsolatedAsyncioTestCase):
         host = object.__new__(OrderResolutionWorkflowHost)
         host.store = store
         host.action = object()
-        host.workflow_factory = build_order_resolution_workflow
+        stage = SimpleNamespace(run=AsyncMock())
+        host.workflow_factory = partial(build_order_resolution_workflow, tool_stage=stage)
         restored, requests, outputs = await host._restore(storage, checkpoint_id, store.case.id)
         self.assertEqual(requests, [request.request_id])
         self.assertEqual(outputs, [])
@@ -273,6 +316,84 @@ class OrderResolutionGraphTests(unittest.IsolatedAsyncioTestCase):
             [{"case_id": str(store.case.id), "decision": "approved"}],
         )
         self.assertEqual(store.effects, ["approved"])
+        stage.run.assert_not_awaited()
+
+    async def test_tool_stage_checkpoint_restores_only_with_its_own_graph(self):
+        from app.order_resolution.host import OrderResolutionWorkflowHost
+
+        store = GraphStore(self.rules.normalize_input(source()))
+        stage = SimpleNamespace(run=AsyncMock())
+        with TemporaryDirectory() as directory:
+            root = Path(directory) / "checkpoints"
+            host = OrderResolutionWorkflowHost(
+                store,
+                object(),
+                root,
+                partial(build_order_resolution_workflow, tool_stage=stage),
+            )
+            storage = host._storage(store.case.id)
+            workflow = host._workflow(storage)
+            events = await collect(workflow.run({"case_id": str(store.case.id)}, stream=True))
+            request = next(event for event in events if event.type == "request_info")
+            checkpoint_id = workflow.get_last_checkpoint_id()
+            checkpoints = await host._checkpoints(storage)
+            self.assertTrue(checkpoints)
+            self.assertEqual(
+                {item.workflow_name for item in checkpoints}, {TOOL_STAGE_WORKFLOW_NAME}
+            )
+
+            unavailable = OrderResolutionWorkflowHost(
+                store, object(), root, build_order_resolution_workflow
+            )
+            with self.assertRaises(CheckpointError):
+                await unavailable._restore(storage, checkpoint_id, store.case.id)
+            restored, requests, outputs = await host._restore(storage, checkpoint_id, store.case.id)
+            self.assertEqual((requests, outputs), ([request.request_id], []))
+            store.bind_decision(request.request_id, "approved")
+            response = OrderResolutionDecision(
+                case_id=store.case.id,
+                proposal_version=store.proposal.proposal_version,
+                action=store.proposal.action,
+                destination_id=store.proposal.destination_id,
+                handle=request.request_id,
+                channel="api",
+                decision="approved",
+            )
+            await collect(restored.run(responses={request.request_id: response}, stream=True))
+            self.assertEqual(store.effects, ["approved"])
+            stage.run.assert_awaited_once()
+
+    async def test_unknown_and_mixed_checkpoint_versions_are_rejected(self):
+        from app.order_resolution.host import OrderResolutionWorkflowHost
+
+        for mixed in (False, True):
+            with self.subTest(mixed=mixed), TemporaryDirectory() as directory:
+                store = GraphStore(self.rules.normalize_input(source()))
+                stage = SimpleNamespace(run=AsyncMock())
+                host = OrderResolutionWorkflowHost(
+                    store,
+                    object(),
+                    Path(directory) / "checkpoints",
+                    partial(build_order_resolution_workflow, tool_stage=stage),
+                )
+                storage = host._storage(store.case.id)
+                if mixed:
+                    old = build_order_resolution_workflow(store, object(), storage)
+                    await collect(old.run({"case_id": str(store.case.id)}, stream=True))
+                    other = host._workflow(storage)
+                else:
+                    store.case = replace(store.case, payload=self.rules.validate(source()))
+                    other = WorkflowBuilder(
+                        name="unrelated-workflow",
+                        start_executor=OrderResolutionExecutor(store, object()),
+                        checkpoint_storage=storage,
+                    ).build()
+                await collect(other.run({"case_id": str(store.case.id)}, stream=True))
+                with self.assertRaises(CheckpointError):
+                    await host._checkpoints(storage)
+                if not mixed:
+                    with self.assertRaises(CheckpointError):
+                        await host._restore(storage, other.get_last_checkpoint_id(), store.case.id)
 
 
 if __name__ == "__main__":

@@ -170,10 +170,12 @@ export interface WorkflowClient {
   }): Promise<WorkflowHistoryPage>;
   activity(id: string, options?: { limit?: number; cursor?: string; signal?: AbortSignal }): Promise<WorkflowActivityPage>;
   activityStream?(id: string, signal: AbortSignal, refresh: () => void, connected?: () => void): Promise<void>;
-  events?(id: string, options?: { after?: string; limit?: number; signal?: AbortSignal }): Promise<WorkflowEventsPage>;
+  // Persist versions with external cursors; unbound cursors may default to v2 or require resynchronization.
+  events?(id: string, options?: { after?: string; limit?: number; signal?: AbortSignal; schemaVersion?: 1 | 2 | 3 }): Promise<WorkflowEventsPage>;
   eventStream?(
     id: string, after: string | null, signal: AbortSignal,
     receive: (event: WorkflowEvent) => void, connected?: () => void,
+    schemaVersion?: 1 | 2 | 3,
   ): Promise<void>;
   studioHistory?(options?: { status?: WorkflowStatus; limit?: number; cursor?: string; signal?: AbortSignal }): Promise<StudioHistoryPage>;
   studioView?(id: string, options?: { signal?: AbortSignal; schemaVersion?: 2 }): Promise<StudioView>;
@@ -204,6 +206,19 @@ export class WorkflowEventCursorError extends WorkflowClientError {
   constructor() {
     super("The workflow event cursor must be resynchronized.");
   }
+}
+
+class WorkflowEventVersionUnsupportedError extends WorkflowEventCursorError {
+  constructor(readonly maxVersion: 1 | 2) { super(); }
+}
+
+class WorkflowEventVersionProbeRejectedError extends WorkflowEventCursorError {}
+
+type WorkflowEventVersion = 1 | 2 | 3;
+interface EventVersionState {
+  versions: Set<WorkflowEventVersion>;
+  cursors: Map<string, Set<WorkflowEventVersion>>;
+  hasEvictedCursors: boolean;
 }
 
 class TokenWaitError extends Error {}
@@ -438,6 +453,46 @@ export function isIsolatedResult(value: unknown): value is IsolatedResult {
 export class HttpWorkflowClient implements WorkflowClient {
   constructor(private readonly tokenFor: (scope: Scope) => Promise<string>) {}
 
+  private readonly eventVersionStates = new Map<string, EventVersionState>();
+
+  private eventVersion(id: string, cursor: string | null, explicit?: WorkflowEventVersion): WorkflowEventVersion {
+    const state = this.eventVersionStates.get(id);
+    const versions = cursor === null ? state?.versions : state?.cursors.get(cursor);
+    if (explicit !== undefined) {
+      if (cursor !== null && versions && !versions.has(explicit)) throw new WorkflowEventCursorError();
+      return explicit;
+    }
+    // A retained cursor may also have an evicted binding from a different projection.
+    if (cursor !== null && state?.hasEvictedCursors && state.versions.size > 1) throw new WorkflowEventCursorError();
+    if (versions?.size === 1) return versions.values().next().value!;
+    if (versions?.size || (cursor !== null && state && [...state.versions].some((version) => version !== 2))) {
+      throw new WorkflowEventCursorError();
+    }
+    // Unknown cursors retain the pre-negotiation v2 default; other versions require an explicit version.
+    return 2;
+  }
+
+  private rememberEventVersion(id: string, version: WorkflowEventVersion, cursors: string[]): void {
+    let state = this.eventVersionStates.get(id);
+    if (!state) {
+      state = { versions: new Set(), cursors: new Map(), hasEvictedCursors: false };
+      this.eventVersionStates.set(id, state);
+    }
+    state.versions.add(version);
+    for (const cursor of cursors) {
+      let versions = state.cursors.get(cursor);
+      if (!versions) {
+        if (state.cursors.size >= 5_000) {
+          state.cursors.delete(state.cursors.keys().next().value!);
+          state.hasEvictedCursors = true;
+        }
+        versions = new Set();
+        state.cursors.set(cursor, versions);
+      }
+      versions.add(version);
+    }
+  }
+
   private async token(scope: Scope, signal?: AbortSignal): Promise<string> {
     try {
       const token = this.tokenFor(scope);
@@ -452,7 +507,7 @@ export class HttpWorkflowClient implements WorkflowClient {
     scope: Scope,
     path: string,
     validate: (value: unknown) => value is T,
-    options: { body?: unknown; method?: "POST"; idempotencyKey?: string; signal?: AbortSignal; eventRoute?: boolean; noStore?: boolean } = {},
+    options: { body?: unknown; method?: "POST"; idempotencyKey?: string; signal?: AbortSignal; eventRoute?: boolean; noStore?: boolean; eventVersionProbe?: boolean; onValidResponse?: (response: Response) => void } = {},
   ): Promise<T> {
     const token = await this.token(scope, options.signal);
     let response: Response;
@@ -478,8 +533,33 @@ export class HttpWorkflowClient implements WorkflowClient {
       if (response.status === 403) throw new WorkflowClientError("You are not authorized for this record.", true);
       if (response.status === 404 && options.eventRoute) throw new WorkflowEventsNotFoundError();
       if (response.status === 404) throw new WorkflowClientError("The record was not found.", true);
-      if (response.status === 422 && options.eventRoute) throw new WorkflowEventCursorError();
+      if (response.status === 422 && options.eventRoute) {
+        if (options.eventVersionProbe) {
+          let body: unknown;
+          try { body = await response.json(); } catch { /* Invalid responses remain cursor errors. */ }
+          if (isRecord(body) && Array.isArray(body.detail) && body.detail.length === 1) {
+            const detail: unknown = body.detail[0];
+            if (isRecord(detail) && detail.type === "less_than_equal" && Array.isArray(detail.loc)
+              && detail.loc.length === 2 && detail.loc[0] === "query" && detail.loc[1] === "schema_version"
+              && isRecord(detail.ctx) && (detail.ctx.le === 1 || detail.ctx.le === 2)) {
+              throw new WorkflowEventVersionUnsupportedError(detail.ctx.le);
+            }
+          }
+          if (isRecord(body) && hasExactKeys(body, ["detail"]) && body.detail === "Invalid request.") {
+            throw new WorkflowEventVersionProbeRejectedError();
+          }
+        }
+        throw new WorkflowEventCursorError();
+      }
       if (response.status === 409) throw new WorkflowClientError("The request conflicts with the current record.");
+      if (response.status === 503 && path === "/api/cases" && options.body !== undefined) {
+        let body: unknown;
+        try { body = await response.json(); } catch { /* Other failures remain generic. */ }
+        if (isRecord(body) && hasExactKeys(body, ["detail"])
+          && body.detail === "Requested summary is unavailable.") {
+          throw new WorkflowClientError("Requested summary is unavailable.");
+        }
+      }
       throw new WorkflowClientError("The request failed. Check the record before retrying.");
     }
     let data: unknown;
@@ -493,6 +573,7 @@ export class HttpWorkflowClient implements WorkflowClient {
       if (options.eventRoute) throw new WorkflowEventCursorError();
       throw new WorkflowClientError("The service returned an invalid response.");
     }
+    options.onValidResponse?.(response);
     return data;
   }
 
@@ -538,27 +619,79 @@ export class HttpWorkflowClient implements WorkflowClient {
     return this.request("read", `/api/studio/cases/${encodeURIComponent(id)}/steps${query.size ? `?${query}` : ""}`, isStepsPage, options);
   }
 
-  async events(id: string, options: { after?: string; limit?: number; signal?: AbortSignal } = {}): Promise<WorkflowEventsPage> {
+  async events(id: string, options: { after?: string; limit?: number; signal?: AbortSignal; schemaVersion?: 1 | 2 | 3 } = {}): Promise<WorkflowEventsPage> {
     if (options.after !== undefined && !isEventCursor(options.after)) throw new WorkflowEventCursorError();
-    const query = new URLSearchParams();
-    query.set("schema_version", "2");
-    if (options.after) query.set("after", options.after);
-    if (options.limit !== undefined) query.set("limit", String(options.limit));
-    const page = await this.request(
-      "read", `/api/studio/cases/${encodeURIComponent(id)}/events${query.size ? `?${query}` : ""}`,
-      isWorkflowEventsPage, { signal: options.signal, eventRoute: true },
-    );
-    if (page.case_id !== id || (!page.items.length && page.next_cursor !== (options.after ?? null))) {
-      throw new WorkflowEventCursorError();
+    const negotiate = options.schemaVersion === undefined && options.after === undefined;
+    let version = negotiate ? 2 : this.eventVersion(id, options.after ?? null, options.schemaVersion);
+    const ensureActive = () => {
+      if (options.signal?.aborted) throw new WorkflowClientError("The workflow event request was cancelled.");
+    };
+    const requestVersion = async (requested: WorkflowEventVersion, probe: boolean) => {
+      ensureActive();
+      const query = new URLSearchParams();
+      query.set("schema_version", String(requested));
+      if (options.after) query.set("after", options.after);
+      if (options.limit !== undefined) query.set("limit", String(options.limit));
+      let advertisedMax: string | null = null;
+      const page = await this.request(
+        "read", `/api/studio/cases/${encodeURIComponent(id)}/events?${query}`,
+        isWorkflowEventsPage, { signal: options.signal, eventRoute: true,
+          eventVersionProbe: probe,
+          onValidResponse: (response) => {
+            advertisedMax = response.headers?.get("X-Workflow-Event-Max-Version") ?? null;
+          } },
+      );
+      ensureActive();
+      if (page.case_id !== id || (!page.items.length && page.next_cursor !== (options.after ?? null))
+        || (!probe && page.schema_version !== `workflow-events/${requested}`)) {
+        throw new WorkflowEventCursorError();
+      }
+      return { page, advertisedMax };
+    };
+    let result: { page: WorkflowEventsPage; advertisedMax: string | null };
+    try {
+      result = await requestVersion(version, negotiate);
+    } catch (reason) {
+      ensureActive();
+      if (reason instanceof WorkflowEventVersionUnsupportedError && reason.maxVersion < version) {
+        version = reason.maxVersion;
+      } else if (reason instanceof WorkflowEventVersionProbeRejectedError && version === 2) {
+        version = 1;
+      } else {
+        throw reason;
+      }
+      result = await requestVersion(version, false);
+      if (result.advertisedMax !== null && result.advertisedMax !== String(version)) {
+        throw new WorkflowEventCursorError();
+      }
     }
-    return page;
+    ensureActive();
+    if (negotiate && result.advertisedMax !== null) {
+      if (!["1", "2", "3"].includes(result.advertisedMax)
+        || Number(result.page.schema_version.slice(-1)) > Number(result.advertisedMax)) {
+        throw new WorkflowEventCursorError();
+      }
+      if (result.advertisedMax === "3" && result.page.schema_version !== "workflow-events/3") {
+        result = await requestVersion(3, false);
+        ensureActive();
+      }
+    }
+    if (options.after !== undefined) this.eventVersion(id, options.after, version);
+    const actualVersion = result.page.schema_version === "workflow-events/1" ? 1
+      : result.page.schema_version === "workflow-events/2" ? 2 : 3;
+    const cursors = result.page.items.map((item) => item.cursor);
+    if (result.page.next_cursor !== null) cursors.push(result.page.next_cursor);
+    this.rememberEventVersion(id, actualVersion, cursors);
+    return result.page;
   }
 
   async eventStream(
     id: string, after: string | null, signal: AbortSignal,
     receive: (event: WorkflowEvent) => void, connected?: () => void,
+    schemaVersion?: 1 | 2 | 3,
   ): Promise<void> {
     if (after !== null && !isEventCursor(after)) throw new WorkflowEventCursorError();
+    const version = this.eventVersion(id, after, schemaVersion);
     const token = await this.token("read", signal);
     if (signal.aborted) return;
     const connection = new AbortController();
@@ -566,7 +699,7 @@ export class HttpWorkflowClient implements WorkflowClient {
     signal.addEventListener("abort", abort, { once: true });
     const connectTimeout = setTimeout(abort, 15_000);
     try {
-      const response = await fetch(`/api/studio/cases/${encodeURIComponent(id)}/events/stream?schema_version=2`, {
+      const response = await fetch(`/api/studio/cases/${encodeURIComponent(id)}/events/stream?schema_version=${version}`, {
         headers: {
           Authorization: `Bearer ${token}`,
           Accept: "text/event-stream",
@@ -578,6 +711,7 @@ export class HttpWorkflowClient implements WorkflowClient {
         signal: connection.signal,
       });
       clearTimeout(connectTimeout);
+      if (signal.aborted || connection.signal.aborted) return;
       if (response.status === 401 || response.status === 403) {
         throw new WorkflowClientError("Workflow event access is no longer available.", true);
       }
@@ -592,11 +726,15 @@ export class HttpWorkflowClient implements WorkflowClient {
       let confirmed = false;
       const confirm = () => {
         if (!confirmed) {
+          if (after !== null) this.eventVersion(id, after, version);
           confirmed = true;
           connected?.();
+          if (!signal.aborted && !connection.signal.aborted) {
+            this.rememberEventVersion(id, version, after === null ? [] : [after]);
+          }
         }
       };
-      function processFrame(frame: string) {
+      const processFrame = (frame: string) => {
         let name: string | undefined;
         let eventId: string | undefined;
         let data: string | undefined;
@@ -627,12 +765,15 @@ export class HttpWorkflowClient implements WorkflowClient {
           throw new WorkflowClientError("The workflow event stream is temporarily unavailable.");
         }
         if (name !== "workflow.event" || !isWorkflowEvent(parsed) || parsed.case_id !== id
-          || parsed.cursor !== eventId) {
+          || parsed.cursor !== eventId || parsed.schema_version !== `workflow-event/${version}`) {
           throw new WorkflowEventCursorError();
         }
         confirm();
-        if (!signal.aborted) receive(parsed);
-      }
+        if (!signal.aborted && !connection.signal.aborted) {
+          this.rememberEventVersion(id, version, [parsed.cursor]);
+          receive(parsed);
+        }
+      };
       try {
         while (!signal.aborted) {
           let idleTimeout: ReturnType<typeof setTimeout> | undefined;

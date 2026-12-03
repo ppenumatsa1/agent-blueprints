@@ -163,6 +163,7 @@ describe("order resolution case", () => {
       activity: vi.fn().mockResolvedValue({ items: [], next_cursor: null }),
     };
     render(<WorkflowWorkspace signedIn client={client} profile={orderResolutionProfile} signIn={vi.fn()} signOut={vi.fn()} />);
+    await userEvent.selectOptions(screen.getByLabelText("Information to request"), "payment_summary");
     await userEvent.selectOptions(screen.getByLabelText("Synthetic use case"), "ORS-001");
     await userEvent.click(screen.getByRole("button", { name: "Load use case" }));
     expect((screen.getByLabelText("Order issue data (JSON)") as HTMLTextAreaElement).value).toContain("ORDER-LOW");
@@ -184,6 +185,7 @@ describe("order resolution case", () => {
     await userEvent.click(screen.getByRole("button", { name: "Submit issue" }));
     await waitFor(() => expect(client.submit).toHaveBeenCalledWith(id, expect.objectContaining({
       order: expect.objectContaining({ amount: "91.00", delay_days: 7 }),
+      summary_intent: "payment_summary",
       policy_evidence: [expect.objectContaining({ current: false })],
     }), expect.any(String)));
     expect(client.decide).not.toHaveBeenCalled();

@@ -8,6 +8,7 @@ from pydantic import ValidationError
 from app.api.studio_schemas import (
     EVENT_DATA_TYPES,
     EVENT_DATA_TYPES_V2,
+    EVENT_DATA_TYPES_V3,
     CaseCreatedEventData,
     CaseStatusEventData,
     DecisionDeniedEventData,
@@ -15,12 +16,15 @@ from app.api.studio_schemas import (
     EffectEventData,
     EventData,
     EventDataV2,
+    EventDataV3,
     ExecutorObservation,
     ExecutorObservedEventData,
     StepEvent,
     StepObservedEventData,
+    ToolObservedEventData,
     WorkflowEvent,
     WorkflowEventV2,
+    WorkflowEventV3,
 )
 from app.domain.errors import Conflict, InvalidInput, NotFound
 
@@ -64,9 +68,13 @@ def append_event(
     case_id: UUID,
     source_key: str,
     event_type: str,
-    data: EventData | EventDataV2,
+    data: EventData | EventDataV2 | EventDataV3,
 ) -> None:
-    allowed_types = (EVENT_DATA_TYPES.get(event_type), EVENT_DATA_TYPES_V2.get(event_type))
+    allowed_types = (
+        EVENT_DATA_TYPES.get(event_type),
+        EVENT_DATA_TYPES_V2.get(event_type),
+        EVENT_DATA_TYPES_V3.get(event_type),
+    )
     if not 1 <= len(source_key) <= 256 or type(data) not in allowed_types:
         raise ValueError("The workflow event projection is invalid.")
     body = data.model_dump(mode="json")
@@ -111,6 +119,22 @@ def append_event(
 
 def append_case_created(connection, case_id: UUID) -> None:
     append_event(connection, case_id, "case:created", "case.created", CaseCreatedEventData())
+
+
+def append_tool_observation(
+    connection, case_id: UUID, observation_id: UUID, observation: ToolObservedEventData
+) -> None:
+    """Append a caller-observed fact in the caller's transaction.
+
+    The trusted caller supplies fresh random UUIDv4 identifiers, never external IDs,
+    and reuses observation_id for retries. No execution or authorization is inferred.
+    """
+    if not isinstance(observation_id, UUID) or observation_id.version != 4:
+        raise ValueError("An opaque UUIDv4 observation identifier is required.")
+    if type(observation) is not ToolObservedEventData:
+        raise ValueError("A typed tool observation is required.")
+    validated = ToolObservedEventData.model_validate(observation.model_dump())
+    append_event(connection, case_id, f"tool:{observation_id}", "tool.observed", validated)
 
 
 def append_case_status(connection, case_id: UUID, source_key: str) -> None:
@@ -206,10 +230,14 @@ def append_step(connection, case_id: UUID, event: StepEvent | ExecutorObservatio
 def project_event(case_id: UUID, row: dict, schema_version: int = 1) -> WorkflowEvent:
     try:
         event_type = row["event_type"]
-        data_types = EVENT_DATA_TYPES_V2 if schema_version == 2 else EVENT_DATA_TYPES
+        data_types = {
+            1: EVENT_DATA_TYPES,
+            2: EVENT_DATA_TYPES_V2,
+            3: EVENT_DATA_TYPES_V3,
+        }[schema_version]
         data_type = data_types[event_type]
         data = data_type.model_validate(row["body"])
-        event_class = WorkflowEventV2 if schema_version == 2 else WorkflowEvent
+        event_class = {1: WorkflowEvent, 2: WorkflowEventV2, 3: WorkflowEventV3}[schema_version]
         return event_class(
             case_id=case_id,
             event_id=row["event_id"],

@@ -149,6 +149,10 @@ class ExistingPocMigrationTests(unittest.TestCase):
 
     def test_missing_approval_policy_migration_is_reported_and_applied(self):
         self.restore_approval_policy_v0()
+        with self.assertRaisesRegex(
+            migrations.OrderResolutionSchemaError, "Earlier Order Resolution migrations"
+        ):
+            migrations.inspect_tooling(self.dsn)
         self.assertEqual(
             migrations.inspect_existing(self.dsn),
             {
@@ -331,6 +335,18 @@ class ExistingPocMigrationTests(unittest.TestCase):
             json.loads(approved.stdout),
             {"0007": "applied", "0008": "applied", "0009": "already_present"},
         )
+        tooling = subprocess.run(
+            [*command, "inspect-tooling"],
+            env=environment,
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=30,
+        )
+        self.assertEqual(tooling.returncode, 0, tooling.stderr)
+        self.assertEqual(json.loads(tooling.stdout), {"0010": "already_present", "0011": "needed"})
+        with psycopg.connect(self.dsn) as connection:
+            self.assertFalse(migrations._tool_events_state(connection))
 
 
 if __name__ == "__main__":

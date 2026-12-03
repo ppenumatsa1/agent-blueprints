@@ -2,6 +2,8 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { describe, expect, it, vi } from "vitest";
 
 import { WorkflowClientError, WorkflowEventCursorError, WorkflowEventsNotFoundError } from "../api";
+// Keep cold module loading outside individual test timing while exercising the real observer.
+import "../ag-ui-observer";
 import { ActivityTimeline } from "../components/activity-timeline";
 import type { WorkflowEvent, WorkflowEventsPage } from "../workflow-events";
 import { WorkflowWorkspace } from "../workspace";
@@ -26,9 +28,9 @@ const terminal: WorkflowEvent = {
   ...step, event_id: "40000000-0000-4000-8000-000000000004", cursor: "c4",
   data: { ...step.data, state: "succeeded" },
 };
-function page(items: WorkflowEvent[], next: string | null, hasMore = false, version: 1 | 2 = 1): WorkflowEventsPage {
+function page(items: WorkflowEvent[], next: string | null, hasMore = false, version: 1 | 2 | 3 = 1): WorkflowEventsPage {
   return {
-    schema_version: version === 1 ? "workflow-events/1" : "workflow-events/2",
+    schema_version: version === 1 ? "workflow-events/1" : version === 2 ? "workflow-events/2" : "workflow-events/3",
     case_id: caseId, items, next_cursor: next, has_more: hasMore,
     history_coverage: "since_enabled", step_completeness: "complete",
   };
@@ -41,6 +43,63 @@ function pending(signal: AbortSignal): Promise<void> {
 }
 
 describe("durable event timeline", () => {
+  it("replays actual v3 tool denials, failures and no-call observations without inferring success", async () => {
+    const tools: WorkflowEvent[] = [
+      { schema_version: "workflow-event/3", case_id: caseId, event_id: "10000000-0000-4000-8000-000000000001",
+        cursor: "c1", type: "tool.observed", recorded_at: timestamp,
+        data: { tool: "get_payment_summary", state: "denied", correlation_id: caseId,
+          reason: "not_authorized", policy_digest: null } },
+      { schema_version: "workflow-event/3", case_id: caseId, event_id: "20000000-0000-4000-8000-000000000002",
+        cursor: "c2", type: "tool.observed", recorded_at: timestamp,
+        data: { tool: "get_order_summary", state: "failed", correlation_id: otherId,
+          reason: "execution_error", policy_digest: null } },
+      { schema_version: "workflow-event/3", case_id: caseId, event_id: "30000000-0000-4000-8000-000000000003",
+        cursor: "c3", type: "tool.observed", recorded_at: timestamp,
+        data: { tool: null, state: "no-call", correlation_id: caseId, reason: null, policy_digest: null } },
+      { schema_version: "workflow-event/3", case_id: caseId, event_id: "40000000-0000-4000-8000-000000000004",
+        cursor: "c4", type: "tool.observed", recorded_at: timestamp,
+        data: { tool: null, state: "failed", correlation_id: caseId, reason: "timeout", policy_digest: null } },
+      { schema_version: "workflow-event/3", case_id: caseId, event_id: "50000000-0000-4000-8000-000000000005",
+        cursor: "c5", type: "tool.observed", recorded_at: timestamp,
+        data: { tool: null, state: "denied", correlation_id: caseId, reason: "not_authorized", policy_digest: null } },
+    ];
+    let receive!: (event: WorkflowEvent) => void;
+    const eventStream = vi.fn((_id, _after, signal, onEvent, connected, _version) => {
+      receive = onEvent;
+      connected?.();
+      return pending(signal);
+    });
+    const events = vi.fn().mockResolvedValueOnce(page(tools.slice(0, 2), "c2", true, 3))
+      .mockResolvedValueOnce(page(tools.slice(2), "c5", false, 3));
+    render(<ActivityTimeline caseId={caseId} profile={profile} client={fixtureClient({
+      events, eventStream,
+    })} />);
+    const list = await screen.findByRole("list", { name: "Recorded workflow events" });
+    expect(within(list).getAllByText("denied")).toHaveLength(2);
+    expect(within(list).getAllByText("failed")).toHaveLength(2);
+    expect(within(list).getByText("no-call")).toBeVisible();
+    expect(within(list).getByRole("heading", { name: "Model turn: failed" })).toBeVisible();
+    expect(within(list).getByRole("heading", { name: "Model turn: authorization denied" })).toBeVisible();
+    expect(within(list).queryByText("succeeded")).not.toBeInTheDocument();
+    await waitFor(() => expect(eventStream).toHaveBeenCalled());
+    expect(events.mock.calls[1][1]).toMatchObject({ after: "c2", schemaVersion: 3 });
+    expect(eventStream.mock.calls[0][1]).toBe("c5");
+    expect(eventStream.mock.calls[0][5]).toBe(3);
+    const succeeded: WorkflowEvent = {
+      schema_version: "workflow-event/3", case_id: caseId,
+      event_id: "60000000-0000-4000-8000-000000000006", cursor: "c6",
+      type: "tool.observed", recorded_at: timestamp,
+      data: { tool: "get_order_summary", state: "succeeded", correlation_id: otherId,
+        reason: null, policy_digest: null },
+    };
+    await act(async () => {
+      receive(tools[4]);
+      receive(succeeded);
+    });
+    await within(list).findByText("succeeded");
+    expect(within(list).getAllByText("denied")).toHaveLength(2);
+  });
+
   it("replays every page in commit order, then displays only actual live events", async () => {
     const events = vi.fn().mockResolvedValueOnce(page([created, step], "c2", true))
       .mockResolvedValueOnce(page([decision], "c3"));
@@ -72,6 +131,15 @@ describe("durable event timeline", () => {
     fireEvent.click(screen.getByText("Earlier and lifecycle snapshots"));
     await screen.findByRole("region", { name: "Stage snapshots" });
     expect(activityStream).not.toHaveBeenCalled();
+  });
+
+  it("discloses that a legacy v1 projection omits later event types", async () => {
+    render(<ActivityTimeline caseId={caseId} profile={profile} client={fixtureClient({
+      events: async () => page([created], "c1"),
+      eventStream: async (_id, _after, signal) => pending(signal),
+    })} />);
+    expect(await screen.findByText(/v1 projection does not include executor callbacks/i)).toBeVisible();
+    expect(screen.getByText(/decision denials or tool observations/i)).toBeVisible();
   });
 
   it("renders recorded native executor names alongside legacy stages without inferring others", async () => {

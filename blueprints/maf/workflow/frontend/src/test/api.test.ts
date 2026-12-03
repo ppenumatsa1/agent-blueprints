@@ -65,6 +65,18 @@ it("reports an authorization failure without reflecting the response", async () 
   expect(fetcher.mock.calls[0][1].signal).toBe(signal);
 });
 
+it("reports an unavailable requested summary without reflecting other server failures", async () => {
+  const fetcher = vi.fn()
+    .mockResolvedValueOnce(Response.json({ detail: "Requested summary is unavailable." }, { status: 503 }))
+    .mockResolvedValueOnce(Response.json({ detail: "private-server-detail" }, { status: 503 }));
+  vi.stubGlobal("fetch", fetcher);
+  const client = new HttpWorkflowClient(async () => "synthetic-token");
+  await expect(client.submit("reviewer", { summary_intent: "payment_summary" }, "one"))
+    .rejects.toThrow("Requested summary is unavailable.");
+  await expect(client.submit("reviewer", {}, "two"))
+    .rejects.toThrow("The request failed. Check the record before retrying.");
+});
+
 it("uses the read scope and validates the versioned history response", async () => {
   const tokenFor = vi.fn().mockResolvedValue("synthetic-token");
   const fetcher = vi.fn().mockResolvedValue({

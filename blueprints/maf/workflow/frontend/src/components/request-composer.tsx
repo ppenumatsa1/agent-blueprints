@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
+import { parseRequestDraft, withSelectedRequestIntent } from "../request-intent";
 import type { WorkflowStudioProfile } from "../studio-profile";
 import { UseCaseEditor } from "./use-case-editor";
 
@@ -48,10 +49,17 @@ export function RequestComposer({
   const cases = catalog?.status === "available" ? catalog.cases : [];
   const selected = cases.find((item) => item.id === selectedId);
   const loaded = cases.find((item) => item.id === loadedId);
+  const intent = profile.requestIntent;
+  const draft = intent ? parseRequestDraft(payload) : undefined;
+  const selectedIntent = intent?.options.find(({ value }) => value === draft?.[intent.field]);
+
+  function updateStructuredPayload(value: Record<string, unknown>) {
+    onPayloadChange(JSON.stringify(withSelectedRequestIntent(value, draft, intent), null, 2));
+  }
 
   function loadUseCase() {
     if (!selected) return;
-    onPayloadChange(JSON.stringify(selected.payload, null, 2));
+    updateStructuredPayload(selected.payload);
     setEditorValue(structuredClone(selected.payload));
     setLoadedId(selected.id);
   }
@@ -104,7 +112,7 @@ export function RequestComposer({
                 <UseCaseEditor template={loaded.payload} value={editorValue} disabled={busy}
                   onChange={(value) => {
                     setEditorValue(value);
-                    onPayloadChange(JSON.stringify(value, null, 2));
+                    updateStructuredPayload(value);
                   }} />
               </div>
             )}
@@ -112,6 +120,26 @@ export function RequestComposer({
         )}
         {catalog?.status === "unavailable" && (
           <p className="alert" role="status">Synthetic use cases are unavailable for the selected assets.</p>
+        )}
+        {intent && (
+          <>
+            <label htmlFor="request-intent">{intent.label}</label>
+            <select id="request-intent" value={selectedIntent?.value ?? ""}
+              disabled={busy || (!draft && payload.trim() !== "")}
+              onChange={(event) => {
+                const next = { ...draft };
+                const value = event.target.value;
+                if (value) next[intent.field] = value;
+                else delete next[intent.field];
+                onPayloadChange(JSON.stringify(next, null, 2));
+              }}
+              aria-describedby="request-intent-help"
+            >
+              <option value="">No summary requested</option>
+              {intent.options.map(({ label, value }) => <option key={value} value={value}>{label}</option>)}
+            </select>
+            <p id="request-intent-help" className="hint">This preference does not grant access or change approval rules.</p>
+          </>
         )}
         {reviewerRequired && (
           <>

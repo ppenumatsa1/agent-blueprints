@@ -90,4 +90,12 @@ export const orderResolutionProfile: WorkflowStudioProfile = {
     return typeof required === "boolean" ? required : undefined;
   },
   useCaseCatalog: catalog as StudioUseCaseCatalog,
+  requestIntent: {
+    field: "summary_intent",
+    label: "Information to request",
+    options: [
+      { value: "order_summary", label: "Order summary" },
+      { value: "payment_summary", label: "Payment summary" },
+    ],
+  },
 };

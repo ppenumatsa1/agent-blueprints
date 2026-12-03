@@ -17,6 +17,43 @@ Normative terms such as **MUST**, **MUST NOT**, **SHOULD**, and **MAY** describe
 the proposed requirements for a future conforming blueprint. They do not
 describe functionality already implemented in this repository.
 
+## Permissioned read-tool increment (MAF profile)
+
+**In progress; not complete or deployed.** The approved local follow-on to
+PR #62 has uncommitted source based on `8166f213`. It is profile-specific, not
+a cross-framework runtime or a change to this Phase 0 proposal's status. Its detailed
+[architecture, actor matrix and measurable acceptance](../profiles/order-resolution/overlay/docs/order-resolution.md#permissioned-read-tool-increment)
+cover two synthetic read tools, strict default-deny versioned policy, native
+MAF interception, independent authenticated MCP authorization, server-bound
+human/case authority, existing deterministic rules and approvals, durable
+timeline evidence, repeatable identity-as-code and independent generated
+artifacts. No provider-side execution may bypass the interceptor. Refund or
+other write tools and altered approval thresholds are deferred.
+
+The four-case disposable local proof used fixtures for model responses,
+identities and policy, with real loopback MCP transport and PostgreSQL; it
+did not use a live model or Entra. It does not verify final integration. Partial
+local results and their boundaries are recorded in the profile design. An
+earlier Chromium history v3 assertion failure was fixed; latest isolated
+fixture history/studio tests passed for both generated candidates and default
+Compose smoke passed with teardown. Separate origin-security (3) and profile
+signed-out (1) browser tests passed. An earlier offline hosted image build failed because
+the approved proxy lacked the then-locked package and a separate official-index
+attempt encountered Docker TLS failure; startup was not run for those failed
+builds. A separate private Dockerfile/wheelhouse passed offline build and
+non-root startup, not unchanged-repository or exact-head image verification.
+The later owner-approved downgraded hosted build passed through the approved
+proxy with hashes and TLS intact; its offline non-root mock-server construction
+and 142 SDK tests passed. This is not live or exact-head evidence. Hosted
+authority is blocked by persisted capability headers; the bounded local
+Order/Payment selector is not wired to hosted execution. Intake CI success,
+the initial Dependency Review HTTP 403 and the successful security-gate rerun
+apply only to baseline `8166f213`. Exact-head CI/security have
+not run, and final integration and live claims remain unverified. Next: resolve
+the blockers and rerun affected checks against the exact candidate. No Azure
+operations were performed for this increment; separately authorize all cloud
+operations.
+
 ## Goals and non-goals
 
 The specification defines one framework-neutral Order Resolution journey:

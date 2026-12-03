@@ -16,6 +16,7 @@ from app.api.studio_schemas import (
     VerifiedAction,
     WorkflowEventsOutput,
     WorkflowEventsOutputV2,
+    WorkflowEventsOutputV3,
 )
 from app.domain.errors import AccessDenied, Conflict, InvalidInput, NotFound
 from app.domain.models import Principal
@@ -234,14 +235,18 @@ class StudioProjection:
         self.service.read(actor, case_id)
         if not 1 <= limit <= 100:
             raise InvalidInput("The workflow event page size is invalid.")
-        if schema_version not in (1, 2):
+        if schema_version not in (1, 2, 3):
             raise InvalidInput("The workflow event schema version is invalid.")
         position = decode_event_cursor(case_id, after)
         items, has_more, history_coverage = self.store.list_workflow_events(
             actor, case_id, position, limit, schema_version
         )
-        _, _, completeness = self.store.list_steps(actor, case_id, None, 1, schema_version)
-        output_class = WorkflowEventsOutputV2 if schema_version == 2 else WorkflowEventsOutput
+        _, _, completeness = self.store.list_steps(actor, case_id, None, 1, min(schema_version, 2))
+        output_class = {
+            1: WorkflowEventsOutput,
+            2: WorkflowEventsOutputV2,
+            3: WorkflowEventsOutputV3,
+        }[schema_version]
         return output_class(
             case_id=case_id,
             items=items,

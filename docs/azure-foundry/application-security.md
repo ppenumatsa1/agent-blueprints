@@ -48,6 +48,13 @@ The gate must verify, for the exact candidate:
   from the release gate. Use least-privilege pinned Actions without Azure
   credentials and verify coverage and permission availability.
 
+On 2026-12-02, the owner confirmed that high and medium findings may be
+handled later for this synthetic development POC. The existing critical
+threshold already reflects that decision; the hard stops above and production
+requirements are unchanged. The high Zod advisory remains open, and no
+exact-head security result for the current uncommitted candidate is implied.
+See the [change log](../issues-fixes-changes.md) for the local threshold check.
+
 On 2026-12-01, read-only repository settings showed CodeQL default setup and
 Dependabot alerts were not configured, Dependabot security updates were
 disabled, and secret scanning and push protection were enabled. No rulesets
