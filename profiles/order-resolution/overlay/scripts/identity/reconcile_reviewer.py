@@ -776,6 +776,34 @@ def assignments(
     return bool(values)
 
 
+def checked_assignment_receipt(
+    value: Any,
+    reviewer_id: str,
+    resource_id: str,
+    role_id: str,
+    expected_id: str | None = None,
+) -> str:
+    if (
+        not isinstance(value, dict)
+        or not isinstance(value.get("id"), str)
+        or not re.fullmatch(r"[A-Za-z0-9_-]{1,256}", value["id"])
+        or (expected_id is not None and value["id"] != expected_id)
+        or value.get("principalType") != "User"
+        or any(
+            not isinstance(value.get(field), str) or value[field].casefold() != expected
+            for field, expected in (
+                ("principalId", reviewer_id),
+                ("resourceId", resource_id),
+                ("appRoleId", role_id),
+            )
+        )
+    ):
+        raise ReviewerError(
+            "The assignment receipt could not be verified; inspect before retrying."
+        )
+    return value["id"]
+
+
 def inspect_target(
     client: GraphClient,
     target: Target,
@@ -1016,19 +1044,31 @@ def reconcile(
                 "appRoleId": snapshot.role_id,
             },
         )
-        if (
-            str(result.get("principalId", "")).casefold() != reviewer_id
-            or str(result.get("resourceId", "")).casefold()
-            != snapshot.service_principal_id
-            or str(result.get("appRoleId", "")).casefold() != snapshot.role_id
-        ):
-            raise ReviewerError(
-                "The assignment response could not be verified; inspect before retrying."
-            )
+        receipt = checked_assignment_receipt(
+            result, reviewer_id, snapshot.service_principal_id, snapshot.role_id
+        )
+        receipt_path = selected_path(
+            f"/servicePrincipals/{snapshot.service_principal_id}/appRoleAssignedTo/{receipt}",
+            "id",
+            "principalId",
+            "resourceId",
+            "appRoleId",
+            "principalType",
+        )
         for attempt in range(5):
-            if assignments(
-                client, reviewer_id, snapshot.service_principal_id, snapshot.role_id
-            ):
+            try:
+                observed = client.get(receipt_path)
+            except GraphError as error:
+                if error.status != 404:
+                    raise
+            else:
+                checked_assignment_receipt(
+                    observed,
+                    reviewer_id,
+                    snapshot.service_principal_id,
+                    snapshot.role_id,
+                    receipt,
+                )
                 break
             if attempt < 4:
                 sleep(1)

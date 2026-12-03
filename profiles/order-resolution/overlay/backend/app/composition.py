@@ -157,13 +157,27 @@ def create_app(
             mcp_enabled = os.environ.get("ORDER_RESOLUTION_TOOL_MCP_ENABLED", "false")
             if mcp_enabled not in ("true", "false"):
                 raise ValueError("Invalid Order Resolution MCP configuration.")
+            hosted_tools = os.environ.get("ORDER_RESOLUTION_HOSTED_TOOLS_ENABLED", "false")
+            if hosted_tools not in ("true", "false") or (
+                hosted_tools == "true" and (mcp_enabled != "true" or settings.host_mode != "hosted")
+            ):
+                raise ValueError("Hosted tools require hosted mode and the MCP opt-in.")
             if mcp_enabled == "true":
                 from app.order_resolution.order_mcp import (
                     create_order_mcp,
                     validate_mcp_schema,
                 )
 
-                mcp_app, mcp_lifespan = create_order_mcp(service, identity_provider)
+                from app.order_resolution.hosted_tools import (
+                    HostedToolRepository,
+                    enabled,
+                )
+
+                mcp_app, mcp_lifespan = create_order_mcp(
+                    service,
+                    identity_provider,
+                    hosted_repository=HostedToolRepository(repository) if enabled() else None,
+                )
                 initialize = components.initialize
 
                 def initialize_with_mcp(store):

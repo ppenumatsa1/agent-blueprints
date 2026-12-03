@@ -30,6 +30,7 @@ REQUESTER = "40000000-0000-4000-8000-000000000004"
 REVIEWER = "50000000-0000-4000-8000-000000000005"
 ROLE_ID = "60000000-0000-4000-8000-000000000006"
 OTHER_ROLE = "70000000-0000-4000-8000-000000000007"
+ASSIGNMENT_ID = "c3ludGhldGljLXJldmlld2VyLWFzc2lnbm1lbnQ"
 UPN = "reviewer@example.invalid"
 
 
@@ -47,6 +48,7 @@ def user(identifier, upn, **changes):
 
 def assignment(role_id=ROLE_ID, principal_id=REVIEWER, **changes):
     value = {
+        "id": ASSIGNMENT_ID,
         "principalId": principal_id,
         "principalType": "User",
         "resourceId": SERVICE,
@@ -84,6 +86,12 @@ class FakeGraph:
         self.posts = []
 
     def get(self, path):
+        if path.startswith(f"/servicePrincipals/{SERVICE}/appRoleAssignedTo/"):
+            receipt = path.split("?", 1)[0].rsplit("/", 1)[1]
+            for grant in self.grants:
+                if grant.get("id") == receipt:
+                    return dict(grant)
+            raise reviewer.GraphError("Not found", 404)
         if path.startswith("/applications("):
             return self.application
         if path.startswith("/servicePrincipals("):
@@ -573,6 +581,139 @@ class ReviewerReconciliationTests(unittest.TestCase):
                     confirm_removed_assignment=True,
                 )
         self.assertEqual(graph.post.call_count, 1)
+
+    def test_exact_resource_receipt_confirms_despite_stale_user_assignment_index(self):
+        graph = FakeGraph(user(REVIEWER, UPN))
+        collection = graph.collection
+        graph.collection = Mock(
+            side_effect=lambda path: []
+            if "/appRoleAssignments?" in path
+            else collection(path)
+        )
+        graph.get = Mock(wraps=graph.get)
+        target = replace(self.target, expected_reviewer_id=REVIEWER)
+        path = Path(self.temporary.name) / "stale-index.json"
+        self.assertEqual(
+            self.execute(graph, target, lambda: "unused", path),
+            ("existing", "created", REVIEWER),
+        )
+        receipt_path = graph.get.call_args.args[0]
+        self.assertEqual(
+            urlsplit(receipt_path).path,
+            f"/servicePrincipals/{SERVICE}/appRoleAssignedTo/{ASSIGNMENT_ID}",
+        )
+        self.assertEqual(
+            parse_qs(urlsplit(receipt_path).query)["$select"],
+            ["id,principalId,resourceId,appRoleId,principalType"],
+        )
+        self.assertEqual(
+            json.loads(path.read_text(encoding="utf-8"))["assignment"]["status"],
+            "confirmed",
+        )
+        self.assertEqual(len(graph.posts), 1)
+
+    def test_invalid_assignment_receipts_remain_pending_and_cannot_be_replayed(self):
+        invalid_receipts = [
+            None,
+            [],
+            {},
+            *(
+                {key: value for key, value in assignment().items() if key != field}
+                for field in assignment()
+            ),
+            *(assignment(**{field: None}) for field in assignment()),
+            *(assignment(id=value) for value in ("", "../escape", "a?b", "a" * 257)),
+            assignment(id="different-receipt"),
+            assignment(principal_id=REQUESTER),
+            assignment(resourceId=OTHER_ROLE),
+            assignment(role_id=OTHER_ROLE),
+            assignment(principalType="Group"),
+        ]
+        for stage in ("post", "get"):
+            for index, invalid in enumerate(invalid_receipts):
+                if stage == "post" and invalid == assignment(id="different-receipt"):
+                    continue
+                with self.subTest(stage=stage, invalid=invalid):
+                    graph = FakeGraph(user(REVIEWER, UPN))
+                    target = replace(self.target, expected_reviewer_id=REVIEWER)
+                    path = Path(self.temporary.name) / f"{stage}-{index}.json"
+                    post, get, collection = graph.post, graph.get, graph.collection
+
+                    def response(route, body):
+                        post(route, body)
+                        return invalid if stage == "post" else assignment()
+
+                    graph.post = Mock(side_effect=response)
+                    graph.get = Mock(
+                        side_effect=lambda route: invalid
+                        if "/appRoleAssignedTo/" in route
+                        else get(route)
+                    )
+                    graph.collection = Mock(
+                        side_effect=lambda route: []
+                        if "/appRoleAssignments?" in route
+                        else collection(route)
+                    )
+                    with self.assertRaisesRegex(
+                        reviewer.ReviewerError,
+                        "^The assignment receipt could not be verified; inspect before retrying.$",
+                    ):
+                        self.execute(graph, target, lambda: "unused", path)
+                    self.assertEqual(
+                        json.loads(path.read_text(encoding="utf-8"))["assignment"][
+                            "status"
+                        ],
+                        "pending",
+                    )
+                    if stage == "post":
+                        self.assertFalse(
+                            any(
+                                "/appRoleAssignedTo/" in call.args[0]
+                                for call in graph.get.call_args_list
+                            )
+                        )
+                    with self.assertRaisesRegex(
+                        reviewer.ReviewerError, "not safely repeatable"
+                    ):
+                        self.execute(graph, target, lambda: "unused", path)
+                    self.assertEqual(graph.post.call_count, 1)
+
+    def test_unobservable_resource_receipt_remains_pending_without_replay(self):
+        graph = FakeGraph(user(REVIEWER, UPN))
+        get, collection = graph.get, graph.collection
+
+        def missing_receipt(route):
+            if "/appRoleAssignedTo/" in route:
+                raise reviewer.GraphError("Not found", 404)
+            return get(route)
+
+        graph.get = Mock(side_effect=missing_receipt)
+        graph.collection = Mock(
+            side_effect=lambda route: []
+            if "/appRoleAssignments?" in route
+            else collection(route)
+        )
+        target = replace(self.target, expected_reviewer_id=REVIEWER)
+        path = Path(self.temporary.name) / "missing-receipt.json"
+        with self.assertRaisesRegex(
+            reviewer.ReviewerError,
+            "^The assignment was accepted but not yet observable; inspect before retrying.$",
+        ):
+            self.execute(graph, target, lambda: "unused", path)
+        self.assertEqual(
+            sum(
+                "/appRoleAssignedTo/" in call.args[0]
+                for call in graph.get.call_args_list
+            ),
+            5,
+        )
+        self.assertEqual(
+            json.loads(path.read_text(encoding="utf-8"))["assignment"]["status"],
+            "pending",
+        )
+        with self.assertRaisesRegex(reviewer.ReviewerError, "not safely repeatable"):
+            self.execute(graph, target, lambda: "unused", path)
+        self.assertEqual(len(graph.posts), 1)
 
     def test_removed_confirmed_assignment_requires_explicit_reconciliation(self):
         graph = FakeGraph(user(REVIEWER, UPN))

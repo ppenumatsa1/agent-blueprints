@@ -10,6 +10,30 @@ Generated projects must not import this repository at runtime.
 
 ## Proposed Order Resolution permissioned tools
 
+The selected existing-resource hosted path uses application authorization,
+not OAuth OBO. The authenticated API creates a grant expiring at the earlier
+of original token expiry and five minutes. Trusted AgentServer context claims
+its user/session/call tuple once; callback and MCP workload credentials do
+not confer arbitrary human authority or renew grants on reviewer resume.
+Zero-argument model tools cannot supply identity or resource selectors.
+MCP independently checks workload, grant, tuple, policy and synthetic
+case/order ownership. Native middleware remains the pre-dispatch guard.
+
+Migration `0012` adds immutable run grants and append-only, unique run/tool
+execution receipts. A committed receipt supports lost-response reconciliation;
+it is not a newly invented correlation identifier. Schema/function drift and
+missing runtime privileges fail transactionally without granting access.
+Four focused generated PostgreSQL tests passed, including dict-row
+inspection, function tampering and rollback for an existing unprivileged
+role. Runtime integration, recovery and live enforcement still require
+connected evidence. No new Toolbox, OAuth delegation consent or Azure RBAC
+is a prerequisite for this design. Genuine API application tool roles and
+human assignments remain separately required; admin privileges do not confer
+them. The opt-in runtime now connects native model/middleware/MCP execution
+and receipt-only recovery. A generated full backend run and offline hosted
+SDK image suite passed with the boundaries recorded in the change history;
+live enforcement remains unverified.
+
 The reviewer provisioning client projects bounded Graph errors to fixed
 diagnostic categories without exposing service-returned messages, credentials
 or user identifiers. A request ID is private diagnostic correlation only,

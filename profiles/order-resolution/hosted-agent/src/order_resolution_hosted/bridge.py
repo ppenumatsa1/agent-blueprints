@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 from typing import Any, Callable, Protocol
 from uuid import UUID
 
@@ -100,6 +101,13 @@ def _decision_payload(
 
 class ResponsesWorkflowHost:
     """API-side bridge from authenticated commands to native Responses."""
+
+    @property
+    def supports_summary_intent(self) -> bool:
+        return (
+            os.environ.get("ORDER_RESOLUTION_HOSTED_TOOLS_ENABLED") == "true"
+            and os.environ.get("ORDER_RESOLUTION_TOOL_MCP_ENABLED") == "true"
+        )
 
     def __init__(
         self,

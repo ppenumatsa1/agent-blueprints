@@ -29,12 +29,45 @@ non-root startup, not a build of the unchanged repository Dockerfile; exact-head
 image verification remains unverified. The later owner-approved downgraded
 hosted build passed through the approved proxy without cache, preserving TLS
 and hashes; `pip check`, mocked non-root server construction and 142 SDK tests
-passed offline. It is local evidence only. Hosted authority remains blocked by
-capability-header persistence; the local Order/Payment selector does not
-establish hosted input or authority. Next: verify the independent offline
-image's inherited pip advisories, resolve blockers, rerun affected tests and run exact-head
+passed offline. It is local evidence only. The hosted application-authorized
+path below replaces capability headers; deployment and live inference remain
+unverified. Next: verify the independent offline image's inherited pip
+advisories, resolve blockers, rerun affected tests and run exact-head
 CI/security. No Azure operations were performed for this increment; all cloud
 operations require separate authorization.
+
+### Opt-in hosted model and synthetic MCP reads
+
+The API requires both `ORDER_RESOLUTION_TOOL_MCP_ENABLED=true` and
+`ORDER_RESOLUTION_HOSTED_TOOLS_ENABLED=true`; the hosted runtime also requires
+the latter and its existing Foundry model/API configuration. Leave these off
+until migration `0012` and runtime privileges are verified on the exact
+candidate. The authenticated owner must have `workflow.read`, `Workflow.User`,
+and the real tool-specific `Order.Support` or `Order.Supervisor` role.
+Administrator or workflow membership alone does not grant tool permissions.
+
+An authenticated API start creates an immutable, case/order/conversation-bound
+grant in the owner-binding transaction, expiring at the earlier of the human
+token expiry or five minutes. The workload-authenticated start claims the
+original platform user/session/call tuple once. The real native model receives
+only zero-argument tools; the host derives target identifiers from fresh API
+authority. MCP independently authenticates the hosted workload and rechecks
+the server-owned human grant, policy and synthetic mapping.
+
+Synthetic reads, immutable execution receipts and server success observations
+commit atomically. Exact retries return the same execution ID. Recovery can
+retrieve an existing receipt for fifteen minutes after grant expiry, but
+cannot create a new read, renew a grant, change the platform tuple or use
+reviewer authority. Recovery never reenters the model for a committed receipt.
+No human bearer, capability or credential enters workflow inputs, checkpoints
+or forwarded headers. Existing delegated MCP remains default-deny without an
+explicit verified resolver.
+
+Focused regressions are `backend/tests/test_hosted_tool_authority.py`
+(isolated PostgreSQL and native model/MCP loopback) and
+`hosted-agent/tests/test_tools.py` plus `test_sdk_compatibility.py`
+(receipt recovery and pinned SDK serialization). These are local/synthetic
+checks, not evidence of live Foundry inference or Entra role assignment.
 
 The overlay adds deterministic Order Resolution validation and proposal rules,
 database-owned action records, a native `WorkflowBuilder` workflow that

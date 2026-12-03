@@ -8,7 +8,11 @@ from fastapi import APIRouter, Depends, Header
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.dependencies import current_service_identity, workflow_service
-from app.api.studio_schemas import ObservationBatch, ObservationBatchV2, ObservationReceipt
+from app.api.studio_schemas import (
+    ObservationBatch,
+    ObservationBatchV2,
+    ObservationReceipt,
+)
 from app.domain.errors import HostedWorkflowError, InvalidInput
 from app.domain.models import Principal
 from app.infrastructure.identity import AuthenticatedRequest
@@ -48,6 +52,15 @@ class BindingInput(BaseModel):
 
 class BoundReadInput(BindingInput):
     binding_kind: Literal["owner", "decision"]
+
+
+class ToolReceiptInput(BindingInput):
+    tool_name: Literal["get_order_summary", "get_payment_summary"]
+
+
+class ToolObservationInput(BindingInput):
+    observation_id: UUID
+    observation: dict[str, Any]
 
 
 class CommitResolutionInput(BindingInput):
@@ -281,6 +294,10 @@ def bind_start(
         conversation_id=body.conversation_id,
         channel=body.channel,
     )
+    from app.order_resolution.hosted_tools import HostedToolRepository, enabled
+
+    if enabled():
+        HostedToolRepository(store).claim_if_present(case_id, body.model_dump())
     store.record_hosted_platform_binding(
         case_id,
         conversation_id=body.conversation_id,
@@ -288,6 +305,62 @@ def bind_start(
         session_id=body.platform_session_id,
     )
     return _principal(principal)
+
+
+@router.post("/cases/{case_id}/tools/authority")
+def tool_authority(
+    case_id: UUID,
+    body: BindingInput,
+    _: Annotated[AuthenticatedRequest, Depends(current_service_identity)],
+    service: Annotated[WorkflowService, Depends(workflow_service)],
+) -> dict:
+    from app.domain.errors import AccessDenied
+    from app.order_resolution.hosted_tools import HostedToolRepository, enabled
+
+    if not enabled():
+        raise AccessDenied("Hosted tools are disabled.")
+    return HostedToolRepository(_store(service)).authority(case_id, body.model_dump())
+
+
+@router.post("/cases/{case_id}/tools/receipt")
+def tool_receipt(
+    case_id: UUID,
+    body: ToolReceiptInput,
+    _: Annotated[AuthenticatedRequest, Depends(current_service_identity)],
+    service: Annotated[WorkflowService, Depends(workflow_service)],
+) -> dict:
+    from app.domain.errors import AccessDenied
+    from app.order_resolution.hosted_tools import HostedToolRepository, enabled
+
+    if not enabled():
+        raise AccessDenied("Hosted tools are disabled.")
+    receipt = HostedToolRepository(_store(service)).read(
+        case_id, body.model_dump(), body.tool_name, cached_only=True
+    )
+    return {"receipt": receipt}
+
+
+@router.post("/cases/{case_id}/tools/observations")
+def tool_observation(
+    case_id: UUID,
+    body: ToolObservationInput,
+    _: Annotated[AuthenticatedRequest, Depends(current_service_identity)],
+    service: Annotated[WorkflowService, Depends(workflow_service)],
+) -> dict:
+    from app.api.studio_schemas import ToolObservedEventData
+    from app.domain.errors import AccessDenied
+    from app.order_resolution.events import append_tool_observation
+    from app.order_resolution.hosted_tools import HostedToolRepository, enabled
+
+    if not enabled():
+        raise AccessDenied("Hosted tools are disabled.")
+    store = _store(service)
+    repository = HostedToolRepository(store)
+    observation = ToolObservedEventData.model_validate(body.observation)
+    with store.connect() as connection:
+        repository._load(connection, case_id, body.model_dump())
+        append_tool_observation(connection, case_id, body.observation_id, observation)
+    return {"observation_id": str(body.observation_id)}
 
 
 @router.post("/cases/{case_id}/bindings/resume", response_model=PrincipalOutput)

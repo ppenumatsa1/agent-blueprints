@@ -13,6 +13,18 @@ prototype objective has not yet been measured.
 
 ## Order Resolution permissioned read tools
 
+**2026-12-03 current increment — In Progress:** reviewer receipt confirmation
+uses the exact Graph resource-side assignment, not a lagging user index;
+source/generated identity subsets passed 58 tests. Owner first sign-in/MFA
+remains pending. Application-authorized hosted grants and durable receipts
+are connected locally without new Toolbox/OAuth-delegation/Azure-RBAC requirements.
+Migration `0012` passed four focused generated PostgreSQL checks; it grants
+no privileges. Generated backend ran 541 tests with two skips (the unselected
+hosted-source check subsequently passed); 148 hosted SDK tests passed locally
+and in the offline non-root image. Genuine API tool roles/assignments,
+reviewer sign-in/MFA, final exact-head gates, immutable registry images and
+live acceptance remain open. See the [change history](issues-fixes-changes.md).
+
 **2026-12-03 follow-up:** reviewer Graph failures now expose fixed,
 privacy-safe remediation categories rather than implying every rejection is
 an access failure. Source and standalone generated identity subsets each

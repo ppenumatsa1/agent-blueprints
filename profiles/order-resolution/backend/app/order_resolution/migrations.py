@@ -44,6 +44,18 @@ DEMO_DATA_MANIFEST = ROOT / "manifests" / "0010_demo_data.json"
 DEMO_DATA_MANIFEST_SHA256 = "f0f34cfc0a77a27cedb451493cebd3a9e44cacf03da0f47dac331de8a563f9a6"
 TOOL_EVENTS_MIGRATION = ROOT / "0011_order_resolution_tool_events.sql"
 TOOL_EVENTS_MIGRATION_SHA256 = "4f08efd013e328925e84c5779bc651dc547a10316ef3788c90b76d6ed3cca142"
+HOSTED_TOOLS_MIGRATION = ROOT / "0012_order_resolution_hosted_tools.sql"
+HOSTED_TOOLS_MIGRATION_SHA256 = "24f4d02cac06a5bbc49002d759e228e6f5e51e9981f599a8879790d3d753a1ee"
+HOSTED_TOOLS_MANIFEST = ROOT / "manifests" / "0012_hosted_tools.json"
+HOSTED_TOOLS_MANIFEST_SHA256 = "f873b2b6b3da33c6712ca9286267fbc7f12e14f942dbe36dd3b8a29e011f7790"
+HOSTED_TOOLS_TABLES = (
+    "order_resolution_hosted_tool_runs",
+    "order_resolution_tool_executions",
+)
+HOSTED_TOOLS_FUNCTIONS = (
+    "order_resolution_guard_tool_execution",
+    "order_resolution_guard_tool_run",
+)
 DEMO_TABLES = (
     "order_demo_customers",
     "order_demo_orders",
@@ -151,6 +163,13 @@ def _tool_events_sql() -> str:
     return value
 
 
+def _hosted_tools_sql() -> str:
+    value = HOSTED_TOOLS_MIGRATION.read_text(encoding="utf-8")
+    if hashlib.sha256(value.encode("utf-8")).hexdigest() != HOSTED_TOOLS_MIGRATION_SHA256:
+        raise OrderResolutionSchemaError("The hosted tool authority migration has changed.")
+    return value
+
+
 class _SnapshotConnection:
     def __init__(self, connection):
         self.connection = connection
@@ -226,6 +245,94 @@ def _demo_data_present(connection) -> bool:
     if any(present) and not all(present):
         raise OrderResolutionSchemaError("The demo data schema is incomplete.")
     return all(present)
+
+
+def _hosted_tool_functions(connection) -> list:
+    rows = connection.execute(
+        """
+        SELECT p.proname, l.lanname, p.prosrc, p.prosecdef, p.proconfig,
+               p.pronargs, p.prorettype = 'trigger'::regtype AS returns_trigger, p.provolatile,
+               p.proparallel, p.proisstrict, p.proleakproof, p.prokind,
+               p.proretset, p.provariadic = 0 AS no_variadic
+        FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+        JOIN pg_language l ON l.oid = p.prolang
+        WHERE n.nspname = current_schema() AND p.proname = ANY(%s)
+        ORDER BY p.proname, p.oid
+        """,
+        (list(HOSTED_TOOLS_FUNCTIONS),),
+    ).fetchall()
+    result = [list(row.values()) if isinstance(row, dict) else list(row) for row in rows]
+    for row in result:
+        row[2] = row[2].strip()
+    return result
+
+
+def _hosted_tool_snapshot(connection) -> list:
+    schema = _scalar(connection.execute("SELECT current_schema() AS schema").fetchone(), "schema")
+    if not schema:
+        raise OrderResolutionSchemaError("The database search path has no current schema.")
+    snapshot = _snapshot(_SnapshotConnection(connection), schema, HOSTED_TOOLS_TABLES)
+    quoted = _scalar(
+        connection.execute("SELECT quote_ident(%s) AS name", (schema,)).fetchone(), "name"
+    )
+    for trigger in snapshot[4]:
+        trigger[3] = trigger[3].replace(f" ON {quoted}.", " ON ")
+    return snapshot
+
+
+def _hosted_tools_present(connection) -> bool:
+    present = [
+        _scalar(
+            connection.execute("SELECT to_regclass(%s) AS relation", (table,)).fetchone(),
+            "relation",
+        )
+        is not None
+        for table in HOSTED_TOOLS_TABLES
+    ]
+    if any(present) and not all(present):
+        raise OrderResolutionSchemaError("The hosted tool authority schema is incomplete.")
+    if not any(present) and _hosted_tool_functions(connection):
+        raise OrderResolutionSchemaError("The hosted tool authority schema is incomplete.")
+    return all(present)
+
+
+def validate_hosted_tools_connection(connection, *, runtime_role: str | None = None) -> None:
+    _hosted_tools_sql()
+    text = HOSTED_TOOLS_MANIFEST.read_text(encoding="utf-8")
+    if hashlib.sha256(text.encode("utf-8")).hexdigest() != HOSTED_TOOLS_MANIFEST_SHA256:
+        raise OrderResolutionSchemaError("The hosted tool authority manifest has changed.")
+    manifest = json.loads(text)
+    if (
+        manifest.get("tables") != list(HOSTED_TOOLS_TABLES)
+        or not _hosted_tools_present(connection)
+        or _hosted_tool_snapshot(connection) != manifest.get("snapshot")
+        or _hosted_tool_functions(connection) != manifest.get("functions")
+    ):
+        raise OrderResolutionSchemaError("The hosted tool authority schema has drifted.")
+    if runtime_role is not None:
+        _validate_runtime_access(connection, runtime_role)
+        for table, privileges in (
+            ("order_resolution_hosted_tool_runs", ("SELECT", "INSERT", "UPDATE")),
+            ("order_resolution_tool_executions", ("SELECT", "INSERT")),
+        ):
+            for privilege in privileges:
+                row = connection.execute(
+                    "SELECT has_table_privilege(%s, to_regclass(%s), %s) AS permitted",
+                    (runtime_role, table, privilege),
+                ).fetchone()
+                if not _scalar(row, "permitted"):
+                    raise OrderResolutionSchemaError(
+                        "The runtime database role lacks hosted tool authority privileges."
+                    )
+
+
+def _apply_hosted_tools(connection) -> bool:
+    migration_sql = _hosted_tools_sql()
+    present = _hosted_tools_present(connection)
+    if not present:
+        connection.execute(migration_sql)
+    validate_hosted_tools_connection(connection)
+    return not present
 
 
 def validate_demo_connection(connection, *, runtime_role: str | None = None) -> None:
@@ -991,6 +1098,7 @@ def upgrade(dsn: str, *, connect=None) -> None:
         validate_connection(connection)
         _apply_demo_data(connection)
         _apply_tool_events(connection)
+        _apply_hosted_tools(connection)
 
 
 def upgrade_demo(dsn: str, *, connect=None) -> bool:
@@ -1039,6 +1147,39 @@ def upgrade_tool_events(dsn: str, *, runtime_role: str, connect=None) -> bool:
             return applied
 
 
+def _hosted_tools_operation(dsn: str, *, runtime_role: str | None, apply: bool, connect):
+    bounded_connect = _bounded_factory(dsn, connect)
+    _hosted_tools_sql()
+    with bounded_connect() as guard:
+        schema = _lock_base_guard(guard)
+        validate_base(dsn, connect=bounded_connect)
+        with bounded_connect() as connection:
+            if _lock_existing(connection, read_only=not apply) != schema:
+                raise OrderResolutionSchemaError("The database schema changed during validation.")
+            validate_connection(connection)
+            validate_demo_connection(connection)
+            validate_tool_events_connection(connection)
+            present = _hosted_tools_present(connection)
+            if apply:
+                _apply_hosted_tools(connection)
+                validate_hosted_tools_connection(connection, runtime_role=runtime_role)
+            elif present:
+                validate_hosted_tools_connection(connection)
+    return present
+
+
+def inspect_hosted_tools(dsn: str, *, connect=None) -> dict[str, str]:
+    present = _hosted_tools_operation(dsn, runtime_role=None, apply=False, connect=connect)
+    return {"0012": "already_present" if present else "needed"}
+
+
+def upgrade_hosted_tools(dsn: str, *, runtime_role: str, connect=None) -> bool:
+    if not isinstance(runtime_role, str) or not runtime_role.strip():
+        raise OrderResolutionSchemaError("The existing runtime database role is required.")
+    present = _hosted_tools_operation(dsn, runtime_role=runtime_role, apply=True, connect=connect)
+    return not present
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument(
@@ -1051,6 +1192,8 @@ def main() -> None:
             "upgrade-demo",
             "validate-demo",
             "upgrade-tool-events",
+            "inspect-hosted-tools",
+            "upgrade-hosted-tools",
         ),
     )
     parser.add_argument("--confirm-authorized", action="store_true")
@@ -1071,6 +1214,8 @@ def main() -> None:
         print(json.dumps(inspect_existing(dsn, connect=connect)))
     elif args.action == "inspect-tooling":
         print(json.dumps(inspect_tooling(dsn, connect=connect)))
+    elif args.action == "inspect-hosted-tools":
+        print(json.dumps(inspect_hosted_tools(dsn, connect=connect)))
     elif args.action == "upgrade-demo":
         if not args.confirm_authorized:
             parser.error("upgrade-demo requires --confirm-authorized.")
@@ -1093,6 +1238,14 @@ def main() -> None:
             parser.error("ORDER_RESOLUTION_RUNTIME_DATABASE_ROLE is required.")
         applied = upgrade_tool_events(dsn, runtime_role=role, connect=connect)
         print(json.dumps({"0011": "applied" if applied else "already_present"}))
+    elif args.action == "upgrade-hosted-tools":
+        if not args.confirm_authorized:
+            parser.error("upgrade-hosted-tools requires --confirm-authorized.")
+        role = os.environ.get("ORDER_RESOLUTION_RUNTIME_DATABASE_ROLE")
+        if not role:
+            parser.error("ORDER_RESOLUTION_RUNTIME_DATABASE_ROLE is required.")
+        applied = upgrade_hosted_tools(dsn, runtime_role=role, connect=connect)
+        print(json.dumps({"0012": "applied" if applied else "already_present"}))
     else:
         if not args.confirm_authorized:
             parser.error("upgrade-existing requires --confirm-authorized.")

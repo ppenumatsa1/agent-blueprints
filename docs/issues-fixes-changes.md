@@ -6,6 +6,74 @@ plan or release status unless the corresponding validation is complete.
 
 ## 2026-12-03 — reviewer diagnostics and candidate hygiene
 
+### Exact assignment receipts and hosted authority migration
+
+The reviewer assignment could be accepted by Graph while its user-side
+assignment index remained stale. Confirmation now fetches the exact
+resource-side assignment receipt and verifies its principal/resource/role
+tuple; ambiguous writes still require reconciliation rather than retries.
+Source and standalone generated identity subsets each passed 58 tests.
+Interactive first sign-in/password change/MFA are separate owner actions.
+
+The selected hosted design is application-authorized execution, not OAuth
+on-behalf-of delegation. The authenticated API owns an expiring human/run
+grant; trusted AgentServer context claims its platform tuple once, and MCP
+independently authenticates the workload and checks the grant. This design
+does not require new Toolbox, endpoint-mode, consent or RBAC changes.
+The runtime is now connected behind complete opt-in. Live acceptance remains
+unverified. Genuine `Order.Support`/`Order.Supervisor` application roles and
+fresh appropriately assigned human sessions are still required; an
+administrator or existing workflow role cannot substitute.
+
+Additive migration `0012` stores immutable grants and append-only execution
+receipts, unique per run/tool. Its physical manifest pins guard-function
+bodies as well as schema. Four focused generated PostgreSQL tests passed,
+covering expiry/owner/claim fences, receipt immutability, dict-row inspection,
+function drift and transactional rollback when an existing runtime role lacks
+new privileges. The migration grants no privileges. Earlier combined
+migration/demo checks passed 25 tests; these are local, not Azure evidence.
+
+The published `e053e46` security run initially failed because default and
+advanced CodeQL setup conflicted. Duplicate default setup was disabled while
+retaining the required advanced workflow unchanged, and failed jobs were
+rerun. Exact-head readiness run `47123840815` passed all eight jobs;
+security run `47123840770` attempt 2 passed all 16. Reports retain
+noncritical CodeQL `js/bad-tag-filter` (7.8) and the existing high Zod
+`GHSA-mrhx-c7xc-m3w5`; neither was remediated. Gitleaks reported zero findings
+in both scopes. A green critical-threshold gate does not mean zero findings.
+Uncommitted runtime/schema/receipt changes require a new exact-head
+CI/security run and updated dispositions before rollout.
+
+The connected generated profile passed its full 541-test backend run with
+two explicit skips: real-provider evaluation was disabled, and the hosted
+source was not selected. The latter HTTP/PostgreSQL test then passed
+separately with the generated hosted source selected. Ruff lint/format
+passed. All 148 hosted SDK tests passed both locally and inside the
+network-disabled, non-root, read-only hosted image with writable temporary
+SDK state and working directory. Nine canonical deterministic contract tests
+passed; source identity and fresh generated scripts passed 58/74 without
+skips. The isolated root suite ran 126 tests with three skips; its unavailable
+PowerShell check passed separately using portable PowerShell, leaving two
+unselected application-adapter checks. Source/generated Gitleaks scans found
+zero findings; neither was a history scan.
+
+Failed local attempts remain recorded: generated scripts first used the
+unreachable direct package index before passing with the approved proxy;
+container smoke initially lacked the writable SDK state root, and a
+temporary working directory initially omitted the application import path.
+Canonical prepared-context builds and corrected offline smoke passed.
+PostgreSQL connection warnings and fixture telemetry-export failures appeared
+in the backend run; remote telemetry and production readiness are unverified.
+
+Nonblocking scanner dispositions for this synthetic development scope:
+`js/bad-tag-filter` concerns lowercase-only script extraction in
+`blueprints/maf/workflow/frontend/scripts/check-csp.mjs:5` and its generated
+copy. It is a real build-time verifier limitation, not an established remote
+HTML-sanitizer exploit; assistant owns HTML-aware extraction/regressions as a
+follow-up. The high Zod advisory remains assistant-owned for exposure review
+and a tested pinned upgrade. Neither finding is dismissed or remediated, and
+neither waives critical or security-critical checks.
+
 The reviewer client previously turned every Graph HTTP error into a generic
 instruction to verify permissions, even when the service rejected input.
 It now reads only a bounded error body, projects recognized failures to fixed

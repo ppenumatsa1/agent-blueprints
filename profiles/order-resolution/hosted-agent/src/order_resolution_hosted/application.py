@@ -363,10 +363,16 @@ class GeneratedOrderResolutionApplication:
     def build_workflow(self, caller: CallerContext, conversation_id: str) -> Any:
         if not conversation_id:
             raise PermissionError("A Foundry conversation binding is required.")
+        options = {}
+        if os.environ.get("ORDER_RESOLUTION_HOSTED_TOOLS_ENABLED") == "true":
+            from .tools import HostedToolStage
+
+            options["tool_stage"] = HostedToolStage(self._store, caller, conversation_id)
         return self._workflow_factory(
             _HostedWorkflowStore(self._store, caller, conversation_id),
             self._action,
             None,
+            **options,
         )
 
     def authorize_start(

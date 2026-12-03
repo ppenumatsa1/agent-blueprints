@@ -87,7 +87,12 @@ class SdkCompatibilityTests(unittest.TestCase):
             store=True,
             background=True,
             response_id="response-test",
-            parsed={"input": '{"case_id":"synthetic"}', "store": True, "background": True},
+            parsed={
+                "input": '{"case_id":"synthetic"}',
+                "store": True,
+                "background": True,
+                "conversation": {"id": "conversation"},
+            },
             input_items=[],
             previous_response_id=None,
             conversation_id="conversation",
@@ -119,10 +124,16 @@ class SdkCompatibilityTests(unittest.TestCase):
         )
         persisted = durable.to_task_input()
         self.assertEqual(persisted["client_headers"]["x-client-order-proof"], proof)
+        recovered = ResilientResponseInput.from_task_input(persisted)
         self.assertEqual(
-            ResilientResponseInput.from_task_input(persisted).client_headers[
-                "x-client-order-proof"
-            ],
+            (recovered.user_id_key, recovered.agent_session_id, recovered.call_id),
+            ("workload", "session", "call"),
+        )
+        self.assertEqual(recovered.request["conversation"], {"id": "conversation"})
+        self.assertNotIn("synthetic-workload-token", repr(persisted))
+        self.assertNotIn("authorization", recovered.client_headers)
+        self.assertEqual(
+            recovered.client_headers["x-client-order-proof"],
             proof,
         )
 

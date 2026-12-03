@@ -150,6 +150,13 @@ checks or any safeguards below. See the
    `upgrade-demo` commits before the separate runtime-role validation; if that
    validation fails, stop and reconcile the actual schema without granting
    privileges. Synthetic seeding requires its own confirmed authorization.
+   The connected hosted-tool candidate additionally requires reviewed profile
+   migration `0012`. After `0010`/`0011`, inspect it with
+   `inspect-hosted-tools`, then use `upgrade-hosted-tools
+   --confirm-authorized` with the existing runtime-role setting only when
+   that revision is within the recorded authorization. It validates pinned
+   schema/function bodies and runtime privileges transactionally without
+   granting access. Do not claim earlier tooling inspection covers `0012`.
    Do not start the new application until both migration layers and the
    intended feature schemas validate at their reviewed heads.
    If one layer succeeds and the next fails, stop, inspect the actual schema,

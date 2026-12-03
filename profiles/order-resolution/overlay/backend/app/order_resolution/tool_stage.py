@@ -100,6 +100,7 @@ class BoundMCPTransport:
             [TrustedPrincipal, TrustedRunContext], Awaitable[VerifiedReadBinding | None]
         ],
         client_factory: Callable[[TrustedPrincipal, VerifiedReadBinding, ToolPolicy], Client],
+        require_receipt: bool = False,
     ) -> None:
         if not callable(binding_resolver) or not callable(client_factory):
             raise ValueError(
@@ -107,6 +108,7 @@ class BoundMCPTransport:
             )
         self._binding_resolver = binding_resolver
         self._client_factory = client_factory
+        self._require_receipt = require_receipt
 
     @staticmethod
     def _valid_context(principal: TrustedPrincipal, context: object) -> bool:
@@ -204,11 +206,22 @@ class BoundMCPTransport:
         serialized = json.dumps(result.structured_content, allow_nan=False, separators=(",", ":"))
         if len(serialized.encode("utf-8")) > 8192:
             raise ValueError("Invalid MCP response.")
+        content = result.structured_content
+        correlation = uuid4().hex
+        if self._require_receipt:
+            if (
+                set(content) != {"payload", "execution_id", "run_id", "tool_name"}
+                or content["run_id"] != run_context.run_id
+                or content["tool_name"] != name
+            ):
+                raise ValueError("Invalid MCP receipt.")
+            correlation = str(UUID(content["execution_id"]))
+            content = content["payload"]
         result_type = OrderSummary if name == "get_order_summary" else PaymentSummary
-        payload = result_type.model_validate(result.structured_content)
+        payload = result_type.model_validate(content)
         if payload.order_id != binding.order_id:
             raise ValueError("Invalid MCP response.")
-        return VerifiedToolResult(payload.model_dump(), uuid4().hex)
+        return VerifiedToolResult(payload.model_dump(), correlation)
 
 
 def _validate_model_response(response: ChatResponse | AgentResponse, *, final: bool) -> None:

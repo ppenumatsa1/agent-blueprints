@@ -12,6 +12,26 @@ unverified; do not replace them with a model argument or persisted bearer
 header. Exact-candidate CI/security and immutable image provenance are still
 required before the journaled rollout.
 
+The selected hosted-tool implementation uses application-authorized start
+grants, not Foundry OAuth OBO. The API validates the human and creates a
+short-lived grant; trusted platform context is claimed once and MCP checks
+the workload, immutable run tuple and original authority independently.
+Do not add Toolbox, endpoint-mode, OAuth delegation consent or Azure RBAC
+changes merely to enable this design. Genuine `Order.Support` and
+`Order.Supervisor` API application roles and approved human assignments are
+still required. The opt-in runtime is connected locally; live proof remains
+pending.
+
+Profile migration `0012` is additive and separate from the existing
+`inspect-tooling` operation for `0010`/`0011`. Inspect it with
+`python -m app.order_resolution.migrations inspect-hosted-tools`; after
+reviewed earlier migrations, apply using `upgrade-hosted-tools
+--confirm-authorized` and the existing `ORDER_RESOLUTION_RUNTIME_DATABASE_ROLE`.
+The command validates physical schema/function bodies and runtime privileges
+in the migration transaction; it never grants permissions. A failed
+post-apply check rolls back. Local PostgreSQL tests do not attest Azure
+privileges or authorize a cloud write.
+
 ## PR #62 shared-mode hosting boundary
 
 **Integrated locally; not deployed or verified on GitHub.** The selected

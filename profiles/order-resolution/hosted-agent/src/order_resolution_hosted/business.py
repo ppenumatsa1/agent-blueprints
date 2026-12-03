@@ -295,6 +295,25 @@ class HttpHostedBusinessStore:
     ) -> "_BoundBusinessStore":
         return _BoundBusinessStore(self, caller, conversation_id, binding_kind)
 
+    def tool_request(self, case_id, caller, conversation_id, operation, **values):
+        return self._request_json(
+            "POST",
+            f"/cases/{case_id}/tools/{operation}",
+            payload={
+                **self._platform_correlation(caller),
+                "conversation_id": conversation_id,
+                "channel": "foundry-responses",
+                **values,
+            },
+        )
+
+    def tool_mcp_endpoint(self):
+        parsed = urlsplit(self._endpoint)
+        return f"{parsed.scheme}://{parsed.netloc}/api/order-tools/"
+
+    def tool_authorization_header(self):
+        return self._token_provider.authorization_header()
+
     def _principal(self, body: dict[str, Any]) -> Any:
         from app.domain.models import Principal
 

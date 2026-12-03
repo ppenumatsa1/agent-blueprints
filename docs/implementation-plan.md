@@ -2,6 +2,23 @@
 
 ## In progress: permissioned Order Resolution read tools
 
+**Current next action:** freeze the locally connected hosted integration
+using expiring authenticated-start grants, immutable trusted platform tuples
+and transactional receipts; no new Toolbox/OAuth-delegation/Azure-RBAC is
+required, but genuine API tool-role definitions and human assignments are.
+Additive migration `0012` passed four focused generated PostgreSQL
+checks, including no-grant rollback for missing runtime privileges. The
+reviewer receipt fix passed source/generated identity subsets (58 each);
+the owner still completes interactive first sign-in/MFA. Freeze all runtime,
+schema and script changes on one new SHA, obtain fresh exact-head gates,
+then execute the separately authorized existing-resource rollout. The
+published `e053e46` diagnostic gates do not cover these uncommitted changes.
+The generated full backend run (541 tests, two explicit skips), separately
+selected hosted HTTP/PostgreSQL check, 148 local and offline-image SDK tests,
+74 generated scripts and nine deterministic contract tests passed within
+their documented boundaries; see the change history for warnings and failed
+setup attempts.
+
 **2026-12-03 next slice:** complete the owner's private reviewer handoff and
 sign-in/MFA while resolving supported hosted delegation in parallel.
 The reconciler now reports fixed privacy-safe Graph failure categories;

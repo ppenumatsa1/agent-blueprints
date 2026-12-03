@@ -380,7 +380,10 @@ class OrderResolutionStore(StudioStore, PostgresStore):
                         raise Conflict("The case cannot be bound to the requested order.")
             if inserted and demo_order_id is not None:
                 if not bind_case_order(
-                    connection, tenant_id=actor.tenant_id, case_id=case_id, order_id=demo_order_id
+                    connection,
+                    tenant_id=actor.tenant_id,
+                    case_id=case_id,
+                    order_id=demo_order_id,
                 ):
                     raise Conflict("The case cannot be bound to the requested order.")
         case = self.get(case_id)
@@ -1333,6 +1336,9 @@ class OrderResolutionStore(StudioStore, PostgresStore):
                         HOSTED_CHANNEL,
                     ),
                 )
+                from app.order_resolution.hosted_tools import issue_grant
+
+                issue_grant(connection, case_id, principal, conversation_id)
                 return
             current = (
                 row["tenant_id"],
@@ -1352,6 +1358,9 @@ class OrderResolutionStore(StudioStore, PostgresStore):
                 row["conversation_id"],
                 row["channel"],
             ) == (conversation_id, HOSTED_CHANNEL) and current == requested:
+                from app.order_resolution.hosted_tools import issue_grant
+
+                issue_grant(connection, case_id, principal, conversation_id)
                 return
             raise Conflict("The hosted owner binding cannot change identity.")
 

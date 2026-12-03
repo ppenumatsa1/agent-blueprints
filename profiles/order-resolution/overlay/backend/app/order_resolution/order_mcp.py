@@ -1,4 +1,4 @@
-"""Profile-only MCP read boundary. No hosted authority resolver is installed yet."""
+"""Profile-only MCP reads with separately authenticated human or workload authority."""
 
 from __future__ import annotations
 
@@ -42,14 +42,18 @@ def _no_binding(principal: Principal, binding_id: str) -> None:
 def validate_mcp_schema(store) -> None:
     from app.order_resolution.migrations import (
         validate_demo_connection,
+        validate_hosted_tools_connection,
         validate_tool_events_connection,
     )
+    from app.order_resolution.hosted_tools import enabled
 
     with store.connect() as connection:
         row = connection.execute("SELECT current_user AS current_role_name").fetchone()
         role = row["current_role_name"] if isinstance(row, dict) else row[0]
         validate_demo_connection(connection, runtime_role=role)
         validate_tool_events_connection(connection)
+        if enabled():
+            validate_hosted_tools_connection(connection, runtime_role=role)
 
 
 class _StrictArguments(Middleware):
@@ -60,9 +64,10 @@ class _StrictArguments(Middleware):
 
 
 class _AuthenticatedMCP:
-    def __init__(self, app, identity):
+    def __init__(self, app, identity, *, hosted=False):
         self.app = app
         self.identity = identity
+        self.hosted = hosted
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
@@ -76,7 +81,10 @@ class _AuthenticatedMCP:
             scheme, separator, token = values[0].partition(" ")
             if scheme.lower() != "bearer" or not separator or not token or " " in token:
                 raise AuthenticationFailed("Authentication required.")
-            authenticated = await anyio.to_thread.run_sync(self.identity.authenticate, token)
+            authenticate = (
+                self.identity.authenticate_service if self.hosted else self.identity.authenticate
+            )
+            authenticated = await anyio.to_thread.run_sync(authenticate, token)
         except AuthenticationFailed:
             await JSONResponse({"detail": "Authentication required."}, status_code=401)(
                 scope, receive, send
@@ -117,7 +125,13 @@ class _AuthenticatedMCP:
         await self.app(scope, receive, send)
 
 
-def create_order_mcp(service, identity, *, binding_resolver: ReadBindingResolver = _no_binding):
+def create_order_mcp(
+    service,
+    identity,
+    *,
+    binding_resolver: ReadBindingResolver = _no_binding,
+    hosted_repository=None,
+):
     """Return a mountable ASGI app and its lifespan; default resolver denies all reads."""
     snapshot = load_policy_path(Path(__file__).parent / "assets" / "order-tools.yaml")
     server = FastMCP("order-resolution-reads", middleware=[_StrictArguments()])
@@ -129,6 +143,33 @@ def create_order_mcp(service, identity, *, binding_resolver: ReadBindingResolver
         binding_headers = headers.getlist("x-order-read-binding")
         versions = headers.getlist("x-order-policy-version")
         digests = headers.getlist("x-order-policy-digest")
+        if hosted_repository is not None:
+            names = {
+                "platform_user_id": "x-order-platform-user",
+                "platform_session_id": "x-order-platform-session",
+                "platform_call_id": "x-order-platform-call",
+                "conversation_id": "x-order-conversation",
+            }
+            if (
+                len(binding_headers) != 1
+                or len(versions) != 1
+                or len(digests) != 1
+                or not snapshot.matches(versions[0], digests[0])
+                or any(len(headers.getlist(name)) != 1 for name in names.values())
+            ):
+                raise ToolError("Read not authorized.")
+            body = {key: headers[name] for key, name in names.items()}
+            body["channel"] = "foundry-responses"
+            try:
+                return hosted_repository.read(
+                    request.case_id,
+                    body,
+                    tool,
+                    request=request,
+                    binding_id=binding_headers[0],
+                )
+            except Exception as exc:
+                raise ToolError("Read not authorized.") from exc
         now = datetime.now(timezone.utc)
         if (
             len(binding_headers) != 1
@@ -200,7 +241,7 @@ def create_order_mcp(service, identity, *, binding_resolver: ReadBindingResolver
         return await anyio.to_thread.run_sync(partial(read, "get_payment_summary", request))
 
     app = server.http_app(path="/", stateless_http=True, json_response=True)
-    return _AuthenticatedMCP(app, identity), app.lifespan
+    return _AuthenticatedMCP(app, identity, hosted=hosted_repository is not None), app.lifespan
 
 
 def with_mcp_lifespan(parent_lifespan: Callable, mcp_lifespan: Callable):
