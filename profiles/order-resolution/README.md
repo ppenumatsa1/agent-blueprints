@@ -40,10 +40,12 @@ operations require separate authorization.
 
 The API requires both `ORDER_RESOLUTION_TOOL_MCP_ENABLED=true` and
 `ORDER_RESOLUTION_HOSTED_TOOLS_ENABLED=true`; the hosted runtime also requires
-the latter and its existing Foundry model/API configuration. Leave these off
-until migration `0012` and runtime privileges are verified on the exact
-candidate. The authenticated owner must have `workflow.read`, `Workflow.User`,
-and the real tool-specific `Order.Support` or `Order.Supervisor` role.
+the latter and its existing Foundry model/API configuration. Set the hosted
+flag explicitly in the journaled publisher's environment; the publisher
+includes the enabled flag in its publication identity. Leave these off until
+migration `0012` and runtime privileges are verified on the exact candidate.
+The authenticated owner must have `workflow.read`, `Workflow.User`, and the
+real tool-specific `Order.Support` or `Order.Supervisor` role.
 Administrator or workflow membership alone does not grant tool permissions.
 
 An authenticated API start creates an immutable, case/order/conversation-bound

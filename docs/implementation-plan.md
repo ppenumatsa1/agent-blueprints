@@ -2,6 +2,13 @@
 
 ## In progress: permissioned Order Resolution read tools
 
+**Rollout correction:** preserve the explicit, default-off hosted tool flag in
+the journaled publisher and its publication identity. The prior publisher
+silently omitted the flag, making the requested hosted model/tool path
+unavailable. The offline publisher suite passed 21 tests; publish a new
+candidate, rerun exact-head gates, and verify its hosted configuration and
+actual tool calls before claiming deployment success.
+
 **Current next action:** freeze the locally connected hosted integration
 using expiring authenticated-start grants, immutable trusted platform tuples
 and transactional receipts; no new Toolbox/OAuth-delegation/Azure-RBAC is

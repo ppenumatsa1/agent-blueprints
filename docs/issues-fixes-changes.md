@@ -6,6 +6,18 @@ plan or release status unless the corresponding validation is complete.
 
 ## 2026-12-03 — reviewer diagnostics and candidate hygiene
 
+### Hosted tool publication opt-in
+
+The existing journaled publisher filtered out
+`ORDER_RESOLUTION_HOSTED_TOOLS_ENABLED=true`; a hosted version published by
+that path would therefore leave the requested tool stage disabled. An offline
+regression reproduced the omission. The publisher now accepts only explicit
+`true` or `false`, preserves the enabled flag in image and source definitions,
+and includes it in the publication identity. Omitted or false remains off.
+The publisher suite passed 21 tests; these are fixture results, not a live
+Foundry publication. A new exact-head CI/security run, image provenance and
+authorized live verification remain necessary.
+
 ### Exact assignment receipts and hosted authority migration
 
 Demo user provisioning now offers an explicit automated mode that generates

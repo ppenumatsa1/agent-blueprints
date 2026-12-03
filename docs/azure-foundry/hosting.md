@@ -837,6 +837,13 @@ remote source build. Image publication is a separate, explicit path:
    reported explicitly. Reconciliation also checks the route after version
    listing, even when no match is found or the list fails, and after candidate
    lookup.
+   For the authorized permissioned-tool POC only, set
+   `ORDER_RESOLUTION_HOSTED_TOOLS_ENABLED=true` in the publisher process after
+   the required schema and privileges are verified. The publisher includes
+   that flag in the hosted definition and publication identity; omission or
+   `false` leaves it disabled. Enable the separately guarded API-side flags
+   only in the scoped API update. Verify both sides and actual tool execution
+   after rollout; publishing a version alone is not evidence of tool use.
    Image-container definitions omit Foundry-reserved
    `FOUNDRY_PROJECT_ENDPOINT`, `APPLICATIONINSIGHTS_CONNECTION_STRING`, and
    `APPLICATIONINSIGHTS_AUTH_MODE` values because the platform injects them.

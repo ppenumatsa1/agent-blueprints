@@ -1118,6 +1118,63 @@ class PublisherTests(unittest.TestCase):
             publisher.PLATFORM_RESERVED_IMAGE_ENVIRONMENT & set(environment)
         )
 
+    def test_hosted_tool_opt_in_is_explicit_and_bound_to_publication(self):
+        base = runtime_environment()
+        enabled = runtime_environment(ORDER_RESOLUTION_HOSTED_TOOLS_ENABLED="true")
+        for value in (
+            base,
+            runtime_environment(ORDER_RESOLUTION_HOSTED_TOOLS_ENABLED="false"),
+        ):
+            self.assertNotIn(
+                "ORDER_RESOLUTION_HOSTED_TOOLS_ENABLED",
+                publisher.hosted_runtime_environment(value),
+            )
+        self.assertEqual(
+            publisher.image_runtime_environment(enabled)[
+                "ORDER_RESOLUTION_HOSTED_TOOLS_ENABLED"
+            ],
+            "true",
+        )
+        for invalid in ("yes", "TRUE", ""):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                publisher.hosted_runtime_environment(
+                    runtime_environment(ORDER_RESOLUTION_HOSTED_TOOLS_ENABLED=invalid)
+                )
+        models = ModuleType("azure.ai.projects.models")
+        for name in (
+            "CodeConfiguration",
+            "ContainerConfiguration",
+            "HostedAgentDefinition",
+            "ProtocolVersionRecord",
+        ):
+            setattr(models, name, SimpleNamespace)
+        with patch.dict(sys.modules, {"azure.ai.projects.models": models}):
+            definition = publisher.build_definition(enabled, image_reference=IMAGE)
+        self.assertEqual(
+            definition.environment_variables["ORDER_RESOLUTION_HOSTED_TOOLS_ENABLED"],
+            "true",
+        )
+        arguments = {
+            "project_endpoint": "https://project.example.test",
+            "project_id": PROJECT_ID,
+            "agent_name": "order-resolution",
+            "archive_sha256": "a" * 64,
+        }
+        ordinary = publisher.publication_identity(**arguments, runtime_environment=base)
+        approved = publisher.publication_identity(
+            **arguments, runtime_environment=enabled
+        )
+        self.assertNotEqual(
+            publisher.publication_digest(ordinary),
+            publisher.publication_digest(approved),
+        )
+        self.assertEqual(
+            approved["hosted_definition"]["environment"][
+                "ORDER_RESOLUTION_HOSTED_TOOLS_ENABLED"
+            ],
+            "true",
+        )
+
     def test_poc_self_decision_requires_explicit_scope_and_changes_publication_identity(
         self,
     ):

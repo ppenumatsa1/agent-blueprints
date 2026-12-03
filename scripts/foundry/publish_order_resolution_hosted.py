@@ -351,6 +351,11 @@ def hosted_runtime_environment(source: Mapping[str, str]) -> dict[str, str]:
             raise ValueError("POC self-decisions require isolated-development scope.")
         environment["ORDER_RESOLUTION_POC_SELF_DECISION"] = "true"
         environment["ORDER_RESOLUTION_POC_SCOPE"] = "isolated-development"
+    hosted_tools_enabled = source.get("ORDER_RESOLUTION_HOSTED_TOOLS_ENABLED", "false")
+    if hosted_tools_enabled not in ("true", "false"):
+        raise ValueError("ORDER_RESOLUTION_HOSTED_TOOLS_ENABLED must be true or false.")
+    if hosted_tools_enabled == "true":
+        environment["ORDER_RESOLUTION_HOSTED_TOOLS_ENABLED"] = "true"
     environment["PYTHONNOUSERSITE"] = PYTHON_NO_USER_SITE
     environment.update(PRIVACY_RUNTIME_ENVIRONMENT)
     environment.update(OBSERVABILITY_RUNTIME_ENVIRONMENT)

@@ -10,6 +10,13 @@ Generated projects must not import this repository at runtime.
 
 ## Proposed Order Resolution permissioned tools
 
+The journaled publisher preserves an explicit
+`ORDER_RESOLUTION_HOSTED_TOOLS_ENABLED=true` opt-in in the hosted definition
+and publication identity; omission or `false` leaves the feature disabled.
+Invalid values fail before publication. This does not enable API-side MCP or
+grant a user access. The 21-test offline publisher suite covers this boundary;
+live publication and enforcement remain unverified.
+
 The selected existing-resource hosted path uses application authorization,
 not OAuth OBO. The authenticated API creates a grant expiring at the earlier
 of original token expiry and five minutes. Trusted AgentServer context claims

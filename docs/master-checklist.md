@@ -13,6 +13,15 @@ prototype objective has not yet been measured.
 
 ## Order Resolution permissioned read tools
 
+**2026-12-03 rollout blocker — In Progress:** the journaled hosted publisher
+previously discarded `ORDER_RESOLUTION_HOSTED_TOOLS_ENABLED`, so an otherwise
+successful image publication would leave the requested model/tool path off.
+The publisher now preserves only an explicit `true` opt-in, rejects invalid
+values and binds it into the publication identity. The offline publisher suite
+passed 21 tests, including default-off, image definition and identity
+regressions. Fresh exact-head CI/security, image provenance and live hosted
+verification remain required.
+
 **2026-12-03 current increment — In Progress:** reviewer receipt confirmation
 uses the exact Graph resource-side assignment, not a lagging user index;
 the demo reconciler now uses the same exact-receipt boundary, with 63 source
