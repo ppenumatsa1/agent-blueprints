@@ -5,6 +5,72 @@ blueprint by `scripts/instantiate_maf.py --profile order-resolution`.
 It is application source, not a registry, plugin system, specification
 compiler, or shared runtime dependency.
 
+## In-progress permissioned read tools
+
+An approved **local** increment for two permission-controlled synthetic
+read tools and four demo actors is in progress. Source is uncommitted on
+baseline `8166f213`; final integration and live behavior remain unverified,
+and exact-head CI/security have not run. See the
+[profile design and acceptance matrix](overlay/docs/order-resolution.md#permissioned-read-tool-increment)
+for policy, trust boundaries, timeline, identity-as-code and generated artifact
+requirements. The disposable four-case proof used fixture model responses,
+identities and policy with real loopback MCP transport and PostgreSQL, not
+live inference or Entra. PR #62 intake readiness success and the Dependency
+Review HTTP 403 followed by a successful security-gate rerun apply only to
+baseline `8166f213`. Partial local test results do not prove the final
+candidate. An earlier Chromium history v3 assertion failure was fixed; latest
+isolated fixture history and studio tests passed for both generated candidates,
+as did default Compose smoke with teardown and separate origin-security (3)
+and profile signed-out (1) browser tests. An earlier offline hosted image build failed
+because the approved proxy lacked the then-locked package and a separate official
+index attempt encountered Docker TLS failure; startup was not run for those
+failed builds. A separate private Dockerfile/wheelhouse passed offline build and
+non-root startup, not a build of the unchanged repository Dockerfile; exact-head
+image verification remains unverified. The later owner-approved downgraded
+hosted build passed through the approved proxy without cache, preserving TLS
+and hashes; `pip check`, mocked non-root server construction and 142 SDK tests
+passed offline. It is local evidence only. The hosted application-authorized
+path below replaces capability headers; deployment and live inference remain
+unverified. Next: verify the independent offline image's inherited pip
+advisories, resolve blockers, rerun affected tests and run exact-head
+CI/security. No Azure operations were performed for this increment; all cloud
+operations require separate authorization.
+
+### Opt-in hosted model and synthetic MCP reads
+
+The API requires both `ORDER_RESOLUTION_TOOL_MCP_ENABLED=true` and
+`ORDER_RESOLUTION_HOSTED_TOOLS_ENABLED=true`; the hosted runtime also requires
+the latter and its existing Foundry model/API configuration. Set the hosted
+flag explicitly in the journaled publisher's environment; the publisher
+includes the enabled flag in its publication identity. Leave these off until
+migration `0012` and runtime privileges are verified on the exact candidate.
+The authenticated owner must have `workflow.read`, `Workflow.User`, and the
+real tool-specific `Order.Support` or `Order.Supervisor` role.
+Administrator or workflow membership alone does not grant tool permissions.
+
+An authenticated API start creates an immutable, case/order/conversation-bound
+grant in the owner-binding transaction, expiring at the earlier of the human
+token expiry or five minutes. The workload-authenticated start claims the
+original platform user/session/call tuple once. The real native model receives
+only zero-argument tools; the host derives target identifiers from fresh API
+authority. MCP independently authenticates the hosted workload and rechecks
+the server-owned human grant, policy and synthetic mapping.
+
+Synthetic reads, immutable execution receipts and server success observations
+commit atomically. Exact retries return the same execution ID. Recovery can
+retrieve an existing receipt for fifteen minutes after grant expiry, but
+cannot create a new read, renew a grant, change the platform tuple or use
+reviewer authority. Recovery never reenters the model for a committed receipt.
+No human bearer, capability or credential enters workflow inputs, checkpoints
+or forwarded headers. Existing delegated MCP remains default-deny without an
+explicit verified resolver.
+
+Focused regressions are `backend/tests/test_hosted_tool_authority.py`
+(isolated PostgreSQL and native model/MCP loopback) and
+`hosted-agent/tests/test_tools.py` plus `test_sdk_compatibility.py`
+(receipt recovery and pinned SDK serialization). These are local/synthetic
+checks, not evidence of live Foundry inference or Entra role assignment.
+
 The overlay adds deterministic Order Resolution validation and proposal rules,
 database-owned action records, a native `WorkflowBuilder` workflow that
 auto-completes low-risk proposals and pauses approval-required proposals, and a
@@ -87,6 +153,12 @@ endpoint and resource ID plus the model deployment and protected internal API
 endpoint, app scope, and timeout. The publisher injects only that allowlist;
 the hosted container receives no database URL, PostgreSQL credential, TLS
 root, or database identity setting.
+An opt-in generated container context and digest-pinned image publisher are
+also available. They require a recorded fixed prior-version route and do not
+change the default source-build deployment. A configured image digest is not
+independent build provenance or proof of the running image; see the
+[hosting guidance](../../docs/azure-foundry/hosting.md#opt-in-image-based-publishing)
+for the route, reconciliation and validation limits.
 The endpoint includes the frozen `/api/internal/hosted/v1` prefix, the scope is
 the configured API application ID URI plus `/.default`, and the hosted version
 identity receives only the `Hosted.Workflow.Invoke` application role.
@@ -104,6 +176,57 @@ authorization must grant that hosted identity only the protected API access it
 needs, then rerun the same operation with `--require-active` without creating
 another version. The API remains the sole PostgreSQL owner and performs the
 idempotent prepare/decision/action/completion operations.
+
+## Workflow Studio and isolated Test Tools
+
+Order Resolution shows Workflow History, an always-visible structured Start
+Workflow, Test Tools, real step timeline, Latest Output and caller-authorized
+HITL. RAG Evidence, Run Metadata and protocol-debug panels are absent. History
+search covers loaded rows only; selecting a case preserves an unsent draft.
+New Run creates a fresh draft/idempotency key; failed submit retries reuse their
+key. Current proposals and verified applied actions are distinct.
+
+Protected versioned reads live under `/api/studio`: `cases` returns
+`workflow-history/2`, `cases/{id}` defaults to `workflow-studio/1`, and
+`cases/{id}/steps` returns `workflow-steps/1`. An opt-in
+`cases/{id}?schema_version=2` view exposes the separately authorized decision
+outcomes; v1 remains unchanged. Case-authorized `events` and `events/stream`
+support versioned, commit-ordered replay and SSE reconnect. Migrations `0007`
+and `0008` add durable event and native-executor records separately from
+business state and Foundry checkpoints. Legacy coverage and incomplete stage
+capture are explicitly labeled.
+
+The Studio uses an AG-UI `AbstractAgent` as a read-only observer over the
+authorized event stream. Its lifecycle describes the subscription, not a
+workflow run; custom events contain validated durable records. It is not an
+AG-UI server or verified CopilotKit transport.
+
+`GET /api/studio/tests` loads the generated data-only rules catalog;
+`POST /api/studio/tests/{case_id}/run` runs pure isolated proposal rules.
+It requires existing bearer authentication and `workflow.read`, takes no
+caller-supplied execution body and never calls ordinary submit/decide, Foundry
+or business persistence. Eight fixture rows cover rules only; ORS-004/005/009
+remain not covered. An approval-rule pass is not real distinct-actor approval.
+These results are not live workflow output or Azure E2E evidence.
+
+Observation delivery is frozen, bounded and idempotent; it never repairs missing
+events by repeating an effect. Exact receipt counts are required. Fully captured
+business failures remain failed with complete capture. Retry state is
+process-memory-only and may be lost on restart. Native AgentServer/MAF
+instrumentation remains intact. Triage, policy, resolution and HITL run in
+real native executors; no reference agents or model calls are fabricated.
+The transaction query under
+`verification/queries` is an unexecuted inspection aid, not a privacy fix.
+
+This reference-parity candidate is locally implemented, not deployed. Candidate
+checks are tracked on [PR #62](https://github.com/ppenumatsa1/agent-blueprints/pull/62);
+live authenticated UI, causal-chain/export destination verification and the SDK
+privacy gap remain separate. Keep #65/#66 and **Approved / Not Validated**.
+
+For the optional reusable, distinct-identity development reviewer, see the
+[generated profile guidance](overlay/docs/order-resolution.md#optional-generic-development-reviewer).
+The desired state is disabled by default; no live identity changes are
+authorized by its local preview.
 
 ## Independent local verification
 
@@ -135,8 +258,8 @@ PYTHONPATH="$PWD/src:$(cd ../backend && pwd)" \
 
 These are local SDK and fixture checks, not live model or Foundry validation.
 From each generated frontend, run `npm test`, `npm run build`, and
-`npm run check-csp`. The base generated frontend additionally runs
-`npm run e2e:local`, `npm run e2e:history`, and `npm run e2e:studio` with
-Chromium installed. The optional-adapters browser tests retain evidence
-display, failure isolation, and ordinary approval coverage; callback execution
-remains disabled as an interim control, not completed isolated manual testing.
+`npm run check-csp` and, with Chromium installed, `npm run e2e:local`,
+`npm run e2e:history`, and `npm run e2e:studio`. The optional-adapters browser
+tests retain evidence display, failure isolation, and ordinary approval
+coverage; callback execution remains disabled as an interim control, not
+completed isolated manual testing.

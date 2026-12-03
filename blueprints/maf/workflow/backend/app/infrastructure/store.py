@@ -43,6 +43,7 @@ _AUDIT_ACTIVITY_TYPES = {
     "hosted_workflow_finished": "workflow_finished",
     "recovery_failed": "recovery_failed",
     "resolution_failed": "workflow_failed",
+    "hosted_response_failed": "workflow_failed",
 }
 MAX_CONCURRENT_POLL_READS = 4
 # Local workflow execution holds an advisory-lock connection while borrowing another.
@@ -63,6 +64,8 @@ def _case(row: dict) -> Case:
         terminal_checkpoint_id=row["terminal_checkpoint_id"],
         execution_complete=row["execution_complete"],
         failure_code=row["failure_code"],
+        approval_mode=row.get("approval_mode", "assigned_reviewer"),
+        approval_policy_version=row.get("approval_policy_version", 1),
     )
 
 
@@ -212,11 +215,9 @@ class PostgresStore:
         cursor: CursorPosition | None,
         limit: int,
     ) -> tuple[list[HistoryCandidate], bool]:
-        conditions = [
-            "c.tenant_id = %s",
-            "(c.owner_id = %s OR c.reviewer_id = %s)",
-        ]
-        parameters: list[object] = [actor.tenant_id, actor.subject, actor.subject]
+        access, parameters = self._read_filter(actor)
+        conditions = ["c.tenant_id = %s", access]
+        parameters = [actor.tenant_id, *parameters]
         if status is not None:
             conditions.append("c.status = %s")
             parameters.append(status)
@@ -253,17 +254,17 @@ class PostgresStore:
         cursor: CursorPosition | None,
         limit: int,
     ) -> tuple[list[DurableActivity], bool]:
+        access, access_parameters = self._read_filter(actor)
         conditions = [
             "c.id = %s",
             "c.tenant_id = %s",
-            "(c.owner_id = %s OR c.reviewer_id = %s)",
+            access,
             "a.event = ANY(%s)",
         ]
         parameters: list[object] = [
             case_id,
             actor.tenant_id,
-            actor.subject,
-            actor.subject,
+            *access_parameters,
             list(_AUDIT_ACTIVITY_TYPES),
         ]
         if cursor is not None:
@@ -290,6 +291,9 @@ class PostgresStore:
             for row in rows[:limit]
         ]
         return entries, has_more
+
+    def _read_filter(self, actor: Principal) -> tuple[str, list[object]]:
+        return "(c.owner_id = %s OR c.reviewer_id = %s)", [actor.subject, actor.subject]
 
     @instrumented("database.create")
     def create(

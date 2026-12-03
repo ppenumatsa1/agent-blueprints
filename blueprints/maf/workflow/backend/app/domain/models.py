@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, ContextManager, Literal, Protocol
 from uuid import UUID
@@ -15,6 +15,7 @@ class Principal:
     subject: str
     scopes: frozenset[str]
     roles: frozenset[str]
+    token_expires_at: datetime | None = field(default=None, compare=False, repr=False)
 
 
 @dataclass(frozen=True)
@@ -22,7 +23,7 @@ class Case:
     id: UUID
     tenant_id: str
     owner_id: str
-    reviewer_id: str
+    reviewer_id: str | None
     payload: dict[str, Any]
     status: str
     decision: Decision | None
@@ -31,6 +32,8 @@ class Case:
     terminal_checkpoint_id: str | None
     execution_complete: bool
     failure_code: str | None
+    approval_mode: str = "assigned_reviewer"
+    approval_policy_version: int = 1
 
 
 @dataclass(frozen=True)

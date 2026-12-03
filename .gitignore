@@ -1,7 +1,24 @@
+.env
 .venv/
+.venv-*/
 __pycache__/
 *.py[cod]
+.pytest_cache/
+.ruff_cache/
+.uv-cache/
+node_modules/
+dist/
+coverage/
+.npm-work/
 playwright-report/
 test-results/
 test-results-history/
 test-results-studio/
+/.studio-validation/
+/.studio-view-tests-*/
+/.workflow-event-tests-*/
+/.hosted-validation-check/
+node-compile-cache/
+/goal-progress.md
+# Local uv cache locks with 16 hex characters, not the project uv.lock.
+/uv-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f].lock

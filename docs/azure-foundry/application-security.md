@@ -4,6 +4,104 @@ This document defines the cloud application boundary for the generated MAF
 FastAPI and Order Resolution profile. It does not provision Azure resources,
 grant roles, deploy a hosted agent, or establish live readiness.
 
+## GitHub and application security gate
+
+**Status: implemented in PR #62; the first exact-head run was blocked and
+remediation is not yet on the PR head.** The owner selected a GitHub-native
+and application security gate for the current isolated synthetic development
+MVP. It must pass before the planned rollout; do not require an AI-model
+assessment. The earlier model review returned HTTP 422 and no verdict, not a
+pass. Production readiness rules remain unchanged.
+
+The gate must verify, for the exact candidate:
+
+- CodeQL code scanning for the supported Python, JavaScript/TypeScript and
+  workflow sources, including the blueprint, Order Resolution overlays,
+  hosted agent and generated application as applicable. Verify actual
+  extraction coverage rather than assuming generated files were analyzed.
+- Dependency review with a critical threshold for PR-introduced changes and
+  OSV scanning of supported checked-in and generated-profile lockfiles for
+  candidate-level critical dependency exposure. GitHub Dependabot alerts and
+  updates are not enabled, so the workflow does not pretend an unavailable
+  Dependabot alert inventory is empty. Record actual coverage, unsupported
+  lockfiles, generated artifacts, image layers and other blind spots.
+- Run checksum-pinned Gitleaks against the checked-out working tree and
+  generated source; retain its redacted report. It does not scan full Git
+  history. GitHub secret scanning and push protection remain separately
+  enabled repository controls, not findings verdicts from this workflow.
+  Record actual scan coverage and any historical or image-layer gaps.
+- Application security tests for authenticated access, case and actor
+  authorization, strict-mode distinct-actor/self-decision denial and the
+  planned shared-mode admission and per-case binding, callback binding,
+  idempotency, privacy-safe telemetry, secret handling, CSP and non-root
+  execution. Distinguish fixture checks from deployed checks.
+- Fail closed for critical or unclassified findings, verified secrets, failed
+  security-critical application checks regardless of scanner severity, and
+  missing, stale, failed or unavailable required evidence. Record high and
+  lower findings with disposition, owner and follow-up for this synthetic
+  scope unless they meet a hard stop. Do not dismiss alerts to manufacture a
+  pass or silently change thresholds. Verify gate decisions with safe
+  fixtures and actual GitHub results.
+- Bind scan findings and verdicts to the exact deployment head. A completed
+  scan/upload is not a findings verdict; PR merge-ref results supplement but
+  do not replace exact-head evidence. Verify merge enforcement separately
+  from the release gate. Use least-privilege pinned Actions without Azure
+  credentials and verify coverage and permission availability.
+
+On 2026-12-02, the owner confirmed that high and medium findings may be
+handled later for this synthetic development POC. The existing critical
+threshold already reflects that decision; the hard stops above and production
+requirements are unchanged. The high Zod advisory remains open, and no
+exact-head security result for the current uncommitted candidate is implied.
+See the [change log](../issues-fixes-changes.md) for the local threshold check.
+
+On 2026-12-01, read-only repository settings showed CodeQL default setup and
+Dependabot alerts were not configured, Dependabot security updates were
+disabled, and secret scanning and push protection were enabled. No rulesets
+were visible. These settings are not scan verdicts or proof of merge
+enforcement. The workflow adds explicit CodeQL scans for Python,
+JavaScript/TypeScript and Actions, dependency review, lockfile scanning,
+Gitleaks, and exact-head CI evidence. Effective CodeQL source extraction and
+branch enforcement remain unverified.
+
+The first exact-head run for `ab4194c` ([run 46755237201](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46755237201))
+found critical `certifi==2026.7.22` exposure (`GHSA-6q48-6c7w-9gw2`) in hosted
+dependency resolution. The source now pins `certifi==2026.10.23`; the
+generated hosted image passed offline startup as non-root and `pip check`.
+The CodeQL SARIF evaluator now includes extension-defined rules, and the OSV
+evaluator accepts the expected `requirements*.txt` source type and omitted
+empty vulnerability arrays. Both fixes are committed.
+
+At exact head `010f801`, readiness CI passed 8/8
+([run 46766213150](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46766213150)).
+The security run ([46766213193](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46766213193))
+passed OSV, CodeQL, Gitleaks and application-evidence jobs, but Dependency
+Review returned HTTP 403 and the required security gate failed. The OSV head
+and merge reports had no critical or unclassified vulnerabilities. A
+repository-settings API request did not establish Dependency Graph status.
+No browser was connected in this WSL session; system installation requires
+sudo, and Windows browser access requires Copilot CLI running natively on
+Windows. No setting change was verified, no finding was waived, no threshold
+was reduced, and no Azure deployment occurred.
+
+**Next steps for 2026-12-02:** first check the workflow results for the latest
+pushed documentation head; do not rely on evidence for a previous SHA. Then
+verify/enable Dependency Graph through a connected browser from native Windows
+Copilot CLI or the repository administrator UI; rerun the exact-head security
+gate; record exact SHA, run IDs, findings and enforcement evidence. Keep PR #62
+draft and do not deploy unless the complete gate and separate reviewer/MFA and
+operational prerequisites are satisfied. If the 403 persists, keep the gate
+fail-closed and make no Azure changes.
+
+The existing strict policy and legacy protected self-decision flag remain
+unchanged. The proposed isolated `app_users` policy permits admitted users
+with delegated read/write/approve scopes to decide shared-mode cases,
+including their own, only when server-side per-case binding authorizes it.
+Existing local CI does not establish this new behavior, a passed security
+gate, or live or production security. SDK privacy [#66](https://github.com/ppenumatsa1/agent-blueprints/issues/66)
+and Azure Policy [#65](https://github.com/ppenumatsa1/agent-blueprints/issues/65)
+remain open. An authorized POC test is not a production release.
+
 The 2026-11-23 live boundary check passed unauthenticated `401` responses for
 protected read, submission, and hosted-state access. Positive delegated user
 authorization remained blocked because Azure CLI token acquisition returned
@@ -12,6 +110,10 @@ available. No consent grant, app registration, role, or business record was
 changed to bypass that result.
 
 ## Identity and authorization matrix
+
+The matrix describes the existing strict-mode boundary. The planned shared
+mode above changes only shared-case admission and decision authorization;
+it has no verified live evidence and does not alter legacy cases.
 
 | Identity | Credential boundary | Authorized purpose | Validation and binding |
 | --- | --- | --- | --- |

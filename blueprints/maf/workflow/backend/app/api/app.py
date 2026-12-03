@@ -26,6 +26,7 @@ def create_api_app(
     lifespan: Lifespan,
     telemetry: Telemetry,
     additional_routers: tuple[APIRouter, ...] = (),
+    public_routers: tuple[APIRouter, ...] = (),
 ) -> FastAPI:
     app = FastAPI(
         lifespan=lifespan,
@@ -57,7 +58,7 @@ def create_api_app(
                 "Idempotency-Key",
                 "traceparent",
             ],
-            expose_headers=["X-Correlation-ID", "traceparent"],
+            expose_headers=["X-Correlation-ID", "traceparent", "X-Workflow-Event-Max-Version"],
         )
 
     install_request_middleware(app, telemetry)
@@ -65,6 +66,8 @@ def create_api_app(
     app.include_router(health_router)
     app.include_router(activity_stream_router, prefix="/api")
     app.include_router(cases_router, prefix="/api")
+    for router in public_routers:
+        app.include_router(router, prefix="/api")
     for router in additional_routers:
         app.include_router(router, prefix="/api/internal/hosted/v1")
     return app

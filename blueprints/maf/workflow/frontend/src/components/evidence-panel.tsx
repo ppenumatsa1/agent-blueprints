@@ -17,7 +17,7 @@ export function EvidencePanel({ record, project }: {
   }
   return (
     <section aria-label={projection.heading}>
-      <h4>{projection.heading}</h4>
+      <h2>{projection.heading}</h2>
       {projection.items.length === 0 ? <p>No evidence available.</p> : (
         <dl>
           {projection.items.map((item, index) => (

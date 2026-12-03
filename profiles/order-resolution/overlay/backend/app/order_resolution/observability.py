@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import re
 from contextlib import contextmanager
-from typing import Any, Iterator
-from uuid import UUID
+from contextvars import ContextVar
+from datetime import datetime, timezone
+from typing import Any, Callable, Iterator
+from uuid import UUID, uuid4
 
 from opentelemetry import trace
 from opentelemetry.trace import (
@@ -24,6 +26,12 @@ _MARKERS = frozenset({"resolution_submit", "hitl_waiting", "hitl_resume"})
 _PHASES = frozenset({"start", "resume"})
 _OUTCOMES = frozenset({"automatic", "approved", "rejected", "pending"})
 _ERROR_TYPE = re.compile(r"^[A-Za-z_][A-Za-z0-9_.]{0,127}$")
+stage_observer: ContextVar[Callable[..., None] | None] = ContextVar(
+    "order_resolution_stage_observer", default=None
+)
+stage_completion_observer: ContextVar[Callable[[BaseException | None], None] | None] = ContextVar(
+    "order_resolution_stage_completion_observer", default=None
+)
 
 
 def capture_trace_link() -> dict[str, str] | None:
@@ -112,6 +120,23 @@ def _signal_span(
         record_exception=False,
         set_status_on_exception=False,
     ) as span:
+        observer = stage_observer.get() if stage_name is not None else None
+        instance_id = uuid4() if observer is not None else None
+
+        def notify(state: str, error_type: str | None = None) -> None:
+            if observer is not None:
+                observer(
+                    case_id=case_id,
+                    conversation_id=conversation_id,
+                    stage=stage_name,
+                    stage_instance_id=instance_id,
+                    state=state,
+                    created_at=datetime.now(timezone.utc),
+                    span_context=span.get_span_context(),
+                    error_type=error_type,
+                )
+
+        notify("started")
         try:
             yield
         except BaseException as exc:
@@ -124,11 +149,13 @@ def _signal_span(
                 error_type if _ERROR_TYPE.fullmatch(error_type) else "Error",
             )
             span.set_status(Status(StatusCode.ERROR))
+            notify("failed", error_type if _ERROR_TYPE.fullmatch(error_type) else "Error")
             raise
         else:
             if stage_name is not None:
                 span.update_name(f"workflow.stage.{stage_name}.succeeded")
             span.set_attribute("blueprint.workflow.status", "succeeded")
+            notify("succeeded")
 
 
 @contextmanager
@@ -210,42 +237,51 @@ def workflow_stage_span(
         "blueprint.workflow.phase": stage,
         "gen_ai.operation.name": "workflow.run",
     }
-    with _signal_span(
-        "workflow.run",
-        case_id=case_id,
-        conversation_id=conversation_id,
-        trace_link=trace_link,
-        attributes=run_attributes,
-    ):
-        attributes: dict[str, str | bool] = {
-            "blueprint.case.id": str(case_id),
-            "blueprint.workflow.stage": stage,
-            "gen_ai.conversation.id": conversation_id,
-            "gen_ai.operation.name": f"workflow.{stage}",
-        }
-        links: list[Link] = []
-        validated = _validated_link(trace_link)
-        if validated is not None:
-            link, link_attributes = validated
-            links.append(link)
-            attributes.update(link_attributes)
-            attributes["blueprint.trace.restart"] = True
-        tracer = trace.get_tracer("agent-blueprints.order-resolution")
-        with tracer.start_as_current_span(
-            f"order_resolution.workflow.{stage}",
-            kind=SpanKind.INTERNAL,
-            attributes=attributes,
-            links=links,
-            record_exception=False,
-            set_status_on_exception=False,
-        ) as span:
-            try:
-                yield
-            except BaseException as exc:
-                error_type = type(exc).__name__
-                span.set_attribute(
-                    "error.type",
-                    error_type if _ERROR_TYPE.fullmatch(error_type) else "Error",
-                )
-                span.set_status(Status(StatusCode.ERROR))
-                raise
+    caught: BaseException | None = None
+    try:
+        with _signal_span(
+            "workflow.run",
+            case_id=case_id,
+            conversation_id=conversation_id,
+            trace_link=trace_link,
+            attributes=run_attributes,
+        ):
+            attributes: dict[str, str | bool] = {
+                "blueprint.case.id": str(case_id),
+                "blueprint.workflow.stage": stage,
+                "gen_ai.conversation.id": conversation_id,
+                "gen_ai.operation.name": f"workflow.{stage}",
+            }
+            links: list[Link] = []
+            validated = _validated_link(trace_link)
+            if validated is not None:
+                link, link_attributes = validated
+                links.append(link)
+                attributes.update(link_attributes)
+                attributes["blueprint.trace.restart"] = True
+            tracer = trace.get_tracer("agent-blueprints.order-resolution")
+            with tracer.start_as_current_span(
+                f"order_resolution.workflow.{stage}",
+                kind=SpanKind.INTERNAL,
+                attributes=attributes,
+                links=links,
+                record_exception=False,
+                set_status_on_exception=False,
+            ) as span:
+                try:
+                    yield
+                except BaseException as exc:
+                    error_type = type(exc).__name__
+                    span.set_attribute(
+                        "error.type",
+                        error_type if _ERROR_TYPE.fullmatch(error_type) else "Error",
+                    )
+                    span.set_status(Status(StatusCode.ERROR))
+                    raise
+    except BaseException as exc:
+        caught = exc
+        raise
+    finally:
+        completion = stage_completion_observer.get()
+        if completion is not None:
+            completion(caught)

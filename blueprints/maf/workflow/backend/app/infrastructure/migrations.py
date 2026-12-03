@@ -41,7 +41,7 @@ def _snapshot(connection, schema, tables):
            FROM pg_constraint k JOIN pg_class c ON c.oid=k.conrelid
            JOIN pg_namespace n ON n.oid=c.relnamespace
            WHERE n.nspname=%s AND c.relname = ANY(%s) ORDER BY 1,2""",
-        """SELECT c.relname, i.relname, x.indisvalid, x.indisready,
+        """SELECT c.relname AS table_name, i.relname AS index_name, x.indisvalid, x.indisready,
                   replace(pg_get_indexdef(i.oid), quote_ident(n.nspname) || '.', '')
            FROM pg_index x JOIN pg_class c ON c.oid=x.indrelid JOIN pg_class i ON i.oid=x.indexrelid
            JOIN pg_namespace n ON n.oid=c.relnamespace
@@ -119,6 +119,8 @@ def _run(dsn, root, migrate, connect=None):
             schema = connection.exec_driver_sql("SELECT current_schema()").scalar_one()
             if not schema:
                 raise SchemaDriftError("The database search path has no current schema.")
+            connection.exec_driver_sql("SET LOCAL lock_timeout = '10s'")
+            connection.exec_driver_sql("SET LOCAL statement_timeout = '60s'")
             lock = "pg_advisory_xact_lock" if migrate else "pg_advisory_xact_lock_shared"
             connection.exec_driver_sql(
                 f"SELECT {lock}(hashtextextended(current_database() || ':' || %s, 0))", (schema,)

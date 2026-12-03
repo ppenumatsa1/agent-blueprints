@@ -1,12 +1,16 @@
 from __future__ import annotations
 
 import asyncio
-from typing import Any, Protocol
+import os
+from typing import Any, Callable, Protocol
 from uuid import UUID
+
+from app.domain.errors import HostedWorkflowError
 
 from .client import (
     FOUNDRY_SCOPE,
     ConversationBinding,
+    HostedResponseFailed,
     OperationJournal,
     ResponsesClient,
     TokenProvider,
@@ -98,6 +102,13 @@ def _decision_payload(
 class ResponsesWorkflowHost:
     """API-side bridge from authenticated commands to native Responses."""
 
+    @property
+    def supports_summary_intent(self) -> bool:
+        return (
+            os.environ.get("ORDER_RESOLUTION_HOSTED_TOOLS_ENABLED") == "true"
+            and os.environ.get("ORDER_RESOLUTION_TOOL_MCP_ENABLED") == "true"
+        )
+
     def __init__(
         self,
         responses: ResponsesClient,
@@ -108,6 +119,25 @@ class ResponsesWorkflowHost:
 
     def initialize(self) -> None:
         self._responses.prewarm()
+
+    def completed_policy_failure(self, case_id: UUID, failure_code: str) -> tuple[str, str] | None:
+        binding = self._authority_bindings.load_binding(case_id)
+        if not isinstance(binding, ConversationBinding):
+            raise TypeError("The hosted authority adapter returned an invalid binding.")
+        response_id = self._responses.completed_policy_failure(
+            operation_id=f"case:{case_id}:start",
+            binding=binding,
+            case_id=str(case_id),
+            failure_code=failure_code,
+        )
+        return (binding.conversation_id, response_id) if response_id is not None else None
+
+    @staticmethod
+    async def _dispatch(create: Callable[..., str], **values: Any) -> None:
+        try:
+            await asyncio.to_thread(create, **values)
+        except HostedResponseFailed as exc:
+            raise HostedWorkflowError(str(exc)) from exc
 
     async def start(self, case_id: UUID, actor: Any) -> None:
         _require_authenticated_actor(actor)
@@ -122,7 +152,7 @@ class ResponsesWorkflowHost:
             conversation_id=binding.conversation_id,
             channel=HOSTED_CHANNEL,
         )
-        await asyncio.to_thread(
+        await self._dispatch(
             self._responses.start,
             operation_id=f"case:{case_id}:start",
             binding=binding,
@@ -144,7 +174,7 @@ class ResponsesWorkflowHost:
             channel=HOSTED_CHANNEL,
             decision_command=decision_command,
         )
-        await asyncio.to_thread(
+        await self._dispatch(
             self._responses.resume,
             operation_id=f"case:{case_id}:decision:{payload['proposal_version']}",
             binding=binding,

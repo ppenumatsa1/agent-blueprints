@@ -50,6 +50,10 @@ _provider_lock = threading.Lock()
 _azure_trace_destinations = weakref.WeakKeyDictionary()
 _SCHEMA_VERSION = "1.0.0"
 _SAFE_IDENTIFIER = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$")
+_SAFE_HTTP_ROUTE = re.compile(r"^/[A-Za-z0-9_./{}-]{0,255}$")
+_UUID_FRAGMENT = re.compile(
+    r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
+)
 _OPERATIONS = frozenset(
     {
         "http.request",
@@ -79,6 +83,7 @@ _DATABASE_CONNECTION_REASONS = frozenset({"initial", "growth", "replacement"})
 _SPAN_ATTRIBUTES = frozenset(
     {
         "http.request.method",
+        "http.route",
         "http.response.status_code",
         "blueprint.request.id",
         "blueprint.case.id",
@@ -107,8 +112,23 @@ class CorrelationContext:
 _correlation = ContextVar("blueprint_correlation", default=CorrelationContext())
 
 
+def current_request_id() -> str | None:
+    return _correlation.get().request_id
+
+
 def _safe_identifier(value):
     return value if isinstance(value, str) and _SAFE_IDENTIFIER.fullmatch(value) else None
+
+
+def _safe_http_route(value):
+    if (
+        not isinstance(value, str)
+        or not _SAFE_HTTP_ROUTE.fullmatch(value)
+        or ".." in value
+        or _UUID_FRAGMENT.search(value) is not None
+    ):
+        return None
+    return value
 
 
 def _uuid_text(value):
@@ -268,10 +288,12 @@ class _Operation:
         self.telemetry = telemetry
         self.span = span
         self.status = StatusCode.UNSET
+        self.http_method = None
         self.http_status = None
         self.technical_status = None
         self.business_outcome = None
         self.retry_count = 0
+        self.quiet_success = False
 
     def set_attribute(self, name, value):
         valid = False
@@ -279,6 +301,9 @@ class _Operation:
             value = value.upper() if isinstance(value, str) else None
             value = value if value in _HTTP_METHODS else "_OTHER"
             valid = True
+        elif name == "http.route":
+            value = _safe_http_route(value)
+            valid = value is not None
         elif name == "http.response.status_code":
             valid = isinstance(value, int)
         elif name in {
@@ -311,11 +336,24 @@ class _Operation:
             valid = value in _BUSINESS_OUTCOMES
         if name not in _SPAN_ATTRIBUTES or not valid:
             return
-        if name == "http.response.status_code":
+        if name == "http.request.method":
+            self.http_method = value
+        elif name == "http.response.status_code":
             self.http_status = value
         if self.span is not None:
             try:
                 self.span.set_attribute(name, value)
+            except Exception:
+                _instrumentation_failure()
+
+    def set_http_route(self, route_path):
+        safe_route = _safe_http_route(route_path)
+        if safe_route is None:
+            return
+        self.set_attribute("http.route", safe_route)
+        if self.span is not None and self.http_method is not None:
+            try:
+                self.span.update_name(f"{self.http_method} {safe_route}")
             except Exception:
                 _instrumentation_failure()
 
@@ -737,10 +775,14 @@ class Telemetry:
                     fields["business_outcome"] = operation.business_outcome
                 if operation.retry_count:
                     fields["retry_count"] = operation.retry_count
-                _emit(
-                    "operation",
-                    **fields,
-                )
+                if not (
+                    operation.quiet_success
+                    and 200 <= (status_code or 0) < 300
+                    and outcome == "success"
+                    and start is not None
+                    and fields["duration_ms"] < 1000
+                ):
+                    _emit("operation", **fields)
                 try:
                     labels = {"operation": name, "outcome": fields["outcome"]}
                     self._operations.add(1, labels)

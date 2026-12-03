@@ -72,7 +72,8 @@ function Get-StableId {
         [AllowNull()]
         [object[]]$Items,
         [Parameter(Mandatory)]
-        [string]$Value
+        [string]$Value,
+        [string]$PreferredId
     )
     $matches = @($Items | Where-Object { $_.value -ceq $Value })
     if ($matches.Count -gt 1) {
@@ -81,7 +82,29 @@ function Get-StableId {
     if ($matches.Count -eq 1) {
         return [string]$matches[0].id
     }
+    if ($PreferredId) {
+        if (@($Items | Where-Object { $_.id -ieq $PreferredId }).Count -ne 0) {
+            throw "Entra permission ID collision for $Value."
+        }
+        return $PreferredId
+    }
     return [guid]::NewGuid().ToString()
+}
+
+function Assert-DemoRoles {
+    param([AllowNull()][object[]]$Items)
+    foreach ($value in @('Order.Support', 'Order.Supervisor')) {
+        $matches = @($Items | Where-Object { $_.value -ceq $value })
+        if ($matches.Count -gt 1) {
+            throw "Duplicate Entra permission value: $value"
+        }
+        if ($matches.Count -eq 1) {
+            $memberTypes = @($matches[0].allowedMemberTypes | Where-Object { $null -ne $_ })
+            if ($matches[0].isEnabled -ne $true -or $memberTypes.Count -ne 1 -or $memberTypes[0] -cne 'User') {
+                throw "Existing Entra demo role $value is disabled or not user-only."
+            }
+        }
+    }
 }
 
 function Invoke-GraphJson {
@@ -243,6 +266,7 @@ if ($LASTEXITCODE -ne 0 -or $activeTenant -cne $TenantId) {
 }
 
 $apiApplication = Ensure-Application -DisplayName $ApiDisplayName
+Assert-DemoRoles -Items @($apiApplication.appRoles)
 $spaApplication = Ensure-Application -DisplayName $SpaDisplayName
 $operatorClientIds = @(
     $OperatorClientApplicationIds |
@@ -264,6 +288,7 @@ $redirectUris = @(
     'http://localhost:5173'
     'http://localhost:8080'
 )
+$redirectUris += @($spaApplication.spa.redirectUris | Where-Object { $null -ne $_ })
 if ($FrontendRedirectUri) {
     $redirectUris += Assert-FrontendRedirectUri -Value $FrontendRedirectUri
 }
@@ -287,10 +312,10 @@ $scopeDefinitions = @(
     }
     @{
         value = 'workflow.approve'
-        adminConsentDisplayName = 'Decide assigned workflow cases'
-        adminConsentDescription = 'Approve or reject workflow cases assigned to the signed-in user.'
-        userConsentDisplayName = 'Decide assigned workflow cases'
-        userConsentDescription = 'Approve or reject workflow cases assigned to you.'
+        adminConsentDisplayName = 'Decide authorized workflow cases'
+        adminConsentDescription = 'Approve or reject workflow cases permitted by application policy.'
+        userConsentDisplayName = 'Decide authorized workflow cases'
+        userConsentDescription = 'Approve or reject workflow cases permitted by application policy.'
     }
 )
 $scopes = @(
@@ -313,13 +338,27 @@ $roleDefinitions = @(
     @{
         value = 'Workflow.User'
         displayName = 'Workflow user'
-        description = 'Submit and read workflow cases permitted by record authorization.'
+        description = 'Access workflow cases permitted by the application authorization policy.'
         allowedMemberTypes = @('User')
     }
     @{
         value = 'Workflow.Approver'
         displayName = 'Workflow approver'
         description = 'Approve or reject assigned workflow cases.'
+        allowedMemberTypes = @('User')
+    }
+    @{
+        value = 'Order.Support'
+        preferredId = 'c0f1c53e-4e16-54bc-908c-92a05d57a6ca'
+        displayName = 'Order support'
+        description = 'Access permitted order information.'
+        allowedMemberTypes = @('User')
+    }
+    @{
+        value = 'Order.Supervisor'
+        preferredId = 'b7556710-1b1b-50b9-a887-6ef76a20253c'
+        displayName = 'Order supervisor'
+        description = 'Access permitted order and payment information.'
         allowedMemberTypes = @('User')
     }
     @{
@@ -337,8 +376,16 @@ $roleDefinitions = @(
 )
 $roles = @(
     foreach ($definition in $roleDefinitions) {
+        $id = Get-StableId -Items $existingRoles -Value $definition.value -PreferredId $definition.preferredId
+        $existingDemoRole = @($existingRoles | Where-Object {
+            $_.value -ceq $definition.value -and $_.value -cin @('Order.Support', 'Order.Supervisor')
+        })
+        if ($existingDemoRole.Count -eq 1) {
+            $existingDemoRole[0]
+            continue
+        }
         @{
-            id = Get-StableId -Items $existingRoles -Value $definition.value
+            id = $id
             allowedMemberTypes = $definition.allowedMemberTypes
             description = $definition.description
             displayName = $definition.displayName
@@ -346,17 +393,66 @@ $roles = @(
             value = $definition.value
         }
     }
+    $existingRoles | Where-Object { $null -ne $_ -and $_.value -cnotin @($roleDefinitions.value) }
+)
+$scopes += @($existingScopes | Where-Object { $null -ne $_ -and $_.value -cnotin @($scopeDefinitions.value) })
+$bootstrapScopeIds = @($scopes | Where-Object { $_.value -cin @($scopeDefinitions.value) } | ForEach-Object { $_.id })
+$identifierUris = @(@($apiApplication.identifierUris) + @($resolvedApiAppIdUri) | Where-Object { $null -ne $_ } | Sort-Object -Unique)
+foreach ($collection in @(@{ name = 'role'; items = $roles }, @{ name = 'scope'; items = $scopes })) {
+    $ids = @{}
+    foreach ($item in $collection.items) {
+        $id = [guid]::Empty
+        if (-not [guid]::TryParse([string]$item.id, [ref]$id) -or $id -eq [guid]::Empty -or $ids.ContainsKey($id.ToString())) {
+            throw "Invalid or duplicate Entra $($collection.name) ID."
+        }
+        $ids[$id.ToString()] = $true
+    }
+}
+
+# Preserve unrelated preauthorizations and permissions when reconciling the API.
+$preauthorizations = @(
+    foreach ($entry in @($apiApplication.api.preAuthorizedApplications | Where-Object { $null -ne $_ })) {
+        if ($entry.appId -cin (@($spaApplication.appId) + $operatorClientIds)) {
+            @{
+                appId = $entry.appId
+                delegatedPermissionIds = @(@($entry.delegatedPermissionIds) + $bootstrapScopeIds | Sort-Object -Unique)
+            }
+        } else { $entry }
+    }
+    foreach ($clientId in @(@($spaApplication.appId) + $operatorClientIds | Sort-Object -Unique)) {
+        if ($clientId -cnotin @($apiApplication.api.preAuthorizedApplications.appId)) {
+            @{ appId = $clientId; delegatedPermissionIds = $bootstrapScopeIds }
+        }
+    }
+)
+$spaResourceAccess = @(
+    foreach ($entry in @($spaApplication.requiredResourceAccess | Where-Object { $null -ne $_ })) {
+        if ($entry.resourceAppId -cne $apiApplication.appId) { $entry }
+    }
+    @{
+        resourceAppId = $apiApplication.appId
+        resourceAccess = @(
+            foreach ($entry in @($spaApplication.requiredResourceAccess | Where-Object { $_.resourceAppId -ceq $apiApplication.appId })) {
+                $entry.resourceAccess
+            }
+            foreach ($scope in @($scopes | Where-Object { $_.value -cin @($scopeDefinitions.value) })) {
+                if ($scope.id -cnotin @($spaApplication.requiredResourceAccess | Where-Object { $_.resourceAppId -ceq $apiApplication.appId } | ForEach-Object { $_.resourceAccess } | Where-Object { $_.type -ceq 'Scope' } | ForEach-Object { $_.id })) {
+                    @{ id = $scope.id; type = 'Scope' }
+                }
+            }
+        )
+    }
 )
 
 if ($Apply) {
     Invoke-GraphPatch -ObjectId $apiApplication.id -Body @{
         signInAudience = 'AzureADMyOrg'
-        identifierUris = @($resolvedApiAppIdUri)
+        identifierUris = $identifierUris
         appRoles = $roles
         api = @{
             requestedAccessTokenVersion = 2
             oauth2PermissionScopes = $scopes
-            preAuthorizedApplications = @()
+            preAuthorizedApplications = @($apiApplication.api.preAuthorizedApplications | Where-Object { $null -ne $_ })
         }
     }
     $scopeIds = @($scopes.id | Sort-Object)
@@ -382,19 +478,12 @@ if ($Apply) {
     }
     Invoke-GraphPatch -ObjectId $apiApplication.id -Body @{
         signInAudience = 'AzureADMyOrg'
-        identifierUris = @($resolvedApiAppIdUri)
+        identifierUris = $identifierUris
         appRoles = $roles
         api = @{
             requestedAccessTokenVersion = 2
             oauth2PermissionScopes = $scopes
-            preAuthorizedApplications = @(
-                foreach ($clientId in @($spaApplication.appId) + $operatorClientIds) {
-                    @{
-                        appId = $clientId
-                        delegatedPermissionIds = $scopeIds
-                    }
-                }
-            )
+            preAuthorizedApplications = $preauthorizations
         }
     }
     Invoke-GraphPatch -ObjectId $spaApplication.id -Body @{
@@ -402,19 +491,7 @@ if ($Apply) {
         spa = @{
             redirectUris = $redirectUris
         }
-        requiredResourceAccess = @(
-            @{
-                resourceAppId = $apiApplication.appId
-                resourceAccess = @(
-                    foreach ($scope in $scopes) {
-                        @{
-                            id = $scope.id
-                            type = 'Scope'
-                        }
-                    }
-                )
-            }
-        )
+        requiredResourceAccess = $spaResourceAccess
     }
 
     if ($DeploymentMode -ceq 'Azd') {
@@ -447,7 +524,7 @@ $configuredAccess = @(
     $spaApplication.requiredResourceAccess |
         Where-Object { $_.resourceAppId -ceq $apiApplication.appId }
 )
-$requiredScopeIds = @($scopes.id | Sort-Object)
+$requiredScopeIds = @($bootstrapScopeIds | Sort-Object)
 $configuredClientIds = @($configuredPreauthorization.appId | Sort-Object)
 $requiredClientIds = @(
     (@($spaApplication.appId) + $operatorClientIds) | Sort-Object -Unique
@@ -455,9 +532,8 @@ $requiredClientIds = @(
 $configuredClientsHaveScopes = @(
     $configuredPreauthorization |
         Where-Object {
-            [bool](Compare-Object `
-                $requiredScopeIds `
-                @($_.delegatedPermissionIds | Sort-Object))
+            $delegatedIds = @($_.delegatedPermissionIds)
+            @($requiredScopeIds | Where-Object { $_ -notin $delegatedIds }).Count -gt 0
         }
 ).Count -eq 0
 $configuredResourceScopeIds = @(
@@ -475,13 +551,13 @@ $valid = (
     $apiApplication.signInAudience -ceq 'AzureADMyOrg' -and
     $spaApplication.signInAudience -ceq 'AzureADMyOrg' -and
     $resolvedApiAppIdUri -in @($apiApplication.identifierUris) -and
-        -not (Compare-Object $requiredScopeValues $configuredScopeValues) -and
-        -not (Compare-Object $requiredRoleValues $configuredRoleValues) -and
+    @($requiredScopeValues | Where-Object { $_ -cnotin $configuredScopeValues }).Count -eq 0 -and
+    @($requiredRoleValues | Where-Object { $_ -cnotin $configuredRoleValues }).Count -eq 0 -and
     $configuredHostedServiceRoles.Count -eq 1 -and
     @($redirectUris | Where-Object { $_ -notin @($spaApplication.spa.redirectUris) }).Count -eq 0 -and
         -not (Compare-Object $requiredClientIds $configuredClientIds) -and
     $configuredClientsHaveScopes -and
-        -not (Compare-Object $requiredScopeIds $configuredResourceScopeIds)
+    @($requiredScopeIds | Where-Object { $_ -notin $configuredResourceScopeIds }).Count -eq 0
 )
 if (-not $valid) {
     throw 'Entra application validation failed.'

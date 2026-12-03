@@ -1,26 +1,56 @@
 import hashlib
+import shutil
 import unittest
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
-from unittest.mock import patch
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 from uuid import uuid4
 
+from agent_framework import FileCheckpointStorage, WorkflowCheckpointException
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
+from app.domain.errors import AccessDenied
 from app.domain.models import Case, Principal
 from app.domain.policy import CaseAccessPolicy
+from app.order_resolution.approval_policy import OrderResolutionAccessPolicy
 from app.order_resolution.durability import DecisionRecord, Proposal
+from app.order_resolution.rules import OrderResolutionRules
 from app.order_resolution.workflow import (
     OrderResolutionDecision,
+    build_legacy_order_resolution_workflow,
     build_order_resolution_workflow,
 )
 from order_resolution_hosted.application import (
     CallerContext,
     GeneratedOrderResolutionApplication,
+    _HostedWorkflowStore,
     build_generated_application,
 )
+from order_resolution_hosted.business import _BoundBusinessStore
+
+
+def synthetic_payload(*, approval=True):
+    return {
+        "order": {
+            "id": "SYNTHETIC-ORDER",
+            "amount": "185.00" if approval else "79.00",
+            "currency": "USD",
+            "issue": "late_delivery",
+            "delay_days": 4,
+        },
+        "policy_evidence": [
+            {
+                "policy": "POLICY-LATE@1",
+                "current": True,
+                "applicable": True,
+                "digest_valid": True,
+            }
+        ],
+    }
 
 
 class FakeStore:
@@ -35,6 +65,33 @@ class FakeStore:
     def get(self, case_id):
         if case_id != self.case.id:
             raise KeyError(case_id)
+        return self.case
+
+    def commit_resolution(self, case_id, candidate):
+        if case_id != self.case.id or candidate != OrderResolutionRules().validate(
+            self.case.payload
+        ):
+            raise ValueError("The resolution candidate does not match the stored input.")
+        failure = candidate.get("resolution_failure")
+        self.case = replace(
+            self.case,
+            payload=candidate,
+            status="failed" if failure else self.case.status,
+            execution_complete=bool(failure),
+            failure_code=failure,
+        )
+        if not failure:
+            proposal = candidate["proposal"]
+            self.proposal = replace(
+                self.proposal,
+                input_digest=proposal["input_digest"],
+                policy_evidence_digest=proposal["policy_evidence_digest"],
+                policy_version=proposal["policy_id"],
+                action=proposal["action"],
+                destination_id=proposal["destination_id"],
+                approval_required=proposal["approval_required"],
+                reason_codes=tuple(proposal["reason_codes"]),
+            )
         return self.case
 
     def prepare_hosted_approval(self, case_id, candidate_request_id, *, channel):
@@ -132,7 +189,7 @@ class ApplicationTests(unittest.IsolatedAsyncioTestCase):
             tenant_id="tenant",
             owner_id="owner",
             reviewer_id="reviewer",
-            payload={"proposal": {"approval_required": True}},
+            payload=OrderResolutionRules().normalize_input(synthetic_payload()),
             status="created",
             decision=None,
             request_id=None,
@@ -141,19 +198,20 @@ class ApplicationTests(unittest.IsolatedAsyncioTestCase):
             execution_complete=False,
             failure_code=None,
         )
+        proposal = OrderResolutionRules().validate(self.case.payload)["proposal"]
         self.proposal = Proposal(
             case_id=str(self.case_id),
             proposal_version=1,
             tenant_id="tenant",
             owner_id="owner",
             reviewer_id="reviewer",
-            input_digest="a" * 64,
-            policy_evidence_digest="b" * 64,
-            policy_version="v1",
-            action="partial_refund_10",
-            destination_id="synthetic-refund",
-            approval_required=True,
-            reason_codes=("manual_review",),
+            input_digest=proposal["input_digest"],
+            policy_evidence_digest=proposal["policy_evidence_digest"],
+            policy_version=proposal["policy_id"],
+            action=proposal["action"],
+            destination_id=proposal["destination_id"],
+            approval_required=proposal["approval_required"],
+            reason_codes=tuple(proposal["reason_codes"]),
             decision_handle_digest=None,
             decision_expires_at=None,
             decision_channel=None,
@@ -197,7 +255,8 @@ class ApplicationTests(unittest.IsolatedAsyncioTestCase):
             self.case_id,
         )
         self.assertEqual(value["case_id"], str(self.case_id))
-        self.assertEqual(value["request_id"], self.store.case.request_id)
+        self.assertIsNone(self.store.case.request_id)
+        self.assertEqual(self.store.prepared, [])
         self.assertIsNone(self.store.case.checkpoint_id)
         self.assertEqual(self.bindings.started[0]["caller"], self.caller)
         self.assertNotEqual(self.caller.user_id, self.principal.subject)
@@ -207,6 +266,9 @@ class ApplicationTests(unittest.IsolatedAsyncioTestCase):
             self.caller,
             "conversation-1",
             self.case_id,
+        )
+        self.store.prepare_hosted_approval(
+            self.case_id, started["request_id"], channel="foundry-responses"
         )
         response = self.application.authorize_resume(
             self.caller,
@@ -249,6 +311,9 @@ class ApplicationTests(unittest.IsolatedAsyncioTestCase):
             "conversation-1",
             self.case_id,
         )
+        self.store.prepare_hosted_approval(
+            self.case_id, started["request_id"], channel="foundry-responses"
+        )
         response = self.application.authorize_resume(
             self.caller,
             "conversation-1",
@@ -282,11 +347,182 @@ class ApplicationTests(unittest.IsolatedAsyncioTestCase):
                 self.decision(handle=started["request_id"]),
             )
 
+    def test_self_review_uses_only_the_opted_in_bound_api_authority(self):
+        case = replace(self.case, reviewer_id="owner", status="pending", request_id="request")
+        principal = replace(
+            self.principal,
+            subject="owner",
+            roles=frozenset({"Workflow.Approver", "Acceptance.Operator"}),
+        )
+        bound = _BoundBusinessStore(Mock(), self.caller, "conversation-1", "reviewer")
+        remote = Mock(for_binding=Mock(return_value=bound))
+        local = FakeStore(case, self.proposal)
+        with (
+            patch.object(bound, "get", return_value=case),
+            patch.object(
+                bound,
+                "get_current_proposal",
+                return_value=replace(self.proposal, reviewer_id="owner"),
+            ),
+            patch.object(
+                bound,
+                "record_hosted_decision",
+                side_effect=PermissionError("The protected grant was denied."),
+            ) as callback,
+        ):
+            for enabled, store, error in (
+                (False, remote, AccessDenied),
+                (True, local, AccessDenied),
+                (True, remote, PermissionError),
+            ):
+                application = GeneratedOrderResolutionApplication(
+                    store=store,
+                    action=object(),
+                    policy=CaseAccessPolicy(),
+                    identity_bindings=FakeBindings(principal),
+                    workflow_factory=Mock(),
+                    protected_self_decision_enabled=enabled,
+                )
+                with (
+                    self.subTest(enabled=enabled, remote=store is remote),
+                    self.assertRaises(error),
+                ):
+                    application.authorize_resume(
+                        self.caller, "conversation-1", "request", self.decision(handle="request")
+                    )
+        callback.assert_called_once()
+        self.assertEqual(callback.call_args.args[0].handle, "request")
+        self.assertEqual(local.decisions, [])
+
+    def test_shared_mode_bound_owner_and_other_admitted_user_can_decide(self):
+        for subject in ("owner", "other-user"):
+            for decision in ("approved", "rejected"):
+                with self.subTest(subject=subject, decision=decision):
+                    case = replace(self.case, approval_mode="app_users", reviewer_id=None)
+                    proposal = replace(self.proposal, approval_mode="app_users", reviewer_id=None)
+                    store = FakeStore(case, proposal)
+                    principal = Principal(
+                        "tenant",
+                        subject,
+                        frozenset({"workflow.read", "workflow.write", "workflow.approve"}),
+                        frozenset({"Workflow.User"}),
+                    )
+                    application = GeneratedOrderResolutionApplication(
+                        store=store,
+                        action=object(),
+                        policy=OrderResolutionAccessPolicy(),
+                        identity_bindings=FakeBindings(principal),
+                        workflow_factory=Mock(),
+                    )
+                    store.prepare_hosted_approval(
+                        self.case_id, "request-1", channel="foundry-responses"
+                    )
+                    application.authorize_resume(
+                        self.caller,
+                        "conversation-1",
+                        "request-1",
+                        self.decision(decision=decision),
+                    )
+                    self.assertEqual(store.decisions[0].actor_id, subject)
+                    self.assertEqual(store.decisions[0].decision.value, decision)
+
+    def test_shared_mode_denies_unadmitted_or_malformed_bound_humans(self):
+        required = frozenset({"workflow.read", "workflow.write", "workflow.approve"})
+        for principal in (
+            Principal("other-tenant", "owner", required, frozenset({"Workflow.User"})),
+            Principal("tenant", "owner", required, frozenset({"Workflow.Approver"})),
+            *(
+                Principal("tenant", "owner", required - {scope}, frozenset({"Workflow.User"}))
+                for scope in sorted(required)
+            ),
+            Principal("tenant", "", required, frozenset({"Workflow.User"})),
+            Principal("", "owner", required, frozenset({"Workflow.User"})),
+        ):
+            with self.subTest(principal=principal):
+                store = FakeStore(
+                    replace(self.case, approval_mode="app_users", reviewer_id=None),
+                    replace(self.proposal, approval_mode="app_users", reviewer_id=None),
+                )
+                store.prepare_hosted_approval(
+                    self.case_id, "request-1", channel="foundry-responses"
+                )
+                application = GeneratedOrderResolutionApplication(
+                    store=store,
+                    action=object(),
+                    policy=OrderResolutionAccessPolicy(),
+                    identity_bindings=FakeBindings(principal),
+                    workflow_factory=Mock(),
+                )
+                with self.assertRaises((PermissionError, AccessDenied)):
+                    application.authorize_resume(
+                        self.caller, "conversation-1", "request-1", self.decision()
+                    )
+                self.assertEqual(store.decisions, [])
+
+    def test_conflicting_case_proposal_policy_fails_before_claim(self):
+        for changes in (
+            {"approval_mode": "app_users", "reviewer_id": None},
+            {"approval_policy_version": 2},
+            {"reviewer_id": "different-reviewer"},
+            {"owner_id": "different-owner"},
+            {"tenant_id": "other-tenant"},
+            {"case_id": str(uuid4())},
+        ):
+            with self.subTest(changes=changes):
+                store = FakeStore(self.case, self.proposal)
+                store.prepare_hosted_approval(
+                    self.case_id, "request-1", channel="foundry-responses"
+                )
+                store.proposal = SimpleNamespace(**(vars(store.proposal) | changes))
+                application = GeneratedOrderResolutionApplication(
+                    store=store,
+                    action=object(),
+                    policy=OrderResolutionAccessPolicy(),
+                    identity_bindings=self.bindings,
+                    workflow_factory=Mock(),
+                )
+                with (
+                    patch.object(store, "get_current_proposal", return_value=store.proposal),
+                    self.assertRaises(PermissionError),
+                ):
+                    application.authorize_resume(
+                        self.caller, "conversation-1", "request-1", self.decision()
+                    )
+                self.assertEqual(store.decisions, [])
+
+    def test_shared_mode_never_uses_protected_self_decision_bypass(self):
+        case = replace(self.case, approval_mode="app_users", reviewer_id="owner")
+        principal = replace(
+            self.principal, subject="owner", roles=frozenset({"Acceptance.Operator"})
+        )
+        bound = _BoundBusinessStore(Mock(), self.caller, "conversation-1", "reviewer")
+        remote = Mock(for_binding=Mock(return_value=bound))
+        application = GeneratedOrderResolutionApplication(
+            store=remote,
+            action=object(),
+            policy=OrderResolutionAccessPolicy(),
+            identity_bindings=FakeBindings(principal),
+            workflow_factory=Mock(),
+            protected_self_decision_enabled=True,
+        )
+        with (
+            patch.object(bound, "get", return_value=case),
+            patch.object(bound, "record_hosted_decision") as callback,
+            self.assertRaises(PermissionError),
+        ):
+            application.authorize_resume(
+                self.caller, "conversation-1", "request-1", self.decision()
+            )
+        callback.assert_not_called()
+
     def test_repeated_start_reuses_business_pending_request(self):
         first = self.application.authorize_start(
             self.caller,
             "conversation-1",
             self.case_id,
+        )
+        self.store.prepare_hosted_approval(
+            self.case_id, first["request_id"], channel="foundry-responses"
         )
         restarted = GeneratedOrderResolutionApplication(
             store=self.store,
@@ -304,14 +540,53 @@ class ApplicationTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(self.store.prepared), 1)
 
     def test_generated_factory_uses_http_business_port(self):
-        with patch(
-            "order_resolution_hosted.business.HttpHostedBusinessStore.from_environment",
-            return_value=self.store,
-        ) as from_environment:
+        with (
+            patch.dict("os.environ", {}, clear=True),
+            patch(
+                "order_resolution_hosted.business.HttpHostedBusinessStore.from_environment",
+                return_value=self.store,
+            ) as from_environment,
+        ):
             application = build_generated_application()
         from_environment.assert_called_once_with()
         self.assertIs(application._store, self.store)
         self.assertIs(application._identity_bindings, self.store)
+        self.assertFalse(application._protected_self_decision_enabled)
+        self.assertIn(
+            f"{OrderResolutionDecision.__module__}:{OrderResolutionDecision.__qualname__}",
+            application.checkpoint_types,
+        )
+
+    def test_generated_factory_requires_isolated_poc_scope_for_self_decision(self):
+        flag = "ORDER_RESOLUTION_POC_SELF_DECISION"
+        scope = "ORDER_RESOLUTION_POC_SCOPE"
+        with patch(
+            "order_resolution_hosted.business.HttpHostedBusinessStore.from_environment",
+            return_value=self.store,
+        ):
+            for environment in (
+                {scope: "isolated-development"},
+                {flag: "false", scope: "isolated-development"},
+            ):
+                with (
+                    self.subTest(environment=environment),
+                    patch.dict("os.environ", environment, clear=True),
+                ):
+                    self.assertFalse(build_generated_application()._protected_self_decision_enabled)
+            for environment in (
+                {flag: "true"},
+                {flag: "true", scope: "production"},
+            ):
+                with (
+                    self.subTest(environment=environment),
+                    patch.dict("os.environ", environment, clear=True),
+                    self.assertRaises(ValueError),
+                ):
+                    build_generated_application()
+            with patch.dict(
+                "os.environ", {flag: "true", scope: "isolated-development"}, clear=True
+            ):
+                self.assertTrue(build_generated_application()._protected_self_decision_enabled)
 
     def test_generated_factory_opens_no_postgresql_connection(self):
         environment = {
@@ -320,12 +595,101 @@ class ApplicationTests(unittest.IsolatedAsyncioTestCase):
             "ORDER_RESOLUTION_API_TIMEOUT_SECONDS": "30",
         }
         with (
-            patch.dict("os.environ", environment),
+            patch.dict("os.environ", environment, clear=True),
             patch("psycopg.connect") as connect,
         ):
             application = build_generated_application()
         connect.assert_not_called()
         self.assertEqual(type(application._store).__name__, "HttpHostedBusinessStore")
+
+    async def test_hosted_cutover_rejects_approval_checkpoint_without_losing_pending_work(self):
+        directory = Path.cwd() / ".venv-tmp" / f"hosted-cutover-{uuid4().hex}"
+        directory.mkdir(parents=True)
+        self.addCleanup(shutil.rmtree, directory)
+        storage = FileCheckpointStorage(
+            directory,
+            allowed_checkpoint_types=["app.order_resolution.workflow:OrderResolutionDecision"],
+        )
+        conversation = "conversation-1"
+        request_id = "synthetic-legacy-approval"
+        self.store.case = replace(
+            self.store.case, payload=OrderResolutionRules().validate(self.store.case.payload)
+        )
+        self.store.prepare_hosted_approval(self.case_id, request_id, channel="foundry-responses")
+        bound_store = _HostedWorkflowStore(self.store, self.caller, conversation)
+        legacy = build_legacy_order_resolution_workflow(bound_store, object(), storage)
+        started = [
+            event
+            async for event in legacy.run(
+                {
+                    "case_id": str(self.case_id),
+                    "conversation_id": conversation,
+                    "request_id": request_id,
+                },
+                stream=True,
+            )
+        ]
+        self.assertEqual(
+            [event.request_id for event in started if event.type == "request_info"],
+            [request_id],
+        )
+        checkpoint_id = legacy.get_last_checkpoint_id()
+        self.assertIsNotNone(checkpoint_id)
+        checkpoint = await storage.load(checkpoint_id)
+        self.assertEqual(set(checkpoint.pending_request_info_events), {request_id})
+        self.assertEqual(
+            checkpoint.pending_request_info_events[request_id].source_executor_id, "approval"
+        )
+
+        self.store.authorize_resume = self.bindings.authorize_resume
+        with (
+            patch.dict("os.environ", {}, clear=True),
+            patch(
+                "order_resolution_hosted.business.HttpHostedBusinessStore.from_environment",
+                return_value=self.store,
+            ),
+        ):
+            hosted = build_generated_application()
+        self.assertIs(hosted._workflow_factory, build_order_resolution_workflow)
+        response = hosted.authorize_resume(
+            self.caller, conversation, request_id, self.decision(handle=request_id)
+        )
+        with self.assertRaisesRegex(WorkflowCheckpointException, "graph has changed"):
+            _ = [
+                event
+                async for event in hosted.build_workflow(self.caller, conversation).run(
+                    checkpoint_id=checkpoint_id,
+                    checkpoint_storage=storage,
+                    responses={request_id: response},
+                    stream=True,
+                )
+            ]
+        self.assertEqual(self.store.case.status, "approved")
+        self.assertEqual(len(self.store.decisions), 1)
+        self.assertEqual(self.store.applied, [])
+        self.assertEqual(self.store.finished, 0)
+        self.assertFalse(self.store.case.execution_complete)
+        checkpoint = await storage.load(checkpoint_id)
+        self.assertEqual(set(checkpoint.pending_request_info_events), {request_id})
+        self.assertEqual(
+            checkpoint.pending_request_info_events[request_id].source_executor_id, "approval"
+        )
+
+        restored = build_legacy_order_resolution_workflow(bound_store, object(), storage)
+        completed = [
+            event
+            async for event in restored.run(
+                checkpoint_id=checkpoint_id,
+                responses={request_id: response},
+                stream=True,
+            )
+        ]
+        self.assertEqual(
+            [event.data for event in completed if event.type == "output"],
+            [{"case_id": str(self.case_id), "decision": "approved"}],
+        )
+        self.assertEqual(self.store.applied, [True])
+        self.assertEqual(self.store.finished, 1)
 
     async def test_native_hosted_workflow_finishes_business_state_without_checkpoint_id(self):
         application = GeneratedOrderResolutionApplication(

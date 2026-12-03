@@ -1,3 +1,4 @@
+import asyncio
 import os
 import queue
 import threading
@@ -9,10 +10,27 @@ from typing import Protocol
 from urllib.parse import parse_qs, urlsplit
 
 import psycopg
+from aiohttp import ClientError
+from azure.core.exceptions import (
+    DecodeError,
+    HttpResponseError,
+    ServiceRequestError,
+    ServiceResponseError,
+)
 from psycopg.rows import dict_row
 
 
 POSTGRES_TOKEN_SCOPE = "https://ossrdbms-aad.database.windows.net/.default"
+_ASYNC_CREDENTIAL_ERRORS = (
+    HttpResponseError,
+    ServiceRequestError,
+    ServiceResponseError,
+    DecodeError,
+    ClientError,
+    TimeoutError,
+    ValueError,
+    OSError,
+)
 
 
 class TokenProvider(Protocol):
@@ -40,6 +58,59 @@ class DefaultAzureCredentialTokenProvider:
         return self._credential.get_token(scope).token
 
 
+class AsyncManagedIdentityTokenProvider:
+    """Cache only tokens; each refresh owns and closes its asynchronous transport."""
+
+    def __init__(self, managed_identity_client_id: str | None):
+        self._client_id = managed_identity_client_id
+        self._token = None
+        self._expires_at = 0.0
+        self._refresh_slot = threading.BoundedSemaphore(1)
+
+    async def get_token(self, scope: str) -> str:
+        if scope != POSTGRES_TOKEN_SCOPE:
+            raise psycopg.OperationalError("Activity streaming is temporarily unavailable.")
+        if self._token is not None and time.monotonic() < self._expires_at:
+            return self._token
+        if not self._refresh_slot.acquire(blocking=False):
+            raise psycopg.OperationalError("Activity streaming is temporarily unavailable.")
+        self._token = None
+        self._expires_at = 0.0
+        credential = None
+        try:
+            from azure.identity.aio import ManagedIdentityCredential
+
+            credential = ManagedIdentityCredential(client_id=self._client_id)
+            async with asyncio.timeout(5):
+                token = await credential.get_token(scope)
+            lifetime = token.expires_on - time.time() - 60
+            if not token.token or lifetime <= 0:
+                raise ValueError("Expired database credential.")
+        except asyncio.CancelledError:
+            raise
+        except _ASYNC_CREDENTIAL_ERRORS:
+            raise psycopg.OperationalError(
+                "Activity streaming is temporarily unavailable."
+            ) from None
+        finally:
+            try:
+                if credential is not None:
+                    try:
+                        async with asyncio.timeout(1):
+                            await credential.close()
+                    except _ASYNC_CREDENTIAL_ERRORS:
+                        self._token = None
+                        self._expires_at = 0.0
+                        raise psycopg.OperationalError(
+                            "Activity streaming is temporarily unavailable."
+                        ) from None
+            finally:
+                self._refresh_slot.release()
+        self._token = token.token
+        self._expires_at = time.monotonic() + max(0, token.expires_on - time.time() - 60)
+        return self._token
+
+
 @dataclass(frozen=True)
 class DatabaseConnectionOptions:
     dsn: str
@@ -58,6 +129,9 @@ class DatabaseConnector:
     ):
         self.options = options
         self.token_provider = token_provider
+        self._stream_token_provider = AsyncManagedIdentityTokenProvider(
+            options.managed_identity_client_id
+        )
 
     def connect(self, *, dict_rows: bool = True):
         password = self.options.password
@@ -79,9 +153,8 @@ class DatabaseConnector:
         return psycopg.connect(self.options.dsn, **kwargs)
 
     async def connect_for_activity_stream(self):
-        # Managed-identity token acquisition is synchronous; never run it on this path.
-        if self.options.auth_mode != "password":
-            raise ValueError("Activity streaming requires asynchronous database credentials.")
+        if self.options.auth_mode not in ("password", "managed-identity"):
+            raise psycopg.OperationalError("Activity streaming is temporarily unavailable.")
         parameters = psycopg.conninfo.conninfo_to_dict(self.options.dsn)
         parameters["options"] = (
             parameters.get("options", "")
@@ -94,9 +167,19 @@ class DatabaseConnector:
             parameters["sslmode"] = self.options.tls_mode
         if self.options.tls_root_cert:
             parameters["sslrootcert"] = self.options.tls_root_cert
-        return await psycopg.AsyncConnection.connect(
-            **parameters, row_factory=dict_row, autocommit=True
-        )
+        async with asyncio.timeout(5):
+            if self.options.auth_mode == "managed-identity":
+                if (
+                    parameters.get("sslmode") != "verify-full"
+                    or parameters.get("sslrootcert") != "system"
+                ):
+                    raise psycopg.OperationalError("Activity streaming is temporarily unavailable.")
+                parameters["password"] = await self._stream_token_provider.get_token(
+                    POSTGRES_TOKEN_SCOPE
+                )
+            return await psycopg.AsyncConnection.connect(
+                **parameters, row_factory=dict_row, autocommit=True
+            )
 
 
 class BoundedConnectionPool:

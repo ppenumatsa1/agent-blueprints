@@ -15,10 +15,13 @@
     "check-csp": "node scripts/check-csp.mjs"
   },
   "dependencies": {
+    "@ag-ui/client": "1.0.4",
     "@azure/msal-browser": "5.29.1",
     "@azure/msal-react": "5.8.2",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "rxjs": "7.8.1",
+    "zod": "4.2.1"
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",

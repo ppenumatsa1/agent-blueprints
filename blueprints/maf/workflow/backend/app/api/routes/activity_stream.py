@@ -22,7 +22,7 @@ from app.domain.errors import (
     NotFound,
 )
 from app.domain.policy import CaseAccessPolicy
-from app.infrastructure.database import DatabaseConnector
+from app.infrastructure.database import AsyncManagedIdentityTokenProvider, DatabaseConnector
 from app.infrastructure.identity import AuthenticatedRequest, EntraIdentity, signing_key_id
 from app.infrastructure.store import PostgresStore
 from app.usecases.history import decode_activity_cursor
@@ -80,19 +80,47 @@ _activity_stream_runtime = ActivityStreamRuntime()
 
 
 def stream_store(service: WorkflowService) -> PostgresStore:
-    store = service.store
+    store = getattr(service, "store", None)
+    canonical = type(service) is WorkflowService and type(store) is PostgresStore
+    supported = canonical
+    profile_supported = False
+    if not supported:
+        # A profile must opt into the canonical read-only capability explicitly.
+        try:
+            from app.order_resolution.activity_stream import supports_activity_stream
+        except ModuleNotFoundError as exc:
+            if exc.name not in ("app.order_resolution", "app.order_resolution.activity_stream"):
+                raise
+        else:
+            profile_supported = supports_activity_stream(service)
+            supported = profile_supported
     if (
-        type(service) is not WorkflowService
+        not supported
         or not isinstance(store, PostgresStore)
-        or type(store).connect is not PostgresStore.connect
+        or (canonical and type(store).connect is not PostgresStore.connect)
         or type(store).get is not PostgresStore.get
         or type(store).list_activity is not PostgresStore.list_activity
         or type(store).get_for_activity_stream is not PostgresStore.get_for_activity_stream
+        or any(
+            name in vars(store)
+            for name in ("connect", "get", "list_activity", "get_for_activity_stream")
+        )
         or type(store._connector) is not DatabaseConnector
-        or store._connector.options.auth_mode != "password"
-        or type(service.policy) is not CaseAccessPolicy
+        or "connect_for_activity_stream" in vars(store._connector)
+        or store._connector.options.auth_mode not in ("password", "managed-identity")
+        or type(store._connector._stream_token_provider) is not AsyncManagedIdentityTokenProvider
+        or "get_token" in vars(store._connector._stream_token_provider)
+        or (type(service.policy) is not CaseAccessPolicy and not profile_supported)
+        or "authorize_read" in vars(service.policy)
     ):
         raise ActivityStreamCapacityError()
+    if store._connector.options.auth_mode == "managed-identity":
+        parameters = psycopg.conninfo.conninfo_to_dict(store._connector.options.dsn)
+        options = store._connector.options
+        if (options.tls_mode or parameters.get("sslmode")) != "verify-full" or (
+            options.tls_root_cert or parameters.get("sslrootcert")
+        ) != "system":
+            raise ActivityStreamCapacityError()
     return store
 
 

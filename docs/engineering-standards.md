@@ -58,11 +58,16 @@ dependencies, infrastructure, evidence, and operations.
 ## Supply chain and GitHub security
 
 - Pin and review dependencies and GitHub Actions, keep dependency manifests
-  current, and evaluate vulnerability, license, and provenance findings. The
-  current CI validates contracts and the local readiness validator; it is not a
-  security scan, application acceptance test, or deployment. Its direct
-  validator dependencies and actions are pinned, but transitive Python
-  dependencies are not locked.
+  current, and evaluate vulnerability, license, and provenance findings. CI
+  includes local application security and synthetic tests, but it is not the
+  GitHub security scanning gate, live acceptance, or a deployment.
+  The root validator's direct dependencies and Actions are pinned, but its
+  transitive Python dependencies are not locked.
+- The [GitHub and application security gate](azure-foundry/application-security.md#github-and-application-security-gate)
+  is implemented locally for PR #62; exact GitHub execution and branch
+  enforcement remain unverified. A model assessment is not required for that
+  gate. Continue existing critical and security-critical checks; do not treat
+  local fixtures as a passed GitHub gate.
 - GitHub offers [secret scanning](https://docs.github.com/en/code-security/secret-scanning/introduction/about-secret-scanning),
   [Dependabot alerts](https://docs.github.com/en/code-security/dependabot/dependabot-alerts/about-dependabot-alerts),
   and [code scanning](https://docs.github.com/en/code-security/code-scanning/introduction-to-code-scanning/about-code-scanning)
@@ -73,7 +78,8 @@ dependencies, infrastructure, evidence, and operations.
   protection enabled, Dependabot security updates disabled, and CodeQL default
   setup not configured. The vulnerability-alerts endpoint reported alerts
   disabled. These are point-in-time settings, not proof that all secrets or
-  vulnerabilities are detected; recheck them before relying on them.
+  vulnerabilities are detected; a 2026-12-01 read-only recheck reported the
+  same states. Recheck before relying on them.
 - This repository and the inspected reference repositories use the MIT
   License. Consult each project's own license and preserve applicable notices
   if code is copied; third-party dependencies may have different terms.

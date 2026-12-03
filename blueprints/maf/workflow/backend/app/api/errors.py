@@ -13,6 +13,7 @@ from app.domain.errors import (
     HostedWorkflowError,
     InvalidInput,
     NotFound,
+    ToolReadUnavailable,
 )
 
 
@@ -37,6 +38,7 @@ def install_exception_handlers(app: FastAPI) -> None:
     register(Conflict, 409, "The request conflicts with the current record.")
     register(CheckpointError, 503, "Workflow recovery is unavailable.")
     register(HostedWorkflowError, 503, "Hosted workflow execution is unavailable.")
+    register(ToolReadUnavailable, 503, "Requested summary is unavailable.")
     register(HistoryScanLimitExceeded, 503, "Workflow history scan budget exceeded.")
     register(ActionError, 503, "The configured action failed.")
     register(InvalidInput, 422, "Invalid request.")

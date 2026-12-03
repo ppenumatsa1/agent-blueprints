@@ -214,6 +214,25 @@ class RequestAndDecisionTests(unittest.TestCase):
         self.proposal = proposal()
         self.store = MemoryStore(self.proposal)
 
+    def test_shared_decision_requires_admitted_actor_and_preserves_actual_identity(self):
+        shared = replace(self.proposal, reviewer_id=None, approval_mode="app_users")
+        for subject in ("USER-A", "USER-B"):
+            admitted = actor(
+                subject=subject,
+                roles=frozenset({"Workflow.User"}),
+                scopes=frozenset({"workflow.read", "workflow.write", "workflow.approve"}),
+            )
+            result = record_decision(MemoryStore(shared), shared, admitted, command(), now=NOW)
+            self.assertEqual(result.actor_id, subject)
+            for denied in (
+                replace(admitted, tenant_id="other"),
+                replace(admitted, roles=frozenset()),
+                replace(admitted, scopes=frozenset({"workflow.approve"})),
+            ):
+                with self.subTest(subject=subject, denied=denied):
+                    with self.assertRaises(AuthorizationDenied):
+                        record_decision(MemoryStore(shared), shared, denied, command(), now=NOW)
+
     def test_duplicate_request_returns_original_and_changed_content_conflicts(self):
         first = RequestClaim("tenant-1", "USER-A", "request-1", "a" * 64, CASE_ID)
         self.assertEqual(claim_request(self.store, first), first)

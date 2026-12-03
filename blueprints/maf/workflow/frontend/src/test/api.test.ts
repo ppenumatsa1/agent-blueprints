@@ -20,23 +20,61 @@ it("uses the requested delegated scope and sends the idempotency key", async () 
     Authorization: "Bearer synthetic-access-token",
     "Idempotency-Key": "request-key",
   });
-  expect(fetcher.mock.calls[0][1].headers.traceparent)
-    .toMatch(/^00-(?!0{32})[0-9a-f]{32}-(?!0{16})[0-9a-f]{16}-01$/);
+  expect(fetcher.mock.calls[0][1].redirect).toBe("error");
 });
 
-it("continues without tracing when browser randomness is unavailable", async () => {
-  vi.stubGlobal("crypto", { getRandomValues: () => { throw new Error("unavailable"); } });
-  const fetcher = vi.fn().mockResolvedValue({ ok: false, status: 403 });
+it("reads the authenticated uncached submission capability and sends a nullable reviewer", async () => {
+  const tokenFor = vi.fn().mockResolvedValue("synthetic-token");
+  const fetcher = vi.fn()
+    .mockResolvedValueOnce(Response.json({ schema_version: "workflow-studio-capabilities/1", approval_mode: "app_users" }))
+    .mockResolvedValueOnce(Response.json({
+      id: "id", correlation_id: "id", status: "pending", decision: "pending",
+      payload: {}, execution_complete: false, failure_code: null,
+    }));
   vi.stubGlobal("fetch", fetcher);
-  await expect(new HttpWorkflowClient(async () => "synthetic-token").read("id"))
-    .rejects.toThrow("You are not authorized for this record.");
-  expect(fetcher.mock.calls[0][1].headers.traceparent).toBeUndefined();
+  const client = new HttpWorkflowClient(tokenFor);
+  expect(await client.studioSubmissionCapabilities()).toEqual({
+    schema_version: "workflow-studio-capabilities/1", approval_mode: "app_users",
+  });
+  expect(tokenFor).toHaveBeenNthCalledWith(1, "read");
+  expect(fetcher.mock.calls[0][0]).toBe("/api/studio/capabilities");
+  expect(fetcher.mock.calls[0][1]).toMatchObject({
+    cache: "no-store", credentials: "omit", redirect: "error", headers: { Authorization: "Bearer synthetic-token" },
+  });
+  await client.submit(null, { order: "synthetic" }, "key");
+  expect(JSON.parse(fetcher.mock.calls[1][1].body)).toEqual({ reviewer_id: null, payload: { order: "synthetic" } });
+});
+
+it.each([
+  { schema_version: "workflow-studio-capabilities/2", approval_mode: "app_users" },
+  { schema_version: "workflow-studio-capabilities/1", approval_mode: "unknown" },
+  { schema_version: "workflow-studio-capabilities/1" },
+  { schema_version: "workflow-studio-capabilities/1", approval_mode: "app_users", extra: true },
+])("rejects malformed or unsupported submission capabilities", async (body) => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(body)));
+  await expect(new HttpWorkflowClient(async () => "synthetic-token").studioSubmissionCapabilities())
+    .rejects.toThrow("invalid response");
 });
 
 it("reports an authorization failure without reflecting the response", async () => {
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 403 }));
-  await expect(new HttpWorkflowClient(async () => "synthetic-token").read("id"))
+  const fetcher = vi.fn().mockResolvedValue({ ok: false, status: 403 });
+  const signal = new AbortController().signal;
+  vi.stubGlobal("fetch", fetcher);
+  await expect(new HttpWorkflowClient(async () => "synthetic-token").read("id", { signal }))
     .rejects.toThrow(new WorkflowClientError("You are not authorized for this record.", true));
+  expect(fetcher.mock.calls[0][1].signal).toBe(signal);
+});
+
+it("reports an unavailable requested summary without reflecting other server failures", async () => {
+  const fetcher = vi.fn()
+    .mockResolvedValueOnce(Response.json({ detail: "Requested summary is unavailable." }, { status: 503 }))
+    .mockResolvedValueOnce(Response.json({ detail: "private-server-detail" }, { status: 503 }));
+  vi.stubGlobal("fetch", fetcher);
+  const client = new HttpWorkflowClient(async () => "synthetic-token");
+  await expect(client.submit("reviewer", { summary_intent: "payment_summary" }, "one"))
+    .rejects.toThrow("Requested summary is unavailable.");
+  await expect(client.submit("reviewer", {}, "two"))
+    .rejects.toThrow("The request failed. Check the record before retrying.");
 });
 
 it("uses the read scope and validates the versioned history response", async () => {
@@ -91,14 +129,18 @@ it("uses bearer fetch for fragmented refresh signals without exposing event cont
   }));
   vi.stubGlobal("fetch", fetcher);
   const refresh = vi.fn();
+  const connected = vi.fn();
   await new HttpWorkflowClient(async () => "synthetic-token").activityStream(
     "80000000-0000-4000-8000-000000000008",
     new AbortController().signal,
     refresh,
+    connected,
   );
   expect(refresh).toHaveBeenCalledTimes(1);
+  expect(connected).toHaveBeenCalledTimes(1);
   expect(fetcher.mock.calls[0][1].headers.Authorization).toBe("Bearer synthetic-token");
   expect(fetcher.mock.calls[0][1].credentials).toBe("omit");
+  expect(fetcher.mock.calls[0][1].redirect).toBe("error");
 });
 
 it("reports revoked live access without reflecting server content", async () => {

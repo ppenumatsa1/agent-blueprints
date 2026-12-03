@@ -1,8 +1,11 @@
 import asyncio
 import inspect
 import os
+import subprocess
+import sys
 import unittest
 from importlib.metadata import version
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 from agent_framework.observability import enable_instrumentation
@@ -22,23 +25,118 @@ from azure.ai.agentserver.core import (
 from azure.ai.agentserver.core._tracing import _setup_distro_export
 from azure.ai.agentserver.responses import ResponsesServerOptions
 from azure.ai.agentserver.responses.hosting._endpoint_handler import (
+    _ResponseEndpointHandler,
     _flush_spans_for_mode,
 )
 from azure.ai.agentserver.responses.hosting._observability import (
     CreateSpanHook,
     start_create_span,
 )
+from azure.ai.agentserver.responses.hosting._dispatch import decide_disposition
+from azure.ai.agentserver.responses.hosting._resilient_input import ResilientResponseInput
+from azure.ai.agentserver.responses.hosting._resilient_orchestrator import (
+    ResilientResponseOrchestrator,
+)
 from azure.ai.projects.models import (
+    AgentDetails,
+    AgentEndpointConfig,
     CodeConfiguration,
+    ContainerConfiguration,
+    FixedRatioVersionSelectionRule,
     HostedAgentDefinition,
     ProtocolVersionRecord,
+    VersionSelector,
 )
 from azure.ai.projects.operations import AgentsOperations
 from order_resolution_hosted.model import create_chat_client
 from order_resolution_hosted.observability import InvokeAgentSpanHook
+from starlette.requests import Request
 
 
 class SdkCompatibilityTests(unittest.TestCase):
+    def test_tool_stage_import_does_not_require_mcp_server(self):
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                "import sys; sys.modules['fastmcp'] = None; "
+                "from app.order_resolution.tool_stage import ToolStage",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_client_header_is_forwarded_but_persisted_for_background_recovery(self):
+        proof = "synthetic-request-capability"
+        request = Request(
+            {
+                "type": "http",
+                "headers": [
+                    (b"x-client-order-proof", proof.encode()),
+                    (b"authorization", b"Bearer synthetic-workload-token"),
+                ],
+                "query_string": b"",
+            }
+        )
+        event = asyncio.Event()
+        execution = SimpleNamespace(
+            stream=False,
+            store=True,
+            background=True,
+            response_id="response-test",
+            parsed={
+                "input": '{"case_id":"synthetic"}',
+                "store": True,
+                "background": True,
+                "conversation": {"id": "conversation"},
+            },
+            input_items=[],
+            previous_response_id=None,
+            conversation_id="conversation",
+            user_id="workload",
+            call_id="call",
+            prefetched_history_ids=None,
+            agent_reference=None,
+            agent_session_id="session",
+            agent_session_guid=None,
+            cancellation_signal=event,
+        )
+        handler = SimpleNamespace(
+            _provider=None,
+            _runtime_options=SimpleNamespace(
+                default_fetch_history_count=-1, steerable_conversations=False
+            ),
+            _shutdown_requested=event,
+        )
+        context = _ResponseEndpointHandler._create_response_context(
+            handler, execution, request=request
+        )
+        self.assertEqual(context.client_headers, {"x-client-order-proof": proof})
+        execution.context = context
+        orchestrator = SimpleNamespace(_runtime_state=None)
+        disposition = decide_disposition(background=True, store=True, resilient_background=True)
+        self.assertEqual(disposition, "re-invoke")
+        durable, _ = ResilientResponseOrchestrator.build_resilient_input(
+            orchestrator, execution, None, disposition=disposition
+        )
+        persisted = durable.to_task_input()
+        self.assertEqual(persisted["client_headers"]["x-client-order-proof"], proof)
+        recovered = ResilientResponseInput.from_task_input(persisted)
+        self.assertEqual(
+            (recovered.user_id_key, recovered.agent_session_id, recovered.call_id),
+            ("workload", "session", "call"),
+        )
+        self.assertEqual(recovered.request["conversation"], {"id": "conversation"})
+        self.assertNotIn("synthetic-workload-token", repr(persisted))
+        self.assertNotIn("authorization", recovered.client_headers)
+        self.assertEqual(
+            recovered.client_headers["x-client-order-proof"],
+            proof,
+        )
+
     def test_exact_supported_versions_are_installed(self):
         expected = {
             "agent-framework-core": "1.26.0",
@@ -115,6 +213,32 @@ class SdkCompatibilityTests(unittest.TestCase):
         )
         self.assertEqual(definition.code_configuration.runtime, "python_3_13")
         self.assertEqual(definition.protocol_versions[0].version, "2.0.0")
+        for parameter in ("agent_name", "definition", "metadata"):
+            self.assertIn(parameter, inspect.signature(AgentsOperations.create_version).parameters)
+        image = "registry.example.test/order-resolution@sha256:" + "a" * 64
+        container = HostedAgentDefinition(
+            cpu="0.5",
+            memory="1Gi",
+            container_configuration=ContainerConfiguration(image=image),
+            protocol_versions=[ProtocolVersionRecord(protocol="responses", version="2.0.0")],
+            environment_variables={"PYTHONNOUSERSITE": "1"},
+        )
+        self.assertEqual(container.as_dict()["container_configuration"]["image"], image)
+        self.assertNotIn("code_configuration", container.as_dict())
+        agent = AgentDetails(
+            agent_endpoint=AgentEndpointConfig(
+                version_selector=VersionSelector(
+                    version_selection_rules=[
+                        FixedRatioVersionSelectionRule(agent_version="9", traffic_percentage=100)
+                    ]
+                )
+            )
+        )
+        rule = agent.get("agent_endpoint").get("version_selector").get("version_selection_rules")[0]
+        self.assertEqual(
+            (rule.get("type"), rule.get("agent_version"), rule.get("traffic_percentage")),
+            ("FixedRatio", "9", 100),
+        )
 
     def test_supported_create_span_hook_lifecycle_is_app_supplied(self):
         hook = InvokeAgentSpanHook({})

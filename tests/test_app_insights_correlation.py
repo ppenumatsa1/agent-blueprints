@@ -525,6 +525,27 @@ class AppInsightsCorrelationTests(unittest.TestCase):
             )
         run.assert_not_called()
 
+    def test_workflow_transaction_kql_stays_bounded_and_surfaces_callback_and_failure_signals(
+        self,
+    ):
+        query_path = (
+            Path(__file__).resolve().parents[1]
+            / "profiles"
+            / "order-resolution"
+            / "verification"
+            / "queries"
+            / "workflow-transaction.kql"
+        )
+        query = query_path.read_text(encoding="utf-8")
+        self.assertIn('let operationId = "";', query)
+        self.assertIn("isnotempty(operationId) and OperationId == operationId", query)
+        self.assertIn("TimeGenerated between (windowStart .. windowEnd)", query)
+        self.assertIn('Properties["blueprint.callback.operation"]', query)
+        self.assertIn("Success == false or statusCode >= 400", query)
+        self.assertIn("retried = retryCount > 0", query)
+        self.assertIn("isHighlightedParent", query)
+        self.assertIn("ParentId", query)
+
 
 if __name__ == "__main__":
     unittest.main()

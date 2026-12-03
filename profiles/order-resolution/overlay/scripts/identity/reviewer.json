@@ -1,0 +1,12 @@
+{
+  "schema_version": "1",
+  "kind": "development-test-reviewer",
+  "enabled": false,
+  "scope": "isolated-development",
+  "display_name": "Development Test Reviewer",
+  "mail_nickname": "reviewer",
+  "user_type": "Member",
+  "account_enabled": true,
+  "force_change_password": true,
+  "app_role": "Workflow.Approver"
+}

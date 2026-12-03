@@ -216,6 +216,18 @@ class OrderResolutionEvaluationTests(unittest.TestCase):
                 set(payload["technical_execution"]),
             )
 
+    def test_poc_only_self_approval_does_not_satisfy_canonical_evaluation(self):
+        for case_id in ("ORS-002", "ORS-003"):
+            actual = json.loads(json.dumps(self.expected))
+            actual[case_id]["extensions"] = {
+                "producer": {
+                    "approval_mode": "same_user_development_poc",
+                    "distinct_actors_verified": False,
+                }
+            }
+            with self.subTest(case_id=case_id), self.assertRaisesRegex(ValueError, "POC-only"):
+                build_group_payloads(self.configuration, actual)
+
     def test_readiness_contract_contains_every_strict_check_id(self):
         scenario = PROJECT_ROOT / "verification" / "scenarios" / "order-resolution"
         contract_path = scenario / "verification-contract.json"
