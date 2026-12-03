@@ -8,13 +8,14 @@ and transactional receipts; no new Toolbox/OAuth-delegation/Azure-RBAC is
 required, but genuine API tool-role definitions and human assignments are.
 Additive migration `0012` passed four focused generated PostgreSQL
 checks, including no-grant rollback for missing runtime privileges. The
-reviewer and demo receipt fixes passed source/generated identity subsets
-(63 each). The owner confirmed reviewer first sign-in/MFA; demo accounts
-still need their separately authorized setup and interactive sign-ins.
+reviewer and demo identity suites passed 69 tests each in source and the
+standalone generated profile. The owner confirmed reviewer first sign-in/MFA;
+four generic synthetic accounts and their exact approved API assignments were verified.
+New active accounts still need administrator password resets and sign-ins.
 Freeze all runtime,
 schema and script changes on one new SHA, obtain fresh exact-head gates,
-then execute the separately authorized existing-resource rollout. The
-published `e053e46` diagnostic gates do not cover these uncommitted changes.
+then execute the separately authorized existing-resource rollout. Published
+`e2c40f7` passed its exact-head gates, but they do not cover these changes.
 The generated full backend run (541 tests, two explicit skips), separately
 selected hosted HTTP/PostgreSQL check, 148 local and offline-image SDK tests,
 74 generated scripts and nine deterministic contract tests passed within
@@ -22,11 +23,20 @@ their documented boundaries; see the change history for warnings and failed
 setup attempts.
 
 The authorized existing API tool-role definitions have now been applied and
-read back; the four synthetic account credentials, assignments and fresh
-sign-ins are still pending. The application role update used a coordinated
-single writer without a verified compare-and-swap mechanism.
+read back; the four synthetic accounts and exact approved assignments were
+created and read back with private journaled evidence after the original four
+prefixed accounts were soft-deleted. Administrator password
+resets and fresh sign-ins remain pending. Automated creation discards generated
+initial passwords rather than requiring operator entry. The application role
+update used a coordinated single writer without a verified compare-and-swap
+mechanism.
 
-**2026-12-03 next slice:** complete the owner's private reviewer handoff and
+The deletion reconciler verifies owned object IDs, bounded pre-delete inventory
+and deleted-item timestamps; the first changed UPN required read-only journal
+reconciliation, not a repeated delete. PIM eligibility, future assignments
+and completeness of hidden-membership inventory were not verified.
+
+**Earlier 2026-12-03 next slice:** complete the owner's private reviewer handoff and
 sign-in/MFA while resolving supported hosted delegation in parallel.
 The reconciler now reports fixed privacy-safe Graph failure categories;
 source/generated identity subsets each passed 55 tests. Generated-project

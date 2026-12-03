@@ -229,6 +229,28 @@ Journal intended and observed writes privately, reconcile ambiguous outcomes
 before retrying, and make repeated apply a no-op. Handle first-use credentials
 securely, require password change, keep Dana disabled and respect MFA and
 Conditional Access. Runtime receives no Graph provisioning permissions.
+For explicitly authorized automated demo creation,
+`demo --apply --discard-generated-passwords` generates a unique random initial
+password per new account without displaying or journaling it. An administrator
+must reset each new active account's password through an approved channel
+before its first sign-in; a new account without registered methods cannot be
+assumed eligible for self-service reset. This does not register MFA, change
+authentication policy, or issue a Temporary Access Pass.
+Choose `--generic-names` instead of `--prefix` to use the reusable Alice, Bob,
+Charlie and Dana accounts on the verified domain. This profile's app-role
+matrix remains specific to its API; other applications need their own
+authorization and assignment process. Existing accounts still require explicit
+object-ID adoption. Generic-mode cleanup retains the accounts and only removes
+owned assignments for this API, so other projects are not disrupted.
+For explicitly authorized removal of previously journal-owned prefixed users,
+`scripts/identity/delete_owned_demo_users.py` plans by default. It requires a
+private source and deletion journal, explicit selected aliases, isolated
+development and personal single-writer confirmations, and a separate `--apply`
+to soft-delete. `--reconcile` verifies pending deletions by exact owned object
+ID and deleted timestamp without repeating them. It does not hard-delete or
+delete generic-mode accounts. Complete hidden memberships, PIM eligibility and
+future assignments are not established by its inventory; Graph state can also
+change between reads. Never replay a pending operation.
 Cleanup is an explicit dry-run-first operation limited to owned receipts and
 accounts; never automatically delete or disable an adopted real account.
 Assignment read-back does not prove sign-in.

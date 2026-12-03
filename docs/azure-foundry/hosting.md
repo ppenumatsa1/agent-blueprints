@@ -32,6 +32,14 @@ receipts rather than relying on immediate user-index propagation. Missing
 or contradictory receipts stop for reconciliation; never blindly repeat a
 possibly accepted write. Source/generated identity tests cover the behavior,
 not actual sign-in or live provisioning.
+Its explicit `--discard-generated-passwords` demo apply option automates account
+creation without displaying or storing initial passwords; an administrator
+must reset each new active account before sign-in. MFA and self-service-reset
+enrollment are not established by creation.
+`--generic-names` opts in to reusable names, and generic cleanup retains those
+accounts. A separate, explicitly authorized owned-user soft-delete utility
+supports read-only reconciliation by exact deleted object ID and timestamp.
+Graph may change a deleted UPN; do not retry an uncertain delete.
 
 Profile migration `0012` is additive and separate from the existing
 `inspect-tooling` operation for `0010`/`0011`. Inspect it with

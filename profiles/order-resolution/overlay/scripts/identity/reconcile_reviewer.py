@@ -1132,8 +1132,14 @@ class DemoJournal(ReviewerJournal):
     def __init__(
         self, path: Path, tenant: str, api: str, service: str, domain: str, prefix: str
     ):
-        super().__init__(path, Target(tenant, api, tenant, f"{prefix}@{domain}", None))
-        self.target_hash = fingerprint("demo-1", tenant, api, service, domain, prefix)
+        super().__init__(
+            path, Target(tenant, api, tenant, f"{prefix or 'alice'}@{domain}", None)
+        )
+        self.target_hash = (
+            fingerprint("demo-1", tenant, api, service, domain, prefix)
+            if prefix
+            else fingerprint("demo-generic-1", tenant, api, service, domain)
+        )
 
     def _initial_data(self) -> dict[str, Any]:
         return {
@@ -1250,6 +1256,10 @@ class DemoJournal(ReviewerJournal):
         self._save()
 
 
+def demo_local_name(prefix: str, alias: str) -> str:
+    return f"{prefix}-{alias}" if prefix else alias
+
+
 def inspect_demo(
     client: GraphClient,
     tenant: str,
@@ -1331,21 +1341,32 @@ def inspect_demo(
             != 1
         ):
             raise ReviewerError("A required demo role ID is not unique.")
-    query = urlencode(
-        {
-            "$filter": f"startswith(userPrincipalName,'{prefix}-')",
-            "$select": "id,userPrincipalName,userType,accountEnabled,onPremisesSyncEnabled",
-        }
+
+    def inventory_for(filter_expression: str) -> list[dict[str, Any]]:
+        query = urlencode(
+            {
+                "$filter": filter_expression,
+                "$select": "id,userPrincipalName,displayName,userType,accountEnabled,onPremisesSyncEnabled",
+            }
+        )
+        return client.collection(f"/users?{query}")
+
+    inventory = (
+        inventory_for(f"startswith(userPrincipalName,'{prefix}-')") if prefix else None
     )
-    inventory = client.collection(f"/users?{query}")
     adoptions = adoptions or {}
     users = {}
     grants = {}
     for alias, (enabled, _) in DEMO_MATRIX.items():
-        upn = f"{prefix}-{alias}@{domain}"
+        upn = f"{demo_local_name(prefix, alias)}@{domain}"
+        candidates = (
+            inventory
+            if inventory is not None
+            else inventory_for(f"userPrincipalName eq '{upn}'")
+        )
         matches = [
             item
-            for item in inventory
+            for item in candidates
             if str(item.get("userPrincipalName", "")).casefold() == upn
         ]
         if len(matches) > 1:
@@ -1357,6 +1378,7 @@ def inspect_demo(
                     f"/users/{quote(upn, safe='')}",
                     "id",
                     "userPrincipalName",
+                    "displayName",
                     "userType",
                     "accountEnabled",
                     "onPremisesSyncEnabled",
@@ -1378,6 +1400,7 @@ def inspect_demo(
                 )
             if (
                 str(direct.get("userPrincipalName", "")).casefold() != upn
+                or (not prefix and direct.get("displayName") != alias.title())
                 or direct.get("userType") != "Member"
                 or (not cleanup and direct.get("accountEnabled") is not enabled)
                 or (cleanup and type(direct.get("accountEnabled")) is not bool)
@@ -1530,9 +1553,11 @@ def demo_apply(
                         "/users",
                         {
                             "accountEnabled": enabled,
-                            "displayName": f"Order demo {alias.title()}",
-                            "mailNickname": f"{prefix}-{alias}",
-                            "userPrincipalName": f"{prefix}-{alias}@{domain}",
+                            "displayName": f"Order demo {alias.title()}"
+                            if prefix
+                            else alias.title(),
+                            "mailNickname": demo_local_name(prefix, alias),
+                            "userPrincipalName": f"{demo_local_name(prefix, alias)}@{domain}",
                             "passwordProfile": {
                                 "forceChangePasswordNextSignIn": True,
                                 "password": password,
@@ -1705,7 +1730,8 @@ def demo_cleanup(
                 f"Previously disabled user {alias} is enabled; independently reconcile before cleanup."
             )
         if (
-            user["status"] in ("created", "disable_pending")
+            prefix
+            and user["status"] in ("created", "disable_pending")
             and users[alias]["accountEnabled"]
         ):
             if user["status"] == "disable_pending":
@@ -1737,7 +1763,7 @@ def demo_cleanup(
                 "deleted",
                 record["receipt"],
             )
-        if user["status"] in ("created", "disable_pending"):
+        if prefix and user["status"] in ("created", "disable_pending"):
             if user["status"] == "created" and users[alias]["accountEnabled"]:
                 journal.put_user(alias, "disable_pending", user["id"])
                 client.disable_demo_user(user["id"])
@@ -1757,6 +1783,14 @@ def demo_main(argv: list[str]) -> int:
     parser.add_argument("--spec", type=Path, default=DEMO_SPEC_PATH)
     parser.add_argument("--inspect", action="store_true")
     parser.add_argument("--apply", action="store_true")
+    parser.add_argument(
+        "--discard-generated-passwords",
+        action="store_true",
+        help=(
+            "Generate and discard initial passwords for new demo users; "
+            "an administrator must reset each active account before sign-in."
+        ),
+    )
     parser.add_argument(
         "--cleanup",
         action="store_true",
@@ -1780,13 +1814,26 @@ def demo_main(argv: list[str]) -> int:
     parser.add_argument("--domain")
     parser.add_argument("--prefix")
     parser.add_argument(
+        "--generic-names",
+        action="store_true",
+        help="Opt in to shared Alice/Bob/Charlie/Dana names; cleanup retains accounts.",
+    )
+    parser.add_argument(
         "--adopt", action="append", default=[], metavar="ALIAS=OBJECT_ID"
     )
     args = parser.parse_args(argv)
     try:
         matrix = load_demo_spec(args.spec)
+        if args.generic_names and args.prefix is not None:
+            raise ReviewerError("Choose generic names or a prefix, not both.")
         if args.inspect and (args.apply or args.cleanup):
             raise ReviewerError("Choose inspection, apply, or cleanup.")
+        if args.discard_generated_passwords and (
+            not args.apply or args.cleanup or args.inspect
+        ):
+            raise ReviewerError(
+                "Discarded generated passwords require demo apply without cleanup."
+            )
         if args.confirm_cleanup and not (args.cleanup and args.apply):
             raise ReviewerError("Cleanup confirmation requires --cleanup --apply.")
         if args.cleanup_alias and not args.cleanup:
@@ -1817,6 +1864,7 @@ def demo_main(argv: list[str]) -> int:
             "live_state": "not inspected",
             "apply": "explicit authorization required",
             "cleanup": "explicit aliases and separate authorization required",
+            "naming": "generic" if args.generic_names else "prefixed",
         }
         if connected:
             if not args.confirm_isolated_development:
@@ -1828,7 +1876,9 @@ def demo_main(argv: list[str]) -> int:
             service_id = guid(args.service_principal_id, "Service principal ID")
             domain = (args.domain or "").casefold()
             prefix = (args.prefix or "").casefold()
-            if not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{1,28}[a-z0-9])", prefix):
+            if not args.generic_names and not re.fullmatch(
+                r"[a-z0-9](?:[a-z0-9-]{1,28}[a-z0-9])", prefix
+            ):
                 raise ReviewerError(
                     "Prefix must contain 3 to 30 lowercase letters, digits or internal hyphens."
                 )
@@ -1849,7 +1899,7 @@ def demo_main(argv: list[str]) -> int:
                 raise ReviewerError(
                     "Demo aliases must use distinct expected object IDs."
                 )
-            target = Target(tenant, api, tenant, f"{prefix}@{domain}", None)
+            target = Target(tenant, api, tenant, f"{prefix or 'alice'}@{domain}", None)
             client = graph_client(target)
             if args.cleanup:
                 if args.apply:
@@ -1874,6 +1924,8 @@ def demo_main(argv: list[str]) -> int:
                     "sign_in": "not verified",
                     "assignment_consistency": "eventually consistent; verify cleanup independently",
                 }
+                if args.generic_names:
+                    result["accounts"] = "retained; may be shared by other applications"
             elif args.apply:
                 with DemoJournal(
                     args.journal, tenant, api, service_id, domain, prefix
@@ -1887,13 +1939,22 @@ def demo_main(argv: list[str]) -> int:
                         domain,
                         prefix,
                         adoptions,
-                        lambda alias: prompt_password(f"demo {alias}"),
+                        (
+                            lambda _alias: "Aa9!" + secrets.token_urlsafe(32)
+                            if args.discard_generated_passwords
+                            else prompt_password(f"demo {_alias}")
+                        ),
                     )
                 result = {
                     "mode": "applied",
                     "users": actions,
                     "sign_in": "not verified",
                 }
+                if args.discard_generated_passwords:
+                    result["credential_setup"] = (
+                        "Generated initial passwords are not retained; administrator "
+                        "reset is required for new active accounts."
+                    )
             else:
                 if args.journal:
                     with DemoJournal(
@@ -1925,6 +1986,7 @@ def demo_main(argv: list[str]) -> int:
                     item["missing_roles"] = [
                         role for role in item["roles"] if roles[role] not in assigned
                     ]
+        result["naming"] = "generic" if args.generic_names else "prefixed"
         print(json.dumps(result, indent=2))
         return 0
     except ReviewerError as error:

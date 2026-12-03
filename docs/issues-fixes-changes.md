@@ -8,6 +8,17 @@ plan or release status unless the corresponding validation is complete.
 
 ### Exact assignment receipts and hosted authority migration
 
+Demo user provisioning now offers an explicit automated mode that generates
+separate cryptographically random initial passwords, never prints or journals
+them, and retains the required first-sign-in password change. It does not reset
+existing accounts or change MFA/tenant policy. Because the generated values
+are discarded, an administrator must reset new active accounts before their
+first sign-in; self-service reset is not assumed to be configured. Focused
+fixtures verify no credential in CLI output or journal and default interactive
+behavior is preserved. Source and standalone generated identity suites each
+passed 69 tests. Live account creation was independently verified as described
+below; actual sign-ins remain unverified.
+
 With the owner's scoped authorization, the existing development API's
 `Order.Support` and `Order.Supervisor` user-only roles were added in one
 journaled application update. Private read-back verified both the application
@@ -15,8 +26,27 @@ and service principal and preserved pre-existing roles and unrelated
 properties. Graph returned no ETag and application PATCH did not document
 compare-and-swap; the coordinated single-writer assumption is based on the
 owner's personal-tenant attestation, not independently verified exclusion.
-The four named synthetic demo accounts were absent on read-only preflight;
-their trusted-terminal creation and sign-ins remain separate.
+All four named synthetic demo accounts were absent on immediate read-only
+preflight and then created once under separate authorization. A private journal
+and resource-side read-back verified the exact approved API assignments for the
+three enabled accounts, and the fourth account disabled with no API roles.
+No passwords were recorded. Administrative resets, MFA and sign-ins are
+separate and not yet verified.
+
+The owner then requested generic reusable names and authorized deletion of the
+four prefixed accounts. A journaled, explicitly selected soft-delete path
+checked owned IDs and live inventory before each write. Graph changed the
+first deleted account's UPN; the initial read-back check failed and stopped
+the operation. The corrected reconciler verified the exact deleted object ID,
+user type and deletion timestamp, reconciled the pending receipt without a
+second delete, and deleted the other three. All four generic identities were
+then created and the exact existing API role matrix read back. Soft-deleted
+accounts remain recoverable according to Entra retention; they were not
+permanently deleted. Hidden memberships, PIM eligibility and future assignments
+were not fully verified, and the personal single-writer assumption is owner
+attestation. Source and generated deletion/recovery suites each passed 19
+fixture tests. Fresh sign-ins and downstream project assignments remain
+separate evidence boundaries.
 
 The same eventual-index hazard also affected the synthetic demo reconciler.
 New assignments and resumed owned receipts now use the exact resource-side

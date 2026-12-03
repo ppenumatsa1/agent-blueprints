@@ -46,6 +46,13 @@ generation success nor local identity tests establishes hosted delegation.
 Both reviewer and demo assignment reconciliation verify exact resource-side
 receipts; an eventually consistent user index is not proof of failure, and an
 ambiguous write must never be replayed automatically.
+An explicit demo-only provisioning mode generates and discards individual
+initial passwords without logging them; administrator reset and actual MFA
+registration remain separate human actions.
+Generic demo identities can be reused by other projects; this profile owns
+only its API assignments. Explicit, separately authorized soft deletion is
+limited to selected journal-owned prefixed identities and supports read-only
+reconciliation of ambiguous outcomes without replay.
 
 **Status as of 2026-12-02 21:44 CST:** the local run-consistency guard,
 summary-payload recovery and model-failure handling are verified in fixtures;
