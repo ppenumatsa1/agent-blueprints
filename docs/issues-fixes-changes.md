@@ -8,6 +8,16 @@ plan or release status unless the corresponding validation is complete.
 
 ### Exact assignment receipts and hosted authority migration
 
+With the owner's scoped authorization, the existing development API's
+`Order.Support` and `Order.Supervisor` user-only roles were added in one
+journaled application update. Private read-back verified both the application
+and service principal and preserved pre-existing roles and unrelated
+properties. Graph returned no ETag and application PATCH did not document
+compare-and-swap; the coordinated single-writer assumption is based on the
+owner's personal-tenant attestation, not independently verified exclusion.
+The four named synthetic demo accounts were absent on read-only preflight;
+their trusted-terminal creation and sign-ins remain separate.
+
 The same eventual-index hazard also affected the synthetic demo reconciler.
 New assignments and resumed owned receipts now use the exact resource-side
 receipt and verify its principal/resource/role tuple; missing or contradictory

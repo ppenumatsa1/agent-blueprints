@@ -29,8 +29,10 @@ role. Runtime integration, recovery and live enforcement still require
 connected evidence. No new Toolbox, OAuth delegation consent or Azure RBAC
 is a prerequisite for this design. Genuine API application tool roles and
 human assignments remain separately required; admin privileges do not confer
-them. The opt-in runtime now connects native model/middleware/MCP execution
-and receipt-only recovery. A generated full backend run and offline hosted
+them. The two user-only definitions were added to the existing development API
+under scoped authorization and verified on its service principal; synthetic
+human assignments remain pending. The opt-in runtime now connects native
+model/middleware/MCP execution and receipt-only recovery. A generated full backend run and offline hosted
 SDK image suite passed with the boundaries recorded in the change history;
 live enforcement remains unverified.
 

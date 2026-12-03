@@ -21,6 +21,11 @@ selected hosted HTTP/PostgreSQL check, 148 local and offline-image SDK tests,
 their documented boundaries; see the change history for warnings and failed
 setup attempts.
 
+The authorized existing API tool-role definitions have now been applied and
+read back; the four synthetic account credentials, assignments and fresh
+sign-ins are still pending. The application role update used a coordinated
+single writer without a verified compare-and-swap mechanism.
+
 **2026-12-03 next slice:** complete the owner's private reviewer handoff and
 sign-in/MFA while resolving supported hosted delegation in parallel.
 The reconciler now reports fixed privacy-safe Graph failure categories;

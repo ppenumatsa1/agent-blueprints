@@ -22,6 +22,11 @@ changes merely to enable this design. Genuine `Order.Support` and
 still required. The opt-in runtime is connected locally; live proof remains
 pending.
 
+The two user-only role definitions have been added to the existing
+development API and verified on its service principal. Synthetic account
+assignment and interactive sign-in are separate from that read-back; no
+Azure RBAC, broad consent or reviewer changes were part of the role update.
+
 The demo reconciler verifies accepted assignments via exact resource-side
 receipts rather than relying on immediate user-index propagation. Missing
 or contradictory receipts stop for reconciliation; never blindly repeat a

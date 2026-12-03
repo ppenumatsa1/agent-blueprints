@@ -23,9 +23,13 @@ are connected locally without new Toolbox/OAuth-delegation/Azure-RBAC requiremen
 Migration `0012` passed four focused generated PostgreSQL checks; it grants
 no privileges. Generated backend ran 541 tests with two skips (the unselected
 hosted-source check subsequently passed); 148 hosted SDK tests passed locally
-and in the offline non-root image. Genuine API tool roles/assignments,
+and in the offline non-root image. Synthetic API role assignments,
 final exact-head gates, immutable registry images and
 live acceptance remain open. See the [change history](issues-fixes-changes.md).
+
+The two user-only API tool role definitions have since been added and verified
+on the existing application and service principal under scoped authorization.
+The four synthetic demo accounts and their assignments/sign-ins remain open.
 
 **2026-12-03 follow-up:** reviewer Graph failures now expose fixed,
 privacy-safe remediation categories rather than implying every rejection is
