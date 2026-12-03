@@ -6,7 +6,7 @@ import sys
 import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
-from urllib.parse import unquote
+from urllib.parse import parse_qs, unquote, urlsplit
 from uuid import UUID
 
 
@@ -37,6 +37,7 @@ class FakeGraph:
         self.lost_assignment = False
         self.lost_delete = False
         self.lost_disable = False
+        self.stale_assignments = False
         self.service = {
             "id": SERVICE,
             "appId": API,
@@ -65,10 +66,19 @@ class FakeGraph:
         if path.startswith("/users?"):
             return list(self.users.values())
         if "/appRoleAssignments?" in path:
+            if self.stale_assignments:
+                return []
             return self.grants.get(path.split("/")[2], [])
         raise AssertionError(path)
 
     def get(self, path):
+        if path.startswith(f"/servicePrincipals/{SERVICE}/appRoleAssignedTo/"):
+            receipt = urlsplit(path).path.rsplit("/", 1)[1]
+            for grants in self.grants.values():
+                for grant in grants:
+                    if grant["id"] == receipt:
+                        return dict(grant)
+            raise reconciler.GraphError("not found", 404)
         if path.startswith("/applications("):
             return {"appId": API, "signInAudience": "AzureADMyOrg"}
         if path.startswith("/servicePrincipals("):
@@ -209,6 +219,155 @@ class DemoIdentityTests(unittest.TestCase):
         prior = len(graph.writes)
         self.apply(graph, journal)
         self.assertEqual(len(graph.writes), prior)
+
+    def test_apply_and_rerun_confirm_receipts_despite_stale_assignment_index(self):
+        graph, journal = FakeGraph(), memory_journal()
+        graph.stale_assignments = True
+        with patch.object(graph, "get", wraps=graph.get) as get:
+            self.apply(graph, journal)
+            prior = list(graph.writes)
+            self.apply(graph, journal)
+        self.assertEqual(graph.writes, prior)
+        self.assertEqual(len(graph.users), 4)
+        self.assertEqual(sum(map(len, graph.grants.values())), 5)
+        self.assertTrue(
+            all(
+                record["status"] == "created"
+                for record in journal.data["assignments"].values()
+            )
+        )
+        receipt_reads = [
+            call.args[0]
+            for call in get.call_args_list
+            if "/appRoleAssignedTo/" in call.args[0]
+        ]
+        self.assertEqual(len(receipt_reads), 10)
+        self.assertTrue(
+            all(
+                parse_qs(urlsplit(path).query)["$select"]
+                == ["id,principalId,resourceId,appRoleId,principalType"]
+                for path in receipt_reads
+            )
+        )
+
+    def test_absent_receipt_stops_writes_and_resumes_without_replay_on_stale_index(
+        self,
+    ):
+        graph, journal = FakeGraph(), memory_journal()
+        graph.stale_assignments = True
+        get = graph.get
+
+        def absent_receipt(path):
+            if "/appRoleAssignedTo/" in path:
+                raise reconciler.GraphError("not found", 404)
+            return get(path)
+
+        for status in ("received", "created"):
+            with self.subTest(status=status):
+                if status == "created":
+                    self.apply(graph, journal)
+                with patch.object(graph, "get", side_effect=absent_receipt):
+                    for _ in range(2):
+                        writes = len(graph.writes)
+                        with self.assertRaisesRegex(
+                            reconciler.ReviewerError,
+                            "^The demo assignment receipt is not yet observable; inspect before retrying.$",
+                        ):
+                            self.apply(graph, journal)
+                        record = journal.data["assignments"]["alice:Workflow.User"]
+                        self.assertEqual(record["status"], status)
+                        self.assertEqual(
+                            len(graph.writes), 2 if writes == 0 else writes
+                        )
+                self.apply(graph, journal)
+        self.assertEqual(len(graph.writes), 9)
+        self.assertEqual(sum(map(len, graph.grants.values())), 5)
+
+    def test_mismatched_receipt_fails_closed_before_further_writes_or_replay(self):
+        changes = {
+            "id": "different_receipt",
+            "principalId": TENANT,
+            "resourceId": API,
+            "appRoleId": ROLE_IDS["Order.Supervisor"],
+            "principalType": "Group",
+        }
+        for field in changes:
+            for invalid in (changes[field], None):
+                with self.subTest(field=field, invalid=invalid):
+                    graph, journal = FakeGraph(), memory_journal()
+                    graph.stale_assignments = True
+                    get = graph.get
+
+                    def mismatched_receipt(path):
+                        result = get(path)
+                        if "/appRoleAssignedTo/" in path:
+                            result[field] = invalid
+                        return result
+
+                    with patch.object(graph, "get", side_effect=mismatched_receipt):
+                        for _ in range(2):
+                            with self.assertRaisesRegex(
+                                reconciler.ReviewerError,
+                                "^The assignment receipt could not be verified; inspect before retrying.$",
+                            ):
+                                self.apply(graph, journal)
+                            self.assertEqual(len(graph.writes), 2)
+                            self.assertEqual(
+                                journal.data["assignments"]["alice:Workflow.User"][
+                                    "status"
+                                ],
+                                "received",
+                            )
+                    self.apply(graph, journal)
+                    self.assertEqual(len(graph.writes), 9)
+
+    def test_unacknowledged_assignment_on_stale_index_cannot_be_replayed(self):
+        graph, journal = FakeGraph(), memory_journal()
+        graph.stale_assignments = graph.lost_assignment = True
+        with self.assertRaises(reconciler.GraphError):
+            self.apply(graph, journal)
+        self.assertEqual(
+            journal.data["assignments"]["alice:Workflow.User"]["status"], "pending"
+        )
+        with self.assertRaisesRegex(reconciler.ReviewerError, "missing or unresolved"):
+            self.apply(graph, journal)
+        self.assertEqual(len(graph.writes), 2)
+
+    def test_invalid_post_receipt_stays_pending_and_cannot_be_replayed(self):
+        for changes in (
+            {"id": None},
+            {"id": "../unsafe"},
+            {"principalId": TENANT},
+            {"principalType": None},
+        ):
+            with self.subTest(changes=changes):
+                graph, journal = FakeGraph(), memory_journal()
+                graph.stale_assignments = True
+                post = graph.post
+
+                def invalid_response(path, body):
+                    response = post(path, body)
+                    return (
+                        {**response, **changes}
+                        if path.endswith("/appRoleAssignedTo")
+                        else response
+                    )
+
+                with patch.object(graph, "post", side_effect=invalid_response):
+                    with self.assertRaisesRegex(
+                        reconciler.ReviewerError,
+                        "assignment receipt could not be verified",
+                    ):
+                        self.apply(graph, journal)
+                self.assertEqual(
+                    journal.data["assignments"]["alice:Workflow.User"]["status"],
+                    "pending",
+                )
+                with self.assertRaisesRegex(
+                    reconciler.ReviewerError, "missing or unresolved"
+                ):
+                    self.apply(graph, journal)
+                self.assertEqual(len(graph.writes), 2)
 
     def test_lost_create_ack_requires_explicit_id_adoption_and_never_disables_adopted(
         self,

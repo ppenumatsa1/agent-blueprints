@@ -22,6 +22,12 @@ changes merely to enable this design. Genuine `Order.Support` and
 still required. The opt-in runtime is connected locally; live proof remains
 pending.
 
+The demo reconciler verifies accepted assignments via exact resource-side
+receipts rather than relying on immediate user-index propagation. Missing
+or contradictory receipts stop for reconciliation; never blindly repeat a
+possibly accepted write. Source/generated identity tests cover the behavior,
+not actual sign-in or live provisioning.
+
 Profile migration `0012` is additive and separate from the existing
 `inspect-tooling` operation for `0010`/`0011`. Inspect it with
 `python -m app.order_resolution.migrations inspect-hosted-tools`; after

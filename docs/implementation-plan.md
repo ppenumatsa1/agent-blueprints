@@ -8,8 +8,10 @@ and transactional receipts; no new Toolbox/OAuth-delegation/Azure-RBAC is
 required, but genuine API tool-role definitions and human assignments are.
 Additive migration `0012` passed four focused generated PostgreSQL
 checks, including no-grant rollback for missing runtime privileges. The
-reviewer receipt fix passed source/generated identity subsets (58 each);
-the owner still completes interactive first sign-in/MFA. Freeze all runtime,
+reviewer and demo receipt fixes passed source/generated identity subsets
+(63 each). The owner confirmed reviewer first sign-in/MFA; demo accounts
+still need their separately authorized setup and interactive sign-ins.
+Freeze all runtime,
 schema and script changes on one new SHA, obtain fresh exact-head gates,
 then execute the separately authorized existing-resource rollout. The
 published `e053e46` diagnostic gates do not cover these uncommitted changes.

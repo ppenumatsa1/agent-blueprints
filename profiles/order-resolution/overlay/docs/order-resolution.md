@@ -6,23 +6,14 @@ read back to the blueprint repository.
 
 ## Permissioned read-tool increment
 
-**In progress; requirements and partial local evidence, not completion.**
-Source is uncommitted on PR #62 baseline `8166f213`. Final integrated behavior,
-exact-head CI/security and all live claims remain unverified. This increment is
-separate from the earlier PR #62 rollout. The owner has authorized deployment;
-confirm the recorded target and operations, and obtain any additional scoped
-authorization needed for identity, consent, migrations, seeds or live tests.
-Latest local regression evidence: 115 targeted backend and 196 frontend tests,
-frontend type-check and configured Ruff passed; schema/drift/privilege checks
-passed 3/3 and MCP-enabled startup/legacy recovery passed 2/2. The full root
-suite passed 124 with two skips when its temporary directory was outside the
-checkout. Hosted user/run binding remains unverified.
-
-The graph has an optional host-supplied per-run context resolver; fixture tests
-reject crossed contexts before model dispatch. The requested summary must be
-the one actually read, and MCP authentication runs off the event loop. A fresh
-generated profile passed 69 graph, stage, MCP and binding tests with disposable
-PostgreSQL. No hosted identity or lost-response server correlation is proven.
+**Locally implemented; deployment and live acceptance unverified.** The opt-in
+hosted path uses an authenticated-start human grant, immutable platform-context
+claim, independent workload authentication and durable server receipts. A
+generated backend run covered 541 tests with two explicit skips; the skipped
+hosted-source loopback test passed separately. All 148 hosted SDK tests passed
+locally and in an offline non-root image. Scripted models and fixture
+identities are not live Foundry or Entra evidence. See the repository's
+change history for exact boundaries and remaining release checks.
 
 ### Scope and actor policy
 
@@ -30,7 +21,8 @@ Studio accepts an optional Order summary or Payment summary intent. The API
 validates the two values and leaves deterministic resolution and approval
 unchanged. In the opt-in local graph, the selection supplies bounded model
 input; no selection skips model and tool calls. The selection grants no access.
-The hosted tool path remains disconnected and default-deny.
+Hosted execution is connected behind explicit opt-ins; the default remains
+disabled and delegated MCP remains default-deny without a verified resolver.
 
 The bounded model stage may request only `get_order_summary` and
 `get_payment_summary`. These are read-only synthetic-data tools; no refunds,
@@ -245,33 +237,18 @@ Profile-owned source should contain policy, prompt, stage, MCP/data boundary,
 synthetic migrations and seeds, identity manifest/reconciler extensions, tests
 and documentation. Generation must copy required assets into independently
 buildable backend and hosted images, without reading the source checkout or
-introducing a shared runtime dependency. Final filenames and wiring remain
-implementation decisions, not evidence that these artifacts exist.
+introducing a shared runtime dependency. These assets are independently
+packaged; successful generation does not prove live authorization or deployment.
 
-**Next actions:** integrate and run the acceptance checks against one exact
-candidate; verify generated asset parity and legacy graph behavior; record
-security-gate failures and remaining unknowns. Separately authorize cloud
-identity planning/apply, credential handoff, migrations/seeds, deployment,
-live model calls, submissions and evidence queries before any such operation.
-Target selection, domain/prefix, adoption policy, credential delivery, live
-scoring and hosted binding/audience proof remain open.
-
-**Open input-contract gap:** the current normalized workflow inputs do not
-include a human request to inspect an order or payment. An explicit,
-separately approved bounded request or intent contract is needed, including
-admission, persistence, idempotency and protected transport, before comparable
-Alice/Bob prompts can be demonstrated. No such contract or live model behavior
-is claimed here. The hosted authority path is also blocked: the pinned
-AgentServer persists capability headers for recovery, so a safe authority
-transport has not been established. Do not bypass this boundary.
-
-Next, restore access to the locked package through an approved trusted path,
-rerun the offline hosted build and startup, investigate backend warnings, and
-resolve the hosted authority and approved input-contract blockers. Rerun
-affected local checks on the integrated candidate. Then run exact-head CI and
-the fail-closed security gate, investigating the baseline Dependency Review 403
-without downgrading it. Record source-bound evidence and warnings; no Azure
-operations have been performed for this increment.
+**Next actions:** verify exact-head CI/security and immutable image provenance,
+complete the separately authorized synthetic role/account setup and confirm
+reviewer readiness, then follow the existing-resource rollout procedure and record live
+model, policy, receipt, approval and telemetry evidence separately. The
+bounded order/payment intent is request metadata, not a permission grant.
+AgentServer persists forwarded headers; never place bearer tokens or
+capabilities there. A committed receipt can be reconciled after grant expiry
+within the bounded window, but no new read or model call is authorized by
+expired authority.
 
 ## Runtime selection
 

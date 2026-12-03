@@ -8,6 +8,13 @@ plan or release status unless the corresponding validation is complete.
 
 ### Exact assignment receipts and hosted authority migration
 
+The same eventual-index hazard also affected the synthetic demo reconciler.
+New assignments and resumed owned receipts now use the exact resource-side
+receipt and verify its principal/resource/role tuple; missing or contradictory
+receipts stop without replay. Four focused cases failed against the previous
+implementation; source and independently generated identity suites each
+passed 63 tests. This is local evidence, not proof of live demo assignments.
+
 The reviewer assignment could be accepted by Graph while its user-side
 assignment index remained stale. Confirmation now fetches the exact
 resource-side assignment receipt and verifies its principal/resource/role

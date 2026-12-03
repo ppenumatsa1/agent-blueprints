@@ -1460,7 +1460,33 @@ def demo_apply(
             client, journal, tenant, api, service, domain, prefix, adoptions
         )
 
+    def confirm_receipt(principal: str, role_id: str, receipt: str) -> dict[str, Any]:
+        if not isinstance(receipt, str) or not re.fullmatch(
+            r"[A-Za-z0-9_-]{1,256}", receipt
+        ):
+            raise ReviewerError("Invalid demo assignment receipt.")
+        try:
+            observed = client.get(
+                selected_path(
+                    f"/servicePrincipals/{service}/appRoleAssignedTo/{receipt}",
+                    "id",
+                    "principalId",
+                    "resourceId",
+                    "appRoleId",
+                    "principalType",
+                )
+            )
+        except GraphError as error:
+            if error.status != 404:
+                raise
+            raise ReviewerError(
+                "The demo assignment receipt is not yet observable; inspect before retrying."
+            ) from None
+        checked_assignment_receipt(observed, principal, service, role_id, receipt)
+        return observed
+
     roles, users, grants = snapshot()
+    confirmed_receipts = {}
     # Refuse unresolved writes before starting any new operation.
     for alias, record in journal.data["users"].items():
         if record["status"] in ("disabled", "disable_pending"):
@@ -1471,7 +1497,7 @@ def demo_apply(
             raise ReviewerError(
                 f"User creation for {alias} has an unresolved outcome; do not retry."
             )
-    for record in journal.data["assignments"].values():
+    for key, record in journal.data["assignments"].items():
         if record["status"] in ("deleted", "delete_pending"):
             raise ReviewerError("A cleanup operation cannot be reversed automatically.")
         if record["role_id"] != roles[record["role"]]:
@@ -1481,15 +1507,16 @@ def demo_apply(
             for item in grants.get(record["alias"], [])
             if str(item.get("appRoleId", "")).casefold() == record["role_id"]
         ]
-        if not observed:
+        if record["status"] in ("received", "created"):
+            if observed and observed[0].get("id") != record["receipt"]:
+                raise ReviewerError("A journaled demo assignment receipt changed.")
+            confirmed_receipts[key] = confirm_receipt(
+                record["principal"], record["role_id"], record["receipt"]
+            )
+        elif not observed:
             raise ReviewerError(
                 "A journaled demo assignment is missing or unresolved; do not retry."
             )
-        if (
-            record["status"] in ("received", "created")
-            and observed[0].get("id") != record["receipt"]
-        ):
-            raise ReviewerError("A journaled demo assignment receipt changed.")
     output = []
     for alias, (enabled, desired_roles) in DEMO_MATRIX.items():
         current = users[alias]
@@ -1549,6 +1576,8 @@ def demo_apply(
                 for item in grants.get(alias, [])
                 if str(item.get("appRoleId", "")).casefold() == role_id
             ]
+            if not matches and key in confirmed_receipts:
+                matches = [confirmed_receipts[key]]
             if record and (
                 record["principal"] != identifier or record["role_id"] != role_id
             ):
@@ -1586,29 +1615,12 @@ def demo_apply(
                     "appRoleId": role_id,
                 },
             )
-            receipt = response.get("id")
-            if (
-                str(response.get("principalId", "")).casefold() != identifier
-                or str(response.get("resourceId", "")).casefold() != service
-                or str(response.get("appRoleId", "")).casefold() != role_id
-                or not isinstance(receipt, str)
-                or not re.fullmatch(r"[A-Za-z0-9_-]{1,256}", receipt)
-            ):
-                raise ReviewerError(
-                    "Assignment response is not a valid ownership receipt."
-                )
+            receipt = checked_assignment_receipt(response, identifier, service, role_id)
             journal.put_assignment(
                 alias, role, identifier, role_id, "received", receipt
             )
             roles, users, grants = snapshot()
-            found = [
-                item for item in grants.get(alias, []) if item.get("id") == receipt
-            ]
-            if (
-                len(found) != 1
-                or str(found[0].get("appRoleId", "")).casefold() != role_id
-            ):
-                raise ReviewerError(f"Assignment for {alias} is not yet verified.")
+            confirm_receipt(identifier, role_id, receipt)
             journal.put_assignment(alias, role, identifier, role_id, "created", receipt)
         output.append({"alias": alias, "user": user_status})
     return output

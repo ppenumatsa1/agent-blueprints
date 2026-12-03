@@ -41,6 +41,9 @@ not authority or proof of a successful write. Unknown failures and ambiguous
 writes retain their explicit reconciliation boundary. Generated source and
 container contexts exclude transient compile/browser artifacts; neither
 generation success nor local identity tests establishes hosted delegation.
+Both reviewer and demo assignment reconciliation verify exact resource-side
+receipts; an eventually consistent user index is not proof of failure, and an
+ambiguous write must never be replayed automatically.
 
 **Status as of 2026-12-02 21:44 CST:** the local run-consistency guard,
 summary-payload recovery and model-failure handling are verified in fixtures;
