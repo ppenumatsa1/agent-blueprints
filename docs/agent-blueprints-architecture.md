@@ -20,10 +20,11 @@ when a required capability is missing. Order Resolution retains its own strict
 default, explicitly authorized shared mode, and role-based tool safeguards.
 
 The catalog is descriptive and is not copied into generated projects or
-enforced by the readiness validator. Existing readiness targets and human
-decision semantics remain authoritative; POC integration and blueprint
-evidence mapping require separate work. Generated projects remain independent
-of this repository.
+enforced by the readiness validator. The repository-only
+[MAF maturity mapping](../blueprints/maf/maturity-mapping.md) links catalog IDs
+to implementation, checks, and evidence boundaries without introducing a runtime
+dependency. Existing readiness targets and human decision semantics remain
+authoritative; automatic POC integration remains separate work.
 
 ## Proposed Order Resolution permissioned tools
 

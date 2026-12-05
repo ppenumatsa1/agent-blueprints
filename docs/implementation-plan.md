@@ -14,10 +14,11 @@ existing formal readiness rules.
 
 Existing readiness schemas and validator were intentionally not changed.
 They support `prototype`, `production_candidate`, and `customer_validated`,
-but no `poc` target; the catalog is not automatically enforced. The MAF
-implementation and evidence mapping remains planned for Increment 4. YAML
-parsing and local-reference consistency were checked; this does not establish
-POC readiness, live verification, or deployment authorization.
+but no `poc` target; the catalog is not automatically enforced. The
+[MAF mapping](../blueprints/maf/maturity-mapping.md) separately links
+implementation and evidence boundaries. YAML parsing and local-reference
+consistency were checked; this does not establish POC readiness, live
+verification, or deployment authorization.
 
 ## Golden Path foundation — Increment 2: instruction cleanup
 
@@ -31,8 +32,37 @@ the application, CI, security gate, skill, or deployment plan.
 Evidence: 18 local links and anchors, 19 static safeguard traceability checks,
 and `git diff --check` passed. These checks do not prove runtime or live
 readiness. Full local-stack checks now apply according to change scope and
-dependencies; mandatory gates remain in force. Next: complete the authorized
-skill and deployment-plan simplification.
+dependencies; mandatory gates remain in force.
+
+## Golden Path foundation — Increment 3: skill and deployment plan
+
+**Completed for deployment guidance.** Acceptance: the authorized task selects
+the operations, components, dependencies, and applicable checks without
+weakening mandatory gates or Order Resolution approval and recovery controls.
+The [POC skill](../.github/skills/azure-poc-deploy/SKILL.md) retains the
+existing-resource and journaled-publisher boundaries. The
+[active deployment plan](../.azure/deployment-plan.md) supports infrastructure,
+application, component, and full scopes and links to the complete historical
+plan at its original revision.
+
+Evidence: 10 local links, two historical anchors, 26 static scope/safeguard
+checks, an exact historical-plan snapshot comparison, and `git diff --check`
+passed. No Azure operation or live verification was performed; exact-head CI
+remains to be established.
+
+## Golden Path foundation — Increment 4: MAF maturity mapping
+
+**Completed as a descriptive mapping; not a readiness result.** Acceptance:
+trace each POC requirement to MAF or selected overlay implementations, candidate
+checks, evidence boundaries, and gaps without a generated runtime dependency
+or new validator. The [mapping](../blueprints/maf/maturity-mapping.md) retains
+conditional applicability and the existing formal readiness targets.
+
+Evidence: catalog ID and local-link checks, two focused default/profile
+generation-independence tests, and `git diff --check`. These do not establish
+live behavior, trusted provenance, or independent human oversight. Next: record
+actual revision-bound evidence for the selected milestone; POC validator
+integration remains an open decision.
 
 ## In progress: permissioned Order Resolution read tools
 
@@ -766,8 +796,8 @@ Hosted baggage arrival, error-path privacy, resumed trace correlation,
 Foundry portal visibility after `403`, and authenticated UI behavior remain
 unverified. The nine policy findings are
 tracked in [issue #65](https://github.com/ppenumatsa1/agent-blueprints/issues/65).
-Acceptance criteria and rollout boundaries remain in the
-[deployment plan](../.azure/deployment-plan.md#approved-pr-62-observability-and-operator-ui-correction).
+The earlier acceptance criteria and rollout boundaries remain in the
+[historical deployment record](https://github.com/ppenumatsa1/agent-blueprints/blob/cb2bb16d2ea40af339a3865b417a1ac4a3048345/.azure/deployment-plan.md#approved-pr-62-observability-and-operator-ui-correction).
 
 Earlier local checks for the run-centered UI, distinct activity-timeline empty
 copy, and semantic light/dark status text colors passed on the shared frontend

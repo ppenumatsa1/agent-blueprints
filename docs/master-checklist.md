@@ -33,8 +33,28 @@ mandatory CI, security, release, approval, and cloud-authorization safeguards.
 The [contributor playbook](../AGENTS.md) and
 [Copilot instructions](../.github/copilot-instructions.md) passed 18 local
 link and anchor checks, 19 static safeguard checks, and `git diff --check`.
-These checks do not establish live behavior or readiness. Next: simplify the
-authorized skill and deployment plan.
+These checks do not establish live behavior or readiness.
+
+## Golden Path skill and deployment plan
+
+**Completed for deployment guidance.** Acceptance: select operations and
+validation by authorized scope and dependencies while preserving mandatory
+gates and existing POC safeguards. The [POC skill](../.github/skills/azure-poc-deploy/SKILL.md)
+and [active plan](../.azure/deployment-plan.md) passed 10 local link checks,
+two historical-anchor checks, 26 static scope/safeguard checks, and
+`git diff --check`. The original historical plan is retained in Git at its
+exact revision. No Azure operation or live validation was performed.
+
+## Golden Path MAF maturity mapping
+
+**Completed as documentation; not a readiness result.** Acceptance: trace each
+applicable POC ID to MAF or selected overlay implementations, candidate checks,
+evidence boundaries, and gaps without a new runtime dependency or gate. The
+[mapping](../blueprints/maf/maturity-mapping.md) was checked against catalog
+IDs and local links; two focused default/profile generation-independence tests
+and `git diff --check` passed. Live evidence, trusted provenance, independent
+human oversight, and automatic `poc` validation remain unverified. Next: record
+revision-bound evidence for the selected milestone.
 
 ## Order Resolution permissioned read tools
 

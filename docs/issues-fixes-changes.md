@@ -4,6 +4,33 @@ This log records significant implementation and deployment corrections together
 with their evidence and remaining validation gaps. An entry does not change a
 plan or release status unless the corresponding validation is complete.
 
+## 2026-12-05 — MAF maturity evidence mapping
+
+Added a repository-only map from the central POC IDs to MAF and selected Order
+Resolution implementations, candidate checks, evidence boundaries, and gaps.
+The catalog remains the source of requirements; no generated runtime,
+readiness contract, or existing approval policy changed.
+
+Checked the catalog IDs and local links, ran two focused default/profile
+generation-independence tests, and checked `git diff --check`. These do not prove
+live execution, trusted evidence, or independent human oversight. The validator
+still has no `poc` target. Next: collect actual revision-bound evidence for the
+selected milestone and decide any future catalog integration separately.
+
+## 2026-12-05 — scope-aware deployment guidance
+
+Made the existing Order Resolution deployment skill apply only the authorized
+operations and dependent checks while retaining its strict/shared approval,
+security-gate, migration, journaled publication, and recovery safeguards.
+Replaced the accumulated active deployment plan with a scope-based plan and
+linked its complete prior contents at the original Git revision; historical
+approvals, failures, and evidence are not current validation.
+
+Validated 10 local links, two historical anchors, 26 static scope/safeguard
+checks, the exact historical snapshot, and `git diff --check`. No Azure
+operations or live validation were performed. Next: map the MAF blueprint to
+central maturity requirements.
+
 ## 2026-12-05 — Golden Path instruction cleanup
 
 Condensed `AGENTS.md` and `.github/copilot-instructions.md`, removed obsolete

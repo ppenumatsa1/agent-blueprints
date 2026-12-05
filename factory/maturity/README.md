@@ -14,6 +14,9 @@ implementation, tests, and evidence mapping. Keep project-specific policy and
 procedures in the applicable blueprint and authorized task plan rather than
 copying them into this catalog.
 
+The [MAF maturity mapping](../../blueprints/maf/maturity-mapping.md) is a
+repository-only example; generated projects do not depend on it.
+
 ## Selecting and interpreting a profile
 
 The task owner records the selected profile and milestone, scope, synthetic
