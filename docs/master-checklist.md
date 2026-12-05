@@ -23,8 +23,18 @@ Production remain high-level and defer to the existing readiness contract.
 YAML parsing, milestone consistency, local links, and the presence of the
 existing application safeguards were checked. The descriptive catalog has no
 automatic compliance mapping, and the validator has no `poc` target. No new
-release gate or Azure operation was introduced. Next: review the refinement
-and request approval before instruction cleanup.
+release gate or Azure operation was introduced.
+
+## Golden Path instruction cleanup
+
+**Completed for repository instructions.** Acceptance: remove stale phase and
+task history, clarify scope-dependent local verification, and preserve
+mandatory CI, security, release, approval, and cloud-authorization safeguards.
+The [contributor playbook](../AGENTS.md) and
+[Copilot instructions](../.github/copilot-instructions.md) passed 18 local
+link and anchor checks, 19 static safeguard checks, and `git diff --check`.
+These checks do not establish live behavior or readiness. Next: simplify the
+authorized skill and deployment plan.
 
 ## Order Resolution permissioned read tools
 

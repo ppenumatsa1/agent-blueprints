@@ -4,6 +4,18 @@ This log records significant implementation and deployment corrections together
 with their evidence and remaining validation gaps. An entry does not change a
 plan or release status unless the corresponding validation is complete.
 
+## 2026-12-05 — Golden Path instruction cleanup
+
+Condensed `AGENTS.md` and `.github/copilot-instructions.md`, removed obsolete
+phase and task-specific history, and linked to authoritative security,
+readiness, and deployment guidance. Local full-stack checks are selected for
+the change and its dependencies rather than required for every edit; mandatory
+CI, security, release, approval, and authorization safeguards remain.
+
+Checked 18 local links and anchors, 19 static safeguard mappings, and
+`git diff --check`. No runtime or live readiness was established. Next: simplify
+the authorized skill and deployment plan without changing Azure resources.
+
 ## 2026-12-05 — descriptive Golden Path maturity catalog
 
 Added `factory/maturity/` with POC, Prototype, and Production YAML profiles and

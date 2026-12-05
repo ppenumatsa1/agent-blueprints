@@ -14,14 +14,25 @@ existing formal readiness rules.
 
 Existing readiness schemas and validator were intentionally not changed.
 They support `prototype`, `production_candidate`, and `customer_validated`,
-but no `poc` target; the catalog is not automatically enforced. The catalog
-does not map requirements to MAF implementation/tests yet; that mapping is a
-separately approved Increment 5. YAML parsing and local-reference consistency
-were checked; this does not establish POC readiness, live verification, or
-deployment authorization. No Azure operations were performed.
+but no `poc` target; the catalog is not automatically enforced. The MAF
+implementation and evidence mapping remains planned for Increment 4. YAML
+parsing and local-reference consistency were checked; this does not establish
+POC readiness, live verification, or deployment authorization.
 
-**Next:** review the refinement's diff and evidence. Do not begin instruction
-cleanup (Increment 2) until it is separately approved.
+## Golden Path foundation — Increment 2: instruction cleanup
+
+**Completed for repository instructions.** Acceptance: concise, consistent
+guidance with scope-aware local checks and unchanged mandatory CI, security,
+release, approval, and authorization safeguards. The cleanup updates
+[`AGENTS.md`](../AGENTS.md) and
+[Copilot instructions](../.github/copilot-instructions.md) without changing
+the application, CI, security gate, skill, or deployment plan.
+
+Evidence: 18 local links and anchors, 19 static safeguard traceability checks,
+and `git diff --check` passed. These checks do not prove runtime or live
+readiness. Full local-stack checks now apply according to change scope and
+dependencies; mandatory gates remain in force. Next: complete the authorized
+skill and deployment-plan simplification.
 
 ## In progress: permissioned Order Resolution read tools
 
