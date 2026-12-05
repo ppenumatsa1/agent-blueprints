@@ -1467,7 +1467,8 @@ baseline.
 
 Starting from exact main
 `886b628fdea02f9089c385b4ed0fc46d90f375e8`, Workstream B adds the
-[deployment plan](../.azure/deployment-plan.md), infrastructure-only azd
+[historical deployment plan](https://github.com/ppenumatsa1/agent-blueprints/blob/cb2bb16d2ea40af339a3865b417a1ac4a3048345/.azure/deployment-plan.md),
+infrastructure-only azd
 descriptor, modular public-network Bicep, Azure CLI deployment orchestration,
 infrastructure contract
 tests, and the [operator evidence](azure-foundry/infrastructure.md). East US 2
