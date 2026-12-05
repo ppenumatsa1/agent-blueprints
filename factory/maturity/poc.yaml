@@ -1,0 +1,165 @@
+profile: poc
+purpose: >-
+  Demonstrate the smallest authorized, synthetic agent workflow while retaining
+  applicable security, verification, and observability safeguards.
+catalog_only: true
+milestones:
+  - id: poc-1
+    name: Synthetic end-to-end workflow
+    requirements:
+      - POC-01
+      - POC-02
+      - POC-03
+      - POC-04
+      - POC-05
+      - POC-06
+      - POC-07
+      - POC-08
+      - POC-09
+      - POC-10
+      - POC-11
+  - id: poc-2
+    name: Additional scoped capabilities
+    builds_on: poc-1
+    description: >-
+      Verify additional capabilities required by the project, such as
+      separate-actor approval or role-based tool authorization. If no
+      additional capability applies, do not automatically claim this
+      milestone passed.
+    requirements:
+      - POC-01
+      - POC-02
+      - POC-03
+      - POC-04
+      - POC-05
+      - POC-06
+      - POC-07
+      - POC-08
+      - POC-09
+      - POC-10
+      - POC-11
+requirements:
+  - id: POC-01
+    name: Scope and authorization
+    applies_to: [poc-1, poc-2]
+    acceptance:
+      - Record milestone, synthetic scenario, environment, exact source revision, authorized operations, applicable existing gates, and approval mode when applicable.
+      - Obtain separate applicable authorization for deployment, infrastructure, identity, or live-test operations.
+      - Retain mandatory candidate CI and security gates without imposing unrelated repository-specific gates on other blueprints.
+    evidence:
+      - Scope and authorization record.
+      - Revision-bound results for applicable checks.
+  - id: POC-02
+    name: Functional entry point
+    applies_to: [poc-1, poc-2]
+    acceptance:
+      - The intended actor or system can initiate the scoped workflow through its intended interface, such as a UI, API, CLI, or scheduled trigger.
+      - Provide workflow status, outcome, and actionable failures through the applicable interface or operational signals; show approval requests where applicable.
+      - Exercise the intended interface; a backend fixture alone does not demonstrate UI behavior when a UI is in scope.
+    evidence:
+      - Observed intended interface or trigger and its outcome.
+      - Results for applicable authentication and UI accessibility checks.
+  - id: POC-03
+    name: End-to-end synthetic workflow
+    applies_to: [poc-1, poc-2]
+    acceptance:
+      - Execute the selected synthetic scenario across the intended application and framework boundaries to an observed terminal result.
+      - Compare actual outputs and, where maintained, authoritative state with predeclared expected results.
+      - Identify the environment, mocks, and omitted boundaries; exercise an actual model or deployment boundary whenever the claim includes it.
+      - A fixture must not disguise a failed model, authorization, or deployment call as success.
+    evidence:
+      - Scenario identifier and expected-versus-observed outcome.
+      - Boundary and fixture disclosure.
+  - id: POC-04
+    name: Protected access
+    applies_to: [poc-1, poc-2]
+    acceptance:
+      - Authenticate actors at protected boundaries and enforce server-side authorization for applicable scopes, actions, and resources, including tenant or record boundaries where relevant.
+      - Show an authorized operation succeeds and unauthenticated, insufficient-permission, and unauthorized actor or resource attempts fail without a protected effect.
+      - Treat prompts, tool inputs, responses, and caller-supplied identity or role claims as untrusted.
+    evidence:
+      - Positive and negative authorization results at the protected boundary.
+      - Confirmation that denied requests produce no protected effect.
+  - id: POC-05
+    name: Explicit single-actor approval
+    applies_to: [poc-1, poc-2]
+    applies_when: Single-actor approval is used, in scope, or required for the scoped synthetic workflow.
+    acceptance:
+      - Allow single-actor approval only when explicitly authorized by policy for an isolated synthetic development target; validate admission and applicable permissions server-side.
+      - Demonstrate that the authenticated actor's decision is bound to the appropriate request and decision context and recorded in the audit.
+      - Demonstrate an unadmitted or insufficient-permission actor is denied without an effect.
+      - Never bypass a stricter approval policy, silently fall back between modes, or change the policy binding of an existing decision.
+    evidence:
+      - Observed decision and corresponding audit/state.
+      - Denial results for unadmitted or insufficient-permission actors.
+      - Explicit policy authorization and isolated synthetic scope record.
+  - id: POC-06
+    name: Separate submitter and reviewer
+    applies_to: [poc-1, poc-2]
+    applies_when: The scoped workflow requires separate submitter and reviewer identities.
+    acceptance:
+      - Exercise approval with separate authenticated submitter and authorized reviewer identities possessing the required permissions.
+      - The authorized reviewer can decide and the decision is audited; submitter self-decision and unauthorized reviewer attempts are denied without an effect.
+      - Distinct accounts do not, by themselves, establish distinct people or independent human oversight; retain any stronger applicable requirement.
+    evidence:
+      - Observed submitter and reviewer identities at the authorization boundary.
+      - Positive decision audit and negative authorization results.
+  - id: POC-07
+    name: Safe tool access
+    applies_to: [poc-1, poc-2]
+    applies_when: The scoped workflow exposes or requires tools.
+    acceptance:
+      - Every exposed tool enforces authentication, least privilege, and server-side authorization bound to the applicable actor and resources.
+      - Model-provided identity or role claims cannot grant access; use supported native identity where its behavior is verified.
+      - Show an allowed access and a denied access without unauthorized data disclosure or side effect.
+      - Do not forward credentials across unintended audiences.
+    evidence:
+      - Actual tool-boundary allow and deny observations.
+      - Relevant identity and resource-binding results.
+  - id: POC-08
+    name: Role-based tool authorization
+    applies_to: [poc-1, poc-2]
+    applies_when: Role-based tool authorization is in scope or required by applicable policy.
+    acceptance:
+      - Enforce tool-specific authorization using roles from a trusted authenticated identity at the relevant tool boundary.
+      - Observe an appropriately authorized role invoke a tool and an insufficient role be denied without protected data or effect.
+      - A model no-call does not count as evidence that tool authorization denied an invocation.
+    evidence:
+      - Trusted principal and tool-role decision.
+      - Actual invocation and denied-boundary observations.
+  - id: POC-09
+    name: State and effect safety
+    applies_to: [poc-1, poc-2]
+    acceptance:
+      - Where maintained, keep authoritative business state and audit distinct from conversation and framework checkpoint state; use the supported framework boundary for resume.
+      - When effects are present, demonstrate that retry or replay cannot duplicate an effect and reconcile ambiguous writes before retry.
+      - For consequential or destructive effects, require an authorized human decision and server-side enforcement.
+      - Where approvals or effects exist, persist applicable approval and idempotency records durably.
+      - Where approval is present, enforce the applicable approval policy and audit, and demonstrate that a rejected decision causes no effect; retain applicable recovery and idempotency safeguards.
+    evidence:
+      - Observed state and audit where maintained.
+      - Replay/retry result and effect count where effects are present.
+  - id: POC-10
+    name: Privacy-safe observability
+    applies_to: [poc-1, poc-2]
+    acceptance:
+      - Observe privacy-safe logs and traces for the scoped flow where supported, including outcomes and errors, and state exactly which boundaries are correlated.
+      - Verify relevant exported telemetry contains no secrets, tokens, customer data, or other unapproved sensitive values.
+      - Disclose missing signals as unverified; do not claim end-to-end correlation without evidence or downgrade an applicable security-critical privacy check.
+    evidence:
+      - Sanitized, revision-bound telemetry observations.
+      - Explicit correlation coverage and unresolved signal gaps.
+  - id: POC-11
+    name: Independent verification and reporting
+    applies_to: [poc-1, poc-2]
+    acceptance:
+      - A check, evaluator, or reviewer separate from the application/model assertion compares observed outcomes and relevant negative tests with predeclared expectations.
+      - Record verifier and independence limits, source revision, environment, evidence references, actual outcomes, and deployment revision/digest when applicable.
+      - Do not imply independent human oversight or trusted attestation unless established.
+      - Applicable required checks for the claimed milestone scope pass; disclose other failures and unknowns with owner and next action without relabeling them.
+    evidence:
+      - Verifier identity or mechanism and independence boundary.
+      - Revision-bound results and a record of failed, blocked, and unverified checks.
+references:
+  engineering_standards: ../../docs/engineering-standards.md
+  readiness_contract: ../../docs/readiness-contract.md

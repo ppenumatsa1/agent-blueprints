@@ -11,6 +11,21 @@ The original [interactive architecture](software-factory.html) is a preserved
 historical source; this checklist records current status. The 2–3 hour
 prototype objective has not yet been measured.
 
+## Golden Path maturity catalog
+
+**2026-12-05 — Increment 1 refined:** the
+[`factory/maturity/`](../factory/maturity/README.md) catalog describes
+framework- and application-neutral POC milestones. Approval, role-based tools,
+persistence, and effect checks apply when relevant or required; an absent
+required capability is not inapplicable. Order Resolution's existing strict
+default and separately authorized shared mode are unchanged. Prototype and
+Production remain high-level and defer to the existing readiness contract.
+YAML parsing, milestone consistency, local links, and the presence of the
+existing application safeguards were checked. The descriptive catalog has no
+automatic compliance mapping, and the validator has no `poc` target. No new
+release gate or Azure operation was introduced. Next: review the refinement
+and request approval before instruction cleanup.
+
 ## Order Resolution permissioned read tools
 
 **2026-12-03 rollout blocker — In Progress:** the journaled hosted publisher

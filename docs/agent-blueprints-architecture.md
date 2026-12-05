@@ -8,6 +8,23 @@ contracts and documented engineering patterns where they have demonstrated
 value; do not hide MAF, LangGraph, or a harness behind a universal runtime.
 Generated projects must not import this repository at runtime.
 
+## Central maturity profiles
+
+The framework- and application-neutral
+[`factory/maturity/`](../factory/maturity/README.md) catalog defines outcomes
+and acceptance expectations; each blueprint owns its native implementation,
+tests, and evidence mapping. POC 1 covers a scoped synthetic workflow; POC 2
+assesses additional applicable capabilities. Approval, tool, role, persistence,
+and effect checks are conditional on scope and existing policy, not waived
+when a required capability is missing. Order Resolution retains its own strict
+default, explicitly authorized shared mode, and role-based tool safeguards.
+
+The catalog is descriptive and is not copied into generated projects or
+enforced by the readiness validator. Existing readiness targets and human
+decision semantics remain authoritative; POC integration and blueprint
+evidence mapping require separate work. Generated projects remain independent
+of this repository.
+
 ## Proposed Order Resolution permissioned tools
 
 The journaled publisher preserves an explicit

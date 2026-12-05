@@ -1,5 +1,28 @@
 # Phased implementation plan
 
+## Golden Path foundation — Increment 1: maturity profiles
+
+**Completed as a descriptive catalog; not a readiness result.** The
+[`factory/maturity/`](../factory/maturity/README.md) catalog describes POC 1
+as a scoped synthetic workflow and POC 2 as additional scoped capability
+verification. Approval, tool, role, persistence, and effect checks apply when
+relevant or required; a missing required capability remains unverified or
+failed, not inapplicable. Order Resolution's strict default and
+separately authorized shared-mode policy remain unchanged in its own
+guidance. Prototype and Production describe direction only and defer to
+existing formal readiness rules.
+
+Existing readiness schemas and validator were intentionally not changed.
+They support `prototype`, `production_candidate`, and `customer_validated`,
+but no `poc` target; the catalog is not automatically enforced. The catalog
+does not map requirements to MAF implementation/tests yet; that mapping is a
+separately approved Increment 5. YAML parsing and local-reference consistency
+were checked; this does not establish POC readiness, live verification, or
+deployment authorization. No Azure operations were performed.
+
+**Next:** review the refinement's diff and evidence. Do not begin instruction
+cleanup (Increment 2) until it is separately approved.
+
 ## In progress: permissioned Order Resolution read tools
 
 **Rollout correction:** preserve the explicit, default-off hosted tool flag in

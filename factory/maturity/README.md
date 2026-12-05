@@ -1,0 +1,65 @@
+# Maturity profiles
+
+This directory is the central, framework- and application-neutral description
+of what an agent project should demonstrate at each maturity level:
+
+- [`poc.yaml`](poc.yaml) defines two incremental proof-of-concept milestones.
+- [`prototype.yaml`](prototype.yaml) and
+  [`production.yaml`](production.yaml) record the current high-level direction.
+
+These YAML files are a human-reviewed catalog, not a schema, validator,
+authorization, release gate, or runtime dependency. A profile describes
+outcomes and acceptance evidence; each blueprint owns its framework-native
+implementation, tests, and evidence mapping. Keep project-specific policy and
+procedures in the applicable blueprint and authorized task plan rather than
+copying them into this catalog.
+
+## Selecting and interpreting a profile
+
+The task owner records the selected profile and milestone, scope, synthetic
+scenario, environment, source revision, authorized operations, applicable
+checks, and approval mode when relevant in the task-specific plan. Only the
+authorized scope is assessed. POC 1 demonstrates the scoped end-to-end
+workflow; POC 2 assesses additional scoped capabilities such as separate
+review or role-based tools. If no additional capability applies, POC 2 is not
+automatically passed.
+
+Approval, tool, role, persistence, and effect checks apply when the relevant
+capability is in scope or required by applicable policy. Record why a
+capability is genuinely out of scope and follow any applicable existing review
+requirements. A missing required capability or evidence remains unverified or
+failed; it must not be classified as inapplicable. This catalog does not
+authorize an exception to an existing safeguard.
+
+Record evidence against its actual environment and revision. Distinguish
+`passed`, `failed`, `blocked`, and `unverified`; a missing observation is not a
+pass. Identify mocks, omitted boundaries, and the verifier's independence
+limits. A local fixture, passing CI job, or schema-valid document is not by
+itself live, independently administered, or production-readiness evidence.
+
+## Existing readiness contracts
+
+The existing readiness contract and validator remain authoritative for their
+supported targets and decision semantics:
+[`docs/readiness-contract.md`](../../docs/readiness-contract.md) and
+[`docs/readiness-validator.md`](../../docs/readiness-validator.md).
+The validator currently recognizes `prototype`, `production_candidate`, and
+`customer_validated`; it has no `poc` target. This descriptive POC profile is
+not automatically evaluated by that validator and must not be reported as a
+validator pass. The catalog's Prototype and Production descriptions do not
+replace those formal rules. `customer_validated` remains a separate
+scope-and-revision-specific human acceptance outcome.
+
+## Boundaries
+
+Existing authentication, authorization, security-critical checks, mandatory
+CI and applicable approval requirements take precedence over a simplified
+profile. A POC profile does not grant permission to deploy, provision
+infrastructure, change identities or roles, process customer data, or perform
+live operations. Those actions require their own applicable authorization.
+
+The existing [`profiles/`](../../profiles/) directory contains application
+overlays; it is not the maturity catalog. Generated projects must remain
+independently buildable and must not import this repository at runtime. Any
+future automated catalog integration or generated snapshot requires a separate
+compatibility decision.

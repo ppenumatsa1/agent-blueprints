@@ -1,0 +1,18 @@
+profile: prototype
+purpose: >-
+  Expand a verified proof of concept into a broader, usable application while
+  disclosing remaining limitations and preserving the formal readiness policy.
+catalog_only: true
+direction:
+  - Broaden integrations and representative business scenarios using synthetic data by default.
+  - Establish reliability baselines, broader persona coverage, metrics, and dashboards as appropriate to the workload.
+  - Improve usability and accessibility beyond the minimum functional proof.
+  - Record assumptions, incomplete integrations, failed checks, and unknowns with ownership and follow-up.
+formal_readiness:
+  target: prototype
+  source: ../../docs/readiness-contract.md
+  note: >-
+    The existing readiness contract and validator define the formal prototype
+    result. This high-level catalog does not replace or relax that policy.
+references:
+  engineering_standards: ../../docs/engineering-standards.md

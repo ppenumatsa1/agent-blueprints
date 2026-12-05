@@ -4,6 +4,28 @@ This log records significant implementation and deployment corrections together
 with their evidence and remaining validation gaps. An entry does not change a
 plan or release status unless the corresponding validation is complete.
 
+## 2026-12-05 — descriptive Golden Path maturity catalog
+
+Added `factory/maturity/` with POC, Prototype, and Production YAML profiles and
+a short catalog guide. The initial POC descriptions included Order
+Resolution-specific approval modes and assumed reviewer, tool, checkpoint,
+and effect capabilities.
+
+The approved refinement makes the catalog application-neutral: POC 1 covers
+the scoped synthetic workflow, and POC 2 covers additional capabilities where
+required. Approval, role-based tool, state, and effect checks are conditional
+on scope and applicable policy; missing required capabilities or evidence
+remain unverified or failed. The existing Order Resolution strict default,
+shared-mode restrictions, and role authorization were not changed.
+
+Parsed the three YAML files with the already available PyYAML, checked
+requirement IDs, milestone references and local paths, and confirmed the
+existing Order Resolution approval defaults and admission checks remain
+present in source. The current validator does not support a `poc` target, and
+no catalog-to-blueprint enforcement or MAF mapping was added. These documents
+do not prove readiness or authorize deployment. Next: review this refinement
+and obtain separate approval before instruction cleanup.
+
 ## 2026-12-03 — reviewer diagnostics and candidate hygiene
 
 ### Hosted tool publication opt-in
