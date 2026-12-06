@@ -13,11 +13,17 @@ Generated projects must not import this repository at runtime.
 The framework- and application-neutral
 [`factory/maturity/`](../factory/maturity/README.md) catalog defines outcomes
 and acceptance expectations; each blueprint owns its native implementation,
-tests, and evidence mapping. POC 1 covers a scoped synthetic workflow; POC 2
-assesses additional applicable capabilities. Approval, tool, role, persistence,
-and effect checks are conditional on scope and existing policy, not waived
-when a required capability is missing. Order Resolution retains its own strict
-default, explicitly authorized shared mode, and role-based tool safeguards.
+tests, and evidence mapping. POC 1 demonstrates the minimum functional,
+scoped end-to-end workflow, including controls required by that workflow. POC 2
+builds on it to demonstrate additional capabilities required by the project.
+Approval, tool, role, persistence, and effect checks apply when relevant or
+required; a missing required capability is not inapplicable. Authentication
+and authorization apply at protected boundaries according to data access and
+risk, without imposing separate identity on harmless internal computation.
+Existing approvals are reused within their recorded scope and conditions;
+additional approval is needed only for uncovered operations or unmet
+conditions. Order Resolution retains its own strict default, explicitly
+authorized shared mode, and role-based tool safeguards.
 
 The catalog is descriptive and is not copied into generated projects or
 enforced by the readiness validator. The repository-only

@@ -9,30 +9,30 @@ of what an agent project should demonstrate at each maturity level:
 
 These YAML files are a human-reviewed catalog, not a schema, validator,
 authorization, release gate, or runtime dependency. A profile describes
-outcomes and acceptance evidence; each blueprint owns its framework-native
-implementation, tests, and evidence mapping. Keep project-specific policy and
-procedures in the applicable blueprint and authorized task plan rather than
-copying them into this catalog.
-
-The [MAF maturity mapping](../../blueprints/maf/maturity-mapping.md) is a
-repository-only example; generated projects do not depend on it.
+outcomes and acceptance evidence; each implementation owns its technology-
+native implementation, tests, and evidence mapping. Keep project-specific
+policy and procedures in the applicable project documentation and authorized
+task plan rather than copying them into this catalog.
 
 ## Selecting and interpreting a profile
 
 The task owner records the selected profile and milestone, scope, synthetic
 scenario, environment, source revision, authorized operations, applicable
 checks, and approval mode when relevant in the task-specific plan. Only the
-authorized scope is assessed. POC 1 demonstrates the scoped end-to-end
-workflow; POC 2 assesses additional scoped capabilities such as separate
-review or role-based tools. If no additional capability applies, POC 2 is not
+authorized scope is assessed. POC 1 demonstrates the minimum functional,
+scoped end-to-end workflow, including controls required for that workflow.
+POC 2 builds on POC 1 and demonstrates additional capabilities required by
+the project. If no additional capability is required, POC 2 is not
 automatically passed.
 
 Approval, tool, role, persistence, and effect checks apply when the relevant
-capability is in scope or required by applicable policy. Record why a
-capability is genuinely out of scope and follow any applicable existing review
-requirements. A missing required capability or evidence remains unverified or
-failed; it must not be classified as inapplicable. This catalog does not
-authorize an exception to an existing safeguard.
+capability is in scope or required by applicable policy. A capability is
+inapplicable only when the scoped workflow does not use it and no applicable
+policy requires it. A missing required capability or evidence remains
+unverified or failed; it must not be classified as inapplicable. This catalog
+does not authorize an exception to an existing safeguard. A capability listed
+as an additional POC 2 example is still assessed in POC 1 when the selected
+scenario or applicable policy requires it.
 
 Record evidence against its actual environment and revision. Distinguish
 `passed`, `failed`, `blocked`, and `unverified`; a missing observation is not a
@@ -61,8 +61,8 @@ profile. A POC profile does not grant permission to deploy, provision
 infrastructure, change identities or roles, process customer data, or perform
 live operations. Those actions require their own applicable authorization.
 
-The existing [`profiles/`](../../profiles/) directory contains application
-overlays; it is not the maturity catalog. Generated projects must remain
-independently buildable and must not import this repository at runtime. Any
-future automated catalog integration or generated snapshot requires a separate
-compatibility decision.
+Implementation-specific overlays and evidence mappings belong with their
+respective implementations, not in this catalog. Generated projects must
+remain independently buildable and must not import this repository at runtime.
+Any future automated catalog integration or generated snapshot requires a
+separate compatibility decision.

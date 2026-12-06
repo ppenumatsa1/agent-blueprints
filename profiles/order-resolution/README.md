@@ -5,6 +5,18 @@ blueprint by `scripts/instantiate_maf.py --profile order-resolution`.
 It is application source, not a registry, plugin system, specification
 compiler, or shared runtime dependency.
 
+## Maturity evidence
+
+Use the [central maturity catalog](../../factory/maturity/README.md) and
+[MAF mapping](../../blueprints/maf/maturity-mapping.md) for neutral outcomes
+and framework evidence. For this application, POC 1 is one synthetic
+Order Resolution flow through its protected API and native workflow to an
+observed terminal result, with the approval and effect controls required by
+that scenario. POC 2 adds capabilities required by this project, such as the
+permissioned read-tool increment below; it does not waive controls already
+required by POC 1. The overlay's documented tests are candidate evidence.
+Current hosted deployment and live acceptance remain unverified.
+
 ## In-progress permissioned read tools
 
 An approved **local** increment for two permission-controlled synthetic

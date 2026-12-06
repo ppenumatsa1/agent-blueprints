@@ -2,23 +2,28 @@
 
 ## Golden Path foundation — Increment 1: maturity profiles
 
-**Completed as a descriptive catalog; not a readiness result.** The
-[`factory/maturity/`](../factory/maturity/README.md) catalog describes POC 1
-as a scoped synthetic workflow and POC 2 as additional scoped capability
-verification. Approval, tool, role, persistence, and effect checks apply when
-relevant or required; a missing required capability remains unverified or
-failed, not inapplicable. Order Resolution's strict default and
-separately authorized shared-mode policy remain unchanged in its own
-guidance. Prototype and Production describe direction only and defer to
+**Descriptive catalog refinement in PR #62; not a readiness result.** POC 1
+demonstrates the minimum functional, scoped end-to-end workflow, including
+controls it requires. POC 2 builds on it and demonstrates additional
+capabilities required by the project. Tool authentication and authorization
+follow protected boundaries and risk; harmless internal computation does not
+need a separate identity layer. Existing scoped approvals are reused while
+their conditions hold; additional authorization is required only for uncovered
+operations or unmet conditions. MAF and Order Resolution requirements stay in
+their own layers. Prototype and Production remain high-level and defer to the
 existing formal readiness rules.
 
 Existing readiness schemas and validator were intentionally not changed.
 They support `prototype`, `production_candidate`, and `customer_validated`,
 but no `poc` target; the catalog is not automatically enforced. The
-[MAF mapping](../blueprints/maf/maturity-mapping.md) separately links
-implementation and evidence boundaries. YAML parsing and local-reference
-consistency were checked; this does not establish POC readiness, live
-verification, or deployment authorization.
+[MAF mapping](../blueprints/maf/maturity-mapping.md) links native
+implementation and candidate evidence, while the
+[Order Resolution profile](../profiles/order-resolution/README.md) records
+application-specific requirements. The three maturity YAML files parsed, POC
+milestone IDs and applicability were checked, and 212 local file links passed.
+The isolated root suite passed 126 tests with three skips. Neither these checks
+nor this plan establishes POC readiness, live verification, or deployment
+authorization.
 
 ## Golden Path foundation — Increment 2: instruction cleanup
 
@@ -36,33 +41,30 @@ dependencies; mandatory gates remain in force.
 
 ## Golden Path foundation — Increment 3: skill and deployment plan
 
-**Completed for deployment guidance.** Acceptance: the authorized task selects
-the operations, components, dependencies, and applicable checks without
-weakening mandatory gates or Order Resolution approval and recovery controls.
-The [POC skill](../.github/skills/azure-poc-deploy/SKILL.md) retains the
-existing-resource and journaled-publisher boundaries. The
-[active deployment plan](../.azure/deployment-plan.md) supports infrastructure,
-application, component, and full scopes and links to the complete historical
-plan at its original revision.
-
-Evidence: 10 local links, two historical anchors, 26 static scope/safeguard
-checks, an exact historical-plan snapshot comparison, and `git diff --check`
-passed. No Azure operation or live verification was performed; exact-head CI
-remains to be established.
+**Deployment guidance refinement completed in PR #62.** Keep the
+[active plan](../.azure/deployment-plan.md) task- and dependency-driven
+across infrastructure, application, component, and full scopes. Reuse an
+existing approval within its recorded scope and conditions; keep execution
+procedures and safeguards in the applicable project runbooks. No Azure
+operation or live verification is in scope. Local links and `git diff --check`
+passed; the root regression suite passed with 126 tests and three skips.
 
 ## Golden Path foundation — Increment 4: MAF maturity mapping
 
-**Completed as a descriptive mapping; not a readiness result.** Acceptance:
-trace each POC requirement to MAF or selected overlay implementations, candidate
-checks, evidence boundaries, and gaps without a generated runtime dependency
-or new validator. The [mapping](../blueprints/maf/maturity-mapping.md) retains
-conditional applicability and the existing formal readiness targets.
+**Refined in PR #62 as a descriptive mapping; not a readiness result.**
+Acceptance:
+map generic catalog requirements to MAF-native implementation and candidate
+checks without importing Order Resolution requirements into either `factory/`
+or the framework mapping, or adding a generated runtime dependency or
+validator. The [mapping](../blueprints/maf/maturity-mapping.md) covers MAF;
+the selected [Order Resolution profile](../profiles/order-resolution/README.md)
+owns its scenario and policy.
 
-Evidence: catalog ID and local-link checks, two focused default/profile
-generation-independence tests, and `git diff --check`. These do not establish
-live behavior, trusted provenance, or independent human oversight. Next: record
+The map's catalog IDs and local file links were checked; the root regression
+suite passed with 126 tests and three skips. These checks do not establish live
+behavior, trusted provenance, or independent human oversight. Next: record
 actual revision-bound evidence for the selected milestone; POC validator
-integration remains an open decision.
+integration remains a separate decision.
 
 ## In progress: permissioned Order Resolution read tools
 

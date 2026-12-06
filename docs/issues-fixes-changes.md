@@ -4,6 +4,27 @@ This log records significant implementation and deployment corrections together
 with their evidence and remaining validation gaps. An entry does not change a
 plan or release status unless the corresponding validation is complete.
 
+## 2026-12-06 — PR #62 Golden Path foundation refinements
+
+Refined the descriptive maturity catalog so POC 1 demonstrates the minimum
+functional scoped workflow, and POC 2 demonstrates additional capabilities
+required by the project. Tool authentication and authorization follow protected
+boundaries and risk; approval requirements reuse existing scope. Kept the
+catalog framework-, platform-, and application-neutral, mapped MAF evidence in
+the MAF layer, and recorded Order Resolution's scenario-specific maturity
+expectations in its profile. The deployment plan is task- and
+dependency-driven, reuses approvals within their recorded conditions, and
+leaves execution details to applicable runbooks.
+
+The root regression suite passed 126 tests with three skips in an isolated
+environment. All three maturity YAML files parsed, POC milestone and
+applicability references were checked, 212 local file links were verified,
+and no framework/platform/application-specific terms were found under
+`factory/`. `git diff --check` passed. No application behavior or schema was
+changed, and no Azure operation was performed. Exact-head PR CI and security
+checks remain pending publication; no live identity, model, deployment, or
+readiness result is claimed.
+
 ## 2026-12-05 — MAF maturity evidence mapping
 
 Added a repository-only map from the central POC IDs to MAF and selected Order

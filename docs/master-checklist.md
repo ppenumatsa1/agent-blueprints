@@ -13,17 +13,19 @@ prototype objective has not yet been measured.
 
 ## Golden Path maturity catalog
 
-**2026-12-05 — Increment 1 refined:** the
-[`factory/maturity/`](../factory/maturity/README.md) catalog describes
-framework- and application-neutral POC milestones. Approval, role-based tools,
-persistence, and effect checks apply when relevant or required; an absent
-required capability is not inapplicable. Order Resolution's existing strict
-default and separately authorized shared mode are unchanged. Prototype and
-Production remain high-level and defer to the existing readiness contract.
-YAML parsing, milestone consistency, local links, and the presence of the
-existing application safeguards were checked. The descriptive catalog has no
-automatic compliance mapping, and the validator has no `poc` target. No new
-release gate or Azure operation was introduced.
+**2026-12-06 — Refinement in PR #62 — Completed:** the
+[`factory/maturity/`](../factory/maturity/README.md) remains framework-,
+platform-, and application-neutral. POC 1 demonstrates the minimum functional
+end-to-end workflow and its required controls; POC 2 demonstrates additional
+capabilities required by the project. Tool authentication follows protected
+boundaries and risk, and existing scoped approvals are reused without
+re-requesting them. MAF mapping and Order Resolution requirements stay in
+their respective layers. The deployment plan remains task- and
+dependency-driven. Three maturity YAML files parsed, 212 local file links
+resolved, factory neutrality was checked, and `git diff --check` passed. The
+isolated root suite passed 126 tests with three skips. No schema, validator,
+application behavior, or Azure operation changed. Exact-head PR checks remain
+to be confirmed after publication.
 
 ## Golden Path instruction cleanup
 
@@ -37,24 +39,24 @@ These checks do not establish live behavior or readiness.
 
 ## Golden Path skill and deployment plan
 
-**Completed for deployment guidance.** Acceptance: select operations and
-validation by authorized scope and dependencies while preserving mandatory
-gates and existing POC safeguards. The [POC skill](../.github/skills/azure-poc-deploy/SKILL.md)
-and [active plan](../.azure/deployment-plan.md) passed 10 local link checks,
-two historical-anchor checks, 26 static scope/safeguard checks, and
-`git diff --check`. The original historical plan is retained in Git at its
-exact revision. No Azure operation or live validation was performed.
+**Refinement in PR #62 — Completed:** the
+[active plan](../.azure/deployment-plan.md) selects deployment operations by
+task scope and dependencies, reuses approvals within recorded conditions,
+and leaves provider-specific execution to applicable procedures. Historical
+evidence remains linked and is not current authorization. The isolated root
+suite passed 126 tests with three skips; local links and `git diff --check`
+passed. No Azure operation or live validation was performed.
 
 ## Golden Path MAF maturity mapping
 
-**Completed as documentation; not a readiness result.** Acceptance: trace each
-applicable POC ID to MAF or selected overlay implementations, candidate checks,
-evidence boundaries, and gaps without a new runtime dependency or gate. The
-[mapping](../blueprints/maf/maturity-mapping.md) was checked against catalog
-IDs and local links; two focused default/profile generation-independence tests
-and `git diff --check` passed. Live evidence, trusted provenance, independent
-human oversight, and automatic `poc` validation remain unverified. Next: record
-revision-bound evidence for the selected milestone.
+**Refinement in PR #62 — Completed:** the
+[MAF mapping](../blueprints/maf/maturity-mapping.md) maps generic catalog
+requirements to MAF-native boundaries and candidate checks. The
+[Order Resolution profile](../profiles/order-resolution/README.md) owns its
+application scenario and policies. Catalog IDs and local links were checked;
+the root suite passed 126 tests with three skips. Live evidence, trusted
+provenance, independent human oversight, and automatic `poc` validation remain
+unverified. Next: record revision-bound evidence for the selected milestone.
 
 ## Order Resolution permissioned read tools
 
