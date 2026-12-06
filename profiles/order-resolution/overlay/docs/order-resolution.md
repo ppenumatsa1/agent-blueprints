@@ -6,8 +6,9 @@ read back to the blueprint repository.
 
 ## Permissioned read-tool increment
 
-**Locally implemented; deployment and live acceptance unverified.** The opt-in
-hosted path uses an authenticated-start human grant, immutable platform-context
+**Historical local implementation checkpoint, not a current deployment
+selection or live acceptance result.** The opt-in hosted path uses an
+authenticated-start human grant, immutable platform-context
 claim, independent workload authentication and durable server receipts. A
 generated backend run covered 541 tests with two explicit skips; the skipped
 hosted-source loopback test passed separately. All 148 hosted SDK tests passed
@@ -132,7 +133,7 @@ execution or zero dispatch.
 | Observability | Actual call ID, policy decision and correlated server execution support durable ordered replay and compatible clients; denial is distinguished from failure and no-call. |
 | Generation | Independently generate and build default and profile projects without checkout imports; verify pinned dependencies, ordered migrations, policy/prompt asset digest and documentation links in generated and hosted artifacts. Default behavior must remain unchanged. |
 | Identity | Test plan/apply, collisions, explicit adoption, pagination, lost acknowledgments, redaction, role preservation and cleanup ownership; a second unchanged apply has zero writes or password resets. Live read-back and fresh sign-in are separate evidence. |
-| Live demo | After separate authorization, capture actual model requests and correlated allow/deny and server observations for Alice and Bob; verify Charlie's admission/denial and Dana's fresh sign-in failure. Repeat an allow and denial with predeclared scoring; record exact revision, environment and sanitized correlation. |
+| Live demo | Within applicable scoped authorization, capture actual model requests and correlated allow/deny and server observations for Alice and Bob; verify Charlie's admission/denial and Dana's fresh sign-in failure. Repeat an allow and denial with predeclared scoring; record exact revision, environment and sanitized correlation. |
 
 The earlier four-case disposable proof covered Bob payment allow, Alice payment
 deny, concurrent Alice/Bob isolation, and a forged Bob claim. It used fixture
@@ -222,13 +223,14 @@ runtime. Extend the existing manifest-driven Graph reconciler and canonical
 role bootstrap, not a second provisioning stack. The checked-in manifest holds
 aliases, enabled state and desired app roles only; private operator inputs
 identify the target. Default to read-only planning; validate target and
-collision-safe prefix before separately authorized apply. Preserve stable role
-IDs, unrelated roles, scopes, redirects and assignments. Read paginated state;
-adopt only with explicit expected object identity and operator intent.
-Journal intended and observed writes privately, reconcile ambiguous outcomes
-before retrying, and make repeated apply a no-op. Handle first-use credentials
-securely, require password change, keep Dana disabled and respect MFA and
-Conditional Access. Runtime receives no Graph provisioning permissions.
+collision-safe prefix before an apply covered by scoped authorization.
+Preserve stable role IDs, unrelated roles, scopes, redirects and assignments.
+Read paginated state; adopt only with explicit expected object identity and
+operator intent. Journal intended and observed writes privately, reconcile
+ambiguous outcomes before retrying, and make repeated apply a no-op. Handle
+first-use credentials securely, require password change, keep Dana disabled
+and respect MFA and Conditional Access. Runtime receives no Graph provisioning
+permissions.
 For explicitly authorized automated demo creation,
 `demo --apply --discard-generated-passwords` generates a unique random initial
 password per new account without displaying or journaling it. An administrator
@@ -262,11 +264,12 @@ buildable backend and hosted images, without reading the source checkout or
 introducing a shared runtime dependency. These assets are independently
 packaged; successful generation does not prove live authorization or deployment.
 
-**Next actions:** verify exact-head CI/security and immutable image provenance,
-complete the separately authorized synthetic role/account setup and confirm
-reviewer readiness, then follow the existing-resource rollout procedure and record live
-model, policy, receipt, approval and telemetry evidence separately. The
-bounded order/payment intent is request metadata, not a permission grant.
+**Historical next actions for this tool increment:** verify exact-head
+CI/security and immutable image provenance, complete scoped synthetic
+role/account setup and reviewer readiness, then follow the existing-resource
+rollout procedure and record live model, policy, receipt, approval and
+telemetry evidence separately. The bounded order/payment intent is request
+metadata, not a permission grant.
 AgentServer persists forwarded headers; never place bearer tokens or
 capabilities there. A committed receipt can be reconciled after grant expiry
 within the bounded window, but no new read or model call is authorized by
@@ -282,14 +285,14 @@ backend and frontend lock files.
 
 ## Planned approval modes
 
-**In progress; not yet verified or deployed.** The selected isolated
-synthetic MVP plans server-selected `assigned_reviewer` (default) and
-`app_users` (opt-in) policies. `app_users` requires server-verified app
-admission, preferably the existing `Workflow.User` entitlement when verified
-suitable, and delegated read/write/approve scopes. An admitted user may
-submit and decide shared cases, including their own; tenant membership or
-login alone is insufficient. Shared mode needs no separate reviewer,
-`Workflow.Approver` assignment or legacy operator database grant.
+**Historical implementation checkpoint; this section is not live deployment
+evidence.** The isolated synthetic MVP has server-selected
+`assigned_reviewer` (default) and `app_users` (opt-in) policies. `app_users`
+requires server-verified `Workflow.User` admission and all three delegated
+scopes: `workflow.read`, `workflow.write` and `workflow.approve`. An admitted
+user may submit and decide shared cases, including their own; tenant
+membership or login alone is insufficient. Shared mode needs no separate
+reviewer, `Workflow.Approver` assignment or legacy operator database grant.
 
 Persist mode and policy version with each case and proposal at submission.
 Existing strict and legacy cases keep their original policy even if the
@@ -303,10 +306,11 @@ eligibility, not a caller-supplied mode. Keep
 Before shared submissions, prove mixed-revision safety or quiesce and drain
 old API/hosted sessions and queued effects, including during rollback.
 
-Next: integrate the candidate and verify focused authorization, persistence,
-callback, replay and effect tests, full local checks, exact-head CI and
-security evidence, then separately record live synthetic outcomes. Existing
-tests below describe strict behavior and do not establish this new mode.
+Historical next action: integrate the candidate and verify focused
+authorization, persistence, callback, replay and effect tests, full local
+checks, exact-head CI and security evidence, then separately record live
+synthetic outcomes. The tests described below covered strict behavior and did
+not establish the new mode at that checkpoint.
 
 ## Request shape
 
@@ -392,11 +396,12 @@ python3 scripts/identity/reconcile_reviewer.py --enable
 ```
 
 It does not contact Graph or show actual tenant drift. All connected inspection
-and apply operations require a separately authorized operator. Supply the
-tenant ID, existing API application **client ID**, requester's Entra **object
-ID**, and a generic reviewer UPN such as `reviewer@<tenant>.onmicrosoft.com`
-at runtime; do not put those values in this public repository. The UPN must
-belong to a verified managed domain. The tool checks the selected tenant,
+and apply operations require an operator authorized for the selected
+operations. Supply the tenant ID, existing API application **client ID**,
+requester's Entra **object ID**, and a generic reviewer UPN such as
+`reviewer@<tenant>.onmicrosoft.com` at runtime; do not put those values in
+this public repository. The UPN must belong to a verified managed domain.
+The tool checks the selected tenant,
 single-tenant app and enterprise application,
 the enabled user-assignable `Workflow.Approver` role, and that requester and
 reviewer are distinct. An existing reviewer must be an enabled, cloud-only
@@ -549,34 +554,40 @@ this project at generation time with
 the runtime. The canonical nine-case fixture and its acceptance test remain
 owned by merged PR #42 and are not duplicated in the profile.
 
-Run `python -m app.order_resolution.migrations upgrade` with the schema-owner
-database identity before application startup. Runtime startup validates the
-profile schema and does not create it. Existing deployments need a separately
-verified, firewall-preserving path for both the hosted response-outcome and
-hosted start-claim migrations. The latter records the initial HTTP request ID
-for an acknowledged start claim; it is not proof of outbound dispatch.
+Before starting a database-backed component, verify that its existing base,
+profile and enabled-feature schemas and runtime privileges are compatible.
+Runtime startup validates the profile schema and does not create it; do not
+reapply compatible migrations or require a schema owner for ordinary case
+writes. For a new database, use
+`python -m app.order_resolution.migrations upgrade` with the schema-owner
+identity only when authorization covers that bootstrap and all affected
+revisions, including the tool schemas. Existing deployments need a reviewed,
+separately verified, firewall-preserving path for required migrations,
+including the hosted response-outcome and hosted start-claim migrations. The
+latter records the initial HTTP request ID for an acknowledged start claim; it
+is not proof of outbound dispatch.
 
 For an existing deployment already through the observation migration, use
 `python -m app.order_resolution.migrations inspect-existing` for a read-only
-check. After separately authorizing and coordinating the migration, set
+check. When a migration is needed and covered by scoped authorization, set
 `ORDER_RESOLUTION_RUNTIME_DATABASE_ROLE` to the existing API database role
-and run:
+and coordinate writers before running:
 
 ```sh
 python -m app.order_resolution.migrations upgrade-existing --confirm-authorized
 ```
 
-It verifies pinned SQL, applies only missing `0007` and
-`0008` in one bounded transaction, and rolls back if the runtime role lacks
-the required existing privileges. Independently match that role to the API's
-actual database identity; checking a different role does not prove API access.
-It does not configure the database,
-firewall or grants; the flag does not itself grant authorization. Resolve
-unknown outcomes by inspecting the live schema before retrying. These actions
-have local PostgreSQL coverage and have not been verified against the live
-POC. PostgreSQL owns requests, proposals, decisions, effect state, audit
-records, and the synthetic downstream; native
-MAF checkpoint files remain separate and unmodified.
+It verifies pinned SQL, applies only missing `0007`, `0008` and `0009` in one
+bounded transaction, and rolls back if the runtime role lacks the required
+existing privileges. Independently match that role to the API's actual database
+identity; checking a different role does not prove API access. It does not
+configure the database, firewall or grants; the flag does not itself grant
+authorization. The separate `0010`, `0011` and `0012` feature migrations are
+not included; inspect and apply only those required and authorized. Resolve
+unknown outcomes by inspecting the live schema before retrying. Local
+PostgreSQL coverage does not verify live permissions or schema. PostgreSQL owns
+requests, proposals, decisions, effect state, audit records, and the synthetic
+downstream; native MAF checkpoint files remain separate and unmodified.
 
 The generated runtime adapter executes all nine canonical scenarios without
 reading expectations into runtime output. Focused process tests terminate

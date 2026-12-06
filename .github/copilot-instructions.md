@@ -14,7 +14,11 @@
   Keep model/tool input untrusted, side effects idempotent, and logs
   privacy-safe. Never silently replace failed model calls with synthetic output.
 - Cloud resource creation, deployment, migration, identity or RBAC changes,
-  and live submissions require separate, scoped authorization.
+  and live submissions require explicit, scoped authorization. Reuse an
+  existing authorization while its recorded target, operations, conditions,
+  and limits cover the work; obtain additional authorization for uncovered
+  work or when the existing authorization requires it. A plan or gate neither
+  authorizes an operation nor waives an unmet safeguard.
 - Map significant requirements to checks and evidence; label assumptions and
   unverified claims. Do not weaken, skip, or relabel failed or unverified
   checks. Follow the [readiness contract](../docs/readiness-contract.md):

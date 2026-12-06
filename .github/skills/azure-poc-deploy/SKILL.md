@@ -5,13 +5,13 @@ description: Deploy and verify the Order Resolution development POC on existing 
 
 # Azure Order Resolution POC deployment
 
-Use this workflow only for an explicitly authorized development deployment.
-Creating or reviewing this skill does not authorize deployment. Follow applicable
-higher-priority instructions and other mandatory requirements; if they
-conflict with this existing-resource-only scope, stop and report the exact
-source and the authorization or guidance change needed. Never relabel a failed
-or unverified check as passed or mark a plan Validated without its required
-validation.
+Use this workflow only for authorized Order Resolution development operations
+on existing resources, including synthetic tests without deployment. Creating
+or reviewing this skill does not authorize an operation. Follow applicable
+higher-priority instructions and mandatory requirements; if they conflict
+with this scope, stop and report the source and the authorization or guidance
+change needed. Never relabel a failed or unverified check as passed or mark a
+plan Validated without its required validation.
 
 ## Deployment authority
 
@@ -30,18 +30,20 @@ components, dependencies, and applicable verification. This skill covers only
 the Order Resolution existing-resource POC and authorized synthetic tests; it
 is not an infrastructure-provisioning procedure.
 
-- Always verify the authorized target, exact candidate, required CI and
-  security gates, and affected boundaries. Do not infer that an unchanged
-  component or check is irrelevant without assessing its dependencies.
+- Verify the target, permissions and dependencies for each selected operation.
+  Before a rollout or live synthetic scenario, verify the exact candidate and
+  required CI and security gates. Read-only evidence collection does not
+  establish those gates or authorize a write.
 - Perform a migration, image publication, hosted-agent publication, app update,
-  reviewer preparation, or live scenario only within its separately
-  authorized scope and when required by the change, dependency, or applicable
-  gate. A gate does not grant authorization; stop if a required operation is
-  outside the authorized scope. Preserve the corresponding prerequisites,
-  permissions, recovery, and validation below.
-- A full rollout uses the full procedure. A component-scoped task uses only
-  applicable steps and checks, recording why others do not apply. This does
-  not waive required security, privacy, approval, or evidence checks.
+  reviewer preparation, or live scenario only when the task plan selects it
+  and scoped authorization covers it. If a dependency or gate requires an
+  unselected operation, update the plan and establish authorization before
+  proceeding, or stop. Reuse existing authorization as described in the
+  [contributor instructions](../../copilot-instructions.md). Preserve the
+  selected operation's prerequisites, permissions, recovery, and validation.
+- A selected full rollout uses its full applicable procedure. A narrower task
+  uses only applicable steps and checks, recording why others do not apply.
+  This does not waive required security, privacy, approval, or evidence checks.
 - Do not publish or update an unchanged component unless the authorized task
   or a dependency makes it necessary. Record the reason, actual outcomes, and
   unverified boundaries.
@@ -50,7 +52,8 @@ is not an infrastructure-provisioning procedure.
 
 Select and record the approval policy for the isolated development target
 before any write. Do not infer the mode from a feature flag, fall back between
-modes, or combine their authorization rules.
+modes, or combine their authorization rules. A separately scoped phase may be
+covered by an existing authorization; it does not require a repeated approval.
 
 - **`assigned_reviewer` (strict/default).** This remains the default. Reviewer
   preparation below is conditional on this mode and retains its existing
@@ -67,7 +70,10 @@ modes, or combine their authorization rules.
   case they submitted. This does not grant tenant-wide access, change the
   strict/default policy, or authorize production use. Reviewer-account
   preparation is not required for this branch, but omitting it waives none of
-  the branch's rollout gates.
+  the branch's rollout gates. Before shared submissions, follow the
+  [mixed-revision safeguard](../../../profiles/order-resolution/overlay/docs/order-resolution.md#planned-approval-modes)
+  using authorized operations; stop if it cannot be satisfied. This does not
+  waive provenance or other gates.
 
 1. **Conditional `assigned_reviewer` reviewer preparation.** For strict/default
    work requiring reviewer preparation, before any relevant write perform a
@@ -100,9 +106,10 @@ modes, or combine their authorization rules.
    applicable reviewer confirmation;
    for `app_users`, resume only after confirming the isolated synthetic target,
    the approved opt-in policy and existing delegated-scope authorization.
-   Both paths require exact-head CI and security gates and separately scoped
-   Azure authorization; migration and synthetic-test operations also require
-   their own authorization when selected. Recheck the target and journal;
+   Both paths require exact-head CI and security gates for selected rollout
+   and live synthetic work. Each selected operation must be covered by
+   applicable scoped authorization; one existing approval may cover multiple
+   operations within its recorded limits. Recheck the target and journal;
    never repeat an ambiguous write. Follow the safeguards and
    execution steps below. Reviewer preparation is conditional, not a bypass
    of the `app_users` gates. Neither path authorizes identity or RBAC changes
@@ -112,13 +119,14 @@ The existing `scripts/azure/deploy.ps1` provisions and changes Entra/RBAC;
 `scripts/azure/migrate.ps1` changes firewall rules and grants. Neither is an
 existing-resource-only rollout command. Do not invoke either for this phase.
 The [closeout runbook](../../../docs/azure-foundry/hosting.md#pr-62-resumable-distinct-identity-closeout)
-describes the safe handoff, current blockers and rollback boundaries.
+describes the historical strict-mode handoff and conditional migration and
+rollback procedures; the active plan records current blockers.
 
-Both branches are blocked unless their required security gate is available and
-passes for the exact candidate SHA; do not treat local fixtures, a missing
-result, or a model-review verdict as a pass. This does not waive existing
-critical or security-critical checks or any safeguards below. See the
-[security gate](../../../docs/azure-foundry/application-security.md#github-and-application-security-gate).
+Rollout and live synthetic work are blocked unless their required security
+gate is available and passes for the exact candidate SHA; do not treat local
+fixtures, a missing result, or a model-review verdict as a pass. This does not
+waive existing critical or security-critical checks or any safeguards below.
+See the [security gate](../../../docs/azure-foundry/application-security.md#github-and-application-security-gate).
 
 ## Azure rollout scope and safeguards
 
@@ -137,10 +145,15 @@ critical or security-critical checks or any safeguards below. See the
   historical cleanup is not a rollout prerequisite. Preserve existing
   authentication, conversation and case bindings, authorization, and
   idempotency; routing new traffic alone is not a callback authorization
-  boundary. Stop for an actual uncontrolled unauthorized side-effect risk.
+  boundary. Follow the [state boundary](../../../docs/azure-foundry/hosting.md#runtime-and-state-boundary):
+  PostgreSQL owns business state and the framework host owns checkpoints.
+  Never fabricate checkpoints; stop for an actual uncontrolled unauthorized
+  side-effect risk.
 - Track unresolved policy findings and their approved dispositions in the
   active plan and issue records. Do not claim a finding passed or changed,
   waive a required safeguard, or expand the approved networking scope.
+- Do not add push-to-deploy automation before the authorized synthetic cycle
+  is observed and triaged.
 
 ## Live browser authentication
 
@@ -182,42 +195,14 @@ automation separately from an actual isolated Playwright-suite result.
    record every non-blocking finding with disposition, owner and follow-up
    before rollout. A green critical-threshold gate does not mean there were
    zero lower-severity findings. For affected database-backed components,
-   read the migration state and schema and verify candidate compatibility.
-   Stop if a required migration is not authorized. Apply only migrations
-   required by the candidate and within the recorded authorization. Verify
-   the exact reviewed base migration head and apply only base
-   revision `0002` when the observed base revision is `0001`; use
-   `python -m app.infrastructure.migrations upgrade` with the migration
-   identity and the candidate's verified manifest. For applicable profile
-   migrations, run `app.order_resolution.migrations inspect-existing` and,
-   when required and authorized, `upgrade-existing --confirm-authorized` to
-   apply only the missing revisions among `0007`, `0008`, and `0009`, after
-   verifying each SQL checksum and the existing runtime role. `0002` binds case policy;
-   `0009` binds proposal and hosted-decision policy. The permissioned
-   synthetic-tool candidate also needs profile migrations `0010` and `0011`;
-   they are not included in `upgrade-existing` or in an authorization scoped
-   only through `0009`. After confirming explicit authorization for those
-   revisions, use the read-only `inspect-tooling` and the separate
-   `upgrade-demo`, `validate-demo`, and `upgrade-tool-events` actions as
-   described in the [closeout runbook](../../../docs/azure-foundry/hosting.md#phase-2-one-existing-resource-rollout-and-verification).
-   `upgrade-demo` commits before the separate runtime-role validation; if that
-   validation fails, stop and reconcile the actual schema without granting
-   privileges. Synthetic seeding requires its own confirmed authorization.
-   The connected hosted-tool candidate additionally requires reviewed profile
-   migration `0012`. After `0010`/`0011`, inspect it with
-   `inspect-hosted-tools`, then use `upgrade-hosted-tools
-   --confirm-authorized` with the existing runtime-role setting only when
-   that revision is within the recorded authorization. It validates pinned
-   schema/function bodies and runtime privileges transactionally without
-   granting access. Do not claim earlier tooling inspection covers `0012`.
-   Do not start a component that depends on the database until both migration
-   layers and the intended feature schemas validate at their reviewed heads.
-   If one layer succeeds and the next fails, stop, inspect the actual schema,
-   and do not downgrade or replay an ambiguous write. The migration actions
-   use bounded lock and statement timeouts and make no firewall, grant,
-   identity, or role changes. Stop on missing gate results, checksum mismatch,
-   schema drift, insufficient privileges, or uncertain outcome; inspect
-   actual state before any authorized retry.
+   inspect migration state, schema and the actual runtime role and verify
+   candidate compatibility using the
+   [migration procedure](../../../docs/azure-foundry/hosting.md#phase-2-one-existing-resource-rollout-and-verification).
+   Apply only migrations required by the candidate and covered by authorization.
+   Do not start a dependent component until both migration layers and the
+   selected feature schemas validate at their reviewed heads. Stop on missing
+   evidence, checksum mismatch, schema drift, insufficient privileges or an
+   uncertain outcome; inspect actual state before any authorized retry.
 2. **Publish immutable images when in scope.** Build any selected new API, web
    and hosted-agent images from that exact candidate; reuse unchanged
    components only after the checks above. For web changes, preserve its Entra
@@ -226,30 +211,25 @@ automation separately from an actual isolated Playwright-suite result.
    digest references rather than mutable tags. Do not treat a local image ID
    as a registry digest or a digest alone as proven build provenance.
 3. **Publish and pin the hosted agent when in scope.** Read the existing agent
-   route and serving version. Before publication, keep the current concrete
-   serving version fixed at 100%, replacing `@latest` if necessary, preserving
-   other endpoint settings and coordinating writers. Do not hard-code a historical
-   version. Use the repository's journaled publisher and verify the new
-   version's configured image, callback base ending in
-   `/api/internal/hosted/v1`, identity, access, and active state. Do not replay
-   an ambiguous publish. Confirm the new version has the existing required
-   access without changing identities or Entra assignments. Only after these
-   checks, promote the authorized version with a route-only update and verify
-   the new 100% route and unchanged endpoint settings.
-4. **Update existing apps.** Before each scoped API or web update, privately
-   snapshot both apps' secret values or references, identities, configuration,
-   networking, and unrelated settings. Use a verified update payload that
+   route and serving version, then follow the runbook's
+   [fixed-route, journaled publication and recovery procedure](../../../docs/azure-foundry/hosting.md#opt-in-image-based-publishing).
+   Verify the configured image, callback, identity, access and active state
+   before an authorized promotion. Do not hard-code a historical version or
+   replay an ambiguous publish.
+4. **Update selected apps when in scope.** Before each scoped API or web
+   update, privately snapshot both apps' secret values or references,
+   identities, configuration, networking, and unrelated settings. Use a
+   verified update payload that
    excludes secret configuration and identity. Immediately compare after each
    update without exposing sensitive data; stop on unexpected changes. When
    updating the API, set its concrete hosted version, source/deployment
-   revision, and the exact policy-approved approval mode and self-decision setting:
-   `assigned_reviewer` must keep
-   `ORDER_RESOLUTION_POC_SELF_DECISION=false`; do not force that strict-mode
-   setting onto the explicitly approved `app_users` branch or enable an
-   unapproved mode. The shared branch must use its policy-pinned opt-in and
-   existing authorization configuration without changing Entra identities,
-   grants, roles, or platform permissions. Verify applicable observed image
-   digests, revisions, route, health, and preserved settings.
+   revision, and the exact policy-approved approval mode. Both modes keep
+   `ORDER_RESOLUTION_POC_SELF_DECISION=false`; an explicitly approved
+   `app_users` decision uses the shared policy, not the legacy flag. Do not
+   enable an unapproved mode. The shared branch must use its policy-pinned
+   opt-in and existing authorization configuration without changing Entra
+   identities, grants, roles, or platform permissions. Verify applicable
+   observed image digests, revisions, route, health, and preserved settings.
 5. **Verify telemetry independently of browser checks.** For a full rollout,
    or when required for the scoped verification, run a fresh ORS-001 and
    inspect sanitized Application Insights and available, authorized
@@ -272,10 +252,10 @@ automation separately from an actual isolated Playwright-suite result.
    checks, not independent authorized checks. For a full rollout, execute
    ORS-004, ORS-006, ORS-007, and all ORS-008 variants with authorized
    identities. For narrower scopes, run the applicable scenarios and required
-   security and evidence checks in the authorized plan. If the driver
-   unnecessarily requires a separate reviewer for these non-approval cases,
-   narrowly fix it and run the affected tests; do not weaken
-   `assigned_reviewer` authorization or use self-approval
+   security and evidence checks in the authorized plan. If a driver limitation
+   prevents a selected check, stop that check and use a supported authorized
+   alternative or obtain authorization for any needed code and deployment
+   change. Do not weaken `assigned_reviewer` authorization or use self-approval
    as a substitute for the explicit `app_users` opt-in. Capture sanitized
    actual API responses, database evidence, Foundry execution traces, and
    individual outcomes. When `app_users` behavior is in scope or required,
@@ -286,8 +266,8 @@ automation separately from an actual isolated Playwright-suite result.
    not authorize a non-shared case. Record observed authorization outcomes
    without using real user
    or business data. For `assigned_reviewer`, preserve the distinct
-   requester/reviewer and reviewer sign-in/MFA checks below. When the decision
-   flow is required by scope or a gate, perform it only with separate
+   requester/reviewer and reviewer sign-in/MFA checks above. When the decision
+   flow is required by scope or a gate, perform it only when covered by scoped
    authorization: in `assigned_reviewer`, submit a fresh approval-required
    synthetic case as the requester, then approve as the
    assigned reviewer. In `app_users`, submit a fresh shared-mode case and
@@ -299,6 +279,22 @@ automation separately from an actual isolated Playwright-suite result.
    report it blocked rather than treating a completed response as recovery.
    Mark other missing evidence unverified and do not infer the full `ORS-009`
    oracle from self-denial or any single authorization result.
+
+   The existing live acceptance driver requires an `Acceptance.Operator` with
+   `workflow.read` for case snapshots, even in `app_users`, and requires its
+   supplied source and deployment revisions to match. This driver check does
+   not verify each component's provenance. Use truthful inputs and existing
+   authorized identities; do not grant roles or extract browser tokens to make
+   it pass. A successful UI submission clears its request key, so ordinary
+   repeated clicks do not prove ORS-004's same-key pre- and post-completion
+   replay. Use an authorized interface that retains the key; if the
+   pre-completion boundary is missed, report it unverified. The Test Tools
+   panel exercises isolated rules, not a live workflow or effect.
+
+   With no summary intent, the tool stage makes no model or tool call. A
+   no-call is not evidence of protected tool authorization; apply the
+   catalog and any security gate to exposed boundaries without changing
+   their applicability or acceptance criteria.
 
 Stop for actual permission, safety, or technical failures. Report the exact
 failure, evidence, and minimum corrective action; do not silently retry

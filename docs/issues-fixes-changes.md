@@ -4,6 +4,25 @@ This log records significant implementation and deployment corrections together
 with their evidence and remaining validation gaps. An entry does not change a
 plan or release status unless the corresponding validation is complete.
 
+## 2026-12-06 — POC 1 procedural consolidation
+
+Separated universal safeguards, selected operations, application procedures
+and execution evidence. Reused scoped authorization without repeated
+approval; made migrations, reviewer preparation, publication and verification
+conditional on the plan and its dependencies. The concise
+[active plan](../.azure/deployment-plan.md) distinguishes authorized
+application-mediated synthetic writes from excluded schema and infrastructure
+changes. The [historical record](../.azure/poc-1-history.md) preserves the
+prior plan without making its status or instructions current.
+
+Local documentation links and anchors, archive preservation, generated-profile
+copy and two default/profile independence tests passed. No application behavior,
+technical acceptance criteria, automated gates, maturity requirements or Azure
+resources changed. Exact-head CI for these uncommitted edits and live POC
+evidence remain unverified. Next: resolve POC-07 applicability and the
+revision-bound provenance, identity and denial-evidence gaps under the
+selected scope; this documentation task authorizes no live execution.
+
 ## 2026-12-06 — PR #62 Golden Path foundation refinements
 
 Refined the descriptive maturity catalog so POC 1 demonstrates the minimum

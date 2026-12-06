@@ -64,10 +64,9 @@ dependencies, infrastructure, evidence, and operations.
   The root validator's direct dependencies and Actions are pinned, but its
   transitive Python dependencies are not locked.
 - The [GitHub and application security gate](azure-foundry/application-security.md#github-and-application-security-gate)
-  is implemented locally for PR #62; exact GitHub execution and branch
-  enforcement remain unverified. A model assessment is not required for that
-  gate. Continue existing critical and security-critical checks; do not treat
-  local fixtures as a passed GitHub gate.
+  defines the applicable Order Resolution scan coverage and hard stops. A
+  model assessment or local fixture is not a passed GitHub gate. Record
+  exact-candidate status in the task plan; do not infer branch enforcement.
 - GitHub offers [secret scanning](https://docs.github.com/en/code-security/secret-scanning/introduction/about-secret-scanning),
   [Dependabot alerts](https://docs.github.com/en/code-security/dependabot/dependabot-alerts/about-dependabot-alerts),
   and [code scanning](https://docs.github.com/en/code-security/code-scanning/introduction-to-code-scanning/about-code-scanning)

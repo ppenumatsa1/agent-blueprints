@@ -19,10 +19,13 @@ Current hosted deployment and live acceptance remain unverified.
 
 ## In-progress permissioned read tools
 
-An approved **local** increment for two permission-controlled synthetic
-read tools and four demo actors is in progress. Source is uncommitted on
-baseline `8166f213`; final integration and live behavior remain unverified,
-and exact-head CI/security have not run. See the
+The following status is a historical checkpoint, not the current deployment
+selection. See the [active plan](../../.azure/deployment-plan.md).
+
+At that checkpoint, an approved **local** increment for two
+permission-controlled synthetic read tools and four demo actors was in progress.
+Source was uncommitted on baseline `8166f213`; final integration and live
+behavior were unverified, and exact-head CI/security had not run. See the
 [profile design and acceptance matrix](overlay/docs/order-resolution.md#permissioned-read-tool-increment)
 for policy, trust boundaries, timeline, identity-as-code and generated artifact
 requirements. The disposable four-case proof used fixture model responses,
@@ -42,11 +45,12 @@ image verification remains unverified. The later owner-approved downgraded
 hosted build passed through the approved proxy without cache, preserving TLS
 and hashes; `pip check`, mocked non-root server construction and 142 SDK tests
 passed offline. It is local evidence only. The hosted application-authorized
-path below replaces capability headers; deployment and live inference remain
-unverified. Next: verify the independent offline image's inherited pip
-advisories, resolve blockers, rerun affected tests and run exact-head
-CI/security. No Azure operations were performed for this increment; all cloud
-operations require separate authorization.
+path below replaces capability headers; deployment and live inference were
+unverified. Historical next action: verify the independent offline image's
+inherited pip advisories, resolve blockers, rerun affected tests and run exact-head
+CI/security. No Azure operations were performed for this increment. Selected
+cloud operations require applicable scoped authorization; an existing
+authorization can cover work within its recorded limits.
 
 ### Opt-in hosted model and synthetic MCP reads
 
@@ -54,8 +58,10 @@ The API requires both `ORDER_RESOLUTION_TOOL_MCP_ENABLED=true` and
 `ORDER_RESOLUTION_HOSTED_TOOLS_ENABLED=true`; the hosted runtime also requires
 the latter and its existing Foundry model/API configuration. Set the hosted
 flag explicitly in the journaled publisher's environment; the publisher
-includes the enabled flag in its publication identity. Leave these off until
-migration `0012` and runtime privileges are verified on the exact candidate.
+includes the enabled flag in its publication identity. When newly enabling
+the hosted path, leave these off until migration `0012` and runtime privileges
+are verified on the exact candidate. Existing enabled flags do not authorize
+a configuration change; follow the active plan.
 The authenticated owner must have `workflow.read`, `Workflow.User`, and the
 real tool-specific `Order.Support` or `Order.Supervisor` role.
 Administrator or workflow membership alone does not grant tool permissions.

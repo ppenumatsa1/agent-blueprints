@@ -11,6 +11,16 @@ The original [interactive architecture](software-factory.html) is a preserved
 historical source; this checklist records current status. The 2–3 hour
 prototype objective has not yet been measured.
 
+## POC 1 procedural consolidation
+
+**Completed locally; documentation only.** Acceptance: make instructions,
+the skill, runbook and [active plan](../.azure/deployment-plan.md) scope-aware,
+reuse existing authorization, retain safeguards and preserve prior evidence
+separately. Local links, archive preservation, generated-profile copy and two
+independence tests passed. Uncommitted edits have no exact-head CI or live POC
+evidence. Next: resolve POC-07 applicability and the plan's provenance,
+identity and denial-evidence gaps without expanding authorization.
+
 ## Golden Path maturity catalog
 
 **2026-12-06 — Refinement in PR #62 — Completed:** the
@@ -59,6 +69,9 @@ provenance, independent human oversight, and automatic `poc` validation remain
 unverified. Next: record revision-bound evidence for the selected milestone.
 
 ## Order Resolution permissioned read tools
+
+The dated updates below are historical workstream evidence, not the current
+deployment selection. See the [active plan](../.azure/deployment-plan.md).
 
 **2026-12-03 rollout blocker — In Progress:** the journaled hosted publisher
 previously discarded `ORDER_RESOLUTION_HOSTED_TOOLS_ENABLED`, so an otherwise

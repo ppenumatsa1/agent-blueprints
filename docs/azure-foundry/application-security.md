@@ -6,12 +6,13 @@ grant roles, deploy a hosted agent, or establish live readiness.
 
 ## GitHub and application security gate
 
-**Status: implemented in PR #62; the first exact-head run was blocked and
-remediation is not yet on the PR head.** The owner selected a GitHub-native
-and application security gate for the current isolated synthetic development
-MVP. It must pass before the planned rollout; do not require an AI-model
-assessment. The earlier model review returned HTTP 422 and no verdict, not a
-pass. Production readiness rules remain unchanged.
+The owner selected a GitHub-native and application security gate for the
+isolated synthetic development MVP. It must pass for the exact candidate before
+the planned rollout and wherever otherwise required by the selected operation;
+do not require an AI-model assessment. The first exact-head run was blocked,
+and an earlier model review returned HTTP 422 and no verdict, not a pass.
+Those are historical results; the [active plan](../../.azure/deployment-plan.md)
+records current status and evidence. Production readiness rules remain unchanged.
 
 The gate must verify, for the exact candidate:
 
@@ -51,8 +52,8 @@ The gate must verify, for the exact candidate:
 On 2026-12-02, the owner confirmed that high and medium findings may be
 handled later for this synthetic development POC. The existing critical
 threshold already reflects that decision; the hard stops above and production
-requirements are unchanged. The high Zod advisory remains open, and no
-exact-head security result for the current uncommitted candidate is implied.
+requirements are unchanged. The historical high Zod advisory remains tracked;
+no exact-head security result for uncommitted edits or a later candidate is implied.
 See the [change log](../issues-fixes-changes.md) for the local threshold check.
 
 On 2026-12-01, read-only repository settings showed CodeQL default setup and

@@ -268,10 +268,15 @@ product failure. Exact-head CI/security and hosted identity remain unverified.
 
 ## PR #62 approval policy boundary
 
+The policy description is architectural; the local implementation and
+validation status in this section are a historical checkpoint. The
+[active plan](../.azure/deployment-plan.md) selects the current mode and
+records current evidence.
+
 The synthetic development MVP keeps one Order Resolution implementation with
 server-selected `assigned_reviewer` (default) and isolated opt-in `app_users`
-policies. The owner selected `assigned_reviewer` for the current POC; the
-dedicated reviewer and MFA remain pending. Each new case and its proposal carry
+policies. At that checkpoint the owner had selected `assigned_reviewer`;
+the dedicated reviewer and MFA were pending. Each new case and its proposal carry
 `approval_mode` and an integer policy version. The mode cannot be selected by
 the caller or changed for an existing case; legacy and strict records must
 retain their original authorization, never be relabeled as shared. Missing,
@@ -292,20 +297,21 @@ deciding actor and audit. Hosted callbacks must preserve case, tenant,
 proposal version, handle, channel and expiry bindings; effects remain
 idempotent and a rejection has no effect. Studio receives a server capability
 for the submission interface and per-case server eligibility for decisions.
-Until mixed-revision safety is proven, quiesce and drain old API/hosted
-sessions and queued effects before admitting shared submissions; rollback
-must consider in-flight cases and effects, not just routing.
+Mixed revisions must preserve these controls; the
+[POC skill](../.github/skills/azure-poc-deploy/SKILL.md#mode-selection-and-separately-authorized-phases)
+governs shared-submission safety, and rollback must account for in-flight
+cases and effects, not just routing.
 
-This architecture and its
+At that checkpoint this architecture and its
 [security gate](azure-foundry/application-security.md#github-and-application-security-gate)
-are implemented locally but not deployed or verified on GitHub. Local
+were implemented locally but not deployed or verified on GitHub. Local
 regression tests cover the new contracts; the unsigned readiness report
 remains unverified. The gate blocks critical or unclassified findings,
 verified secrets, failed security-critical checks and missing or stale
 required evidence for the synthetic MVP; lower findings are tracked and
 production rules remain unchanged. The previous exact-head CI at `5e5d53e4`
-does not validate the uncommitted candidate. Next: publish the reviewed
-candidate, run exact-head checks and record live evidence separately.
+did not validate that uncommitted candidate. Later work must use the active
+plan and its revision-bound evidence, not this historical next action.
 
 The current-POC description immediately below is the historical strict-mode
 baseline, not a description of the selected shared milestone.
@@ -331,7 +337,7 @@ Responses operation and matching completed failure output. The resulting
 terminal checkpoint. A local pinned-SDK fault test observed a completed response
 with a stale checkpoint; live retrieval and recovery remain unverified.
 
-The current POC keeps self-decision disabled and requires a separate
+This historical strict-mode POC keeps self-decision disabled and requires a separate
 authenticated reviewer identity. A disabled-by-default Graph reconciler can
 prepare a generic development reviewer and assign only the existing API
 approver role; it does not change application registrations or runtime

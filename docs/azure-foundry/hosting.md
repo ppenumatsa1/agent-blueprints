@@ -1,16 +1,24 @@
 # Azure/Foundry Workstream A: native MAF hosting
 
-## Current requested milestone
+## Authority and use
 
-The current permissioned-tool development target uses **`assigned_reviewer`**:
-distinct requester/reviewer accounts, self-decision disabled and reviewer
-first sign-in/MFA remain required. The shared-mode section below records an
-earlier branch, not authorization to switch this target to `app_users`.
-Private target-bound operational status is retained outside Git. Supported
-hosted human/case/run delegation and connected MCP execution remain
-unverified; do not replace them with a model argument or persisted bearer
-header. Exact-candidate CI/security and immutable image provenance are still
-required before the journaled rollout.
+The [active plan](../../.azure/deployment-plan.md) selects the current
+operations, dependencies and authorization. The
+[POC skill](../../.github/skills/azure-poc-deploy/SKILL.md) applies the
+procedures below only when selected or required by an applicable dependency or
+gate. Historical observations in this document are not current status or
+authorization.
+
+## Historical permissioned-tool checkpoint
+
+At this checkpoint the proposed target used **`assigned_reviewer`**. That mode
+requires distinct requester/reviewer accounts, self-decision disabled and
+reviewer first sign-in/MFA when applicable. The active plan, not this history,
+selects the current mode. Supported hosted human/case/run delegation and
+connected MCP execution were unverified at this checkpoint; do not replace
+them with a model argument or persisted bearer header. Exact-candidate
+CI/security and immutable image provenance remain required for an applicable
+journaled rollout.
 
 The selected hosted-tool implementation uses application-authorized start
 grants, not Foundry OAuth OBO. The API validates the human and creates a
@@ -22,10 +30,10 @@ changes merely to enable this design. Genuine `Order.Support` and
 still required. The opt-in runtime is connected locally; live proof remains
 pending.
 
-The two user-only role definitions have been added to the existing
-development API and verified on its service principal. Synthetic account
-assignment and interactive sign-in are separate from that read-back; no
-Azure RBAC, broad consent or reviewer changes were part of the role update.
+At that checkpoint the two user-only role definitions had been added to the
+existing development API and verified on its service principal. Synthetic
+account assignment and interactive sign-in are separate from that read-back;
+no Azure RBAC, broad consent or reviewer changes were part of the role update.
 
 The demo reconciler verifies accepted assignments via exact resource-side
 receipts rather than relying on immediate user-index propagation. Missing
@@ -41,19 +49,14 @@ accounts. A separate, explicitly authorized owned-user soft-delete utility
 supports read-only reconciliation by exact deleted object ID and timestamp.
 Graph may change a deleted UPN; do not retry an uncertain delete.
 
-Profile migration `0012` is additive and separate from the existing
-`inspect-tooling` operation for `0010`/`0011`. Inspect it with
-`python -m app.order_resolution.migrations inspect-hosted-tools`; after
-reviewed earlier migrations, apply using `upgrade-hosted-tools
---confirm-authorized` and the existing `ORDER_RESOLUTION_RUNTIME_DATABASE_ROLE`.
-The command validates physical schema/function bodies and runtime privileges
-in the migration transaction; it never grants permissions. A failed
-post-apply check rolls back. Local PostgreSQL tests do not attest Azure
-privileges or authorize a cloud write.
+Profile migration `0012` is additive and separate from `0010`/`0011`; use
+the [migration procedure](#phase-2-one-existing-resource-rollout-and-verification)
+when it is required. Local PostgreSQL tests do not attest Azure privileges or
+authorize a cloud write.
 
 ## PR #62 shared-mode hosting boundary
 
-**Integrated locally; not deployed or verified on GitHub.** The selected
+**Historical local-only checkpoint, not current deployment status.** The
 isolated synthetic milestone adds an opt-in `app_users` policy, with default
 `assigned_reviewer` unchanged. App admission and delegated read/write/approve
 scopes must be verified server-side; a separate reviewer, approver-role
@@ -61,20 +64,21 @@ assignment or legacy operator grant is not required for shared cases. Keep
 the legacy protected self-decision flag disabled. Cases retain their original
 mode and policy version; do not relabel existing strict or legacy cases.
 
-The full local verification matrix has passed, but exact-head CI and
-[security evidence](application-security.md#github-and-application-security-gate)
-remain pending. The prior `5e5d53e4` CI is historical, not evidence for it. The intended
-rollout uses existing resources and serialized, journaled writes; no new
-infrastructure, consent, RBAC, firewall or grant changes are in scope.
+At that checkpoint the full local verification matrix had passed, but exact-head
+CI and [security evidence](application-security.md#github-and-application-security-gate)
+were pending. The prior `5e5d53e4` CI was not evidence for that candidate.
+The intended rollout used existing resources and serialized, journaled writes;
+no new infrastructure, consent, RBAC, firewall or grant changes were in scope.
 Review both migration layers and preserve configuration, secrets and
-identities. Mixed-revision compatibility is unverified: prove it or
-quiesce and drain old API/hosted sessions and queued effects before shared
-submissions. Rollback must account for in-flight work, not only routes.
+identities. At that checkpoint mixed-revision compatibility was unverified.
+The [shared-mode safeguard](../../.github/skills/azure-poc-deploy/SKILL.md#mode-selection-and-separately-authorized-phases)
+governs later submissions; rollback must account for in-flight work, not only
+routes.
 Record same-account, rejection, telemetry and cross-user evidence separately.
 
-This shared-mode branch does not supersede the current strict-mode choice.
-The deployment skill distinguishes strict and shared authorization boundaries;
-its local changes do not themselves prove either branch deployed.
+This historical note does not select either mode for a later task. The
+deployment skill distinguishes their authorization boundaries; local results
+do not themselves prove either branch deployed.
 
 ## Historical PR #62 strict-mode development POC follow-up
 
@@ -91,15 +95,18 @@ operation labels have local privacy/parentage/status tests; live rendering and
 browser-to-API tracing are unverified. The exporter can still show `GET /`
 when URLs are origin-only. SDK privacy #66 and Azure Policy #65 remain open.
 
-Run integrated local checks and exact-head CI before any separately authorized
-existing-resource deployment. The historical sections below are not
-current-candidate evidence.
+At that checkpoint, integrated local checks and exact-head CI were planned
+before an existing-resource deployment. The skill and active plan select
+applicable checks; exact-head CI remains required before deployment. The
+historical sections below are not current-candidate evidence.
 
-The user explicitly permits abandoning old development checkpoints. Local
-tests show the new graph rejects a legacy checkpoint without an effect; their
-preservation or drain is not a prerequisite. Preserve authorization and
-idempotency and stop for a concrete uncontrolled side-effect risk. Live
-Foundry checkpoint behavior remains unverified.
+For that historical strict-mode checkpoint, the user permitted abandoning old
+development checkpoints. Local tests showed the new graph rejects a legacy
+checkpoint without an effect; preserving or draining them was not a
+prerequisite for that checkpoint. The shared-mode safeguard above still
+applies. Preserve authorization and idempotency and stop for a concrete
+uncontrolled side-effect risk. Live Foundry checkpoint behavior remains
+unverified.
 
 For hosted policy failures, the API reconciles completion only against the
 case-bound acknowledged Responses operation and matching completed failure
@@ -109,6 +116,12 @@ an earlier checkpoint despite a completed response. The live Foundry retrieval
 route and hosted recovery remain unverified.
 
 ## PR #62 resumable distinct-identity closeout
+
+**Historical strict-mode closeout.** Use its reviewer phase only when the
+task selects or requires strict reviewer preparation. Its recorded target,
+permissions, gate results and blockers are historical; consult the active plan
+for current scope and evidence. The migration and publisher procedures remain
+available for independently selected and authorized operations.
 
 The [deployment skill](../../.github/skills/azure-poc-deploy/SKILL.md) governs
 the two phases. This is a development POC, not production approval. The PR
@@ -139,7 +152,7 @@ authorize or prove any operation.
   bindings, telemetry reads, and PostgreSQL migration state and ownership.
   Resource visibility or listed ARM actions alone do not prove data-plane
   write access. Verify `ORDER_RESOLUTION_POC_SELF_DECISION=false`.
-- The read-only check for the current POC matched the prior tenant and
+- The read-only check for that historical POC matched the prior tenant and
   subscription, observed the approver role, the fixed active Foundry route,
   both apps and registry, and indicated Container App write and ACR
   source-upload/schedule actions. A later read-only check using the guest
@@ -149,9 +162,11 @@ authorize or prove any operation.
   The earlier short-email failure did not establish that the identity lacked
   administrator access. No migration was applied. Effective registry push
   and hosted telemetry access remain unverified. The model-based security
-  review was blocked and returned no verdict. The user deferred the new
+  review was blocked and returned no verdict. At that earlier checkpoint the
+  user deferred the new
   [GitHub and application security gate](application-security.md#github-and-application-security-gate)
-  to the next iteration; it is not passed. Existing critical and
+  to the next iteration; it was not passed for that checkpoint. This historical
+  deferral does not waive the gate for a later task. Existing critical and
   security-critical checks remain required. A subsequent read-only reviewer
   preflight matched the owner-attested tenant, API and requester, found the
   proposed reviewer absent, and inspected existing permission indicators and
@@ -201,16 +216,32 @@ Local Playwright remains isolated; live browser automation and isolated
 Playwright results are separate evidence.
 
 The local Studio candidate displays the selected MSAL account in its header
-for operator awareness; this is not server-side authorization evidence. The
-deployed app does not acquire this UI change until a separately authorized,
-exact-head-validated rollout.
+for operator awareness; this is not server-side authorization evidence. At
+that checkpoint the deployed app did not yet include this UI change. Any
+rollout requires scoped authorization and exact-head validation.
 
 ### Phase 2: one existing-resource rollout and verification
 
-Only after explicit Azure, migration and synthetic-test authorization:
+Select only operations and dependencies required by the active plan and
+covered by applicable authorization; an existing approval may cover multiple
+operations within its recorded limits. Step 1 is the migration procedure.
+Steps 2–4 describe the historical full strict-mode rollout, not automatic
+requirements for a component-only task or a no-deployment POC test.
 
-1. As an existing schema owner, coordinate writers and use the exact
-   candidate's migration manifests. Configure `MIGRATION_DATABASE_URL` for
+For affected database-backed components, inspect and validate the applicable
+schema and runtime access even when no migration is selected. With API MCP
+enabled, startup validates the demo and tool-event schemas and, when hosted
+tools are enabled, the hosted-tool schema and runtime role, even for a
+no-summary flow. Use a schema-owner identity only when an authorized migration
+requires it; existing compatible revisions are not reapplied. The
+`inspect-existing`, `inspect-tooling` and `inspect-hosted-tools` actions below
+are read-only checks for their respective schema layers. Use existing
+authorized database access and verify the actual runtime role separately;
+inspection alone does not establish that role's privileges.
+
+1. **When an authorized migration is required**, as an existing schema owner,
+   coordinate writers and use the exact candidate's migration manifests.
+   Configure `MIGRATION_DATABASE_URL` for
    that owner with verified TLS and a bounded connection timeout; supply any
    short-lived credential only in the invoking process, never in the URL,
    command history, journal or logs. From the generated `backend` directory,
@@ -223,7 +254,7 @@ Only after explicit Azure, migration and synthetic-test authorization:
    ```
 
    Then inspect the Order Resolution profile migrations and, only after
-   separate authorization and review, apply those reported `needed`:
+   review and within applicable authorization, apply those reported `needed`:
 
    ```sh
    python -m app.order_resolution.migrations inspect-existing
@@ -248,9 +279,9 @@ Only after explicit Azure, migration and synthetic-test authorization:
    For the permissioned synthetic-tool candidate, profile revisions `0010`
    (synthetic data tables and tenant-binding trigger) and `0011` (tool event
    constraint) are separate from `upgrade-existing`. Confirm the existing
-   authorization explicitly covers those revisions, and separately confirm
-   authorization for synthetic seeding. After `0009` is validated, inspect
-   their state without writes:
+   authorization explicitly covers those revisions, and confirm that it also
+   covers any synthetic seeding. After `0009` is validated, inspect their state
+   without writes:
 
    ```sh
    python -m app.order_resolution.migrations inspect-tooling
@@ -259,8 +290,8 @@ Only after explicit Azure, migration and synthetic-test authorization:
    The command checks the pinned migration files, prior schema, supported
    event constraint and, when present, the demo schema manifest. It reports
    `needed` or `already_present`; it does not check the runtime role's demo
-   privileges or seed data. If separately authorized and `0010` is `needed`,
-   apply it, then validate the actual API runtime role:
+   privileges or seed data. If `0010` is `needed` and covered by the scoped
+   authorization, apply it, then validate the actual API runtime role:
 
    ```sh
    python -m app.order_resolution.migrations upgrade-demo --confirm-authorized
@@ -271,8 +302,8 @@ Only after explicit Azure, migration and synthetic-test authorization:
    Run `validate-demo` even when `0010` was already present. The upgrade
    commits before this separate privilege check; if validation fails, stop,
    inspect and record the actual schema, and do not add grants without
-   separate authorization. If `0011` is `needed` and separately authorized,
-   apply it using the same verified role:
+   applicable authorization. If `0011` is `needed` and covered by the scoped
+   authorization, apply it using the same verified role:
 
    ```sh
    ORDER_RESOLUTION_RUNTIME_DATABASE_ROLE="<existing-runtime-role>" \
@@ -285,25 +316,47 @@ Only after explicit Azure, migration and synthetic-test authorization:
    action grants privileges or seeds data. Inspect again and reconcile any
    ambiguous outcome before retrying. These commands have local PostgreSQL
    coverage only; live permissions and schema remain unverified.
-2. Build the three images from the exact reviewed CI head, verify registry
-   digests and privately retain the currently serving images, route, revision,
-   configuration and secret references. Use the existing journaled publisher
-   with the current concrete serving version fixed at 100%; verify candidate
+
+   The connected hosted-tool candidate additionally requires reviewed profile
+   migration `0012`. After `0010` and `0011`, inspect it separately; an
+   `inspect-tooling` result does not cover `0012`:
+
+   ```sh
+   python -m app.order_resolution.migrations inspect-hosted-tools
+   ORDER_RESOLUTION_RUNTIME_DATABASE_ROLE="<existing-runtime-role>" \
+     python -m app.order_resolution.migrations upgrade-hosted-tools --confirm-authorized
+   ```
+
+   Apply `0012` only when needed and covered by the recorded authorization.
+   The upgrade validates pinned schema and function bodies and the actual
+   runtime role's privileges transactionally without granting access; a
+   failed validation rolls back. Preserve the existing runtime-role setting.
+   These migration actions use bounded lock and statement timeouts; they do
+   not change firewall rules, grants, identities or roles. Synthetic seeding
+   must be covered by applicable scoped authorization.
+2. For each selected new image, build from the exact reviewed CI head, verify
+   registry digests and privately retain the currently serving images, route,
+   revision, configuration and secret references. Reuse an unchanged component
+   only after the skill's provenance and compatibility checks. For a selected
+   hosted publication, use the existing journaled publisher with the current
+   concrete serving version fixed at 100%; verify candidate
    identity, access, image and active state before route promotion. Update only
-   the existing API and web apps, preserving their identities, unrelated
+   selected existing API and web apps, preserving their identities, unrelated
    configuration and secrets. Verify health, route and settings after each
    acknowledged change. Coordinate a single writer and do not replay an
    operation with an unknown outcome.
-3. In separate requester/reviewer profiles, submit a fresh synthetic
+3. When strict-mode approval verification is selected or required, in separate
+   requester/reviewer profiles, submit a fresh synthetic
    approval-required case using the designated reviewer and approve it.
    Verify the persisted decision and actor audit, business outcome, one
    synthetic effect and terminal status. Verify authorized event replay and
    its cursor behavior. Run the independent synthetic scenarios only when
    their own evidence is available.
-4. Check `ORS-005` with an actual post-decision interruption and native
-   continuation, not a fixture or completed response. The current hosted
-   failure runner explicitly marks that interruption unsupported, so this
-   check is blocked until a reviewed live method exists. Check browser-to-API
+4. When this full strict-mode rollout, `ORS-005`, or an applicable gate
+   requires it, check `ORS-005` with an actual post-decision interruption and
+   native continuation, not a fixture or completed response. The current
+   hosted failure runner explicitly marks that interruption unsupported, so
+   this check is blocked until a reviewed live method exists. Check browser-to-API
    propagation separately from API-to-Foundry spans: the current frontend has
    no verified browser tracing. Keep SDK privacy [#66](https://github.com/ppenumatsa1/agent-blueprints/issues/66)
    and Azure Policy [#65](https://github.com/ppenumatsa1/agent-blueprints/issues/65)
@@ -350,6 +403,9 @@ and delegated API consent, and no reviewed live fault adapter was available.
 
 ## Workflow stage observations
 
+The observations in this section describe a historical candidate, not the
+active plan's deployment status.
+
 The reference-parity follow-up captures the existing six semantic stage spans;
 it does not replace AgentServer initialization, native MAF tracing or Foundry
 checkpoints. Each invocation buffers bounded paired events and freezes
@@ -374,9 +430,10 @@ rows while prioritizing semantic/failed/slow signals; it has not been executed
 as live candidate evidence and does not physically filter SDK traffic.
 
 Local native SDK/transport regressions validate batch contracts and stage
-parentage. Complete Azure hop/destination/duplicate-export evidence, authenticated
-live UI and privacy issue #66 remain unresolved. This candidate is not deployed;
-publishing, migration and live verification require separate authorization.
+parentage. Complete Azure hop/destination/duplicate-export evidence,
+authenticated live UI and privacy issue #66 remain unresolved. At that
+checkpoint this candidate was not deployed; publishing, migration and live
+verification require applicable scoped authorization.
 
 ## Runtime and state boundary
 
@@ -862,8 +919,11 @@ remote source build. Image publication is a separate, explicit path:
    `APPLICATIONINSIGHTS_AUTH_MODE` values because the platform injects them.
    The publisher still validates and binds those values into the publication
    identity, hashing the connection string rather than recording it.
-6. Resolve the exact returned version and verify its image, identity and
-   `active` state before candidate-specific testing. The journal's
+6. Resolve the exact returned version and verify its configured image, identity,
+   existing required access, callback base ending in `/api/internal/hosted/v1`,
+   and `active` state before candidate-specific testing or promotion. After an
+   authorized route-only promotion, verify the new 100% route and unchanged
+   endpoint settings. The journal's
    `observed_image_reference` is a version GET configuration observation, not
    a measurement of a running container. Recheck the old route before any
    authorized promotion. Restoring a fixed route alone is not a verified

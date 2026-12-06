@@ -9,17 +9,17 @@ it does not authorize actions or replace formal readiness requirements.
 ## Scope and implementation
 
 - Define scope, non-goals, assumptions, acceptance scenarios, evidence, and
-  authorization boundaries. Agree on the smallest testable slice and obtain
-  any required approval before editing or executing. Honor recorded
-  authorization within its target, operations, and limits; do not infer
-  broader authorization or repeatedly request the same approval.
+  authorization boundaries. Select the smallest testable slice, its operations,
+  dependencies and applicable gates, and obtain any required authorization
+  before editing or executing. Document the reason when a check is genuinely
+  inapplicable. The task plan selects work; applicable skills and runbooks
+  describe execution; actual execution records evidence.
 - Treat reference repositories as behavior and architecture comparisons; do
   not copy their code, fixtures, prompts, schemas, or telemetry configurations.
   Preserve required license notices when reuse is explicitly approved.
 - Prefer supported native framework and platform capabilities. Verify pinned
   SDK behavior before adding custom adapters or telemetry. Keep generated
-  projects independent of this checkout. For Order Resolution, PostgreSQL
-  owns business state and the framework host owns workflow checkpoints.
+  projects independent of this checkout.
 
 ## Verification and evidence
 
@@ -53,27 +53,13 @@ it does not authorize actions or replace formal readiness requirements.
 ## Deployment and observation
 
 - Before Azure deployment, require explicit scoped authorization, successful
-  exact-head CI, and applicable security evidence. A plan or local check does
-  not authorize resource creation, deployment, migration, identity or RBAC
-  changes, or live submissions. Run only the authorized steps and account for
-  dependencies before omitting an unchanged component.
+  exact-head CI, and applicable security evidence. Run only authorized steps
+  and account for dependencies before omitting an unchanged component.
 - Coordinate cloud mutations through one writer; journal operations where
   required and reconcile ambiguous writes before retrying. Preserve existing
   identities, secrets, authorization, idempotency, and unrelated settings.
   Do not treat earlier-head CI, missing evidence, or local fixtures as a pass.
-- For the Order Resolution development POC, follow the
-  [existing-resource deployment skill](.github/skills/azure-poc-deploy/SKILL.md)
-  and [hosting runbook](docs/azure-foundry/hosting.md). Preserve its exact-head
-  [security gate](docs/azure-foundry/application-security.md#github-and-application-security-gate),
-  which fails closed for critical or unclassified findings, verified secrets,
-  failed security-critical checks, and missing, stale, failed, or unavailable
-  required evidence. Track other findings under the gate policy. Preserve the
-  fixed-route journaled publisher and recovery safeguards; do not substitute
-  generic `azd deploy`, provision resources, or broaden permissions under that
-  scope. Strict distinct-actor approval remains the default; shared-mode
-  decisions require explicit isolated-development authorization and their own
-  admission and per-case policy. Do not enable the legacy self-decision flag.
-- Report scoped deployment, test, evaluation, and telemetry findings
-  separately, including unresolved privacy or policy issues. Do not add
-  push-to-deploy automation before the authorized synthetic cycle is observed
-  and triaged.
+- For the Order Resolution development POC, use the
+  [existing-resource skill](.github/skills/azure-poc-deploy/SKILL.md) and its
+  linked procedures and security gate for the operations selected by the
+  authorized task plan.

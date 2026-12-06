@@ -1,5 +1,18 @@
 # Phased implementation plan
 
+## POC 1 procedural consolidation
+
+**Completed locally; documentation only.** Acceptance: separate universal
+rules from conditional operations, reuse scoped authorization, preserve
+security/recovery safeguards and historical evidence, and distinguish
+synthetic business writes from excluded schema and infrastructure changes.
+The [active plan](../.azure/deployment-plan.md) selects the current scope.
+
+Local links and anchors, archive preservation, generated-profile copy and two
+independence tests passed. These uncommitted edits have no exact-head CI or
+live POC evidence. Next: review the unresolved POC-07 applicability and the
+selected plan's provenance, identity and denial-evidence dependencies.
+
 ## Golden Path foundation — Increment 1: maturity profiles
 
 **Descriptive catalog refinement in PR #62; not a readiness result.** POC 1
@@ -68,6 +81,11 @@ integration remains a separate decision.
 
 ## In progress: permissioned Order Resolution read tools
 
+The following workstream updates are historical checkpoints, not the current
+deployment selection or authorization. See the
+[active plan](../.azure/deployment-plan.md) for the selected POC and its
+current evidence.
+
 **Rollout correction:** preserve the explicit, default-off hosted tool flag in
 the journaled publisher and its publication identity. The prior publisher
 silently omitted the flag, making the requested hosted model/tool path
@@ -75,7 +93,7 @@ unavailable. The offline publisher suite passed 21 tests; publish a new
 candidate, rerun exact-head gates, and verify its hosted configuration and
 actual tool calls before claiming deployment success.
 
-**Current next action:** freeze the locally connected hosted integration
+**Historical next action at that checkpoint:** freeze the locally connected hosted integration
 using expiring authenticated-start grants, immutable trusted platform tuples
 and transactional receipts; no new Toolbox/OAuth-delegation/Azure-RBAC is
 required, but genuine API tool-role definitions and human assignments are.
@@ -167,7 +185,7 @@ generated-profile migration and demo-data tests passed on disposable
 PostgreSQL. `0010` commits before its separate runtime-role validation; live
 schema, privileges, migration authorization and seeding remain unverified.
 
-The owner selected `assigned_reviewer` for the current POC. Use a distinct,
+At that checkpoint the owner selected `assigned_reviewer`. Use a distinct,
 least-privilege reviewer and retain the disabled self-decision setting.
 Foundry's [delegated-session guidance](https://learn.microsoft.com/azure/foundry/agents/how-to/isolate-sessions-per-user)
 requires application-enforced fencing when delegated users share a session;
