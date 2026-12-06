@@ -162,10 +162,22 @@ automation separately from an actual isolated Playwright-suite result.
 
 1. **Verify the target and candidate.** Confirm the subscription and all
    existing resource identities against the user's authorization. Verify the
-   intended commit SHA matches the PR head, the source used to build, and
-   passing exact-head CI and security-gate results. Confirm required Azure
-   permissions and, for affected database operations, database permissions
-   without expanding runtime API privileges. Read
+   intended candidate SHA matches the PR head and passing exact-head CI and
+   security-gate results. Newly built components must use that candidate.
+   An unchanged component may be reused at its own build revision only when
+   its source-to-image provenance and immutable digest are independently
+   verified, together with its deployed app revision or hosted version and
+   route. Compare the relevant build inputs, including generated context,
+   dependencies, base images and build configuration, with the candidate;
+   verify affected interfaces, runtime dependencies and applicable security
+   evidence. Record the actual component revisions, evidence and compatibility
+   assessment. A configured revision, digest, source diff or CI result alone
+   does not establish image provenance or compatibility. Stop the affected
+   operation if required evidence is missing, stale, failed, mismatched or
+   unverified. Preserve any stricter applicable single-revision or
+   independent-provenance gate; this reuse procedure does not waive it.
+   Confirm required Azure permissions and, for affected database operations,
+   database permissions without expanding runtime API privileges. Read
    the retained SARIF, OSV and redacted Gitleaks reports for that exact SHA;
    record every non-blocking finding with disposition, owner and follow-up
    before rollout. A green critical-threshold gate does not mean there were
@@ -206,9 +218,9 @@ automation separately from an actual isolated Playwright-suite result.
    identity, or role changes. Stop on missing gate results, checksum mismatch,
    schema drift, insufficient privileges, or uncertain outcome; inspect
    actual state before any authorized retry.
-2. **Publish immutable images when in scope.** Build or verify the API, web,
-   and hosted-agent images affected by the authorized scope and its
-   dependencies from that exact candidate. For web changes, preserve its Entra
+2. **Publish immutable images when in scope.** Build any selected new API, web
+   and hosted-agent images from that exact candidate; reuse unchanged
+   components only after the checks above. For web changes, preserve its Entra
    build settings and HTTPS API upstream. Push only to the existing authorized
    registry, compare push digests with registry manifest metadata, and use
    digest references rather than mutable tags. Do not treat a local image ID
