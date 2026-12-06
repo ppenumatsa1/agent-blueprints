@@ -9,7 +9,7 @@ the [readiness contract](readiness-contract.md) governs readiness.
 
 | Work | Status and acceptance | Evidence and next action |
 | --- | --- | --- |
-| Procedural simplification | Documentation only; consolidate responsibilities without changing safeguards, acceptance, automated gates, or Azure resources. | Review this change and its checks in the [change history](issues-fixes-changes.md). |
+| Procedural simplification | Documentation only; assign ownership and scope procedures to the selected change without changing safeguards or gates. | Review this change and its checks in the [change history](issues-fixes-changes.md). |
 | POC 1 | Blocked on the preflight evidence in the selected plan; no live execution is authorized by this documentation change. | Resolve the plan's provenance, security, identity, denial, POC-07, and verification dependencies before affected submissions. |
 
 ## Reconciled engineering backlog

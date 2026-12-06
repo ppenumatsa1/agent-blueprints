@@ -41,6 +41,11 @@ The [generator](../../scripts/instantiate_maf.py) creates an independently
 buildable project; it does not import this map or the maturity catalog at
 runtime.
 
+For MAF blueprint or generator changes, instantiate the default and applicable
+profiles outside this checkout. Verify independent builds and applicable
+full-stack checks using [CI](../../.github/workflows/ci.yml),
+[development](workflow/docs/development.md), and the selected profile guide.
+
 For Prototype and Production, use the existing
 [readiness contract](../../docs/readiness-contract.md) and its `prototype` and
 `production_candidate` targets. `customer_validated` remains a separate

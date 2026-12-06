@@ -4,6 +4,17 @@ This log records significant implementation and deployment corrections together
 with their evidence and remaining validation gaps. An entry does not change a
 plan or release status unless the corresponding validation is complete.
 
+## 2026-12-06 — Package 1 final cleanup
+
+Scoped cleanup and MAF verification to the selected change. Moved MAF
+verification guidance to its framework map and rollout scenarios to the
+project guide. The plan selects work; the skill supplies Azure procedures.
+The read-only walkthrough leaves POC-07, provenance, identity, security
+evidence, and conditional recovery unverified. No Azure operations occurred.
+Four focused tests, local links, and independent default/profile builds and CSP
+checks passed. Frontend builds reported chunk-size warnings; exact-head CI is
+unverified.
+
 ## 2026-12-06 — Package 1 procedural simplification
 
 Moved the hosting procedure into the POC skill and removed the redundant

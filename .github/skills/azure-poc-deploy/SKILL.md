@@ -62,27 +62,12 @@ scope.
 
 ## Approval modes and identities
 
-Select and record the policy before a write. Do not infer it from a flag,
-fall back between modes, or mix their authorization rules. Keep
-`ORDER_RESOLUTION_POC_SELF_DECISION=false`. Never create legacy self-decision
-grants.
-
-- **`assigned_reviewer`** is the strict default. The requester and reviewer
-  are distinct authenticated Entra accounts. Preserve the assigned-reviewer
-  policy, applicable reviewer sign-in/MFA, platform permissions, and audited
-  decision. Two accounts run by one person are not independent human oversight.
-- **`app_users`** is opt-in only for an explicitly authorized, isolated
-  synthetic-development environment. The approved policy requires
-  server-verified `Workflow.User` admission and all delegated scopes:
-  `workflow.read`, `workflow.write`, and `workflow.approve`. An admitted user
-  may submit and decide a shared case, including their own. Login or tenant
-  membership alone is not admission. This grants no authority over a non-shared
-  case and does not change strict or production policy. Before shared
-  submissions, prove mixed-revision safety or use an authorized quiesce/drain
-  as described in the
-  [approval-mode boundary](../../../profiles/order-resolution/overlay/docs/order-resolution.md#planned-approval-modes).
-  Verify the applicable admission and denial checks in the plan; stop affected
-  submissions if they cannot be established.
+Select and record the [project approval policy](../../../profiles/order-resolution/overlay/docs/order-resolution.md#planned-approval-modes)
+before a write. Do not infer or switch modes. Keep
+`ORDER_RESOLUTION_POC_SELF_DECISION=false`; never create legacy self-decision
+grants. Before shared submissions, prove mixed-revision safety or use an
+authorized quiesce/drain. Verify the plan's admission and denial checks; stop
+affected submissions if they cannot be established.
 
 ### Conditional reviewer preparation
 
@@ -271,12 +256,10 @@ observed and triaged.
 
 ## Verify selected work
 
-- For a full rollout, run ORS-001, ORS-004, ORS-006, ORS-007, and all
-  ORS-008 variants. For narrower work, run the plan's applicable scenarios and
-  checks. Use the
-  [canonical cases](../../../scenarios/order-resolution/golden-cases.json).
-  Record actual authorization, audit, business state, claim, effect, terminal
-  counts, and expected versus observed results. Reconcile ambiguous effects.
+- Run the plan's scenarios and the applicable
+  [project acceptance](../../../profiles/order-resolution/README.md#maturity-evidence).
+  Record authorization, audit, business state, claim, effect, terminal counts,
+  and expected versus observed results. Reconcile ambiguous effects.
 - When a decision flow is selected or required, use the authorized mode:
   a distinct assigned reviewer for strict cases, or the admitted submitting
   user for shared cases. Verify decision audit, outcome, one synthetic effect,

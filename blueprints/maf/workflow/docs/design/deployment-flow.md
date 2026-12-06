@@ -201,16 +201,17 @@ least-privilege operations in
 
 Before PR approval:
 
-1. Generate a fresh project outside the repository and verify all documentation,
-   contract bytes, and imports are independent.
+1. For blueprint or generator changes, generate a fresh project outside the
+   repository and verify documentation, contract bytes, and imports.
 2. Run focused regression, security, durability, and independent checks
    affected by the change. For contract changes, run
    `python -m unittest discover -s tests -v` with the source repository's
    root `requirements-dev.txt` installed in an isolated environment.
 3. Confirm all required GitHub Actions checks belong to the exact PR head
    revision. A prior commit's green run is not evidence for a new revision.
-4. Review the diff for compatibility shims, duplicate implementations,
-   unused dependencies, stale paths, secrets, and unverified claims.
+4. Review affected paths for redundant shims, code, dependencies and stale
+   configuration. Retain required scaffolding and test dependencies. Check
+   for secrets and unverified claims.
 
 ## Future Azure delivery gates
 

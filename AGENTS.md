@@ -18,13 +18,9 @@ Follow the [Copilot instructions](.github/copilot-instructions.md) and
 
 ## Implement and verify
 
-- For MAF blueprint or generator changes, instantiate default and applicable
-  profile projects outside this checkout with
-  [the generator](scripts/instantiate_maf.py). Verify independent builds.
-  Follow [CI](.github/workflows/ci.yml),
-  [MAF development](blueprints/maf/workflow/docs/development.md), and
-  [Order Resolution](profiles/order-resolution/README.md). Run applicable
-  full-stack checks. Use isolated fixtures for local browser tests.
+- For blueprint or generator changes, verify independent default and applicable
+  profile builds outside this checkout. Follow the applicable framework
+  procedures and CI. Use isolated fixtures for local browser tests.
 - After contract changes, run `python -m unittest discover -s tests -v` in an
   isolated environment with `requirements-dev.txt` installed.
 - Select checks for the change. Record tests, evaluations, security checks,

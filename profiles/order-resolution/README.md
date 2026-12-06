@@ -17,6 +17,10 @@ permissioned read-tool increment below; it does not waive controls already
 required by POC 1. The overlay's documented tests are candidate evidence.
 Current hosted deployment and live acceptance remain unverified.
 
+For a full rollout, verify ORS-001, ORS-004, ORS-006, ORS-007, and every
+ORS-008 variant. Narrower work uses the scenarios selected by its plan. Use
+the [canonical cases](../../scenarios/order-resolution/golden-cases.json).
+
 ## In-progress permissioned read tools
 
 The following status is a historical checkpoint, not the current deployment

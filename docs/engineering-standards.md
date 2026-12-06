@@ -14,15 +14,14 @@ evidence, and operations.
 - Coordinate cloud mutations through one writer. Use required journals and
   reconcile ambiguous writes before retry. Preserve identities, secrets,
   authorization, idempotency, and unrelated settings.
-- Before Azure deployment, require passing exact-head CI and applicable security
-  evidence. Earlier-head results and local fixtures are not current passes.
-- Before PR approval, keep one canonical implementation and direct imports.
-  Remove shims, forwarders, legacy aliases, obsolete paths, duplicate code,
-  unused dependencies, and stale configuration. Update dependent call sites,
-  tests, Dockerfiles, CI, docs, and generator together; preserve behavior and
-  verification contracts. Run applicable regression, security, durability, and
-  independent verification checks. Confirm CI on the exact PR head. Never
-  merge automatically.
+- Apply the platform's deployment gates. Earlier-head results and local
+  fixtures are not current passes.
+- For the selected change, keep one canonical implementation and direct imports.
+  Remove redundant shims, paths, code, dependencies, and configuration affected
+  by that change. Retain needed scaffolding and test dependencies. Update affected
+  call sites, tests, builds, CI, docs, and generators together; preserve behavior
+  and verification contracts. Run applicable regression, security, durability,
+  and independent checks. Confirm CI on the exact PR head. Never merge automatically.
 
 ## Trust and data
 
@@ -32,7 +31,7 @@ evidence, and operations.
 - Require authenticated identities and server-side authorization for protected
   APIs, business records, tools, and approvals, including public endpoints.
   Derive the actor from validated identity, not request-body claims. Use
-  least-privilege managed identities for supported service access and an
+  least-privilege managed service identities where supported and an
   explicit CORS origin allowlist.
 - Keep secrets out of source, images, logs, examples, browser bundles, and PR
   artifacts. Use approved secret stores and rotation. Never commit credentials,

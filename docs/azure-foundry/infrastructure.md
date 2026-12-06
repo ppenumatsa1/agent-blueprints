@@ -288,6 +288,11 @@ telemetry ingestion, and Container Apps active time. The template bounds
 replicas, log retention/daily quota, database size/backup, and ACR tier, but it
 does not manufacture a fixed workload estimate.
 
+## Azure deployment gate
+
+Before Azure deployment, require passing exact-head CI and applicable security
+evidence.
+
 ## Deployment prerequisites
 
 Before this workstream's separately authorized infrastructure deployment:
