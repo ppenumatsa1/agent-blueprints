@@ -6,7 +6,7 @@ generated MAF Order Resolution application. It does not provision or deploy
 Azure resources, change RBAC, perform consequential business transactions, or
 turn credential-free CI into Azure evidence.
 
-The authorized source baseline is
+The historical workstream source baseline was
 `886b628fdea02f9089c385b4ed0fc46d90f375e8`. Its before-state CI
 [run 45069723947](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/45069723947)
 passed the six existing jobs. Workstream D preserves those jobs and adds a
@@ -135,6 +135,7 @@ ingestion.
 
 ## Explicit live validation workflow
 
+When selected or required by the task plan,
 `.github/workflows/cloud-validation.yml` is manual and non-deploying. It
 requires successful CI and deployment runs whose run metadata both name the
 requested exact source commit. The CI run must be the repository's Readiness
@@ -210,6 +211,10 @@ The `azure-foundry-validation` GitHub environment must provide:
   `MAF_REAL_EVALUATION_MODEL`, `MAF_REAL_EVALUATOR_FACTORY`,
   `MAF_REAL_RESULT_FACTORY`, and
   `MAF_REAL_EVALUATION_MINIMUM_SCORE`.
+
+For the Order Resolution POC, this workflow's browser-storage inputs conflict
+with the [live-browser boundary](../../.github/skills/azure-poc-deploy/SKILL.md#live-browser-authentication).
+Treat that path as blocked; do not bypass either requirement.
 
 The dispatch `base_url` must be that origin, without a path, query, user info
 or fragment. The Python acceptance client rejects all redirects, including
@@ -645,11 +650,11 @@ Machine-readable evidence is retained as
 `signal-comparison-a302e939-v9-20261123T222235Z/signal-comparison.json`, and
 `signal-comparison-a302e939-v9-20261123T222235Z/signal-comparison-summary.json`.
 
-Two blockers remain explicit:
+For the strict-mode trace comparison, two blockers remained at that checkpoint:
 
-1. A distinct delegated reviewer is still required for HITL resume and the
-   durable start-to-resume trace-link proof. Workload identity or single-user
-   substitution is prohibited.
+1. A distinct delegated reviewer was required for strict-mode HITL resume and
+   the durable start-to-resume trace-link proof. Workload identity or single-user
+   substitution is prohibited in that mode.
 2. PostgreSQL firewall hardening is deferred. Retained read-only evidence
    records public network access, the broad
    `temporary-e2e-public-remove-after-e2e` rule, five narrow Container Apps

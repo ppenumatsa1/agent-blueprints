@@ -4,6 +4,24 @@ This log records significant implementation and deployment corrections together
 with their evidence and remaining validation gaps. An entry does not change a
 plan or release status unless the corresponding validation is complete.
 
+## 2026-12-06 — Package 1 procedural simplification
+
+Moved the hosting procedure into the POC skill and removed the redundant
+runbook and plan archive. Git retains their contents. The master checklist is
+the tracker; the implementation-plan path remains for existing tests.
+Clarified the plan's authorization and the conditional infrastructure,
+reviewer, migration, publication, and verification boundaries.
+
+Independent default and profile projects passed backend image builds, frontend
+builds and CSP checks, locked imports, Ruff, and wheel verification. Focused
+instantiation and documentation-link checks passed. Direct PyPI TLS and
+`uv sync --locked` with the proxy failed; the documented hash-verified export
+and sync via the approved proxy passed. Frontend builds reported chunk-size
+warnings. Exact-head CI, the security gate, and live POC evidence remain
+unverified. POC-07 applicability and the manual cloud workflow's
+browser-storage conflict remain unresolved. No application behavior, acceptance
+criteria, automated gates, maturity policy, or Azure resources changed.
+
 ## 2026-12-06 — POC 1 procedural consolidation
 
 Separated universal safeguards, selected operations, application procedures
@@ -12,8 +30,8 @@ approval; made migrations, reviewer preparation, publication and verification
 conditional on the plan and its dependencies. The concise
 [active plan](../.azure/deployment-plan.md) distinguishes authorized
 application-mediated synthetic writes from excluded schema and infrastructure
-changes. The [historical record](../.azure/poc-1-history.md) preserves the
-prior plan without making its status or instructions current.
+changes. The [prior plan](https://github.com/ppenumatsa1/agent-blueprints/blob/f5d6be6cc37930169388d401f2a309b4bd65730f/.azure/deployment-plan.md)
+preserves the historical record without making its status or instructions current.
 
 Local documentation links and anchors, archive preservation, generated-profile
 copy and two default/profile independence tests passed. No application behavior,
@@ -1114,7 +1132,7 @@ the security gate in the next iteration with exact-candidate evidence.
   retry. A previously confirmed, subsequently removed role can be restored
   only after independent verification and an explicit flag; pending ambiguous
   writes cannot be overridden. Existing reviewer passwords are never reset.
-- The [two-phase runbook](azure-foundry/hosting.md#pr-62-resumable-distinct-identity-closeout)
+- The [historical two-phase runbook](https://github.com/ppenumatsa1/agent-blueprints/blob/ab79eb084c12051cc8e56459bb2de1bf06bfa3e5/docs/azure-foundry/hosting.md#pr-62-resumable-distinct-identity-closeout)
   separates reviewed Entra provisioning and the user-driven MFA pause from
   an explicitly authorized existing-resource rollout. It documents forward-only
   migration and incomplete image-only rollback boundaries. The session

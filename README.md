@@ -8,9 +8,10 @@ another coding-agent platform.
 **Current state: Phase 1 in progress.** A local readiness validator, synthetic
 acceptance fixtures, and the local [MAF workflow blueprint](blueprints/maf/workflow/)
 are available. The authenticated application and generated-project path have
-local automated coverage; live Entra sign-in, independently administered
-readiness trust, and hosted compatibility remain unverified. No Azure
-resources are deployed.
+local automated coverage; live actor authorization, independently administered
+readiness trust, and hosted compatibility remain unverified. An Azure
+development POC has historical deployment evidence; the
+[POC 1 plan](.azure/deployment-plan.md) records current scope and gaps.
 
 The first planned golden path is a Microsoft Agent Framework (MAF) workflow:
 Foundry Hosted Agents are the preferred public-network hosting path, subject to
@@ -31,11 +32,10 @@ still be authenticated and authorized.
 - [Readiness contract](docs/readiness-contract.md)
 - [Local readiness validator](docs/readiness-validator.md)
 - [Synthetic order-adjustment fixture](scenarios/order-adjustment/README.md)
-- [Phased implementation plan](docs/implementation-plan.md)
 - [Copilot development conventions](.github/copilot-instructions.md)
 
-The supplied HTML is a historical design source; the overview, plan, and
-checklist track current decisions and progress.
+The supplied HTML is a historical design source; the overview and checklist
+track current decisions and progress.
 
 The [contracts](contracts/) directory contains versioned, proposed JSON Schemas.
 Their synthetic examples are test fixtures, **not evidence of an actual release

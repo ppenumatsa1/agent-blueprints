@@ -32,412 +32,53 @@ to implementation, checks, and evidence boundaries without introducing a runtime
 dependency. Existing readiness targets and human decision semantics remain
 authoritative; automatic POC integration remains separate work.
 
-## Proposed Order Resolution permissioned tools
+## Order Resolution permissioned tools
 
-The journaled publisher preserves an explicit
-`ORDER_RESOLUTION_HOSTED_TOOLS_ENABLED=true` opt-in in the hosted definition
-and publication identity; omission or `false` leaves the feature disabled.
-Invalid values fail before publication. This does not enable API-side MCP or
-grant a user access. The 21-test offline publisher suite covers this boundary;
-live publication and enforcement remain unverified.
+The optional summary intent is not authorization. With no summary, the model
+and tools are not called. The opt-in hosted path uses an application-issued
+human grant, not OAuth OBO. The grant expires at the earlier of the original
+token expiry and five minutes. Trusted platform context claims a run tuple;
+workload credentials and opaque platform identifiers do not confer human
+authority. MCP independently checks workload, grant, tuple, policy, and
+synthetic case/order ownership before a read. Middleware guards dispatch.
 
-The selected existing-resource hosted path uses application authorization,
-not OAuth OBO. The authenticated API creates a grant expiring at the earlier
-of original token expiry and five minutes. Trusted AgentServer context claims
-its user/session/call tuple once; callback and MCP workload credentials do
-not confer arbitrary human authority or renew grants on reviewer resume.
-Zero-argument model tools cannot supply identity or resource selectors.
-MCP independently checks workload, grant, tuple, policy and synthetic
-case/order ownership. Native middleware remains the pre-dispatch guard.
+The publisher's hosted-tool flag is an explicit opt-in, not API enablement or
+user authorization. Genuine API tool roles and human assignments remain
+separate. Migrations `0010`-`0012` provide the applicable data, event, and
+run-grant/receipt schemas; committed receipts support reconciliation, not
+fabricated identity. For current actor policy, acceptance, and evidence limits,
+see the [profile](../profiles/order-resolution/overlay/docs/order-resolution.md#permissioned-read-tool-increment).
+The [POC skill](../.github/skills/azure-poc-deploy/SKILL.md) contains conditional
+migration and publication procedures. Local checks do not prove live enforcement.
 
-Migration `0012` adds immutable run grants and append-only, unique run/tool
-execution receipts. A committed receipt supports lost-response reconciliation;
-it is not a newly invented correlation identifier. Schema/function drift and
-missing runtime privileges fail transactionally without granting access.
-Four focused generated PostgreSQL tests passed, including dict-row
-inspection, function tampering and rollback for an existing unprivileged
-role. Runtime integration, recovery and live enforcement still require
-connected evidence. No new Toolbox, OAuth delegation consent or Azure RBAC
-is a prerequisite for this design. Genuine API application tool roles and
-human assignments remain separately required; admin privileges do not confer
-them. The two user-only definitions were added to the existing development API
-under scoped authorization and verified on its service principal; synthetic
-human assignments remain pending. The opt-in runtime now connects native
-model/middleware/MCP execution and receipt-only recovery. A generated full backend run and offline hosted
-SDK image suite passed with the boundaries recorded in the change history;
-live enforcement remains unverified.
+## Order Resolution approval policy boundary
 
-The reviewer provisioning client projects bounded Graph errors to fixed
-diagnostic categories without exposing service-returned messages, credentials
-or user identifiers. A request ID is private diagnostic correlation only,
-not authority or proof of a successful write. Unknown failures and ambiguous
-writes retain their explicit reconciliation boundary. Generated source and
-container contexts exclude transient compile/browser artifacts; neither
-generation success nor local identity tests establishes hosted delegation.
-Both reviewer and demo assignment reconciliation verify exact resource-side
-receipts; an eventually consistent user index is not proof of failure, and an
-ambiguous write must never be replayed automatically.
-An explicit demo-only provisioning mode generates and discards individual
-initial passwords without logging them; administrator reset and actual MFA
-registration remain separate human actions.
-Generic demo identities can be reused by other projects; this profile owns
-only its API assignments. Explicit, separately authorized soft deletion is
-limited to selected journal-owned prefixed identities and supports read-only
-reconciliation of ambiguous outcomes without replay.
+The server selects `assigned_reviewer` by default or an explicitly approved,
+isolated `app_users` policy. Each case and proposal retains its mode and policy
+version. Legacy and strict cases are never relabeled as shared; missing or
+inconsistent new-policy bindings fail closed.
 
-**Status as of 2026-12-02 21:44 CST:** the local run-consistency guard,
-summary-payload recovery and model-failure handling are verified in fixtures;
-hosted integration, authority and live operation are not.
+Shared mode requires server-verified `Workflow.User` admission and delegated
+read/write/approve scopes. An admitted user can submit and decide a shared case,
+including their own. Tenant membership, hosted identity, and model output are
+not human authority. The legacy protected self-decision flag stays off; its
+[legacy grant path](../profiles/order-resolution/overlay/backend/poc/README.md)
+is not shared-mode authority.
 
-Studio request intent survives Test Tools input loading. Event replay can
-validate and disclose a limited v1 baseline after a sanitized v2 probe
-rejection; the rejection alone does not establish the server's maximum
-version. A confirmed heartbeat-only stream also binds its external cursor to
-the selected projection unless confirmation was aborted. Fresh generated
-frontend and isolated browser checks passed for both profiles; see the
-[change history](issues-fixes-changes.md).
-
-Fresh generated default and profile projects passed their offline backend,
-frontend, browser, infrastructure and isolated Compose checks. The profile's
-deterministic scenarios passed while model quality, browser evidence and
-producer provenance remained unverified in readiness. The hosted image passed
-its offline SDK suite with writable temporary state and working directory.
-These independent checks do not prove that the browser, API, Foundry and MCP
-are connected in a live run; exact-head security and image provenance remain
-open. See the [change history](issues-fixes-changes.md) for scope and warnings.
-
-The local resolution payload retains validated summary intent as request
-metadata across commits and recovery; deterministic proposal and digest
-semantics are unchanged. Four focused generated tests passed on disposable
-PostgreSQL, including hosted/local persistence and both approval-policy
-fixtures. A synthetic content-filter error that previously advanced the graph
-now fails closed. Intermediate responses are checked before further tool
-dispatch, and the final response before stage success; explicit errors,
-truncation, continuation and unresolved calls cannot advance the graph.
-A fresh generated profile passed 127 graph, stage, MCP, binding and event
-tests on disposable PostgreSQL. These checks do not establish hosted
-human/run authority or live model behavior.
-
-Synthetic data and tool events use separate profile migrations `0010` and
-`0011`, beyond the existing-resource `0009` operation. The read-only
-`inspect-tooling` action checks prior state, pinned files and known schema
-shape before any separately authorized upgrade; runtime privileges and seed
-authorization are checked separately. Twenty-two generated-profile migration
-and demo-data tests passed on disposable PostgreSQL, not Azure.
-
-The Studio selector supplies optional request intent to the opt-in model stage,
-not authorization. With no selection, the stage makes no model or tool call.
-The hosted MCP boundary stays default-deny until it can verify workload and
-case/run-bound human authority independently.
-
-The existing API-to-Foundry bridge authenticates with the API's managed
-identity. Its stored human binding is separate from the Foundry caller.
-The [delegated-session contract](https://learn.microsoft.com/azure/foundry/agents/how-to/isolate-sessions-per-user)
-places fencing of delegated users sharing a session on the application.
-`x-ms-user-identity` is not a downstream authorization token; requester,
-reviewer, case, run and session bindings still require independent checks.
-Toolbox user delegation therefore cannot be assumed to identify the submitting
-human without a separately verified end-to-end delegation design. For custom
-MCP, Foundry's documented `AgentOnBehalfOfUser` path requires a preview
-`AgentBlueprint` endpoint, an incoming user context and a delegated downstream
-scope; the distinct `OAuth2` path requires separate interactive per-user
-consent. Neither proves our exact case/run binding or recovery by itself.
-With the current Azure-RBAC managed-identity invocation, per-user OAuth
-isolation also requires an explicit `UserIdentityImpersonation/action` data
-permission. The platform does not fence delegated users sharing a session;
-the API must authorize the user/session mapping independently. The presence
-of an effective permission and the required consent remain unverified: the
-inspected direct agent-scoped role lacks the explicit action, but other grants
-and deny assignments were not established.
-Read-only Foundry agent configuration inspection reported an endpoint
-authorization scheme type of `Entra` and a blueprint reference present.
-Neither establishes `AgentBlueprint` endpoint authorization, delegated
-credentials, consent, RBAC, per-run identity or safe recovery. The separate
-documented OAuth identity-isolation path is not implemented or verified.
-Pinned AgentServer persists forwarded client headers, so they cannot carry
-bearer-like authority. The model-to-hosted-tool path remains disconnected.
-
-Profile-owned request, response and binding types are shared by the API MCP
-server and the portable hosted stage without importing the server runtime in
-the hosted image. This is a package boundary, not a shared deployed runtime
-or evidence of hosted authorization.
-
-The local graph may receive a host-supplied per-turn context resolver; an
-invalid or crossed fixture context denies before model dispatch. The stage
-requires the requested summary, rather than a different successful read,
-before deterministic resolution continues. MCP authentication is offloaded
-from the event loop. Before the run-ID guard, a generated profile passed 69
-related tests against disposable PostgreSQL. Source search found `ToolStage`
-and `BoundMCPTransport` constructors only in synthetic tests; the production
-hosted graph has no wired stage, authenticated per-run resolver or MCP
-client factory. The local seam and passing tests are not a connected hosted
-demo.
-
-A separate loopback probe with deliberately mismatched custom wiring returned
-same-human, same-case synthetic data for another run. This did not demonstrate
-cross-user or cross-case access. The local fix requires `ReadRequest.run_id`
-and compares it with the independently resolved MCP binding before case/DB
-reads. A generated profile passed 70 graph, stage, MCP and binding tests
-against disposable PostgreSQL plus Ruff. This is a consistency guard, not
-proof that the human or run is authenticated. Default composition leaves MCP
-unmounted and the opt-in resolver denies by default. No durable server
-execution receipt exists; lost-response recovery is unverified. Do not treat
-caller-supplied run identifiers as authority or fabricate receipts.
-
-The current generated hosted image passed a normal build using the approved
-HTTPS proxy argument and cached dependency layer, and a network-isolated,
-non-root host/import smoke including required `run_id` and missing-ID denial.
-An earlier fully offline build of this context failed because the
-dependency-install layer was not cached for network-none and the approved
-proxy could not resolve with networking disabled. The smoke's exporter
-logged a failed DNS retry under deliberate isolation; remote telemetry is
-unproven. The first current hosted SDK run failed while trying to write under
-read-only `/app`; the rerun passed 143/143 with `--network none`, read-only
-root and writable `/tmp` working directory. This local image is not registry
-provenance.
-
-With portable PowerShell, source identity tests passed 53/53, but a generated
-identity test failed because it referenced a repository-only bootstrap script
-intentionally absent from standalone output. The unchanged assertion moved to
-the root suite; source and freshly generated identity checks each passed
-52/52 with PowerShell available and no generated skip. Root ran 125 tests
-with two adapter-not-selected skips, and Ruff passed on the affected test
-files. The first complete generated scripts suite failed TLS during offline
-image setup using direct PyPI; the fresh generated profile's complete suite
-subsequently passed 68/68 with PowerShell and the approved HTTPS proxy via
-`OFFLINE_TEST_PACKAGE_INDEX`. Earlier failures remain recorded. Earlier
-source/generated runs each had 53 tests with one PowerShell skip.
-
-**In progress; final integration and live behavior unverified; exact-head CI
-and security not yet run.** Source is uncommitted on baseline `8166f213`. The
-approved local increment proposes a bounded model read stage under native MAF
-function middleware, with a matching default-deny policy independently
-enforced by co-hosted MCP against trusted human/case authority and scoped
-synthetic PostgreSQL data. It must preserve deterministic business rules and
-approval boundaries, and report actual correlated observations through the
-existing durable timeline. No provider-side remote tool may bypass the
-interceptor. Identity provisioning must be explicit code, not a runtime privilege.
-See the [profile architecture and acceptance](../profiles/order-resolution/overlay/docs/order-resolution.md#permissioned-read-tool-increment)
-for actors, failure behavior, generated ownership and verification limits.
-
-The owner-approved proxy build used canonical hosted locks selecting
-`httpx2`/`httpcore2` `2.16.2` and three other available transitive versions,
-with hashes, TLS and the fixed `certifi` pin preserved. The generated hosted
-image passed `pip check`, non-root offline mock-server construction and 142
-SDK tests from a writable temporary test directory. A focused OSV query found
-no matches for the changed versions. These results do not prove live hosted
-identity, full security or exact-head CI.
-The independent profile offline image also built with the unchanged Dockerfile
-and stock base via the approved proxy, and its isolated decision smoke passed.
-The Dockerfiles now hash-pin `pip==26.2`; five updated local images were built
-and passed reported offline checks, but the build logs were not retained and
-the contexts were under the checkout. Reproduce independently after integration.
-Inherited pip remains in lower layers and performs the bootstrap; advisory
-applicability and full image security remain unverified.
-
-The disposable four-case proof used fixture model responses, identities and
-policy with real loopback transport and PostgreSQL, not live inference or
-Entra. Partial generated, hosted, frontend and fixture-identity MCP/PostgreSQL
-test results are recorded in the profile design, not proof of the final
-candidate. An earlier Chromium v3 assertion failure was fixed; isolated fixture
-history/studio checks passed for both generated candidates, default Compose
-smoke passed with teardown, and separate origin-security (3) and profile
-signed-out (1) browser tests passed. An earlier offline hosted image build failed because
-the approved proxy lacked the then-locked package and a separate official-index
-attempt encountered Docker TLS failure; startup was not run for those failed
-builds. A separate private Dockerfile/wheelhouse passed offline build and
-non-root startup, not unchanged-repository or exact-head image verification.
-The later owner-approved downgrade is recorded above; hashes remain required.
-Hosted authority is blocked by unproven user-to-run binding and recovery; the
-local structured input is not wired to the hosted stage. PR #62 intake
-readiness success, the initial Dependency Review HTTP 403 and the successful
-security-gate rerun apply only to baseline `8166f213`, not this candidate.
-Next: resolve the blockers and rerun affected local and exact-head CI/security
-checks. Read-only Azure configuration was inspected; no current-candidate
-deployment, live model call, permission change or cloud write occurred. Cloud
-operations must remain within recorded authorizations, with additional scoped
-approval for any identity, consent, migration/seed or live-test changes not
-already authorized.
-
-Subsequent regression fixes passed 115 targeted backend tests, 196 frontend
-tests and frontend type-check; configured Ruff passed. Schema/drift/privilege
-tests passed 3/3; MCP-enabled startup and legacy recovery passed 2/2. The
-earlier full root suite passed 124 with 2 skips using `TMPDIR=/tmp`; its earlier
-seven errors were due to a test temp directory inside the checkout, not a
-product failure. Exact-head CI/security and hosted identity remain unverified.
-
-## PR #62 approval policy boundary
-
-The policy description is architectural; the local implementation and
-validation status in this section are a historical checkpoint. The
-[active plan](../.azure/deployment-plan.md) selects the current mode and
-records current evidence.
-
-The synthetic development MVP keeps one Order Resolution implementation with
-server-selected `assigned_reviewer` (default) and isolated opt-in `app_users`
-policies. At that checkpoint the owner had selected `assigned_reviewer`;
-the dedicated reviewer and MFA were pending. Each new case and its proposal carry
-`approval_mode` and an integer policy version. The mode cannot be selected by
-the caller or changed for an existing case; legacy and strict records must
-retain their original authorization, never be relabeled as shared. Missing,
-unknown or inconsistent new-policy bindings must fail closed; existing
-unbound legacy records retain their strict interpretation.
-
-Shared mode requires authenticated, server-established app admission,
-preferably the existing `Workflow.User` entitlement if verified suitable,
-and delegated read/write/approve scopes. An admitted user may submit and
-decide any shared-mode case in that tenant, including their own. Tenant
-membership alone, hosted identity and model output are not human authority.
-No separate reviewer or `Workflow.Approver` assignment is needed for shared
-mode. Assigned-reviewer and legacy semantics remain strict; the legacy
-protected self-decision flag remains off for this milestone.
-
-The business store remains authoritative for case policy, proposal, actual
-deciding actor and audit. Hosted callbacks must preserve case, tenant,
-proposal version, handle, channel and expiry bindings; effects remain
-idempotent and a rejection has no effect. Studio receives a server capability
-for the submission interface and per-case server eligibility for decisions.
-Mixed revisions must preserve these controls; the
-[POC skill](../.github/skills/azure-poc-deploy/SKILL.md#mode-selection-and-separately-authorized-phases)
-governs shared-submission safety, and rollback must account for in-flight
-cases and effects, not just routing.
-
-At that checkpoint this architecture and its
-[security gate](azure-foundry/application-security.md#github-and-application-security-gate)
-were implemented locally but not deployed or verified on GitHub. Local
-regression tests cover the new contracts; the unsigned readiness report
-remains unverified. The gate blocks critical or unclassified findings,
-verified secrets, failed security-critical checks and missing or stale
-required evidence for the synthetic MVP; lower findings are tracked and
-production rules remain unchanged. The previous exact-head CI at `5e5d53e4`
-did not validate that uncommitted candidate. Later work must use the active
-plan and its revision-bound evidence, not this historical next action.
-
-The current-POC description immediately below is the historical strict-mode
-baseline, not a description of the selected shared milestone.
-
-## Historical PR #62 strict-mode POC architecture
-
-The development POC runs deterministic triage, policy, resolution and HITL
-in real MAF executors and edges. Foundry owns hosted checkpoints;
-PostgreSQL remains authoritative for business decisions and synthetic effects.
-A separate case-authorized event projection provides commit-order replay and
-SSE without treating telemetry or browser events as business state.
-Integrated local checks passed; `1bdc245` passed
-[8/8 exact-head CI checks](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46563459830).
-Later commits require their own CI; live cutover remains unverified.
-
-The user permits abandoning incompatible old development checkpoints; local
-tests observed no effect when such a checkpoint failed to restore. This does
-not waive authorization or idempotency, or establish live Foundry behavior.
-
-Hosted failure reconciliation binds the authenticated case to its acknowledged
-Responses operation and matching completed failure output. The resulting
-`execution_complete` records observed graph execution, not proof of a durable
-terminal checkpoint. A local pinned-SDK fault test observed a completed response
-with a stale checkpoint; live retrieval and recovery remain unverified.
-
-This historical strict-mode POC keeps self-decision disabled and requires a separate
-authenticated reviewer identity. A disabled-by-default Graph reconciler can
-prepare a generic development reviewer and assign only the existing API
-approver role; it does not change application registrations or runtime
-configuration. Operator attestation and matching tenant identifiers do not
-independently prove nonproduction isolation. For this synthetic POC only, a
-personal single-operator tenant owner may record an owner-attested isolation
-confirmation; read-only checks remain required before writes. Shared tenants and
-two-person workflows retain independent review. The development reconciler
-is not a production provisioning path. Separate accounts controlled by one
-person are not independent human oversight. Live identity provisioning,
-approval and hosted recovery remain unverified.
-
-The [resumable closeout](azure-foundry/hosting.md#pr-62-resumable-distinct-identity-closeout)
-separates reviewed Entra reviewer preparation and a human MFA handoff from
-the existing-resource Azure rollout. The reviewer and hosted publisher retain
-separate operation journals; unknown writes are not replayed. A session
-checkpoint records progress but neither authenticates the reviewer nor
-performs a deployment. Existing broad deployment and migration scripts
-cannot be used as unattended existing-resource adapters because they also
-change identity/RBAC or firewall/grants. The generated profile's scoped
-migration helper in this historical snapshot applies only missing `0007`/
-`0008` transactionally and checks existing runtime access without changing
-grants; it has local PostgreSQL evidence only. The selected shared-mode scope
-adds base `0002` and profile `0009`; do not reuse the historical migration
-sequence. These migrations are forward-only, so image/route rollback requires
-schema compatibility.
-
-At this historical snapshot the
-[security gate](azure-foundry/application-security.md#github-and-application-security-gate)
-was backlog for the next iteration. The selected shared-mode scope above
-brings it into local implementation; exact GitHub results remain unverified
-and no AI-model assessment is required. The synthetic POC retains the
-existing security boundaries and does not imply production readiness.
-
-The following observation and rollout sections include historical snapshots.
+The business store owns policy, proposal, deciding actor, and audit. Hosted
+callbacks preserve case, tenant, proposal version, handle, channel, and expiry.
+Effects remain idempotent; rejection has no effect. Studio uses server-selected
+capability and per-case decision eligibility. The
+[POC skill](../.github/skills/azure-poc-deploy/SKILL.md#approval-modes-and-identities)
+governs mixed-revision safety and rollback.
 
 ## Order Resolution Studio observation boundary
 
-This section describes the earlier single-executor observation design; the
-current POC architecture above supersedes its graph and replay descriptions.
-
-The reference-aligned Studio uses authorized, versioned `/api/studio` projections
-for history previews, step events, current output and decision availability.
-V1 case/audit contracts remain unchanged. The UI keeps structured Start
-Workflow visible and distinguishes proposals from verified effect records.
-Order Resolution does not mount RAG, metadata or protocol-debug panels.
-
-Step capture reuses the six existing semantic spans on the deterministic
-one-executor graph. An authenticated event-only callback appends bounded,
-case/conversation-bound batches to separate PostgreSQL observation tables.
-Idempotent event append cannot replay an acknowledged business effect or
-replace Foundry checkpoints. Started/terminal pairs use actual stage-instance
-and trace/span identifiers. Pagination is display order, not a commit watermark;
-clients rescan/deduplicate late commits and preserve fractional timestamp
-precision. Historical cases remain explicitly lifecycle-only.
-
-Capture completeness describes observations, not business success. Delivery
-failures retain bounded process-memory retries and safe failure signals, not
-restart-durable telemetry. Retrying old observations creates a separate real
-operation linked to its original anchor, never a child of a new invocation.
-The refresh-signal SSE path uses explicitly supported profile capabilities and
-bounded cancellable managed-identity reads; it does not push stage payloads.
-
-Isolated Test Tools calls only pure proposal rules using generated synthetic
-fixtures. It neither creates live cases nor verifies identity, HITL, checkpoint
-recovery, Foundry execution or Azure telemetry. Real step capture and native
-SDK tests are local evidence; the transaction inspection query is unexecuted.
-The full raw transaction remains available: semantic prioritization does not
-reduce SDK spans or solve the unresolved privacy issue #66. See
-[profile guidance](../profiles/order-resolution/README.md#workflow-studio-and-isolated-test-tools)
-and [hosting guidance](azure-foundry/hosting.md#workflow-stage-observations).
-This follow-up is not deployed; rollout requires separate authorization.
-
-## Development POC execution
-
-Prioritize the smallest authorized synthetic end-to-end cycle on the current
-CI-validated candidate before optional refinements. Retrospective unknowns
-remain disclosed, while existing explicit safety and security safeguards
-remain in force. A POC cycle is not production-readiness evidence. Root
-[`AGENTS.md`](../AGENTS.md) captures the repeatable intake, local full-stack
-verification, security review, authorized deployment/observation, and
-automation-ready contributor workflow; deferred MAF multi-executor graph and
-durable event replay improvements follow only after observing and triaging the
-first authorized cycle.
-
-## Protected synthetic POC self-decisions
-
-The default Order Resolution API and Agent A require a distinct reviewer.
-In the opt-in hosted synthetic POC only, the API can admit the configured
-operator to stage a self-reviewed case. The API must use the protected
-database scope under strict managed identity and verified TLS. No caller
-flag, review field, acceptance fault setting, or model response can substitute
-for an owner-issued grant bound to the exact pending case, proposal, handle,
-and outcome. Agent A still uses the native approval request and authenticated
-business API, never a database credential or local workflow checkpoint.
-PostgreSQL atomically appends the protected exception audit when the
-durable decision succeeds. Approved effects recheck that audit and use only
-the built-in PostgreSQL synthetic destination. Local relational checks and
-fixture Entra role labels are not live workload identity or artifact
-provenance.
+Studio uses authorized, versioned case and event projections. Observation
+capture is separate from business state and Foundry checkpoints; retries must
+not replay acknowledged effects. Capture completeness is not business success.
+The [profile guide](../profiles/order-resolution/README.md#workflow-studio-and-isolated-test-tools)
+describes the current projections and isolated Test Tools limits.
 
 ## Windows asynchronous PostgreSQL startup
 
@@ -467,119 +108,24 @@ Azure observer; the failure-injection hard stop remains in place.
 
 ## Acceptance evidence boundaries
 
-The hosted failure runner requires each passed case to have a successful
-hosted-start HTTP correlation matching the original server-generated request
-ID persisted on its acknowledged start claim. The acceptance operator
-endpoint exposes that ID; replays and legacy claims without it do not count.
-The claim is not proof of outbound dispatch: supplied metadata does not
-authenticate an operation's telemetry or prove recovery. Independent
-telemetry and provenance verification remain mandatory. The HTTP request ID
-is not the native approval handle. The profile
-adapter receives configured target metadata and uses the failure job's
-authentication file; these settings do not independently verify isolation or
-provenance. Hosted interruption is blocked before using a hosted root or
-stopping a session.
-The live browser spec recognizes the base and Order Resolution labels. Local
-fixture checks are not live hosted or identity evidence. Recovery-evidence and
-credential-safety checks do not prove live recovery or trusted origin control.
-The full live result producer refuses to submit any case until ORS-005 native
-continuation can be independently established.
+The hosted failure runner matches each passing case to its acknowledged
+hosted-start HTTP request ID. That ID is not a native approval handle, proof
+of outbound dispatch, recovery, isolation, or provenance. Local fixtures are
+not live identity or hosting evidence.
 
-An operator can explicitly request a partial result with
-`create_results(..., case_ids=["ORS-001", "ORS-002", "ORS-003", "ORS-004",
-"ORS-006", "ORS-007", "ORS-008", "ORS-009"])`. Each excluded canonical case
-is retained as `status: not_run` with no fabricated business or technical
-outcome. Empty, unknown, duplicate, and unsupported selections fail before
-live client construction. Default general-purpose selection still includes all nine and refuses ORS-005.
-In explicitly configured single-user POC mode, ORS-005 is returned as blocked
-until real hosted continuation is verified; independent selected scenarios can
-continue. POC ORS-009 instead checks a denied same-user decision without an
-exact grant, records its POC-only scope, and does not claim the general-purpose
+The full live result producer refuses submissions until ORS-005 native
+continuation can be independently established. An explicit partial selection
+retains excluded cases as `not_run`; it does not satisfy the full canonical
+contract. The legacy single-user POC's ORS-009 denial is not the general
 distinct-actor oracle.
-For cases without an explicit reviewer, this mode uses a stable reserved nil
-UUID and refuses an operator collision; the value does not grant approval.
-The ORS-001, 004, and 006–008 selection has a mocked driver regression that
-does not call the grant or decision paths, not evidence of live execution.
-ORS-004 requires an observed nonterminal same-identity replay and separately
-compares the terminal business outcome after replay; a case that completes
-before that boundary is unverified. ORS-008 checks every invalid variant's
-record and snapshot for the actual failure, absent proposal, decision and
-effects, no recorded local/hosted approval request, and exactly one terminal
-event. The protected snapshot exposes execution completion, failure code and
-durable approval-request event counts for these checks. Those application
-records do not establish complete Foundry session visibility or provenance.
-Partial results do not satisfy the full canonical acceptance contract or
-authorize deployment, recovery injection, or a provenance bypass.
 
-On the deployed PR #62 POC, corrected hosted version 14 was fixed at 100%
-after version 13 exposed an incorrect callback base. A fresh ORS-001 completed
-with one claim, effect, and terminal event. Its Application Insights trace
-linked API, Foundry, hosted, and MAF spans; five callback URLs were sanitized,
-but 90 other hosted dependency URLs contained query strings. The local
-candidate protects tested Azure Core spans and selected SDK logs, preserves
-failure status and sanitized exception types, and validates the callback base.
-An HTTPX-scoped provider protects tested transport-failure spans and optional
-HTTP header capture is disabled. Arbitrary parent exception spans remain
-outside that control. Disabling urllib instrumentation prevents a URL-bearing
-duration metric but also removes explicit urllib spans and duration metrics;
-HTTPX duration metrics in `http` and `http/dup` modes can include hostnames.
-The telemetry candidate is now deployed; a local bootstrap probe still exported
-synthetic baggage through AgentServer logs and native spans. A real Responses-host
-synthetic request without inbound baggage still exported SDK-created response
-and conversation identifiers. A local handler prototype still leaked a
-synthetic checkpoint identifier and exception details, and a start-only span
-processor missed attributes MAF writes later. The SDK privacy timebox expired
-with the gap unresolved. The user deferred the existing
-[issue #66](https://github.com/ppenumatsa1/agent-blueprints/issues/66) for
-the synthetic-only development POC; the gap is not passed, and that issue
-remains the follow-up. Critical and security-critical checks remain required.
-Candidate `b295634a049df2b410e24ef5e0cf8c36d96aa6cc` passed 8/8 in
-[run 46309589933](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46309589933)
-and was published as hosted version 15 at 100%. Synthetic ORS-001 completed
-with one claim, effect and terminal event. Checked query-bearing dependency
-URLs fell from 90 to zero and HTTPX request messages from five to zero;
-dependency counts remained 119 in both traces and fourteen log messages in
-each still matched a query-bearing URL pattern. A read-only non-tab comparison
-of these older traces found five dependencies in each that shared a parent
-with storage-warning logs within one second. They were marked successful in
-v14 and failed in v15; one-to-one correspondence and meaning are
-unverified. Each trace had one HTTP request with an unobserved parent.
-Metric buckets existed in both windows but were not trace-bound, so metric
-preservation remains unverified. Foundry portal access was denied; complete
-correlation, noise reduction, and overall privacy remain unverified.
-
-The fresh post-rollout ORS-001 trace linked API → Foundry → hosted agent →
-MAF. One API request had an unmatched upstream parent. Five of 119
-dependencies failed with `404`. Checked dependency URL fields had zero query,
-UUID, or callback-path markers; the v14 baseline had 90 query markers.
-No failed request or exception rows were observed, but 14 logs still
-matched a query-bearing URL pattern. These observations do not verify
-privacy across all fields, metric preservation, full parentage, or Foundry
-portal visibility.
-
-Verified v15 ORS-001 completed with an authoritative USD $7.90 partial-refund
-proposal, one claim, one effect, one terminal event, and zero decisions.
-ORS-004 remains unverified: its first response was already terminal, so
-pre-completion replay was not observed or attempted. ORS-006/007 returned the
-expected missing/conflicting policy failures, and all three invalid ORS-008
-variants failed explicitly as expected; each failure case recorded zero
-claims, effects, and decisions and one terminal event. See the
-[v15 scenario evidence](azure-foundry/hosting.md#pr-62-v15-synthetic-scenario-evidence).
-
-The Workflow Studio status and layout changes from `fd99bc7` are deployed
-to the development POC web app at 100% traffic after
-[exact-head CI passed 8/8](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/46317965048).
-The new revision passed isolated signed-out Playwright smoke (1/1), and
-unauthenticated `GET /api/cases` returned `401`. The API revision and hosted
-v15 were unchanged. See the
-[web rollout evidence](azure-foundry/hosting.md#pr-62-workflow-studio-web-rollout).
-Use isolated Playwright for local and authorized live verification without
-accessing the user's tabs or browser state. Missing distinct requester/reviewer
-authentication blocks only the affected approval/rejection checks.
-Authenticated UI, Foundry portal visibility, distinct-reviewer decisions,
-and hosted continuation remain unverified. Keep PR #62 draft and the plan
-**Approved / Not Validated**. These partial results do not waive the nine
-unresolved [Azure Policy findings](https://github.com/ppenumatsa1/agent-blueprints/issues/65).
+ORS-004 requires an observed nonterminal same-identity replay and a separate
+terminal outcome comparison. A missed pre-completion boundary is unverified.
+For each ORS-008 invalid variant, check the actual failure, absent proposal,
+decision and effects, no local or hosted approval request, and exactly one
+terminal event. Application snapshots do not prove complete Foundry session
+visibility or provenance. See the [active plan](../.azure/deployment-plan.md)
+for selected cases and current evidence gaps.
 
 ## Hosted response failure visibility
 
@@ -711,8 +257,8 @@ or production-scale limits.
 
 ## Locally integrated Azure/Foundry boundary
 
-The [local integration acceptance](master-checklist.md#local-azurefoundry-integration-acceptance)
-preserves three distinct stores: native MAF local checkpoints,
+The [profile](../profiles/order-resolution/README.md) preserves three distinct
+stores: native MAF local checkpoints,
 Foundry-managed hosted workflow state, and PostgreSQL business state.
 Hosted execution calls the protected API with its service identity; only the
 API identity accesses PostgreSQL. Opaque platform session/user/call context
@@ -731,127 +277,18 @@ The preserved original architecture HTML is not revised by this integration.
 
 ## Live acceptance boundary
 
-The 2026-11-23 acceptance attempt verified the deployed immutable API/web
-revisions, public HTTP boundaries, managed-identity database connection, active
-hosted version, and exact-scoped RBAC. It did not verify a human-authorized
-hosted workflow. Delegated API consent, authenticated browser state, reviewed
-provider/result factories, and bounded live fault controls were unavailable.
-Application Insights also identified the runtime as agent `0.1.0` and
-deployment `local-unversioned`, so its rows cannot satisfy exact hosted
-revision correlation. These are explicit blocked/failed evidence boundaries,
-not reasons to collapse Foundry state, business state, authentication, or
-approval into a shared runtime.
+Strict-mode approval and rejection require distinct delegated users: an owner
+with `workflow.write` and a reviewer with `workflow.approve` and
+`Workflow.Approver`. Shared-mode decisions follow their separately authorized
+policy; workload identities never replace human delegated authority.
 
-The remediation preserves those boundaries. Telemetry now binds the active
-hosted agent version and immutable deployment revision and exposes only
-privacy-safe W3C correlation identifiers. Synthetic fault controls are a
-separate, default-disabled acceptance surface requiring delegated
-`Acceptance.Operator`, an exact revision match, and hosted mode. They can
-inject a PostgreSQL transient or one-shot hosted decision/effect
-acknowledgement loss, but cannot create a refund or shipment outside the
-existing synthetic destination. Because the controls are process-local,
-live fault execution must pin the API to one replica; restart scenarios rely
-only on durable business/hosted state after the process-local control is gone.
-
-Positive approval and rejection evidence requires two distinct delegated
-Entra users: an owner with `workflow.write` and a reviewer with
-`workflow.approve` plus `Workflow.Approver`. The operator role does not weaken
-owner/reviewer separation, and workload identities cannot substitute for a
-human delegated token. Missing second-user credentials therefore remain an
-external blocked prerequisite rather than an authorization bypass.
-
-Live remediation confirmed that privacy-safe correlation and deployment
-normalization do not require a shared runtime or broader identity. App Insights
-corroborated an exact HTTP request ID, business case ID, W3C trace ID, hosted
-agent version, and deployment revision without prompt or identity content.
-Azure reconciliation independently bound the active immutable API/web images,
-hosted `order-resolution:1`, and exact-agent RBAC scope. Hosted completion is
-represented by the durable `hosted_workflow_finished` audit event; acceptance
-normalization counts that event as the single terminal outcome while leaving
-Foundry checkpoints external and PostgreSQL business state independent.
-
-Deployment preserves the PostgreSQL `verify-full` connection string as one
-opaque Azure CLI argument. On Windows, API updates bypass the `az.cmd` wrapper
-and invoke the packaged Azure CLI Python module so the `&sslrootcert=system`
-suffix cannot be reinterpreted by `cmd.exe`; this changes orchestration only
-and does not weaken database TLS or identity boundaries.
-
-Infrastructure and application rollout are also separated by an immutable
-image guard. Subscription Bicep has no placeholder image defaults: callers
-must provide both images. The guarded orchestrator reuses an existing
-digest-pinned template, permits the bootstrap placeholder only before any
-immutable revision exists, and refuses a placeholder template when immutable
-application history proves that a live workload has already been deployed.
-
-The hosted process relies on AgentServer's supported constructor-time
-observability initialization. Application and MAF construction is lazy, so the
-single Azure Monitor provider and supported HTTP instrumentation exist before
-native MAF objects are created. Raw message capture remains disabled; durable
-resume creates a new trace with an explicit link rather than fabricating a
-cross-boundary parent.
-
-### Accepted version-9 runtime boundary
-
-The immutable rollout from
-`a302e939810283bce47867b8fa088374f3d204ad`, validated by all seven jobs in
-CI run `45275635199`, establishes the deployed runtime boundary without
-collapsing its stores or identities. Active hosted `order-resolution:9` owns
-Foundry execution and checkpoints. API revision
-`aborsfoundpv2n45-api--a302e939` owns authorization and PostgreSQL business
-state and uses only its managed identity for a `verify-full` TLS 1.3 database
-connection. The unchanged web revision remains a separate public client. The
-API and web image digests, hosted archive/publication digests, exact-scoped
-roles, version binding, health, and protected `401` boundary are retained in
-the deployment evidence; 32/32 deployment checks passed.
-
-The two-case version-9 signal comparison passed 16/16 checks while preserving
-the same architecture. The automatic trace completed with one database-only
-synthetic effect and no real or external effect. The approval-required trace
-stopped durably at `workflow.hitl_waiting` with no decision or effect and was
-not resumed. Stable `workflow.run`, authorization, policy, proposal, approval,
-effect, persistence, resolution-submit, and HITL-wait stages now describe the
-business trajectory without raw content. Normal pooled borrows no longer emit
-`database.connect`; physical connection creation and failure visibility remain.
-Foundry, MSI, Azure SDK, and HTTP dependencies remain visible. Both trace
-graphs resolve internally except for the expected external caller and
-AgentServer platform-parent boundaries.
-
-Network hardening remains a separate operational boundary. PostgreSQL public
-network access is still enabled. Retained read-only evidence records the broad
-temporary E2E rule, five existing single-address Container Apps rules, and 407
-advertised environment outbound addresses. The repository's supported
-migration tooling creates and removes a temporary exact-IP operator rule, but
-that operator path and a sufficient API allowlist have not been jointly
-validated with the broad rule absent. Firewall hardening is therefore
-deferred, not silently treated as complete. No firewall or network mutation
-was made. Human resume remains separately blocked until a distinct delegated
-reviewer can prove approval and the durable trace link without weakening
-authorization.
-
-### Post-deployment hosted durability correction
-
-The source branch now closes two local durability gaps; these corrections are
-not present in the deployed `a302e939` artifacts. First, the transition to
-pending, hosted binding update, audit record, and native decision-handle
-binding share one PostgreSQL transaction. A failure during handle binding
-therefore rolls the case and binding back instead of leaving an unbound
-pending proposal. Replay locks the same rows and verifies or repairs an exact
-legacy handle/channel binding before returning it.
-
-Second, the hosted Responses client acquires its workload authorization token
-before creating a fresh durable operation claim. A credential failure before
-the request boundary now sends no POST and leaves no ambiguous claim; a later
-retry may claim and submit exactly once. Once a request may have been sent,
-the existing lost-ack rule remains fail-closed and requires reconciliation.
-
-Focused PostgreSQL crash-window and durable-journal regressions, 63 source
-hosted tests, 166 independently generated PostgreSQL/backend tests, 63
-generated hosted tests, nine canonical ORS contract tests, and 105 repository
-contract/readiness tests passed locally. The generated backend retained one
-explicit provider-opt-in skip and the repository suite retained two documented
-adapter-selection skips. This evidence changes no cloud state and does not
-authorize deployment; a green exact-head CI run and a separately authorized
-immutable rollout remain prerequisites.
+Synthetic fault controls are default-disabled and require
+`Acceptance.Operator`, an exact revision match, and hosted mode. Their
+process-local behavior requires one API replica for live fault execution.
+They cannot create effects outside the existing synthetic destination.
+Hosted completion is represented by the durable `hosted_workflow_finished`
+audit event, not by a fabricated local checkpoint. Historical evidence does
+not prove current live or production readiness.
 
 ## Open architecture and verification gaps
 
@@ -1265,7 +702,7 @@ from the application schema and lifecycle.
 
 ## First golden path: Foundry-first MAF workflow
 
-This is a **design**, not a verified deployment:
+This diagram is a **design**, not proof of a verified deployment:
 
 ```text
 Browser / React
@@ -1288,16 +725,13 @@ For Foundry's native Python workflow host, follow the current
 use a request-aware workflow factory, stable workflow/executor identities, and
 the host's checkpoint provider. Do not also configure an independent workflow
 checkpoint store for host-managed recovery. Application-owned PostgreSQL
-records remain separate from host-managed workflow state. The PR #15
-workstream owner reports the documented Responses-host pattern uses
-`ResponsesServerOptions(resilient_background=True)` with Requests
-`store=true, background=true`; this is design guidance, not an implemented
-host in this repository. No Responses service/dependency, workload networking,
-or hosted lifecycle is present, and package/API compatibility requires
-verification before claiming durability.
+records remain separate from host-managed workflow state. The Order Resolution
+profile's host is described below. Verify package/API compatibility and live
+recovery before claiming durability.
 
-The proposed caller-binding direction requires the authenticated API to
-authorize the caller and send Foundry workload Authorization plus an opaque
+The generic blueprint's proposed caller-binding direction requires the
+authenticated API to authorize the caller and send Foundry workload
+Authorization plus an opaque
 app-supplied `x-ms-user-identity` scoping value derived from the validated
 principal. The hosted container receives a different, platform-injected header,
 `x-agent-user-id`; protocol 2.0.0 exposes that platform identity as
@@ -1307,9 +741,9 @@ unverified. A trusted application must authorize each principal's session,
 map callers to distinct sessions and reject unchecked client session IDs.
 The caller needs Foundry Agent Consumer and custom
 `UserIdentityImpersonation/action` authorization. Do not persist end-user
-bearer/OBO tokens in business state, checkpoints or logs. The identity bridge,
-session binding and role assignment are not implemented or live verified;
-track [#22](https://github.com/ppenumatsa1/agent-blueprints/issues/22).
+bearer/OBO tokens in business state, checkpoints or logs. The generic identity
+bridge, session binding and role assignment are not implemented or live
+verified; track [#22](https://github.com/ppenumatsa1/agent-blueprints/issues/22).
 
 Hosted response recovery remains blocked: a visible matching metadata record
 may reveal `response.id`, but an empty paged conversation list has no
@@ -1346,7 +780,7 @@ Responses dispatch; conflicting content and unauthorized actors fail closed.
 Lost acknowledgments become `unknown` and are not replayed; only an
 authoritative unique remote match may reconcile them. Exact local A/C
 compatibility and its limits are documented in
-[the hosting report](azure-foundry/hosting.md). Live hosted identity,
+[application security](azure-foundry/application-security.md#agent-a-compatibility-ports). Live hosted identity,
 checkpoint recovery, model calls, telemetry and networking remain unverified
 and cannot support production readiness.
 

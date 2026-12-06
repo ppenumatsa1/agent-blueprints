@@ -175,7 +175,7 @@ An opt-in generated container context and digest-pinned image publisher are
 also available. They require a recorded fixed prior-version route and do not
 change the default source-build deployment. A configured image digest is not
 independent build provenance or proof of the running image; see the
-[hosting guidance](../../docs/azure-foundry/hosting.md#opt-in-image-based-publishing)
+[hosting procedure](../../.github/skills/azure-poc-deploy/SKILL.md#publish-a-hosted-agent)
 for the route, reconciliation and validation limits.
 The endpoint includes the frozen `/api/internal/hosted/v1` prefix, the scope is
 the configured API application ID URI plus `/.default`, and the hosted version

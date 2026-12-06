@@ -3,9 +3,8 @@
 ## Status and scope
 
 Azure/Foundry Workstream B prepares the public-network deployment surface for
-the Order Resolution application. The implementation is ready for independent
-validation; it has not provisioned, deployed, changed RBAC, configured a
-database, or deleted Azure resources.
+the Order Resolution application. Its historical validation did not provision,
+deploy, change RBAC, configure a database, or delete Azure resources.
 
 The work started from exact repository revision
 `886b628fdea02f9089c385b4ed0fc46d90f375e8`. Tenant, subscription, and user
@@ -291,7 +290,7 @@ does not manufacture a fixed workload estimate.
 
 ## Deployment prerequisites
 
-Before any live operation:
+Before this workstream's separately authorized infrastructure deployment:
 
 1. Verify the active Azure CLI subscription, tenant, and user; do not call
    `az account set` inside automation.

@@ -1,8 +1,8 @@
 # Synthetic POC self-decision
 
-**Not selected for the current POC.** Use a distinct requester and reviewer;
-keep self-decision disabled. This document describes the earlier optional
-path and does not authorize its activation.
+**Legacy option, not the shared-mode policy.** Keep self-decision disabled.
+Strict cases use a distinct requester and reviewer. This document describes
+the earlier optional path and does not authorize activation.
 
 This is not a production feature or permission to deploy. In the generated
 hosted profile, both the API and Agent A default
