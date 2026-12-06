@@ -21,6 +21,24 @@ function revealCaseLookup() {
   }
 }
 
+it("shows the account name when its username is unavailable", () => {
+  const account = { homeAccountId: "home", tenantId: "tenant", localAccountId: "user", username: "", name: "Synthetic Alice" };
+  const instance = {
+    getActiveAccount: vi.fn().mockReturnValue(account),
+    acquireTokenSilent: vi.fn().mockResolvedValue({ accessToken: "synthetic-token" }),
+  };
+  useMsal.mockReturnValue({ instance, accounts: [account], inProgress: InteractionStatus.None });
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({
+    schema_version: "workflow-history/1", items: [], next_cursor: null,
+  })));
+  render(<AuthenticatedApplication config={{
+    tenantId: "10000000-0000-4000-8000-000000000001",
+    clientId: "20000000-0000-4000-8000-000000000002",
+    scopes: { read: "read", write: "write", approve: "approve" },
+  }} />);
+  expect(screen.getByText("Signed in as Synthetic Alice")).toBeVisible();
+});
+
 it("clears record data and ignores stale active accounts when the signed-in user changes", async () => {
   const first = {
     homeAccountId: "same-home", tenantId: "first", localAccountId: "first", username: "first@example.test",
@@ -59,6 +77,7 @@ it("clears record data and ignores stale active accounts when the signed-in user
   };
   useMsal.mockReturnValue({ instance, accounts: [first], inProgress: InteractionStatus.None });
   const { rerender } = render(<AuthenticatedApplication config={config} />);
+  expect(screen.getByText("Signed in as first@example.test")).toBeVisible();
   revealCaseLookup();
   await userEvent.type(screen.getByLabelText("Case ID"), id);
   await userEvent.click(screen.getByRole("button", { name: "Open" }));
@@ -67,6 +86,8 @@ it("clears record data and ignores stale active accounts when the signed-in user
 
   useMsal.mockReturnValue({ instance, accounts: [second], inProgress: InteractionStatus.None });
   rerender(<AuthenticatedApplication config={config} />);
+  expect(screen.getByText("Signed in as second@example.test")).toBeVisible();
+  expect(screen.queryByText("Signed in as first@example.test")).not.toBeInTheDocument();
   expect(streamSignal?.aborted).toBe(true);
   expect(screen.queryByRole("status", { name: "Case status: pending" })).not.toBeInTheDocument();
   expect(screen.getByLabelText("Case ID")).toHaveValue("");
@@ -79,6 +100,7 @@ it("clears record data and ignores stale active accounts when the signed-in user
   useMsal.mockReturnValue({ instance, accounts: [], inProgress: InteractionStatus.None });
   rerender(<AuthenticatedApplication config={config} />);
   expect(screen.getByRole("heading", { name: "Sign in to continue" })).toBeVisible();
+  expect(screen.queryByText(/Signed in as/)).not.toBeInTheDocument();
   useMsal.mockReturnValue({ instance, accounts: [second], inProgress: InteractionStatus.None });
   rerender(<AuthenticatedApplication config={config} />);
   expect(screen.queryByRole("status", { name: "Case status: pending" })).not.toBeInTheDocument();

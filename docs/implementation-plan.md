@@ -819,13 +819,22 @@ Next: investigate remaining telemetry gaps separately from browser testing,
 obtain ORS-004 pre-completion replay evidence, and
 verify authenticated UI against the exact deployed revision with authorized
 sessions.
-Use isolated Playwright sessions for local and authorized live checks without
-accessing the user's tabs or browser state. Missing distinct requester/reviewer
-authentication blocks only the affected approval/rejection checks; it does not
-block independent authorized checks. Keep self-approval disabled, the PR draft,
-and the plan **Approved / Not Validated**.
+Use isolated Playwright sessions for local checks. Authorized synthetic live
+checks may also use the dedicated Edge test-profile exception in the
+[deployment skill](../.github/skills/azure-poc-deploy/SKILL.md#live-browser-authentication);
+report those results separately from an isolated Playwright pass. Missing
+distinct requester/reviewer authentication blocks only the affected
+approval/rejection checks; it does not block independent authorized checks.
+Preserve the case-bound approval policy, keep the PR draft, and the plan
+**Approved / Not Validated**.
 
 ## Development POC execution priority
+
+The Studio header identifies the selected signed-in MSAL account in the local
+candidate, falling back to its display name when the username is unavailable.
+Acceptance: update on account changes, show no identity while signed out, and
+leave authorization unchanged. The change is not deployed; exact-head CI and
+live verification remain next actions.
 
 Repository guidance now prioritizes the smallest authorized end-to-end
 synthetic cycle on the current CI-validated candidate before non-blocking
@@ -1480,7 +1489,9 @@ log-analytics query`. The cloud health verifier now also enforces exact
 `/healthz` `204` and unauthenticated protected API `401` responses rather than
 accepting broader success/authorization status sets. Live Azure preflight, subscription policy review,
 provider validation, and provider-backed what-if passed with 21 creates and no
-modifications or deletions, so `.azure/deployment-plan.md` is `Validated`.
+modifications or deletions; the infrastructure-only plan was recorded as
+`Validated` in the
+[historical deployment record](https://github.com/ppenumatsa1/agent-blueprints/blob/cb2bb16d2ea40af339a3865b417a1ac4a3048345/.azure/deployment-plan.md#section-7-validation-proof).
 The first corrected apply created the PostgreSQL server but exposed concurrent
 Flexible Server child writes. The module now orders administrator, TLS
 settings, database, and optional firewall resources; Bicep validation and all

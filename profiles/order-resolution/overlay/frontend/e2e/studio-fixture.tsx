@@ -175,5 +175,5 @@ if (new URLSearchParams(location.search).has("durable")) {
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing fixture root.");
 createRoot(root).render(
-  <WorkflowWorkspace profile={orderResolutionProfile} signedIn client={client} signIn={async () => {}} signOut={async () => {}} />,
+  <WorkflowWorkspace profile={orderResolutionProfile} signedIn signedInUser="alice@example.test" client={client} signIn={async () => {}} signOut={async () => {}} />,
 );

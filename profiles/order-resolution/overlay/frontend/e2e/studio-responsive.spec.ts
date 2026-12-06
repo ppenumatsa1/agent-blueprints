@@ -11,6 +11,7 @@ const require = createRequire(import.meta.url);
 test("synthetic launcher is accessible and responsive without executing a case", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/e2e/studio-fixture.html");
+  await expect(page.getByText("Signed in as alice@example.test")).toBeVisible();
   await page.getByLabel("Synthetic use case").selectOption("ORS-001");
   await page.getByRole("button", { name: "Load use case" }).click();
   await expect(page.getByLabel("Order issue data (JSON)")).toHaveValue(/ORDER-LOW/);

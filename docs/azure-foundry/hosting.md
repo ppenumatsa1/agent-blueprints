@@ -192,6 +192,19 @@ candidate, target, reviewer assignment, permissions and authorizations.
 Authentication and an audited distinct-actor decision are observed separately;
 two accounts controlled by one person are not independent human oversight.
 
+For explicitly authorized synthetic live checks, the
+[deployment skill](../../.github/skills/azure-poc-deploy/SKILL.md#live-browser-authentication)
+also permits designated dedicated Edge test profiles under its stated
+authentication, privacy, and browser-approval boundaries. This does not change
+strict-mode distinct-actor requirements or authorize Foundry portal access.
+Local Playwright remains isolated; live browser automation and isolated
+Playwright results are separate evidence.
+
+The local Studio candidate displays the selected MSAL account in its header
+for operator awareness; this is not server-side authorization evidence. The
+deployed app does not acquire this UI change until a separately authorized,
+exact-head-validated rollout.
+
 ### Phase 2: one existing-resource rollout and verification
 
 Only after explicit Azure, migration and synthetic-test authorization:
@@ -944,7 +957,7 @@ request whose parent was not observed. Metric buckets
 existed in both windows but were not trace-bound, so metric preservation
 remains unverified. POC Foundry portal access was denied; its visibility,
 full and resumed correlation, noise reduction, and hosted baggage remain
-unverified. Do not access the user's tabs or infer portal visibility from
+unverified. Do not access the user's Foundry portal tabs or infer portal visibility from
 Application Insights. The user deferred the existing
 SDK privacy [issue #66](https://github.com/ppenumatsa1/agent-blueprints/issues/66)
 for the synthetic-only development POC. Keep it unresolved, not passed,

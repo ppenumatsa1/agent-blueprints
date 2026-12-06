@@ -111,6 +111,7 @@ it("runs a synthetic authenticated UI flow with server-gated decisions", async (
   vi.stubGlobal("fetch", fetcher);
 
   render(<AuthenticatedApplication config={config} />);
+  expect(screen.getByText("Signed in as synthetic@example.test")).toBeVisible();
   await screen.findByText("No workflows found.");
   await userEvent.selectOptions(screen.getByLabelText("Synthetic use case"), "ORS-001");
   await userEvent.click(screen.getByRole("button", { name: "Load use case" }));

@@ -19,6 +19,7 @@ import { LatestOutput } from "./latest-output";
 export interface StudioShellProps {
   profile: WorkflowStudioProfile;
   signedIn: boolean;
+  signedInUser?: string;
   authBusy?: boolean;
   signIn(): Promise<void>;
   signOut(): Promise<void>;
@@ -34,6 +35,7 @@ function message(error: unknown): string {
 export function StudioShell({
   profile,
   signedIn,
+  signedInUser,
   authBusy = false,
   signIn,
   signOut,
@@ -437,6 +439,7 @@ export function StudioShell({
           <p className="eyebrow">{profile.eyebrow}</p>
           <h1>{profile.title}</h1>
           <p className="header-description">{profile.description}</p>
+          {signedIn && signedInUser && <p className="signed-in-user">Signed in as {signedInUser}</p>}
         </div>
         {signedIn && (
           <div className="header-actions" role="group" aria-label="Workflow actions">

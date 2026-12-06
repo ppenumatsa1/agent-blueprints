@@ -798,16 +798,25 @@ revision and hosted v15 were unchanged; see the
 [web rollout evidence](azure-foundry/hosting.md#pr-62-workflow-studio-web-rollout).
 
 Next: investigate remaining telemetry gaps via authorized non-tab sources
-independently of browser checks, obtain the ORS-004
-pre-completion replay evidence, and verify authenticated UI with isolated
-Playwright without accessing the user's tabs or browser state.
+independently of browser checks, obtain the ORS-004 pre-completion replay
+evidence, and verify authenticated UI. Local Playwright remains isolated;
+authorized synthetic live checks may also use the dedicated Edge test-profile
+exception in the [deployment skill](../.github/skills/azure-poc-deploy/SKILL.md#live-browser-authentication),
+reported separately from an isolated Playwright pass.
 Missing distinct requester/reviewer authentication blocks only the affected
 approval/rejection checks.
-Keep PR #62 draft, self-approval disabled, all nine
+Keep PR #62 draft, preserve the case-bound approval policy, keep all nine
 [policy findings](https://github.com/ppenumatsa1/agent-blueprints/issues/65)
 unresolved, and the broader plan **Approved / Not Validated**.
 
 ## Development POC execution priority
+
+**Signed-in identity: local candidate, not deployed.** Acceptance: display the
+selected account in the Studio header, update it when the account changes,
+and hide it while signed out without changing authorization. Evidence: focused
+local frontend tests and an isolated mobile Playwright fixture; neither proves
+live behavior. Next: verify the candidate with exact-head CI and separately
+authorized live testing.
 
 **Status: Completed for repository guidance.** Acceptance: prioritize the
 smallest authorized synthetic end-to-end cycle on the current CI-validated

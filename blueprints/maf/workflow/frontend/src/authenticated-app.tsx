@@ -41,6 +41,7 @@ export function AuthenticatedApplication({ config }: { config: ClientConfig }) {
     <WorkflowWorkspace
       key={active ? accountKey(active) : "signed-out"}
       signedIn={Boolean(active)}
+      signedInUser={active?.username || active?.name}
       authBusy={inProgress !== InteractionStatus.None}
       signIn={async () => { await instance.loginRedirect({ scopes }); }}
       signOut={async () => { await instance.logoutRedirect({ account: active }); }}

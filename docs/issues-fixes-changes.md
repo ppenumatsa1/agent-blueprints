@@ -86,6 +86,31 @@ no catalog-to-blueprint enforcement or MAF mapping was added. These documents
 do not prove readiness or authorize deployment. Next: review this refinement
 and obtain separate approval before instruction cleanup.
 
+## 2026-12-04 — dedicated synthetic POC browser profiles
+
+### Signed-in account visibility
+
+The local Studio candidate displays the selected MSAL username, falling back
+to its display name, and hides it when signed out. The account label is not an
+authorization decision and does not expose a token. The default and generated
+Order Resolution frontends were tested locally with existing dependencies. An
+isolated mobile Playwright fixture verified label visibility, no horizontal
+overflow, and no axe violations without submitting a case. The change is not
+deployed. Next: exact-head CI and live verification.
+
+### Browser profile exception
+
+The owner authorized a scoped exception for dedicated Edge test profiles in
+the [deployment skill](../.github/skills/azure-poc-deploy/SKILL.md#live-browser-authentication).
+The exception retains browser approvals, user-handled authentication,
+credential and storage privacy, separate actor contexts, and strict-mode
+authorization. Local Playwright remains isolated. Acceptance requires a
+designated test profile and an authorized app tab, with live browser results
+reported separately from isolated Playwright. No authenticated live case,
+database outcome, or correlated telemetry is established by this guidance.
+Next: verify profile and actor access, then continue the authorized synthetic
+cycle without repeating ambiguous submissions.
+
 ## 2026-12-03 — reviewer diagnostics and candidate hygiene
 
 ### Hosted tool publication opt-in
