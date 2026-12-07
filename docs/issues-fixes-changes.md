@@ -4,6 +4,22 @@ This log records significant implementation and deployment corrections together
 with their evidence and remaining validation gaps. An entry does not change a
 plan or release status unless the corresponding validation is complete.
 
+## 2026-12-07 — Cleanup integration
+
+Integrated instruction, contract and reference commits `dcfc676`, `b82aff2`
+and `0e32e11`. Restricted execution context, made database checks dependencies
+of service updates rather than image builds, and clarified authorization and
+formal-readiness scope. Consolidated contract audit evidence here; no schema
+constraints, selected cases, application behavior, or Azure resources changed.
+
+On Windows Python 3.12.10, the combined root suite ran 128 tests: 126 passed,
+two adapter-dependent tests skipped. Independently generated default and
+profile verification ran 54 and 63 tests respectively, with one and two
+adapter-dependent skips. These are local results against the integration
+candidate based on `0e32e11`; they do not prove exact-head CI, deployed
+provenance, database runtime privileges, or live POC acceptance. Next: verify
+exact-head security and the active plan's operation-specific prerequisites.
+
 ## 2026-12-07 — Reference documentation audit
 
 Reduced MAF and root architecture references to their owned subject areas,
@@ -16,9 +32,9 @@ code, gates, maturity policy, or Azure resources changed.
 ## 2026-12-07 — Contract applicability review
 
 Reviewed all seven schemas, twelve examples, maturity policies, validators,
-producers, generator copies, consumers, and dependent tests. The
-[per-contract report](../contracts/README.md) records applicability,
-enforcement versus metadata, retained dependencies, and line accounting.
+producers, generator copies, consumers, and dependent tests. The detailed
+per-contract audit is preserved at `b82aff2:contracts/README.md`; the current
+[inventory](../contracts/README.md) summarizes applicability and consumers.
 Clarified that POC 1 does not inherit prototype, production, signed readiness,
 or release-diagnostic gates merely because those assets exist. Preserved
 applicable component provenance, independent outcome checking, protected-tool

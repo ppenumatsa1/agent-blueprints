@@ -9,8 +9,8 @@ deploy, change RBAC, configure a database, or delete Azure resources.
 The work started from exact repository revision
 `886b628fdea02f9089c385b4ed0fc46d90f375e8`. Tenant, subscription, and user
 identifiers remain execution-time inputs because this is a public repository.
-The authoritative implementation plan is
-[`.azure/deployment-plan.md`](../../.azure/deployment-plan.md).
+The user grants authorization. The
+[active plan](../../.azure/deployment-plan.md) selects operations.
 The deployment prerequisites below apply when this infrastructure work is
 selected, not to every POC operation.
 
@@ -240,10 +240,9 @@ route fails closed until the final revision binds the authoritative principal.
 
 ## Operational procedures
 
-The [Azure POC skill](../../.github/skills/azure-poc-deploy/SKILL.md) owns
-selected Azure commands, authorization, preflight, deployment, recovery, and
-teardown. This document describes the infrastructure boundary and does not
-select or authorize operations.
+The [Azure POC skill](../../.github/skills/azure-poc-deploy/SKILL.md) provides
+operational procedures. The plan selects operations; the user grants
+authorization. This document describes the infrastructure boundary.
 
 ## Indicative cost drivers
 

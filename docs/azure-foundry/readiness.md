@@ -139,6 +139,10 @@ ingestion.
 
 ## Explicit live validation workflow
 
+The full-canonical workflow and formal readiness assessment are not automatic
+POC 1 gates. ORS-005 and ORS-009 remain required when their applicable scope
+or a selected gate requires them.
+
 When selected or required by the task plan,
 `.github/workflows/cloud-validation.yml` is manual and non-deploying. It
 requires successful CI and deployment runs whose run metadata both name the

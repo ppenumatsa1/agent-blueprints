@@ -44,17 +44,23 @@ operations and native Edge `browser-use` for selected live UI checks. Apply the
    Verify mixed-revision and rollback compatibility, including honoring
    persisted shared decisions, old sessions, and queued effects. Quiesce or
    drain only if authorized.
-3. Before starting a dependent component, verify base revision `0002`, profile
-   revisions `0007`-`0009`, and enabled-feature schemas and privileges against
-   the API's actual database role. With the recorded flags enabled, inspect
-   demo `0010`, tool-event `0011`, and hosted-tool `0012`; validate demo access.
-   Use `inspect-existing`, `inspect-tooling`, `inspect-hosted-tools`, and
-   `validate-demo` from the generated project's migration module and its
-   [inspection procedure](../profiles/order-resolution/overlay/docs/order-resolution.md#verification-assets-and-current-integration-limits).
-   Set `ORDER_RESOLUTION_RUNTIME_DATABASE_ROLE` to the verified API role for
-   `validate-demo`. The inspectors alone do not prove that role's privileges;
-   verify required access with an authorized role-aware, read-only check.
-   Diagnose failed connections and schema checks without assuming a missing role.
+
+## Database prerequisite for dependent updates
+
+The following checks block dependent service updates, not independent image
+builds. Continue other authorized operations when safe.
+
+Before starting a dependent component, verify base revision `0002`, profile
+revisions `0007`-`0009`, and enabled-feature schemas and privileges against
+the API's actual database role. With the recorded flags enabled, inspect demo
+`0010`, tool-event `0011`, and hosted-tool `0012`; validate demo access. Use
+`inspect-existing`, `inspect-tooling`, `inspect-hosted-tools`, and `validate-demo`
+from the generated project's migration module and its
+[inspection procedure](../profiles/order-resolution/overlay/docs/order-resolution.md#verification-assets-and-current-integration-limits).
+Set `ORDER_RESOLUTION_RUNTIME_DATABASE_ROLE` to the verified API role for
+`validate-demo`. The inspectors alone do not prove that role's privileges;
+verify required access with an authorized role-aware, read-only check.
+Diagnose failed connections and schema checks without assuming a missing role.
 
 ## Deployment
 

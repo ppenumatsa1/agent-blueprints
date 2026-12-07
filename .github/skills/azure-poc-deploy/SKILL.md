@@ -98,9 +98,11 @@ shell metacharacters in a connection string can be reinterpreted; preserve the
 string as one opaque argument.
 
 On failure, record the actual error and state, determine the cause where
-possible, and identify safe authorized recovery options. Do not retry an
-ambiguous write until its outcome is reconciled; do not fabricate checkpoints
-or replay effects. Continue independent checks only when authorized.
+possible, and identify safe authorized recovery options. Do not infer missing
+permissions from an unclassified error. Stop only affected operations when a
+dependency fails; continue independent operations when authorized and safe.
+Do not retry an ambiguous write until its outcome is reconciled; do not
+fabricate checkpoints or replay effects.
 
 Before an authorized rollback, assess binary/schema compatibility and active
 sessions, decisions, and queued effects; quiesce writers when needed and

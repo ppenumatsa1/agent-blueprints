@@ -11,6 +11,10 @@ history are references, not extra gates. Apply a referenced check when an
 instruction, selected skill, contract, or plan requires it. Advisory and future
 work is mandatory only when applicable and required or selected.
 A plan, checkpoint, or green check does not authorize work or waive safeguards.
+Limit execution context to applicable instructions, selected skills, the active
+plan, and applicable contracts. Do not automatically discover or load unrelated
+blueprint documentation, READMEs, or history during deployment. Consult
+references only when needed for a selected operation.
 
 ## Plan
 

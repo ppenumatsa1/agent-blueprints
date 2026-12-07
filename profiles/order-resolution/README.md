@@ -35,6 +35,8 @@ evidence unverified. A separate human reviewer is not required for this scoped
 check.
 The all-canonical evaluator includes unselected cases; use the independent
 selected-case comparison in the active plan for this scope.
+ORS-005, ORS-009, and formal readiness apply only when selected or required by
+an applicable gate; their full-scope requirements remain unchanged.
 These results do not establish canonical distinct-actor conformance or
 independent human oversight.
 
