@@ -262,9 +262,10 @@ observed and triaged.
   and expected versus observed results. Reconcile ambiguous effects.
 - When a decision flow is selected or required, use the authorized mode:
   a distinct assigned reviewer for strict cases, or the admitted submitting
-  user for shared cases. Verify decision audit, outcome, one synthetic effect,
-  and authorized event replay and cursor behavior. Shared-mode denial does not prove the full
-  distinct-reviewer ORS-009 oracle.
+  user for shared cases. Verify the decision audit, outcome, and expected claim
+  and effect counts; rejection requires zero claims and effects. Verify
+  authorized event replay and cursor behavior. Shared-mode denial does not prove
+  the full distinct-reviewer ORS-009 oracle.
 - A selected full strict-mode rollout, ORS-005, or an applicable recovery gate
   requires a real post-decision interruption and native continuation. The
   existing hosted failure runner cannot perform it; mark it blocked until a

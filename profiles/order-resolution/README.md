@@ -21,6 +21,22 @@ For a full rollout, verify ORS-001, ORS-004, ORS-006, ORS-007, and every
 ORS-008 variant. Narrower work uses the scenarios selected by its plan. Use
 the [canonical cases](../../scenarios/order-resolution/golden-cases.json).
 
+For the selected shared-user POC, a check, evaluator, or reviewer separate from
+the application or model assertion compares each selected case with canonical
+business and technical expectations and each applicable denial with its
+predeclared expectation. Use observed state, applicable decision audit and
+native-pause evidence, and claim, effect, and terminal-event records. Preserve
+each case's expected counts. Pending status alone does not prove a native pause
+or that no action occurred before the decision. Compare each ORS-008 variant
+separately and the aggregate fields across all three. Record actor mode,
+verifier and independence limits, actual outcomes, environment, source and
+deployment revisions, image digest, and evidence references. Mark missing
+evidence unverified. A separate human reviewer is not required for this scoped
+check.
+The all-nine evaluator cannot accept this selection with shared-user decisions.
+These results do not establish canonical distinct-actor conformance or
+independent human oversight.
+
 ## In-progress permissioned read tools
 
 The following status is a historical checkpoint, not the current deployment

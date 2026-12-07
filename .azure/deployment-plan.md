@@ -10,7 +10,8 @@ Keep PR #62 draft.
 
 - Select the minimum functional Order Resolution POC 1 in the existing isolated
   synthetic-development environment. Use the approved `app_users` policy and
-  **No summary requested**.
+  **No summary requested**. The functional scope is frozen to the nine case
+  executions below; applicable security checks remain required.
 - Reuse the recorded authorization for the selected cases within its target,
   operations, conditions, and limits. Leave the last observed
   `ORDER_RESOLUTION_TOOL_MCP_ENABLED=true`,
@@ -44,10 +45,14 @@ Keep PR #62 draft.
    missing/invalid-scope, and unauthorized non-shared-case denials with no
    protected effect. Use authorized synthetic identities and a suitable
    non-shared case.
-5. Resolve POC-07 applicability to enabled protected tool endpoints. A no-call
-   does not prove tool allow/deny. If a required invocation is not authorized,
-   stop the affected work; do not mark the check inapplicable merely because
-   this flow requests no summary.
+5. If a protected tool endpoint remains exposed, POC-04/07 require applicable
+   allow/deny evidence, and POC-08 requires role checks where applicable. The
+   selected cases need no agent-driven tool calls; a no-call is not tool denial
+   evidence. An authorized allow path and the hosted workload and
+   human/case/session binding remain unverified. The no-summary flow does not
+   create the hosted tool binding. Reuse authorization only if it covers the
+   check and any synthetic receipt or event; stop affected tool checks if
+   authorization or required binding is missing.
 6. Establish an authorized path for case snapshots, effect counts, and
    same-key replay. The driver's revision check does not prove provenance.
 
@@ -59,12 +64,15 @@ They are not current passes.
 
 After applicable preflight and authorization conditions are met:
 
-1. Run ORS-001, ORS-002, ORS-003, ORS-004, ORS-006, ORS-007, and every
-   ORS-008 invalid-evidence variant with no summary. Use the
-   [canonical scenarios](../scenarios/order-resolution/golden-cases.json),
-   including same-key replay before and after completion.
-2. Independently evaluate outcomes and collect applicable security, telemetry,
-   and privacy evidence using the skill.
+1. Run ORS-001, ORS-002, ORS-003, ORS-004, ORS-006, ORS-007, and the
+   digest-invalid, expired, and non-applicable ORS-008 variants separately.
+   Use the [canonical scenarios](../scenarios/order-resolution/golden-cases.json),
+   including same-key replay before and after completion. For ORS-002 and
+   ORS-003, the admitted submitter decides the authorized shared case.
+2. Independently evaluate selected outcomes using
+   [project acceptance](../profiles/order-resolution/README.md#maturity-evidence).
+   Collect applicable tool-boundary, security, telemetry, and privacy evidence
+   using the skill.
 
 ORS-005 recovery is blocked if selected or required; it is not automatically
 a POC 1 gate. Shared-mode denial does not prove the distinct-reviewer ORS-009

@@ -206,23 +206,10 @@ shared fixture. PostgreSQL application records MAY correlate the case,
 proposal, decision, and action, but MUST NOT impersonate a framework's native
 checkpoint contract.
 
-### Isolated development POC: distinct-identity acceptance
+### Isolated development POC selection
 
-The current POC requires the existing requester and a separate, authenticated
-development reviewer, which has not yet been provisioned. Self-decision
-remains disabled; the optional earlier
-single-user path is not selected. The reviewer may be reused across
-nonproduction projects, but this POC grants only the API's existing
-`Workflow.Approver` app role. Two accounts controlled by one person prove
-distinct identities, not independent human oversight.
-
-`ORS-002` and `ORS-003` retain the approval and rejection outcomes above.
-`ORS-005` still requires an actual interruption after decision commit and
-native recovery with at most one effect; completion alone is not recovery
-evidence. The POC may additionally check that the requester cannot decide
-their own pending case. That narrower denial does not prove both unauthorized
-identities required by the canonical `ORS-009` fixture; report the missing
-canonical evidence rather than marking it passed.
+The [active plan](../.azure/deployment-plan.md) selects the current cases and
+approval mode. It does not change the canonical cases above.
 
 ## Stage requirements
 
