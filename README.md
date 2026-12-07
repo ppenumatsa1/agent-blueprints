@@ -37,6 +37,19 @@ still be authenticated and authorized.
 The supplied HTML is a historical design source; the overview and checklist
 track current decisions and progress.
 
+Instructions and engineering standards define mandatory behavior. A selected
+skill provides procedures, and the active plan selects operations and checks.
+Applicable contracts define machine requirements. Other documentation and
+history are reference material, not extra gates. Future capabilities are not
+required unless applicable and selected. A plan does not authorize an operation.
+
+Ownership follows purpose: Factory owns contributor instructions, contracts,
+maturity policy and factory-wide guidance; Platform owns infrastructure and
+platform guidance; Framework owns blueprint implementation and adopter docs;
+Project owns profiles and scenarios; Execution owns the active plan and private
+evidence. Supporting docs and history belong to the subject they describe and
+do not replace its authoritative instructions or contracts.
+
 The [contracts](contracts/) directory contains versioned, proposed JSON Schemas.
 Their synthetic examples are test fixtures, **not evidence of an actual release
 or customer approval**. Schema validation checks document shape; it does not

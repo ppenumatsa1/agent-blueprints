@@ -87,8 +87,8 @@ evidence, and operations.
 - Record known gaps, ownership, decisions, and human-approved exceptions. Do not
   weaken, skip, or relabel failed or unverified checks. The
   [readiness contract](readiness-contract.md) governs evidence and risk
-  acceptance. Critical and security-critical checks cannot be silently
-  downgraded or waived.
+  acceptance when applicable. Critical and security-critical checks cannot be
+  silently downgraded or waived.
   A fixture or two accounts controlled by one operator do not prove independent
   human review. Keep private artifacts outside Git.
 

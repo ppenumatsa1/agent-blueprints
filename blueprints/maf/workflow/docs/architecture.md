@@ -19,11 +19,13 @@ checkpoint is a human approval.
 
 The [build-attestation preflight](build-attestations.md) checks three
 independently specified OCI subjects using GitHub CLI signature verification
-and exact source, signer and predicate matching. The policy path, verifier,
-builder and trust roots require independent administration; a path check
-cannot establish that trust. This preflight does not inspect a deployment,
-prove a builder's actual checkout or generated inputs, or authorize release.
-The cloud failure-injection hard stop remains in force.
+and exact source, signer and predicate matching. It is advisory, not a gate
+for every POC build. Independent evidence and stronger provenance claims
+require the trust and verification prerequisites in that guide; a path check
+cannot establish trust. The preflight does not inspect a deployment, prove a
+builder's actual checkout or generated inputs, or authorize release. Record
+source revision and image digest for traceability; missing binding evidence
+remains unverified. The cloud failure-injection hard stop remains in force.
 
 ## Fixed offline synthetic runner
 

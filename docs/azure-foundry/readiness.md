@@ -6,6 +6,9 @@ generated MAF Order Resolution application. It does not provision or deploy
 Azure resources, change RBAC, perform consequential business transactions, or
 turn credential-free CI into Azure evidence.
 
+The active plan selects applicable workstream checks. Required contract and
+security checks remain in force.
+
 The historical workstream source baseline was
 `886b628fdea02f9089c385b4ed0fc46d90f375e8`. Its before-state CI
 [run 45069723947](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/45069723947)
@@ -62,17 +65,18 @@ but it cannot authorize production.
 | --- | --- |
 | Implementation | Exact-source local tests plus independently hashed evaluation artifacts. |
 | Azure runtime | Exact source, environment, and deployment revision with active revision, hosted execution, real-provider evaluation, live browser, failure injection, and telemetry-query evidence. |
-| Production | Always blocked in this diagnostic manifest; authorization belongs to the independently administered readiness validator. |
+| Production | Always blocked in this diagnostic manifest; readiness assessment uses the independently administered validator. |
 
 Schema validation checks shape only. The validator also reads each local
 artifact, verifies SHA-256, revision/environment binding, timestamps, required
 check IDs, and required evidence kinds. Azure runtime cannot pass without an
-exact deployment revision. Production cannot pass from this release manifest. Production authorization
-must run `python -m readiness` with the approved verification contract,
-baseline-pinned trust store, signed result attestations, and any scoped,
-unexpired risk decisions. Critical and security-critical blocking checks are
-not waivable through the release manifest or a self-authored `human_review`
-artifact.
+exact deployment revision. Production cannot pass from this release manifest.
+For this production readiness assessment, run `python -m readiness` with the
+approved verification contract, baseline-pinned trust store, signed result
+attestations, and any scoped, unexpired risk decisions. A passing assessment
+is required but does not itself authorize a release or deployment. Critical
+and security-critical blocking checks are not waivable through the release
+manifest or a self-authored `human_review` artifact.
 
 The pre-cloud state is deliberately:
 

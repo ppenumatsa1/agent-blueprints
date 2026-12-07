@@ -1,10 +1,11 @@
 # POC 1 execution plan
 
 This plan selects work; it is not authorization or execution evidence. Use the
-[POC skill](../.github/skills/azure-poc-deploy/SKILL.md), the
-[maturity catalog](../factory/maturity/README.md), and the applicable
+[POC skill](../.github/skills/azure-poc-deploy/SKILL.md) and the applicable
 [security gate](../docs/azure-foundry/application-security.md#github-and-application-security-gate).
-Keep PR #62 draft.
+Apply the selected POC 1 requirements in the
+[maturity catalog](../factory/maturity/README.md) and any other applicable
+controls. Unrelated profiles do not add gates. Keep PR #62 draft.
 
 ## Scope and authorization
 
@@ -17,14 +18,18 @@ Keep PR #62 draft.
   `ORDER_RESOLUTION_TOOL_MCP_ENABLED=true`,
   `ORDER_RESOLUTION_HOSTED_TOOLS_ENABLED=true`, and
   `ORDER_RESOLUTION_POC_SELF_DECISION=false` settings unchanged.
+- Select the previously authorized rebuild and deployment of the API, web,
+  and hosted agent to the existing isolated environment. Preserve existing
+  infrastructure, database, identities, permissions, and configuration.
+  Reconcile any necessary image, revision metadata, or route change with the
+  recorded authorization before the write.
 - Authorized case submissions and decisions may create normal synthetic case,
   decision, audit, idempotency, and effect records through the application.
   They do not authorize direct database maintenance, schema changes, migration,
   grants, or seeding.
-- Exclude deployment, image publication, configuration or route changes,
-  identity, consent or RBAC changes, firewall or infrastructure changes, real
-  business data, and POC 2 work. This documentation task authorizes no live
-  execution or Azure changes.
+- Exclude identity, consent or RBAC changes, unrelated configuration, firewall
+  or infrastructure changes, real business data, and POC 2 work. The current
+  documentation cleanup performs no Azure operations or live cases.
 
 ## Preflight and dependencies
 
@@ -34,8 +39,10 @@ Keep PR #62 draft.
    report review and current-candidate evidence remain unverified.
 2. Verify each reused component's independent source-to-image provenance,
    immutable digest, deployed identity, compatibility, and applicable security
-   evidence using the skill. API and hosted provenance remain **blocked**;
-   the web journal and digest do not prove provenance.
+   evidence using the skill. For selected new builds, record candidate-to-build,
+   image, and deployment traceability; apply any operation-specific stronger
+   requirement. API and hosted reuse provenance remain **blocked**; the web
+   journal and digest do not prove provenance.
 3. Check current API/web health and routing, hosted version and route, database
    availability, runtime permissions, schema compatibility, and mixed-revision
    safety using the skill. Historical observations do not prove current state.
@@ -64,12 +71,15 @@ They are not current passes.
 
 After applicable preflight and authorization conditions are met:
 
-1. Run ORS-001, ORS-002, ORS-003, ORS-004, ORS-006, ORS-007, and the
+1. Build and deploy the selected components with the POC skill. Record
+   candidate-to-image traceability, deployed revisions, compatibility, and
+   preservation checks. Reconcile ambiguous writes before retry.
+2. Run ORS-001, ORS-002, ORS-003, ORS-004, ORS-006, ORS-007, and the
    digest-invalid, expired, and non-applicable ORS-008 variants separately.
    Use the [canonical scenarios](../scenarios/order-resolution/golden-cases.json),
    including same-key replay before and after completion. For ORS-002 and
    ORS-003, the admitted submitter decides the authorized shared case.
-2. Independently evaluate selected outcomes using
+3. Independently evaluate selected outcomes using
    [project acceptance](../profiles/order-resolution/README.md#maturity-evidence).
    Collect applicable tool-boundary, security, telemetry, and privacy evidence
    using the skill.

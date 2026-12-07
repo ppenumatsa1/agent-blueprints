@@ -1,8 +1,9 @@
 # Technical specifications
 
-These specifications define the current local blueprint's observable
-contracts. Each row points to source and a verification boundary; a green
-test is evidence only for the behavior it exercises.
+These specifications are a design reference for observable behavior and
+verification boundaries. Applicable instructions and machine-readable
+contracts govern; the task plan selects work. A green test is evidence only
+for the behavior it exercises.
 
 | ID | Requirement | Implementation | Verification and limit |
 | --- | --- | --- | --- |
@@ -58,25 +59,13 @@ flowchart LR
 
 ## Change-control rules
 
-1. Keep one canonical implementation and use direct imports. Remove forwarding
-   modules, aliases, and obsolete directories; backward compatibility with
-   prior internal paths is not a requirement for this greenfield blueprint.
-2. When a source boundary changes, update dependent tests, Docker build
-   contexts, CI, documentation, and instantiation behavior in the same
-   coherent change.
-3. Map each significant acceptance claim to its source and a focused
-   verification. Mark unavailable evidence **unverified**; do not lower or
-   relabel a failed or security-critical check.
-4. Update the PRD/specifications/architecture/structure/flow/deployment docs
-   affected by each meaningful implementation change and append its decision,
-   issue, fix, evidence, and reusable lesson to the journal.
-5. Verify the generated copy and run applicable regression, security,
-   durability, and independent verification checks. Confirm hosted CI belongs
-   to the exact proposed PR revision before requesting approval.
-
-The policy is not proof that every current implementation item is complete.
-See the [cumulative journal](issues-changes-fixes.md) for known open work and
-the [deployment flow](deployment-flow.md) for unverified hosting boundaries.
+The contributor instructions and engineering standards govern changes in
+the source repository. SPEC-11 records the blueprint's related acceptance
+criterion; it does not replace those instructions. Map claims to focused
+evidence, retain failed and unverified outcomes, and do not weaken or relabel
+a security-critical check. See the
+[testing guide](../testing.md), [cumulative journal](issues-changes-fixes.md),
+and [deployment flow](deployment-flow.md) for checks, history and limits.
 
 ## Observable request and recovery contract
 

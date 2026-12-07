@@ -17,9 +17,9 @@ permissioned read-tool increment below; it does not waive controls already
 required by POC 1. The overlay's documented tests are candidate evidence.
 Current hosted deployment and live acceptance remain unverified.
 
-For a full rollout, verify ORS-001, ORS-004, ORS-006, ORS-007, and every
-ORS-008 variant. Narrower work uses the scenarios selected by its plan. Use
-the [canonical cases](../../scenarios/order-resolution/golden-cases.json).
+For a selected full rollout, verify ORS-001, ORS-004, ORS-006, ORS-007, and
+every ORS-008 variant. Narrower work uses the scenarios selected by its plan.
+Use the [canonical cases](../../scenarios/order-resolution/golden-cases.json).
 
 For the selected shared-user POC, a check, evaluator, or reviewer separate from
 the application or model assertion compares each selected case with canonical

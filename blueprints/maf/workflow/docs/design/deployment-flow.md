@@ -35,29 +35,10 @@ service connectivity, application identity, or a deployment.
 
 ## Local development and Compose
 
-1. Install Python 3.12, uv 0.9.26, Node 22, Docker with Compose, and an isolated
-   PostgreSQL database for direct tests. Use authorized existing Entra
-   registrations for interactive sign-in; registration and consent are not
-   created by the project.
-2. From `backend`, install the locked environment and run the targeted source
-   suite:
-
-   ```text
-   uv sync --locked
-   uv run --locked ruff check .
-   uv run --locked ruff format --check .
-   uv run --locked python -m unittest -v tests.test_core tests.test_security tests.test_evidence_runner tests.test_telemetry tests.test_migrations
-   ```
-
-3. From `frontend`, run `npm ci`, `npm test`, `npm run build`, and
-   `npm run check-csp`.
-4. From the project root, supply required environment variables, build the
-   API, explicitly run the migration and synthetic preparation commands in
-   [setup](../setup.md), then run `docker compose up --build --wait`.
-   Only the UI binds to loopback. Review
-   [setup](../setup.md) for secret handling and persistent-volume behavior.
-5. Stop with `docker compose down`; volumes persist. Back up or delete data
-   only under the operator's policy.
+Use [setup](../setup.md) for prerequisites, migration and startup, and
+[testing](../testing.md) for the source checks. Interactive sign-in needs
+authorized existing Entra registrations. Only the UI binds to loopback.
+`docker compose down` retains volumes; handle their data under operator policy.
 
 ```mermaid
 flowchart LR
@@ -199,21 +180,14 @@ compatibility is assumed. Track managed PostgreSQL migration, restore and
 least-privilege operations in
 [#24](https://github.com/ppenumatsa1/agent-blueprints/issues/24).
 
-Before PR approval:
-
-1. For blueprint or generator changes, generate a fresh project outside the
-   repository and verify documentation, contract bytes, and imports.
-2. Run focused regression, security, durability, and independent checks
-   affected by the change. For contract changes, run
-   `python -m unittest discover -s tests -v` with the source repository's
-   root `requirements-dev.txt` installed in an isolated environment.
-3. Confirm all required GitHub Actions checks belong to the exact PR head
-   revision. A prior commit's green run is not evidence for a new revision.
-4. Review affected paths for redundant shims, code, dependencies and stale
-   configuration. Retain required scaffolding and test dependencies. Check
-   for secrets and unverified claims.
+The source repository's contributor instructions govern PR checks. A prior
+commit's green run is not evidence for a new revision.
 
 ## Future Azure delivery gates
+
+This flow illustrates a possible future deployment path. It does not select
+that work or add gates to an unrelated POC build. Existing safeguards and
+authorization requirements still apply to any selected deployment.
 
 ```mermaid
 flowchart TD

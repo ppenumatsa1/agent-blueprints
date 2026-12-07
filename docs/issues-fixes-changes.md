@@ -4,6 +4,23 @@ This log records significant implementation and deployment corrections together
 with their evidence and remaining validation gaps. An entry does not change a
 plan or release status unless the corresponding validation is complete.
 
+## 2026-12-07 — Supporting documentation boundaries
+
+Clarified the roles of instructions, selected skills and plans, applicable
+contracts, maturity outcomes, and reference material. Scoped historical Azure
+workstream guidance to selected work and clarified that a readiness assessment
+does not authorize release. Preserved the POC 1 selection, acceptance criteria,
+security safeguards, and maturity catalog requirements. No files were deleted.
+
+On Windows with Python 3.12.10, the isolated root suite ran 126 tests: 124
+passed and two adapter-dependent tests skipped. Focused publisher and
+infrastructure tests, 77 local links, and independent default/profile API and
+web and hosted image builds passed. Schema constraints are unchanged; final
+generated application contexts match the built copies. This is local evidence for the uncommitted
+candidate based on `c29f3cfe5770a3c2741b3f53a0031a36818eb8e2`, not exact-head
+CI or live readiness. No application behavior, automated gate, or Azure
+resource changed. Next: review the cleanup and obtain current-head checks.
+
 ## 2026-12-06 — Package 1 final cleanup
 
 Scoped cleanup and MAF verification to the selected change. Moved MAF

@@ -1,6 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Revision-bound release evidence manifest",
+  "description": "Diagnostic evidence only. This manifest does not authorize release.",
   "type": "object",
   "additionalProperties": false,
   "required": [

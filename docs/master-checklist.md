@@ -9,7 +9,7 @@ the [readiness contract](readiness-contract.md) governs readiness.
 
 | Work | Status and acceptance | Evidence and next action |
 | --- | --- | --- |
-| Procedural simplification | Documentation only; assign ownership and scope procedures to the selected change without changing safeguards or gates. | Review this change and its checks in the [change history](issues-fixes-changes.md). |
+| Procedural simplification | Documentation and schema annotations only; distinguish instructions, selected procedures and plans, applicable contracts, and reference material without changing safeguards, acceptance, or POC 1 scope. | Isolated root suite ran 126 tests: 124 passed and two adapter-dependent tests skipped. Independent default/profile API and web and hosted image builds passed. Exact-head CI is unverified for the uncommitted candidate. Review [history](issues-fixes-changes.md) and obtain current-head checks. |
 | POC 1 | Blocked on the preflight evidence in the selected plan; no live execution is authorized by this documentation change. | Resolve the plan's provenance, security, identity, denial, POC-07, and verification dependencies before affected submissions. |
 
 ## Reconciled engineering backlog

@@ -42,14 +42,19 @@ scope.
    Record non-blocking findings, dispositions, owners, and follow-up. Stop on
    missing, stale, failed, or unavailable required evidence; a green threshold,
    local fixture, or model-review verdict is not a complete gate.
-3. Build selected new components from that candidate. Reuse an unchanged
-   component at its own build revision only after independently verifying its
-   source-to-image provenance, immutable digest, deployed app revision or
-   hosted version and route, compatibility, and applicable security evidence.
-   Compare generated context, dependencies, base images, build configuration,
-   interfaces, and runtime dependencies with the candidate. A configured
-   revision, digest, source diff, journal, or CI result alone proves neither
-   provenance nor compatibility. Retain stricter applicable provenance gates.
+3. Build selected new components from that candidate and record traceability
+   from candidate source through the build to its immutable image digest and
+   deployed revision or hosted version. Do not require a separate attestation
+   for every new build unless an applicable requirement or selected check
+   requires it. Reuse an unchanged component at its own build revision only
+   after independently verifying its source-to-image provenance, immutable
+   digest, deployed app revision or hosted version and route, compatibility,
+   and applicable security evidence.
+   For reuse, compare generated context, dependencies, base images, build
+   configuration, interfaces, and runtime dependencies with the candidate. A
+   configured revision, digest, source diff, journal, or CI result alone proves
+   neither provenance nor compatibility. Retain stricter applicable provenance
+   gates, including the cloud-validation failure-injection gate.
 4. For affected database-backed components, inspect schema and the actual
    runtime role, even when no migration is selected. Follow
    [database checks](#database-checks-and-conditional-migrations). Stop on
@@ -283,7 +288,11 @@ observed and triaged.
   ORS-004 same-key replay. Use an authorized interface retaining the key; if
   pre-completion replay is missed, mark it unverified.
 - No summary means no model or tool call. This is not tool allow/deny evidence.
-  Apply the catalog and security gate to exposed boundaries. Test Tools exercises
+  Apply the selected profile's applicable
+  [catalog requirements](../../../factory/maturity/poc.yaml) and the security
+  gate to exposed boundaries. POC-04 and, for protected tool access, POC-07
+  require actual allow and deny evidence without unauthorized disclosure or
+  effect. Apply POC-08 role checks when applicable. Test Tools exercises
   isolated rules, not a live workflow or effect.
 - For a full rollout or when applicable, run a fresh ORS-001 and inspect
   sanitized Application Insights and authorized non-tab Foundry evidence for

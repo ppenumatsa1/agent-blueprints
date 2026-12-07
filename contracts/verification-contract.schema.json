@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Verification contract",
-  "description": "Proposed requirements, checks, evidence types, and maturity gates.",
+  "description": "Proposed requirements, checks, evidence types, and maturity gates. Schema validation alone does not establish readiness.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema_version", "contract_id", "contract_version", "title", "requirements"],
@@ -12,6 +12,7 @@
     "title": { "type": "string", "minLength": 1 },
     "extensions": { "$ref": "#/$defs/extensions" },
     "production_controls": {
+      "description": "Optional for prototype-only contracts. Production and customer assessments require these controls; security is always required.",
       "type": "object",
       "additionalProperties": false,
       "required": ["security", "integration", "operations", "evaluation"],
@@ -66,7 +67,10 @@
         }
       ]
     },
-    "gate": { "enum": ["blocking", "non_blocking", "not_applicable"] },
+    "gate": {
+      "description": "Gate for one maturity target. Not applicable requires an authorized applicability review; it is not a waiver.",
+      "enum": ["blocking", "non_blocking", "not_applicable"]
+    },
     "check": {
       "type": "object",
       "additionalProperties": false,

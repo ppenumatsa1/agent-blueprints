@@ -1,11 +1,13 @@
 # Build-attestation preflight
 
-`scripts/verify_build_attestations.py` is an **advisory**, online check of
-three immutable OCI image attestations. It does not deploy, authorize a
-release, or establish which image is running. It works in a generated project
-without the blueprint repository.
+`scripts/verify_build_attestations.py` is an **optional, advisory** online
+check of three immutable OCI image attestations. Select it when its evidence
+is useful to the current plan; it is not a gate for every POC build. It does
+not deploy, authorize a release, or establish which image is running. It
+works in a generated project without the blueprint repository.
 
-An independent authority must administer the policy, approved source and
+To rely on this check as independent evidence, an independent authority must
+administer the policy, approved source and
 signer, trusted verifier and `gh` binary, runner, registry access, and trust
 roots outside the candidate change. This script only rejects a policy path
 inside the project or an enclosing Git checkout; it does not authenticate the
@@ -90,18 +92,24 @@ attestations privately rather than copying credentials or raw output to logs.
 
 ## What this cannot establish
 
+The following are evidence limits and prerequisites for stronger claims.
+
 - The GitHub event SHA in the certificate and predicate is not necessarily the
-  checked-out SHA. A separately governed, reviewed builder must guarantee
+  checked-out SHA. To claim verified source-to-image binding using this
+  technique, a separately governed, reviewed builder must guarantee
   event SHA = actual checkout = reviewed commit, derive each attested digest
   from its own build output, and bind generated contexts, build arguments,
   base images and dependencies. A builder-controlled signature or caller-supplied
-  digest alone cannot establish that guarantee.
+  digest alone cannot establish that guarantee. Record the source revision and
+  image digest for traceability even when this technique is not selected;
+  do not call that record verified binding without supporting evidence.
 - The repository's current ACR local-context builds and Foundry source ZIP
   `remote_build` do not supply this verified source-to-image binding. The
   ZIP hash is not a built image digest. Foundry supports a prebuilt
   digest-pinned ACR image, but that path, runtime compatibility, pull access,
   and existing-session behavior have not been verified here.
-- An independently governed observer must authenticate fresh, scoped ACA
+- To claim deployment provenance using this technique, an independently
+  governed observer must authenticate fresh, scoped ACA
   revision/traffic/image and Foundry version/route/image/identity observations,
   with nonce, expiry and controlled deployment concurrency. A configured
   digest is not a provider-signed measurement of the running image. The
@@ -112,6 +120,11 @@ attestations privately rather than copying credentials or raw output to logs.
   target artifact, isolation, live deployment, or rollout is established by
   this preflight. Existing authorization and PostgreSQL firewall rules remain
   unchanged.
+
+These are prerequisites for the stated evidence claims, not an unconditional
+requirement to establish a separate builder and observer for each POC build.
+Other applicable security controls, deployment authorization and selected
+checks still apply. Missing evidence remains unverified.
 
 See GitHub's [attestation guidance](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations)
 and [reusable-workflow guidance](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/increase-security-rating).

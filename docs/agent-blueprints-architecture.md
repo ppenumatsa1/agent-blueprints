@@ -984,8 +984,9 @@ PostgreSQL principal and firewall configuration is a separately selectable
 deployment stage so an immutable application-only rollout does not replay
 one-time database administration; skipping that stage does not relax runtime
 TLS, managed identity, or post-deployment health verification.
-Production authorization remains solely with the baseline-pinned trust
-validator, signed result attestations, and scoped, unexpired risk decisions;
+Production readiness requires a passing assessment by the baseline-pinned
+trust validator, signed result attestations, and scoped, unexpired risk
+decisions. The assessment does not itself authorize deployment or release;
 self-authored review files cannot waive critical or security-critical gates.
 
 The manual cloud workflow does not provision, deploy, change traffic, retry an

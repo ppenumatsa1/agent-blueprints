@@ -1,9 +1,16 @@
 # Contributor workflow
 
 Follow the [Copilot instructions](.github/copilot-instructions.md) and
-[engineering standards](docs/engineering-standards.md). Use the
-[maturity catalog](factory/maturity/README.md) and
-[readiness contract](docs/readiness-contract.md) for applicable acceptance.
+[engineering standards](docs/engineering-standards.md). Instructions define
+mandatory behavior. Selected skills provide procedures; the active plan
+selects scope, operations, and checks. Applicable contracts define
+machine-readable requirements. Apply them and the requirements of the
+selected profile, including applicable controls in the
+[maturity catalog](factory/maturity/README.md). Unrelated profiles, other
+documentation, and history do not add gates. Apply the
+[readiness contract](docs/readiness-contract.md) only to its applicable scope.
+Advisory or future work is not mandatory unless an applicable requirement
+or the active plan selects it.
 
 ## Plan
 
@@ -27,9 +34,10 @@ Follow the [Copilot instructions](.github/copilot-instructions.md) and
   and telemetry separately. State coverage, `passed`, `failed`, `blocked`, or
   `unverified` results, and remaining gaps. Bind evidence to the exact source
   and environment, and to deployment revision and image digest when applicable.
-- For each meaningful PR, update the [master checklist](docs/master-checklist.md),
-  [change history](docs/issues-fixes-changes.md), and relevant architecture
-  documentation. Record acceptance criteria, evidence or a PR link, and next
-  action in the checklist. Mark completion only when evidence supports it.
+- For each meaningful PR, update affected documentation, the
+  [master checklist](docs/master-checklist.md), and
+  [change history](docs/issues-fixes-changes.md). Record acceptance criteria,
+  evidence or a PR link, and next action in the checklist. Mark completion
+  only when evidence supports it; these records do not add gates.
 - Preserve the [original architecture HTML](docs/software-factory.html) unless
   its revision is explicitly requested.

@@ -11,6 +11,8 @@ The work started from exact repository revision
 identifiers remain execution-time inputs because this is a public repository.
 The authoritative implementation plan is
 [`.azure/deployment-plan.md`](../../.azure/deployment-plan.md).
+The deployment prerequisites below apply when this infrastructure work is
+selected, not to every POC operation.
 
 Public networking is an explicit milestone decision. The topology contains no
 virtual network, private endpoint, private DNS zone, or private runner.

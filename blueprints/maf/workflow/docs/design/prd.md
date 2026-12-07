@@ -16,18 +16,20 @@ are synthetic fixtures, not a business application.
 
 ## Delivery status and boundary
 
-The checked-in product is the **local** blueprint: one FastAPI process owns
-the API, workflow service, local MAF host, and PostgreSQL adapter; React is
-served by the Compose web container. `WORKFLOW_HOST=local` is the only
-accepted host mode. Local `FileCheckpointStorage` is private and
-single-host; PostgreSQL separately stores business, decision, audit, and
-action-ledger records.
+The original delivery baseline was the **local** blueprint: one FastAPI
+process owned the API, workflow service, local MAF host, and PostgreSQL
+adapter; React was served by the Compose web container. At that baseline,
+`WORKFLOW_HOST=local` was the only accepted host mode. Local
+`FileCheckpointStorage` is private and single-host; PostgreSQL separately
+stores business, decision, audit, and action-ledger records. See
+[architecture](../architecture.md) and the project README for the current
+host boundary.
 
-Foundry-hosted execution, host-managed checkpoints, hosted identity binding,
-lost-response reconciliation, cloud telemetry, and ACA workflow hosting are
-**planned or blocked**, not alternate configured runtime modes. Bicep/azd
-assets have credential-free static validation but are not wired into a
-working cloud application or deployed. A schema owner applies the explicit
+At that baseline, Foundry-hosted execution, host-managed checkpoints, hosted
+identity binding, lost-response reconciliation, cloud telemetry, and ACA
+workflow hosting were **planned or blocked**. Bicep/azd assets had
+credential-free static validation but were not wired into a working cloud
+application or deployed. A schema owner applies the explicit
 Alembic migration; runtime validates the expected revision without DDL.
 Managed database operations and live backup/restore remain unverified
 ([#24](https://github.com/ppenumatsa1/agent-blueprints/issues/24)). No Azure
