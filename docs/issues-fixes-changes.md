@@ -4,6 +4,15 @@ This log records significant implementation and deployment corrections together
 with their evidence and remaining validation gaps. An entry does not change a
 plan or release status unless the corresponding validation is complete.
 
+## 2026-12-07 — Reference documentation audit
+
+Reduced MAF and root architecture references to their owned subject areas,
+removed stale execution snapshots, and routed Azure procedures to the skill
+and selected plan. Deleted the duplicate deployment design. Preserved
+canonical acceptance, security, and recovery requirements. The focused
+instantiation and documentation-link suite passed 14 tests. No application
+code, gates, maturity policy, or Azure resources changed.
+
 ## 2026-12-07 — Contract applicability review
 
 Reviewed all seven schemas, twelve examples, maturity policies, validators,

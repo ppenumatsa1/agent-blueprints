@@ -114,52 +114,16 @@ middleware, handlers, and routers; the lifespan validates the expected
 migration revision without DDL, invokes application initialization, and
 attempts recovery before serving.
 Frontend variables are Vite build arguments, not runtime secrets. See
-[setup](../setup.md) for the full environment workflow and
-[deployment flow](deployment-flow.md) for commands and limits.
+[setup](../setup.md) for the environment workflow and
+[deployment architecture](deployment-flow.md) for hosting boundaries.
 
-## Dependency and alternative status
+## Verification boundary
 
-The backend image exports the canonical lock and installs with artifact-hash
-verification. Before installation, the supply-chain guard rejects the
-compromised `agent-framework` umbrella distribution and verifies the approved
-core wheel digest also present in `uv.lock`; `uv` remains the sole dependency
-resolver and installer.
-Foundry host integration and live managed identity binding remain planned.
-Staged Bicep and azd files do not establish a deployment or verified host
-integration. The current local image uses tags rather than
-immutable image digests, so supply-chain hardening is still an acceptance
-concern. See [deployment flow](deployment-flow.md) and
-the source repository's `docs/engineering-standards.md`.
-
-The **open** developer-tooling workstream is PR
-[#13](https://github.com/ppenumatsa1/agent-blueprints/pull/13). The integrated
-branch records head `543b137a432ca054920d629b943fc42a729df676` and hosted run
-[44937692067](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/44937692067),
-which passed five checks for that exact revision, not this combined revision.
-Earlier owner-reported PR #13 head `b78634b3b746c7adbf5f8500e4b7023c96c67963`
-retained uv/lock-based tooling but lacked the Foundry Responses hosting
-dependency; run
-[44928260607](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/44928260607)
-passed five checks for the earlier exact head
-`e1d953662e615e547fa641ad0831907c363318e3` only. Windows and Linux Compose
-were reported using an approved package mirror after public TLS failures.
-Interactive debugging was not exercised because VS Code was in Restricted
-Mode, and one owner environment lacked `uv`; macOS and those environment
-checks remain unverified. Adding the documented prerelease hosting package
-requires separate dependency/lock coordination.
-
-The migration workstream preserves the guarded Alembic adoption design:
-validate the exact legacy baseline manifest and absence of later-revision
-tables before stamping, while fresh databases run revision `0001` and
-validation never stamps. The owner reports 48 source and 48 generated tests
-on PostgreSQL 16.15 and 17.12 for commit `897aae8`; its five-job run
-[44944613749](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/44944613749)
-used old base `d0e1727` and is not final combined CI. The integration branch
-contains follow-up commit `ce86252324dca041fd5430602a3fc2c28a355274`, reported
-to pass 12 focused migration regressions on isolated PostgreSQL 17 and Ruff
-0.14.13 checks. This focused local evidence does not establish the whole
-combined revision or Azure compatibility. See the
-[journal](issues-changes-fixes.md).
+Dependency versions and local topology describe the checked-in project, not a
+deployed environment. Locked installation, supply-chain checks, migration
+behavior, and cloud compatibility are covered by their respective source
+contracts and tests. The local Compose stack, staged infrastructure, and
+hosted integration have separate boundaries; see the [deployment design](deployment-flow.md).
 
 ## Official references
 

@@ -24,7 +24,7 @@ still be authenticated and authorized.
 - [Software Factory overview](docs/software-factory-overview.md)
 - [Interactive architecture: original source](docs/software-factory.html)
 - [Living master checklist](docs/master-checklist.md)
-- [Agent Blueprints architecture and proposed structure](docs/agent-blueprints-architecture.md)
+- [Agent Blueprints architecture](docs/agent-blueprints-architecture.md)
 - [Cross-framework Order Resolution specification proposal](docs/order-resolution-specification-proposal.md)
 - [Reference repository analysis](docs/reference-repository-analysis.md)
 - [Blueprint catalog and hosting compatibility](docs/blueprint-catalog.md)

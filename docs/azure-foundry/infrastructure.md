@@ -238,26 +238,12 @@ route fails closed until the final revision binds the authoritative principal.
 - Container Apps auth rejects unauthenticated API traffic with `401`; only
   `/healthz` is excluded. HTTPS is required and the token store is disabled.
 
-## Operations and safety
+## Operational procedures
 
-| Command | Behavior |
-| --- | --- |
-| `pwsh ./scripts/azure/validate.ps1` | Builds and lints Bicep, then runs non-deploying infrastructure contract tests |
-| `pwsh ./scripts/azure/test-generated-api-image.ps1 -GeneratedProjectRoot <composed-generated-root>` | Verifies the generator-owned API bridge is byte-identical to hosted source, builds the canonical backend Dockerfile with production dependencies only, and proves import plus hosted composition/wire parity without Azure or PostgreSQL connections; separate composed PostgreSQL authority/wire evidence is still required |
-| `pwsh ./scripts/azure/preflight.ps1 -DeploymentMode AzureCli ...` | Validates the active Azure CLI context, permissions, providers, exact region, model, quota, Container Apps, and PostgreSQL; reports azd mismatch without blocking |
-| `pwsh ./scripts/azure/preflight.ps1 -DeploymentMode Azd -FromAzdEnvironment` | Optional azd validation; fails closed unless Azure CLI and azd account/tenant match |
-| `pwsh ./scripts/azure/configure-entra.ps1 -DeploymentMode AzureCli ...` | Read-only validation of deterministic API/SPA registrations |
-| `pwsh ./scripts/azure/what-if.ps1 ...` | Runs subscription-scope Azure CLI what-if with `ProviderNoRbac`; it does not apply |
-| `pwsh ./scripts/azure/deploy.ps1 -Apply -DeploymentMode AzureCli ...` | Generates an independent ORS app, runs preflight/what-if/Bicep, publishes once for pending identity, applies exact PostgreSQL/RBAC grants and migrations, requires the same version active without replay, builds immutable generated images, deploys, and verifies |
-| `pwsh ./scripts/azure/configure-postgres.ps1 -Apply -DeploymentMode AzureCli -ValuesFile <file> ...` | Reconciles exact API outbound IPv4 rules and creates only the API UAMI database principal |
-| `pwsh ./scripts/azure/migrate.ps1 -Apply -GeneratedProjectRoot <temp-generated-root> ...` | Runs both generated migration modules and applies runtime grants inside a temporary operator-IP scope |
-| `python ./scripts/azure/health-check.py --deployment-mode azure-cli --values-file <file>` | Verifies immutable healthy revisions, hosted-only API settings, public health/auth boundaries, Foundry project, and model deployment |
-| `pwsh ./scripts/azure/rollback.ps1 -Apply -DeploymentMode AzureCli -ValuesFile <file> ...` | Restores reviewed immutable image digests and reruns health checks |
-| `pwsh ./scripts/azure/teardown.ps1 -Apply -DeploymentMode AzureCli -ValuesFile <file> ...` | Destructive; verifies exact environment confirmation and ownership tag before scoped resource-group deletion |
-| `pwsh ./scripts/azure/teardown-entra.ps1 -Apply ...` | Separately destructive; deletes only the exactly confirmed API/SPA registrations and their service principals, which removes the hosted app-role assignment without deleting the platform hosted principal |
-
-Deployment, configuration, migration, rollback, and teardown invoke the same
-selected identity mode. Teardown never runs automatically.
+The [Azure POC skill](../../.github/skills/azure-poc-deploy/SKILL.md) owns
+selected Azure commands, authorization, preflight, deployment, recovery, and
+teardown. This document describes the infrastructure boundary and does not
+select or authorize operations.
 
 ## Indicative cost drivers
 
@@ -290,39 +276,9 @@ telemetry ingestion, and Container Apps active time. The template bounds
 replicas, log retention/daily quota, database size/backup, and ACR tier, but it
 does not manufacture a fixed workload estimate.
 
-## Azure deployment gate
-
-Before Azure deployment, require passing exact-head CI and applicable security
-evidence.
-
-## Deployment prerequisites
-
-Before this workstream's separately authorized infrastructure deployment:
-
-1. Verify the active Azure CLI subscription, tenant, and user; do not call
-   `az account set` inside automation.
-2. Provide the reviewed PostgreSQL administrator, hosted adapter HTTPS
-   endpoint, hosted agent name/resource ID, stable publish operation ID,
-   durable publish journal, environment name, operator IPv4, and output path.
-3. Ensure the integrated generator copies Agent A's hosted source/publisher and
-   Agent C's managed-identity/hosted adapters into a new independent Order
-   Resolution project. Missing generated paths fail before Azure mutation.
-   Run the generated API image regression; A's generator must already place
-   byte-identical `client.py` and `bridge.py` in the backend, and the factory
-   must import without loading hosted server/application modules or production
-   dev dependencies. The API-only client uses stdlib HTTP plus the existing
-   runtime `azure-identity` pin.
-4. Rerun the complete preflight. East US 2 remains selected only if every
-   model/dependency check passes at deployment time, including `agentsV2`,
-   Responses API, lifecycle, version, quota, and platform capacity.
-5. Review the subscription-scope what-if, including resource names, tags,
-   roles, model capacity, public ingress, firewall inputs, and estimated cost.
-6. Ensure PostgreSQL client 17+, `uv`, Azure CLI/Bicep, ACR remote-build
-   support, system CA bundles, and generated application migration dependencies
-   are available. azd is optional and is not used by the supported application
-   deployment route.
-7. Agent D must define the exact hosted revision, trace, evaluation, and
-   browser evidence to retain after deployment.
+The [active plan](../../.azure/deployment-plan.md) selects current operations
+and checks. Applicable security, correctness, and authorization controls remain
+with their authoritative owners.
 
 ## Integration outputs
 

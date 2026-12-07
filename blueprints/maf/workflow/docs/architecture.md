@@ -15,29 +15,14 @@ coordinates transitions; checkpoint and database writes are not one atomic
 transaction. Recovery reconciles them. Neither a conversation nor a
 checkpoint is a human approval.
 
-## Advisory build-attestation preflight
+### 4. A database action
 
-The [build-attestation preflight](build-attestations.md) checks three
-independently specified OCI subjects using GitHub CLI signature verification
-and exact source, signer and predicate matching. It is advisory, not a gate
-for every POC build. Independent evidence and stronger provenance claims
-require the trust and verification prerequisites in that guide; a path check
-cannot establish trust. The preflight does not inspect a deployment, prove a
-builder's actual checkout or generated inputs, or authorize release. Record
-source revision and image digest for traceability; missing binding evidence
-remains unverified. The cloud failure-injection hard stop remains in force.
-
-## Fixed offline synthetic runner
-
-The [operator-only runner](offline-synthetic-tests.md) builds a separate image
-from an explicit source allowlist and executes the canonical native approval
-graph with a fixed in-memory synthetic record. The API, application factories,
-business actions and browser are outside this image and are never dispatched.
-The host verifies actual Docker isolation before start; runtime probes verify
-denied network and filesystem operations before the graph. The reviewed source,
-local Docker daemon and host remain trusted. This is not a general application
-sandbox, human approval, durable recovery or UI manual-test support. Production
-separation of duties and disabled studio callbacks remain unchanged.
+The action and its ledger entry commit in one PostgreSQL transaction.
+Consequential external effects require service-specific authorization,
+downstream idempotency, and authoritative reconciliation; otherwise fail
+closed and use manual resolution. An outbox only persists intent. It cannot
+deduplicate an external effect after a lost acknowledgment.
+The [testing guide](testing.md) describes local verification boundaries.
 
 ## Authorized history and activity
 
@@ -152,51 +137,14 @@ activity updates and access errors, but does not indicate that polling is active
 
 ## Optional protocol context
 
-The studio has opt-in, read-only context integration points. For a selected
-case already returned by the authorized case API, it constructs an AG-UI
-`Context` entry containing only a fixed description and JSON-encoded
-allowlisted status enum. No ID, payload, checkpoint, actor, prompt, model
-output, tool content, client, or mutation callback is passed. The user must
-explicitly enable each configured integration for that selection; it is
-disabled by default and the UI requests cleanup on stop, case change, or
-sign-out. An invalid status is rejected. Status itself may be sensitive:
-the configured consumer can transmit it to an agent or service on a later run.
-
-The optional `createAgUiContextAdapter(register)` registers this entry with
-an application-owned local consumer, whose returned function unregisters it.
-It is the `Context` input shape from [AG-UI 1.0](https://docs.ag-ui.com/sdk/js/core/types),
-not an event stream, transport, agent run, or claim of protocol conformance.
-No events are fabricated. For CopilotKit v2, an application that explicitly
-installs and configures its provider can pass the documented
-[`useAgentContext`](https://docs.copilotkit.ai/reference/v2/hooks/useAgentContext)
-to `createCopilotKitContextAdapter`; the hook registers the context until
-unmount. No optional package is needed by the default application.
-
-For example, after explicitly installing and configuring CopilotKit v2 and
-its provider, the application composition root can import
-`useAgentContext` from `@copilotkit/react-core` and set
-`protocolAdapters.copilotKit = createCopilotKitContextAdapter(useAgentContext)`,
-alongside `capabilities.copilotKit = true`. The AG-UI registration receives
-the `{ description, value }` context entry and must return a cleanup function;
-its consumer decides how to use that entry in a future separately authorized
-run. The adapters themselves have no run or transport interface.
-The installed `@copilotkit/react-core@2.0.0-rc.53` prerelease exports this
-hook from its package root; despite current documentation, that release does
-not export the `/v2` subpath. Check the actual package exports when upgrading.
-
-Adapter and provider code is trusted application code, not a sandbox. Owners
-must ensure the provider and registration/cleanup do not cause automatic
-network or model calls, retain data after revocation, register tools, or
-perform mutations. Cleanup is requested, not verifiably enforced; removal
-failure is logged generically. Configure an independently authorized endpoint
-and data handling before any later run. A protocol integration does not grant
-case access, verify authorization, or replace the normal approval workflow.
-The application root reports caught component errors generically without
-logging exception text or component stacks.
-Local verification used `@ag-ui/core@1.0.4`'s `ContextSchema` and the real
-`@copilotkit/react-core@2.0.0-rc.53` hook against a synthetic in-process
-consumer. This does not establish real provider configuration, remote
-service, model, event-stream, or production compatibility.
+The studio can provide opt-in, read-only AG-UI `Context` to an application-owned
+consumer. It contains a fixed description and an allowlisted status value for
+an already authorized case. It does not expose identity, payload, checkpoint,
+prompt, model or tool content; it is not an event stream, transport, or agent
+run. Context is disabled by default, may be sensitive, and is not authorization.
+The optional CopilotKit adapter follows the same contract. Providers and
+consumers remain trusted application code; cleanup does not prove remote
+revocation or prevent a consumer from transmitting the value.
 
 ## Typed MAF extension patterns
 
@@ -305,200 +253,7 @@ untrusted; API authorization, persisted human decisions, recovery, idempotency,
 and readiness gates remain outside the model. Consequential external effects
 remain blocked by [#32](https://github.com/ppenumatsa1/agent-blueprints/issues/32).
 
-## Application and UI extension recipes
-
-1. Implement application-owned rules, access policy, transactional action,
-   optional initialization, and optionally a workflow factory. Return
-   `ApplicationComponents` from a no-argument factory; see
-   [synthetic_application.py](../backend/examples/synthetic_application.py)
-   and [application.py](../backend/app/application.py). Select it using
-   `BLUEPRINT_APPLICATION=module:function`. Add application-owned files to
-   the backend image build context and Dockerfile; the supplied Dockerfile
-   copies only `app` and `examples`.
-2. The default local host expects a workflow producing a request with
-   `case_id` and a matching outcome. Keep this contract or supply a suitable
-   native MAF host. Preserve per-case authorization, durable decisions,
-   locking and crash recovery when replacing state or host adapters.
-3. Compose the UI with `StudioShell`, a `WorkflowClient`, and a
-   generation-time `WorkflowStudioProfile`; see
-   [studio-shell.tsx](../frontend/src/components/studio-shell.tsx),
-   [studio-profile.tsx](../frontend/src/studio-profile.tsx), and
-   [api.ts](../frontend/src/api.ts). Profiles may supply labels, safe payload
-   projections/rendering, disabled capability flags, and an application-owned
-   decision binding. They cannot change endpoints, token scopes, record
-   authorization, reviewer validation, idempotency, or recovery behavior. Do
-   not put credentials in the browser or treat client-provided identity as
-   authoritative.
-4. A database action and ledger entry can commit together in one PostgreSQL
-   transaction; this does not prevent an application callback from making
-   remote calls. The callback is arbitrary trusted Python, not a sandbox, and
-   the database ledger cannot roll back or deduplicate a remote effect. Do not
-   put consequential remote effects in that path. Such effects require
-   service-specific authorization, verified downstream
-   idempotency and authoritative reconciliation; otherwise fail closed and
-   use manual resolution rather than retrying an ambiguous effect. The opt-in
-   [external-effect pattern](../backend/examples/external_effect_boundary.py)
-   checks application-supplied authorization for the approved case and exact
-   request before reconciliation or sending, and uses
-   the key `case:{case.id}:action` for the current single immutable action
-   per case, plus a digest of the case, tenant, owner, reviewer,
-   operation, destination identity and payload. The application must pin the
-   actual destination, operation and encoding across the full recovery horizon;
-   an identifier cannot prevent a trusted adapter from switching services.
-   This narrow key does not represent proposal versions. A future Order
-   Resolution implementation must derive its server-side action identity from
-   the case, proposal version, action and intended destination, as specified
-   by [the merged #40 proposal](https://github.com/ppenumatsa1/agent-blueprints/blob/main/docs/order-resolution-specification-proposal.md);
-   this blueprint does not add proposal-version machinery.
-   A trusted destination must atomically bind the key and digest to
-   the effect, reject conflicting reuse, retain that binding for the entire
-   retry/recovery horizon, and provide authoritative request-bound
-   reconciliation. `UNKNOWN`, a conflict, or an unverifiable acknowledgment
-   fails visibly; an empty or eventually consistent search is not proof of
-   absence. A lost send response is reconciled on the next attempt, not
-   assumed successful. A transactional outbox only persists intent; it cannot
-   deduplicate an external effect after a lost acknowledgment.
-
-   This pattern runs inside the existing action transaction and holds the
-   case row lock during remote calls; it is not an outbox or a worker queue.
-   It gives all downstream `observe`/`send` calls one shared five-second
-   monotonic deadline and passes each adapter the remaining budget. The
-   synthetic SQLite adapter applies that budget to lock waits. A real adapter
-   must enforce a bounded transport/request timeout within the supplied budget;
-   this synchronous pattern cannot preempt arbitrary Python that ignores it.
-   Keep the budget within the database lock/transaction operational limits.
-   A timeout is an unknown outcome, never proof the effect was not applied:
-   the PostgreSQL transaction rolls back, and recovery must reauthorize and
-   reconcile the same key and digest. Only authoritative `APPLIED` permits
-   ledger completion; proven `ABSENT` may send, while `UNKNOWN` remains
-   blocked for operator resolution. Never blindly retry after timeout.
-   The application must validate identity, approval, effect-specific authority,
-   immutable intent, destination guarantees, retention and safe
-   operational recovery. Its authorizer and destination adapters are trusted
-   code, not a sandbox: arbitrary Python can bypass this pattern or falsely
-   report a guarantee. A changed or revoked authorization blocks even
-   reconciliation; operators must resolve ambiguous outcomes without blindly
-   retrying. No arbitrary service, hosted behavior, or exactly-once guarantee
-   is established. Consequential remote actions remain P0-blocked by
-   [#32](https://github.com/ppenumatsa1/agent-blueprints/issues/32) pending
-   independent, service-specific evidence. Model and tool input remain untrusted.
-
-The [testing guide](testing.md) describes the synthetic evidence and its
-limits. Foundry-managed checkpoints and hosting are planned and unverified;
-they must not be conflated with local file storage.
-
-## Explicit generation profiles
-
-The repository generator may copy this framework-native project and then apply
-the named `order-resolution` overlay. That overlay is application source, not a
-registry, plugin framework, template compiler, or dependency on the blueprint
-repository. It selects concrete Order Resolution rules, database-only effects,
-native `WorkflowBuilder` composition, and UI rendering while retaining this
-project's FastAPI, React, PostgreSQL, Compose, lock files, and local MAF host.
-The default generator path applies no profile and remains byte-for-byte
-compatible with the base copy.
-
-The profile copies the authoritative
-`scenarios/order-resolution/acceptance-contract.json` and
-`scenarios/order-resolution/golden-cases.json` from merged
-[#42](https://github.com/ppenumatsa1/agent-blueprints/pull/42) into the generated
-verification tree, together with `tests/test_order_resolution_contract.py`.
-The generated runtime does not read those assets or this repository. Explicit
-asset overrides exist only for isolated generator tests; they do not replace
-the canonical generated assets. At generation time, the selected synthetic assets
-also produce an inert, bounded frontend use-case catalog; the deployed frontend
-does not read the original verification assets.
-
-The base frontend includes a generic `WorkflowStudioProfile` with no
-Order Resolution vocabulary. UX Layer 2 adds reusable profile-owned history
-and activity labels, status-filtered navigation, and a safe timeline over the
-generic API. The named overlay replaces that profile with application labels,
-payload projection, and proposal decision binding while retaining the same
-protected API and MSAL client; its history UI reuses the generic labels and
-does not add order-specific event content. Evidence and manual tests are
-disabled by default; AG-UI and CopilotKit remain reserved flags.
-
-The operator workspace presents history, workflow and activity, and
-approval/evidence in three responsive panels. History search covers loaded
-items only. Loading a synthetic use case fills editable inputs without
-submitting a case or running a test; missing or unsupported catalogs are
-shown as unavailable. Approval controls still require the case's binding and
-server authorization. An unknown approval requirement is not treated as an
-approval decision, and synthetic policy inputs are not verified evidence.
-
-Applications may opt in to `projectEvidence` and return a text-only
-`EvidenceProjection` from a selected, already authorized case. Explicitly
-allowlist safe fields; never return raw payloads, model/tool/checkpoint/actor
-data, or sensitive identifiers. The shell makes no evidence request and does
-not verify that the application projection is safe. Projection errors are
-reported locally without stopping approval.
-
-The studio never executes `syntheticManualTests` callbacks, even in
-development. A browser build flag or omission of a workflow client cannot
-prevent trusted application code from accessing real systems. The legacy
-configuration remains typed for compatibility but cannot enable execution.
-This only disables the studio's manual-test execution path; it does not
-sandbox other trusted profile code or ordinary workflow actions. Neither
-adapter establishes release evidence or changes authentication, idempotency,
-or business state. This is an interim control, not isolated synthetic
-execution. A fixed in-process synthetic test would need its entire call graph
-and operating boundary audited for effects; restricting one callback
-interface does not sandbox the authenticated origin.
-
-The profile keeps framework and application state distinct. Low-risk proposals
-run through a concrete MAF `Executor` and `WorkflowBuilder` to a terminal native
-checkpoint. Approval-required proposals persist a native pause before an
-authorized decision can resume the same workflow. Missing, conflicting, or
-invalid policy evidence persists a terminal application failure without
-creating a proposal or checkpoint. PostgreSQL records the synthetic
-database-only action and action claim; it is not the MAF checkpoint provider
-and does not establish remote exactly-once effects.
-
-Optional profile-root `backend/` and `verification/` trees merge after the
-explicit overlay. This is the deterministic integration seam for the reserved
-durability/effect/migration and evaluation/readiness implementations. The
-generated Order Resolution application owns those merged files and does not
-read the source repository at runtime.
-
-The evaluation overlay uses MAF's native `Evaluator`, `LocalEvaluator`,
-`@evaluator`, and `evaluate_agent()` APIs and the existing application-owned
-readiness mapper. Its versioned dataset references `ORS-001` through `ORS-009`
-and derives expected values from the copied canonical golden cases rather than
-re-encoding them. The evidence runner keeps deterministic business and
-technical results separate from real model quality, browser evidence, and
-trusted provenance. Local result files and digests are not independently
-attested evidence.
-
-The [staged infrastructure](../infra/README.md) defines a Foundry
-account/project with public data-plane access disabled, a private PostgreSQL
-server, and monitoring resources with public ingestion/query disabled, plus
-optional separate API/UI Container Apps and an authenticated registry. It
-does not provide working Foundry or monitoring private connectivity, API database
-token authentication, or the hosted-agent service. A project-wide agent-consumer
-grant is opt-in and disabled; its eventual scope and inherited grants require
-review. Offline compilation is not cloud integration evidence.
-
-## Live acceptance credential boundary
-
-The opt-in live browser harness confines session storage to a separately
-authorized HTTPS origin and rejects supplied cookies or foreign-origin storage
-state. The Order Resolution live acceptance client validates the same kind of
-origin before reading auth material and refuses redirects. The model evaluator
-requires a separate authorized HTTPS origin and refuses redirects. The operator
-must independently authorize and trust that origin and the network path; this does
-not verify Entra authentication, deployment provenance, or a compromised
-authorized page.
-Protected browser API/stream requests and hosted Responses POSTs reject
-redirects. A potentially applied hosted POST remains unknown, not retried.
-These controls do not constrain top-level navigation or establish trust in
-custom factories, configured endpoints, the host, or its proxy.
-
-Case refreshes abort a stalled read and retry transient failures; access
-revocation clears the displayed case instead of retrying it. Account changes
-and sign-out remount the workspace, discarding the previous account's state.
-
-The hosted failure runner blocks its interruption scenario before invoking an
-adapter because its current interface does not verify native continuation.
-The Order Resolution live adapter also refuses reconciliation rather than
-clearing unknown/interrupted markers on an ordinary case read. This is not a
-verified recovery mechanism.
+Application-specific profiles, business rules, acceptance cases, and UI
+behavior belong in the selected project's documentation. The blueprint
+README documents framework extension points; the project profile documents
+Order Resolution behavior and evidence boundaries.

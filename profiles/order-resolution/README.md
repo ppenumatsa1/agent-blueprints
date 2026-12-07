@@ -33,44 +33,17 @@ verifier and independence limits, actual outcomes, environment, source and
 deployment revisions, image digest, and evidence references. Mark missing
 evidence unverified. A separate human reviewer is not required for this scoped
 check.
-The all-nine evaluator cannot accept this selection with shared-user decisions.
+The all-canonical evaluator includes unselected cases; use the independent
+selected-case comparison in the active plan for this scope.
 These results do not establish canonical distinct-actor conformance or
 independent human oversight.
 
 ## In-progress permissioned read tools
 
-The following status is a historical checkpoint, not the current deployment
-selection. See the [active plan](../../.azure/deployment-plan.md).
-
-At that checkpoint, an approved **local** increment for two
-permission-controlled synthetic read tools and four demo actors was in progress.
-Source was uncommitted on baseline `8166f213`; final integration and live
-behavior were unverified, and exact-head CI/security had not run. See the
-[profile design and acceptance matrix](overlay/docs/order-resolution.md#permissioned-read-tool-increment)
-for policy, trust boundaries, timeline, identity-as-code and generated artifact
-requirements. The disposable four-case proof used fixture model responses,
-identities and policy with real loopback MCP transport and PostgreSQL, not
-live inference or Entra. PR #62 intake readiness success and the Dependency
-Review HTTP 403 followed by a successful security-gate rerun apply only to
-baseline `8166f213`. Partial local test results do not prove the final
-candidate. An earlier Chromium history v3 assertion failure was fixed; latest
-isolated fixture history and studio tests passed for both generated candidates,
-as did default Compose smoke with teardown and separate origin-security (3)
-and profile signed-out (1) browser tests. An earlier offline hosted image build failed
-because the approved proxy lacked the then-locked package and a separate official
-index attempt encountered Docker TLS failure; startup was not run for those
-failed builds. A separate private Dockerfile/wheelhouse passed offline build and
-non-root startup, not a build of the unchanged repository Dockerfile; exact-head
-image verification remains unverified. The later owner-approved downgraded
-hosted build passed through the approved proxy without cache, preserving TLS
-and hashes; `pip check`, mocked non-root server construction and 142 SDK tests
-passed offline. It is local evidence only. The hosted application-authorized
-path below replaces capability headers; deployment and live inference were
-unverified. Historical next action: verify the independent offline image's
-inherited pip advisories, resolve blockers, rerun affected tests and run exact-head
-CI/security. No Azure operations were performed for this increment. Selected
-cloud operations require applicable scoped authorization; an existing
-authorization can cover work within its recorded limits.
+The [active plan](../../.azure/deployment-plan.md) selects current operations.
+The [profile design and acceptance matrix](overlay/docs/order-resolution.md#permissioned-read-tool-increment)
+owns tool policy and project-specific evidence. Dated results belong in the
+change history.
 
 ### Opt-in hosted model and synthetic MCP reads
 
