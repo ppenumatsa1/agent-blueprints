@@ -14,7 +14,7 @@ evidence, and operations.
 - Coordinate cloud mutations through one writer. Use required journals and
   reconcile ambiguous writes before retry. Preserve identities, secrets,
   authorization, idempotency, and unrelated settings.
-- Apply the platform's deployment gates. Earlier-head results and local
+- Apply applicable deployment gates. Earlier-revision results and local
   fixtures are not current passes.
 - For the selected change, keep one canonical implementation and direct imports.
   Remove redundant shims, paths, code, dependencies, and configuration affected
@@ -74,9 +74,8 @@ evidence, and operations.
 
 - Map significant requirements to checks, implementation, and revision-bound
   evidence. Keep contract versions and synthetic examples consistent. Schemas
-  do not authenticate people, verify artifacts, or enforce cross-file
-  traceability; schema validation is not a release gate. Future producer
-  metadata belongs under `extensions` and cannot override required semantics.
+  alone do not authenticate people, verify artifacts, establish cross-file
+  traceability, or authorize release. Metadata cannot override required semantics.
 - Use appropriate unit, contract, integration, end-to-end, and agent evaluation
   checks. Run integration tests against real boundaries where applicable. Set
   datasets, rubrics, and thresholds before accepting evaluations. Cover
@@ -92,13 +91,13 @@ evidence, and operations.
   A fixture or two accounts controlled by one operator do not prove independent
   human review. Keep private artifacts outside Git.
 
-## Supply chain and GitHub security
+## Supply chain and CI security
 
-- Pin and review dependencies and GitHub Actions. Keep dependency manifests
+- Pin and review dependencies and CI actions. Keep dependency manifests
   current. Evaluate vulnerability, license, and provenance findings. Verify
   actual scan coverage and available repository controls. CI alone does not
-  establish a passed GitHub security gate, live acceptance, or deployment
+  establish a passed security gate, live acceptance, or deployment
   authorization. Do not enable paid features without authorization.
-- Keep CI usable on GitHub-hosted runners without Azure credentials.
-- This repository uses the MIT License. Check each dependency's license and
-  preserve applicable notices for approved reuse.
+- Keep CI usable on hosted runners without cloud credentials.
+- Check the project and dependency licenses and preserve applicable notices
+  for approved reuse.
