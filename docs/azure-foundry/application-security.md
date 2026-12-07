@@ -6,53 +6,48 @@ grant roles, deploy a hosted agent, or establish live readiness.
 
 ## GitHub and application security gate
 
-The owner selected a GitHub-native and application security gate for the
-isolated synthetic development MVP. It must pass for the exact candidate before
-the planned rollout and wherever otherwise required by the selected operation;
-do not require an AI-model assessment. The
-[active plan](../../.azure/deployment-plan.md) records current status and
-evidence. Production readiness rules remain unchanged.
+The [GitHub security workflow](../../.github/workflows/security-gate.yml)
+implements pull-request scans and application-security evidence checks. Its
+thresholds and application safeguards are unchanged. The
+[POC](../../factory/maturity/poc.yaml) and
+[Prototype](../../factory/maturity/prototype.yaml) policies own maturity flows
+and gates; the workflow's existence does not make its aggregate result a
+prerequisite for every POC operation. The
+[active plan](../../.azure/deployment-plan.md) records selected operations,
+checks, and evidence; it does not grant authorization or waive safeguards.
+Formal production readiness rules remain unchanged where applicable.
 
-The gate must verify, for the exact candidate:
+The workflow and related CI provide:
 
-- CodeQL code scanning for the supported Python, JavaScript/TypeScript and
-  workflow sources, including the blueprint, Order Resolution overlays,
-  hosted agent and generated application as applicable. Verify actual
-  extraction coverage rather than assuming generated files were analyzed.
+- CodeQL scanning for supported Python, JavaScript/TypeScript, and workflow
+  sources, including generated-profile extraction checks. Actual extraction
+  coverage may differ from the intended source scope.
 - Dependency review with a critical threshold for PR-introduced changes and
-  OSV scanning of supported checked-in and generated-profile lockfiles for
-  candidate-level critical dependency exposure. GitHub Dependabot alerts and
-  updates are not enabled, so the workflow does not pretend an unavailable
-  Dependabot alert inventory is empty. Record actual coverage, unsupported
-  lockfiles, generated artifacts, image layers and other blind spots.
-- Run checksum-pinned Gitleaks against the checked-out working tree and
-  generated source; retain its redacted report. It does not scan full Git
-  history. GitHub secret scanning and push protection remain separately
-  enabled repository controls, not findings verdicts from this workflow.
-  Record actual scan coverage and any historical or image-layer gaps.
-- Application security tests for authenticated access, case and actor
-  authorization, strict-mode distinct-actor/self-decision denial and the
-  planned shared-mode admission and per-case binding, callback binding,
-  idempotency, privacy-safe telemetry, secret handling, CSP and non-root
-  execution. Distinguish fixture checks from deployed checks.
-- Fail closed for critical or unclassified findings, verified secrets, failed
-  security-critical application checks regardless of scanner severity, and
-  missing, stale, failed or unavailable required evidence. Record high and
-  lower findings with disposition, owner and follow-up for this synthetic
-  scope unless they meet a hard stop. Do not dismiss alerts to manufacture a
-  pass or silently change thresholds. Verify gate decisions with safe
-  fixtures and actual GitHub results.
-- Bind scan findings and verdicts to the exact deployment head. A completed
-  scan/upload is not a findings verdict; PR merge-ref results supplement but
-  do not replace exact-head evidence. Verify merge enforcement separately
-  from the release gate. Use least-privilege pinned Actions without Azure
-  credentials and verify coverage and permission availability.
+  OSV scanning of supported checked-in and generated-profile lockfiles.
+  Dependabot alerts and updates are not enabled; unsupported lockfiles,
+  generated artifacts, and image layers may leave coverage gaps.
+- Checksum-pinned Gitleaks scanning of the checked-out source and generated
+  profile with a redacted report, but not full Git history. GitHub secret
+  scanning and push protection are separate repository controls.
+- Exact-head CI evidence including application security tests for authenticated
+  access, case and actor authorization, strict-mode self-decision denial,
+  shared-mode admission and per-case binding, callback binding, idempotency,
+  privacy-safe telemetry, secret handling, CSP, and non-root execution.
+  Fixture checks do not establish deployed behavior.
 
-On 2026-12-02, the owner confirmed that high and medium findings may be
-handled later for this synthetic development POC. The existing critical
-threshold already reflects that decision; the hard stops above and production
-requirements are unchanged. The [change log](../issues-fixes-changes.md)
-retains historical findings and checks.
+The workflow's scanners fail on critical or unclassified CodeQL and dependency
+findings, secret findings, and invalid or incomplete reports as configured.
+Its aggregate job fails if required jobs fail, are skipped, or are unavailable;
+security-critical application failures remain failures regardless of scanner
+severity. That CI outcome is not itself a maturity policy. Findings, missing
+coverage, and failed or unavailable checks must not be relabeled as passes,
+and applicable security-critical requirements and authorization safeguards
+remain in force. Exact-head and merge-ref results are distinct; a completed
+scan or upload alone is not a findings verdict or release authorization.
+
+The [change log](../issues-fixes-changes.md) retains the earlier synthetic
+development POC finding disposition and historical checks. These records do not
+change the current policy or authorize operations.
 
 The existing strict policy and legacy protected self-decision flag remain
 unchanged. The opt-in isolated `app_users` policy permits admitted users

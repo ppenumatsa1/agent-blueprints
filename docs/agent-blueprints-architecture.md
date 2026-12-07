@@ -18,9 +18,12 @@ business policy and authorization stay application-owned.
 | Project | Business policy, canonical scenarios, and application acceptance |
 | Execution | Selected operations, scoped authorization, current blockers, and evidence |
 
-The [maturity catalog](../factory/maturity/README.md) defines framework-neutral
-outcomes. The [readiness contract](readiness-contract.md) defines evidence and
-decision semantics. A plan selects work; it does not authorize it.
+The [POC](../factory/maturity/poc.yaml) and
+[Prototype](../factory/maturity/prototype.yaml) policies define
+framework-neutral maturity flows and gates. The
+[readiness contract](readiness-contract.md) retains its formal evidence and
+decision semantics for explicitly applicable scopes. A plan selects work and
+project acceptance; it does not authorize operations or waive safeguards.
 
 ## Component boundaries
 

@@ -1,18 +1,61 @@
 profile: prototype
+name: Prototype (MVP)
 purpose: >-
   Expand a verified proof of concept into a broader, usable application while
-  disclosing remaining limitations and preserving the formal readiness policy.
+  verifying applicable advanced controls and disclosing remaining limitations.
 catalog_only: true
-direction:
-  - Broaden integrations and representative business scenarios using synthetic data by default.
-  - Establish reliability baselines, broader persona coverage, metrics, and dashboards as appropriate to the workload.
-  - Improve usability and accessibility beyond the minimum functional proof.
-  - Record assumptions, incomplete integrations, failed checks, and unknowns with ownership and follow-up.
+inherits: poc
+flow:
+  - Broaden representative integrations, business scenarios, and personas using synthetic data by default.
+  - Establish appropriate reliability, usability, accessibility, metrics, and dashboard coverage.
+  - Apply the POC flow to the expanded scope, then verify the applicable Prototype requirements below.
+gates:
+  - Applicable inherited POC requirements and gates and each applicable Prototype requirement must pass for a Prototype claim; missing required observations remain unverified.
+  - Determine applicability from the assessed scope and policy, not from a desire to pass.
+requirements:
+  - id: PROTOTYPE-01
+    name: Independent deployment provenance
+    applies_when: Deployment or deployed-component reuse is in scope.
+    acceptance:
+      - Independently verify source-to-artifact provenance, including images when used, and running deployment identity for affected or reused components; a digest or producer assertion alone is insufficient.
+  - id: PROTOTYPE-02
+    name: Durable deployment journals
+    applies_when: Deployment or publication is in scope.
+    acceptance:
+      - Maintain durable journals for component deployments and publications, including authorized target, operation, status, immutable artifact, and revision; reconcile ambiguous writes before retry.
+  - id: PROTOTYPE-03
+    name: Comprehensive snapshots
+    applies_when: Deployment, recovery, or stateful acceptance is in scope.
+    acceptance:
+      - Capture and compare protected before-and-after snapshots appropriate to the operation, including relevant components, nonsecret settings, identities, state, audit, and effects.
+  - id: PROTOTYPE-04
+    name: Formal hosted-agent promotion
+    applies_when: A hosted agent is part of the assessed deployment.
+    acceptance:
+      - Use a documented, reviewed, and authorized promotion process; verify the selected immutable version, serving route, and rollback readiness.
+  - id: PROTOTYPE-05
+    name: Comprehensive authorization and idempotency verification
+    applies_when: Protected boundaries or effects are in scope.
+    acceptance:
+      - Verify applicable allowed and denied access across actors, roles, scopes, resources, tools, and approvals.
+      - Verify retries, replays, conflicting keys, and authoritative effect counts across applicable effect boundaries.
+  - id: PROTOTYPE-06
+    name: Independent recovery and acceptance verification
+    applies_when: Recovery or acceptance is in scope.
+    acceptance:
+      - Independently verify applicable recovery and native continuation, and compare acceptance outcomes with expectations using a verifier separate from the application or model assertion.
+      - Include relevant state, audit, and effects, and record the verifier's independence limits.
+  - id: PROTOTYPE-07
+    name: Advanced concurrency and identity isolation
+    applies_when: Concurrency or identity-isolated resources are in scope.
+    acceptance:
+      - Test relevant races, concurrent requests, and cross-user or cross-tenant isolation, including session binding and unauthorized or duplicate effects.
 formal_readiness:
   target: prototype
   source: ../../docs/readiness-contract.md
   note: >-
     The existing readiness contract and validator define the formal prototype
-    result. This high-level catalog does not replace or relax that policy.
+    result when selected or required. A catalog claim does not replace or relax
+    that policy or establish a validator pass.
 references:
   engineering_standards: ../../docs/engineering-standards.md

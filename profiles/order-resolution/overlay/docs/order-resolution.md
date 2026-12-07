@@ -303,8 +303,9 @@ remain bound to the authenticated human, tenant, proposal version, handle,
 channel and expiry. The UI must use server capability and per-case decision
 eligibility, not a caller-supplied mode. Keep
 `ORDER_RESOLUTION_POC_SELF_DECISION` disabled; reject conflicting settings.
-Before shared submissions, prove mixed-revision safety or quiesce and drain
-old API/hosted sessions and queued effects, including during rollback.
+For a selected update or rollback, assess compatibility with affected shared
+cases, API/hosted sessions, and queued effects. Quiesce or drain only when
+needed and authorized.
 
 Historical next action: integrate the candidate and verify focused
 authorization, persistence, callback, replay and effect tests, full local

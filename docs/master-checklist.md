@@ -1,17 +1,20 @@
 # Master checklist and implementation plan
 
 This is the current project tracker. The [POC 1 plan](../.azure/deployment-plan.md)
-selects its own operations, dependencies, and checks. The
-[maturity catalog](../factory/maturity/README.md) defines maturity outcomes;
-the [readiness contract](readiness-contract.md) governs readiness.
+selects its operations, dependencies, and checks. The
+[POC](../factory/maturity/poc.yaml) and
+[Prototype](../factory/maturity/prototype.yaml) policies define their maturity
+requirements; the [readiness contract](readiness-contract.md) governs selected
+formal readiness assessments.
 
 ## Current work
 
 | Work | Status and acceptance | Evidence and next action |
 | --- | --- | --- |
+| Maturity simplification | Locally verified: POC and Prototype policies own their maturity requirements; security, contracts, and selected acceptance remain in scope. | Five read-only Copilot scenarios and local regressions passed; see [history](issues-fixes-changes.md). Verify exact-head CI/security and record live results privately. |
 | Cleanup integration | Preserve POC 1 scope, security gates and contract constraints; separate build and dependent update prerequisites. | Combined root 128 run/126 passed/two skips; independent default 54/53/one skip and profile 63/61/two skips. See [history](issues-fixes-changes.md). Obtain exact-head CI/security and live prerequisite evidence. |
 | Procedural simplification | Documentation and schema annotations only; distinguish instructions, selected procedures and plans, applicable contracts, and reference material without changing safeguards, acceptance, or POC 1 scope. | Isolated root suite ran 126 tests: 124 passed and two adapter-dependent tests skipped. Independent default/profile API and web and hosted image builds passed. Exact-head CI is unverified for the uncommitted candidate. Review [history](issues-fixes-changes.md) and obtain current-head checks. |
-| POC 1 | Blocked on the preflight evidence in the selected plan; no live execution is authorized by this documentation change. | Resolve the plan's provenance, security, identity, denial, POC-07, and verification dependencies before affected submissions. |
+| POC 1 | The API and web were deployed, and hosted-agent version 20 was routed. Nine synthetic executions remain selected. | Reconfirm the deployed state and actor admission; execute the [selected plan](../.azure/deployment-plan.md) and record results privately. |
 
 ## Reconciled engineering backlog
 

@@ -4,6 +4,27 @@ This log records significant implementation and deployment corrections together
 with their evidence and remaining validation gaps. An entry does not change a
 plan or release status unless the corresponding validation is complete.
 
+## 2026-12-07 — POC and Prototype maturity
+
+Made POC and Prototype the active maturity policies and deferred advanced
+verification to Prototype. Preserved universal safeguards, applicable
+contracts, implementation dependencies, and the nine selected POC 1 cases.
+Removed the production catalog entry without changing formal readiness schemas
+or validators. The active plan reuses the deployed components when applicable.
+
+On Windows, the isolated root suite passed 128 tests with two unselected-adapter
+skips. Independent default and profile verification passed 54 and 63 tests,
+with one and two unselected-adapter skips; the hosted publisher suite passed
+21 tests. Initial Windows shell and temporary-path failures were resolved with
+process-local Git Bash and canonical temporary paths. Five read-only Copilot
+simulations selected the POC flow, deferred inherited Prototype gates, and
+preserved conditional implementation and authorization dependencies. These
+simulations did not perform deployments or live tests.
+
+This evidence covers the local candidate based on `a689f9a`, not exact-head CI,
+live acceptance, or production readiness. Next: verify current-head CI and
+security, then record authorized POC execution results in the private checkpoint.
+
 ## 2026-12-07 — Cleanup integration
 
 Integrated instruction, contract and reference commits `dcfc676`, `b82aff2`

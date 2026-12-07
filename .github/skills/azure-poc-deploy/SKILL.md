@@ -5,48 +5,51 @@ description: Carry out selected Azure POC operations on existing resources, incl
 
 # Azure POC operations
 
-The active plan selects operations and checks. Run only selected, authorized
-work. Add a newly required operation to the plan and verify its authorization.
-Use the project's scripts and their documented interfaces; inspect their
-side effects before use.
+The selected [POC](../../../factory/maturity/poc.yaml) or
+[Prototype](../../../factory/maturity/prototype.yaml) policy governs
+maturity-specific flows and gates. The active plan selects operations and
+checks; these procedures apply only to selected operations and their required
+implementation dependencies. Add a newly required operation to the plan and
+verify its authorization before performing it. Enforce applicable contracts
+without importing unselected maturity controls. Use the project's scripts and
+their documented interfaces; inspect their side effects before use.
 [deploy.ps1](../../../scripts/azure/deploy.ps1) can provision and change
 Entra/RBAC; [migrate.ps1](../../../scripts/azure/migrate.ps1) can change
 firewall rules and grants. Neither is an existing-resource-only adapter.
 
 ## Preflight
 
-- Match tenant, subscription, targets, identities, permissions, and planned
-  operations to the authorization. Management-plane visibility does not prove
-  data-plane access.
-- Confirm the candidate and applicable CI, security, and approval evidence.
-  Review required findings and dispositions; a green threshold or local fixture
-  alone is not a complete gate.
-- Privately record the current revisions, images, routes, identities, settings,
-  active work, and recovery options relevant to the selected changes. Coordinate
-  one writer and keep credentials out of evidence and journals.
+- Match tenant, subscription, targets, identities, and planned operations to
+  scoped authorization. Management-plane visibility does not prove data-plane
+  access.
+- Identify checks and approvals required by the selected policy, plan, cases,
+  and applicable contracts; confirm only those required before the operation.
+  A local fixture is not live evidence.
+- Record the state needed for the selected operation or its implementation
+  dependencies; keep credentials out of evidence and journals.
 
 ## Approval modes and identities
 
-Use the plan's approval mode and verify its server-side admission and decision
-controls. Do not infer or switch modes. Check mixed-revision and rollback
-compatibility for active cases and sessions before changing a service.
+Use the plan's approval mode; do not infer or switch modes. Preserve
+server-side admission and decision authorization for each action. When the
+selected mode and case permit the same authorized person and identity to
+submit and review, do not require a separate reviewer.
 
 Prepare a reviewer only when selected and authorized. Use the project's
 [reviewer procedure](../../../profiles/order-resolution/overlay/docs/order-resolution.md#optional-generic-development-reviewer)
-where applicable. Verify identity, role, isolation, and any required human
-independence; two accounts do not prove two people. The user completes
-credentials and MFA in a trusted interface.
+where applicable. Two accounts controlled by one person do not prove
+independent human review. The user completes credentials and MFA in a trusted
+interface.
 
 ## Database checks and conditional migrations
 
-For a selected database-backed component, use the project's read-only
-inspection procedure, such as its
+When database inspection is selected or required by the implementation, use
+the project's read-only inspection procedure, such as its
 [migration inspector](../../../profiles/order-resolution/backend/app/order_resolution/migrations.py).
-Compare the candidate's required schemas and enabled features with the live
-state. Match the inspected role to the actual runtime identity and verify its
-privileges; administrator access or successful TLS alone does not prove them.
-Do not start a dependent component with drift, insufficient access, or missing
-required evidence.
+Compare the schemas, enabled features, and actual runtime role privileges
+required by that inspection. Administrator access or successful TLS alone
+does not prove runtime privileges. Stop dependent operations when an actual
+required schema or privilege is missing.
 
 Migrate or seed only when selected, needed, and authorized for that operation.
 Use the project's migration procedure, a scoped schema owner, verified TLS,
@@ -57,45 +60,48 @@ delete data.
 
 ## Build and publish
 
-Build selected components from the verified candidate. Record source, build
-inputs, image digest, and deployed revision or version. Push only to the
-authorized registry; compare the returned digest with registry metadata and
-use immutable references. A tag, digest, or producer label alone does not
-prove source-to-image binding or the running image.
-
-When reuse is selected, compare relevant inputs, dependencies, interfaces, and
-runtime compatibility. Independently verify provenance and deployed identity
-when the plan or applicable policy requires it. Do not demand a separate
-attestation for a new build unless an applicable requirement selects it.
+Build selected components from the selected candidate. Push only when selected
+and authorized, to the authorized registry. Record evidence for selected or
+otherwise required checks. A tag, digest, or producer label alone does not
+prove source-to-image binding or the running image. Apply any selected
+compatibility checks when reusing an artifact.
 
 ### Publish a hosted agent
 
-When selected, use the project's journaled publisher, such as
-[this publisher](../../../scripts/foundry/publish_order_resolution_hosted.py),
-and its documented arguments. Keep archives and contexts free of credentials
-and private data. Registry pull and hosted runtime identities have separate
-permissions; verify both without changing them.
+When the [hosted publisher](../../../scripts/foundry/publish_order_resolution_hosted.py)
+is selected, use its documented arguments. Its publication command requires
+an operation ID and private journal: these are implementation dependencies,
+not a general journal gate. Keep archives and contexts free of credentials and
+private data. Registry pull and hosted runtime identities have separate
+permissions; do not change them without authorization.
 
-When the publisher requires a fixed route, record the concrete serving version
-and verify the route before and after create. Change a route only when selected
-and authorized. Route checks and creation are not atomic; coordinate one writer.
-For publication modes without a route check, inspect the route separately.
-An `@latest` route can send traffic to a newly created version.
+For its image publication mode, the publisher requires a digest-pinned image
+and an expected concrete version on a 100% fixed route, which it checks before
+and after creation. Route checks and creation are not atomic; avoid conflicting
+route writes. Change a route only when selected and authorized. Its other
+publication mode does not check the route; account for an `@latest` route
+potentially sending traffic to a newly created version within the operation's
+authorization.
 
-Keep the operation ID and private journal. Reconcile an unknown create against
-an authoritative unique version and its publication identity before any retry;
-do not replay an acknowledged create. Verify the selected version, route,
-identity, access, and health. Configured image metadata is not proof of the
-running image.
+Reconcile an unknown create through the journal against an authoritative
+unique version and its publication identity. A missing or ambiguous match does
+not prove that creation did not occur. Do not replay an acknowledged or
+unresolved create; retry a known not-submitted operation only when safe and
+authorized.
 
 ## Update and recovery
 
-Use a reviewed update payload limited to the authorized settings. Compare
-before and after snapshots privately; preserve identities, secrets, networking,
-TLS verification, and unrelated configuration. Diagnose unexpected changes
-and stop affected writes until reconciled. On Windows, avoid `az.cmd` when
-shell metacharacters in a connection string can be reinterpreted; preserve the
-string as one opaque argument.
+Before a selected, authorized update or rollback, assess mixed-revision and
+binary/schema compatibility for affected components, active cases, sessions,
+decisions, and queued effects. Quiesce or drain only when needed and
+authorized; if needed but unauthorized, stop the affected operation. This is
+not a general preflight for unchanged components.
+
+Limit update payloads to authorized settings; preserve identities, secrets,
+networking, TLS verification, and unrelated configuration. Diagnose unexpected
+changes and stop affected writes until reconciled. On Windows, avoid `az.cmd`
+when shell metacharacters in a connection string can be reinterpreted; preserve
+the string as one opaque argument.
 
 On failure, record the actual error and state, determine the cause where
 possible, and identify safe authorized recovery options. Do not infer missing
@@ -104,32 +110,33 @@ dependency fails; continue independent operations when authorized and safe.
 Do not retry an ambiguous write until its outcome is reconciled; do not
 fabricate checkpoints or replay effects.
 
-Before an authorized rollback, assess binary/schema compatibility and active
-sessions, decisions, and queued effects; quiesce writers when needed and
-authorized. The existing [rollback script](../../../scripts/azure/rollback.ps1)
-restores images only, not routes, application settings, or the database. If
-recovery is unsafe, stop for a reviewed forward fix or backup recovery with an
-explicit data-loss assessment.
+For a selected, authorized rollback, follow the project's recovery procedure
+and account for known incompatibilities and data-loss risks. The existing
+[rollback script](../../../scripts/azure/rollback.ps1) restores images only,
+not routes, application settings, or the database. If recovery is unsafe, stop
+dependent operations and report authorized recovery options; destructive
+recovery requires authorization and a data-loss assessment.
 
 ## Verify selected work
 
-- Check deployed revisions, configured digests, routes, runtime identities,
-  permissions, health, and preserved settings. Distinguish configuration
-  observations from proof of the running image.
-- Independently compare selected outcomes and negative tests with their
-  expectations. Record relevant state, authorization, audit, and effect counts.
-  A no-call is not evidence that a protected tool denied access.
-- Collect privacy-safe telemetry and disclose missing correlation and visibility.
-  Report functional, security, evaluation, and telemetry outcomes separately
-  with source, environment, deployed revisions, digests, and gaps. Local tests
-  do not prove live or production readiness.
+- Run selected acceptance cases and required checks; compare observed outcomes
+  with their expectations. A no-call is not evidence that a protected tool
+  denied access.
+- Record evidence and gaps for selected or otherwise required checks. Distinguish
+  configuration observations from proof of the running image.
+- Collect privacy-safe telemetry when selected or required; disclose missing
+  correlation and visibility. Report functional, security, evaluation, and
+  telemetry outcomes separately when performed or required. Local tests do not
+  prove live or production readiness.
 
 ## Live browser authentication
 
-For selected live tests, use a designated isolated browser profile and the
-authorized origin. Respect browser approvals; the user completes sign-in,
-autofill confirmation, consent, MFA, and recovery prompts. Do not read, copy,
-mount, export, or import profile files, passwords, cookies, browser storage,
-tokens, or credential vaults. Keep actor contexts separate and release
-claimed user tabs without closing them. Report local fixtures and authenticated
-live observations separately.
+For selected live tests, use the authorized origin and selected identities.
+Keep contexts separate when needed to act as the intended identity or when
+required by the plan or policy; a shared actor needs no separate context solely
+for submitting and reviewing. Respect browser approvals; the user completes
+sign-in, autofill confirmation, consent, MFA, and recovery prompts. Do not
+read, copy, mount, export, or import profile files, passwords, cookies, browser
+storage, tokens, or credential vaults. Release claimed user tabs without
+closing them. Report local fixtures and authenticated live observations
+separately.

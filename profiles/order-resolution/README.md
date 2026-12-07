@@ -7,38 +7,32 @@ compiler, or shared runtime dependency.
 
 ## Maturity evidence
 
-Use the [central maturity catalog](../../factory/maturity/README.md) and
-[MAF mapping](../../blueprints/maf/maturity-mapping.md) for neutral outcomes
-and framework evidence. For this application, POC 1 is one synthetic
-Order Resolution flow through its protected API and native workflow to an
-observed terminal result, with the approval and effect controls required by
-that scenario. POC 2 adds capabilities required by this project, such as the
-permissioned read-tool increment below; it does not waive controls already
-required by POC 1. The overlay's documented tests are candidate evidence.
-Current hosted deployment and live acceptance remain unverified.
+The [POC](../../factory/maturity/poc.yaml) and
+[Prototype](../../factory/maturity/prototype.yaml) policies own maturity
+flows and gates. The [MAF mapping](../../blueprints/maf/maturity-mapping.md)
+links implementation and candidate evidence, not additional gates. The
+[active plan](../../.azure/deployment-plan.md) selects application acceptance
+from the [canonical cases](../../scenarios/order-resolution/golden-cases.json).
+The overlay's tests are candidate evidence, not proof of hosted deployment or
+live acceptance.
 
-For a selected full rollout, verify ORS-001, ORS-004, ORS-006, ORS-007, and
-every ORS-008 variant. Narrower work uses the scenarios selected by its plan.
-Use the [canonical cases](../../scenarios/order-resolution/golden-cases.json).
+The selected synthetic shared-user cases are ORS-001 through ORS-004,
+ORS-006, ORS-007, and all three ORS-008 variants. ORS-004 includes same-key
+replay before and after completion, returning the original result with one
+effect. The digest-invalid, expired, and non-applicable ORS-008 variants each
+fail explicitly without an effect. One authorized submitter may also review
+under the shared-case policy, subject to the required scopes and server-side
+per-case binding.
 
-For the selected shared-user POC, a check, evaluator, or reviewer separate from
-the application or model assertion compares each selected case with canonical
-business and technical expectations and each applicable denial with its
-predeclared expectation. Use observed state, applicable decision audit and
-native-pause evidence, and claim, effect, and terminal-event records. Preserve
-each case's expected counts. Pending status alone does not prove a native pause
-or that no action occurred before the decision. Compare each ORS-008 variant
-separately and the aggregate fields across all three. Record actor mode,
-verifier and independence limits, actual outcomes, environment, source and
-deployment revisions, image digest, and evidence references. Mark missing
-evidence unverified. A separate human reviewer is not required for this scoped
-check.
-The all-canonical evaluator includes unselected cases; use the independent
-selected-case comparison in the active plan for this scope.
-ORS-005, ORS-009, and formal readiness apply only when selected or required by
-an applicable gate; their full-scope requirements remain unchanged.
-These results do not establish canonical distinct-actor conformance or
-independent human oversight.
+The selected acceptance compares observed business and technical results
+against predeclared expectations and counts, including each ORS-008 variant
+and their aggregate; an unobserved model assertion is not evidence. A pending
+status alone does not establish a native pause or the absence of a
+pre-decision action. A separate human reviewer is not required for this scoped
+comparison. These results do not establish canonical distinct-actor
+conformance or independent human oversight. ORS-005, ORS-009, full-canonical
+acceptance, and formal readiness apply only when selected or otherwise required
+for their scope; their requirements remain unchanged.
 
 ## In-progress permissioned read tools
 
