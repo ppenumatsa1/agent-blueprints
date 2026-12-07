@@ -53,6 +53,20 @@ validator pass. The catalog's Prototype and Production descriptions do not
 replace those formal rules. `customer_validated` remains a separate
 scope-and-revision-specific human acceptance outcome.
 
+See the [contract applicability review](../../contracts/README.md) for the
+schema and consumer boundaries. Do not select `prototype` as a surrogate for
+POC 1. Formal contract approvals, result attestations, production controls,
+and release-evidence aggregates are not additional POC gates merely because
+their schemas or generated examples are present. Retain any such control
+separately required by the selected operation or applicable policy, including
+source-to-image provenance for component reuse.
+
+POC-11's separate check or evaluator does not itself require a separately
+administered signing service or a second human. POC-04/07 still apply to an
+exposed protected tool boundary even when the selected case makes no tool
+call; a no-call is not a denial test. Harmless computation does not need a
+separate tool identity, but remains constrained as described in POC-07.
+
 ## Boundaries
 
 Existing authentication, authorization, security-critical checks, mandatory

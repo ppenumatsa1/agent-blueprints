@@ -151,6 +151,26 @@ class ReadinessAcceptanceTests(unittest.TestCase):
                          ["passed", "unverified", "unverified", "failed"])
         self.assertIn("Optional checks not assessed or failed.", report["limitations"])
 
+    def test_prototype_only_contract_does_not_inherit_production_controls(self):
+        self.contract.pop("production_controls")
+        self.save_contract()
+        self.baseline_path.write_bytes(self.contract_path.read_bytes())
+        self.trust["baseline_sha256"] = digest(self.baseline_path.read_bytes())
+        self.inputs["decisions"] = []
+        self.approve_contract()
+        self.inputs["results"] = self.inputs["results"][:1]
+        self.add_result(self.contract["requirements"][3]["checks"][0], outcome="failed")
+        report = self.run_validator()
+        self.assertEqual(report["gate_status"], "passed")
+        self.assertNotIn("customer_approval", report)
+        self.assertTrue(all("risk_acceptance" not in result for result in report["results"]))
+
+        self.inputs["context"]["target_maturity"] = "production_candidate"
+        report = self.run_validator()
+        self.assertNotEqual(report["gate_status"], "passed")
+        self.assertIn("Production controls are missing.",
+                      report["extensions"]["validator"]["diagnostics"])
+
     def test_blocking_failed_and_corrupted_or_stale_evidence_never_pass(self):
         for case in ("failed", "digest", "stale", "future", "revision", "environment",
                      "missing", "corroboration"):

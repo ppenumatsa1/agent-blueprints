@@ -9,12 +9,9 @@ from jsonschema import Draft202012Validator, FormatChecker
 ROOT = Path(__file__).resolve().parents[1]
 CONTRACTS = ROOT / "contracts"
 EXAMPLES = CONTRACTS / "examples"
-SCHEMA_NAMES = (
-    "blueprint-manifest",
-    "verification-contract",
-    "readiness-report",
-    "release-evidence",
-    "telemetry-event",
+SCHEMA_NAMES = tuple(
+    path.name.removesuffix(".schema.json")
+    for path in sorted(CONTRACTS.glob("*.schema.json"))
 )
 VALID_EXAMPLES = {
     "blueprint-manifest": ("blueprint-manifest.valid.json",),
@@ -58,13 +55,26 @@ class ContractSchemaTests(unittest.TestCase):
                 Draft202012Validator.check_schema(schema)
 
     def test_valid_and_invalid_examples(self):
-        for name in SCHEMA_NAMES:
-            for filename in VALID_EXAMPLES[name]:
+        for name, filenames in VALID_EXAMPLES.items():
+            for filename in filenames:
                 with self.subTest(example=filename):
                     self.assert_valid(name, load_json(EXAMPLES / filename))
             filename = f"{name}.invalid.json"
             with self.subTest(example=filename):
                 self.assert_invalid(name, load_json(EXAMPLES / filename))
+
+    def test_poc_milestones_are_not_formal_readiness_targets(self):
+        for target in ("poc", "poc-1", "poc-2"):
+            with self.subTest(target=target):
+                inputs = load_json(ROOT / "scenarios" / "order-adjustment" / "example-input.json")
+                inputs["context"]["target_maturity"] = target
+                self.assert_invalid("readiness-input", inputs)
+                report = load_json(EXAMPLES / "readiness-report.unverified.valid.json")
+                report["target_maturity"] = target
+                self.assert_invalid("readiness-report", report)
+                contract = load_json(EXAMPLES / "verification-contract.valid.json")
+                contract["requirements"][0]["gates"][target] = "blocking"
+                self.assert_invalid("verification-contract", contract)
 
     def test_verified_hosting_requires_specific_execution_evidence(self):
         manifest = load_json(EXAMPLES / "blueprint-manifest.valid.json")

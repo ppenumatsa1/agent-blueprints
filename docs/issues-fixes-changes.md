@@ -4,6 +4,37 @@ This log records significant implementation and deployment corrections together
 with their evidence and remaining validation gaps. An entry does not change a
 plan or release status unless the corresponding validation is complete.
 
+## 2026-12-07 — Contract applicability review
+
+Reviewed all seven schemas, twelve examples, maturity policies, validators,
+producers, generator copies, consumers, and dependent tests. The
+[per-contract report](../contracts/README.md) records applicability,
+enforcement versus metadata, retained dependencies, and line accounting.
+Clarified that POC 1 does not inherit prototype, production, signed readiness,
+or release-diagnostic gates merely because those assets exist. Preserved
+applicable component provenance, independent outcome checking, protected-tool
+authorization, security, data integrity, acceptance, and mandatory CI.
+
+Schema edits are descriptions only; comparison against baseline
+`dc1a0bab17fb28cad4048b6f707b9bb8d751d0aa` confirmed unchanged constraints.
+All three maturity YAML files, hashed contracts and trust anchors are unchanged.
+Corrected the release example's incomplete production-blocker explanation,
+consolidated schema-test discovery to include all seven schemas, and added
+POC-target rejection and prototype/production-isolation regressions. No files
+were removed and no application or validator behavior changed.
+
+Local isolated root suite: 128 run, 126 passed, two adapter skips. Independent
+generated default/profile verification: 54/53/one skip and 63/61/two skips.
+The initial Windows temp-path mismatch was resolved through process-local
+canonical temp paths, not a test relaxation. Concurrent instruction/reference
+edits caused documentation failures in a shared-worktree run; the passing root
+run used an external baseline snapshot plus only this task's changed assets.
+Those other edits are left to their owners. Handoff: reconcile their document
+tests/links and obtain combined exact-head CI. This entry and one tracker row
+are the only shared-document additions. No Session 1 instruction or Session 3
+reference edits, Azure operations, or live readiness claims were made by this
+task.
+
 ## 2026-12-07 — Supporting documentation boundaries
 
 Clarified the roles of instructions, selected skills and plans, applicable

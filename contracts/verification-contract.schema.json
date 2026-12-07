@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Verification contract",
-  "description": "Proposed requirements, checks, evidence types, and maturity gates. Schema validation alone does not establish readiness.",
+  "description": "Requirements for explicitly selected formal readiness targets, not the descriptive POC catalog. Only the selected target's gates are assessed; schema validation alone does not establish readiness.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema_version", "contract_id", "contract_version", "title", "requirements"],
@@ -126,6 +126,7 @@
           "items": { "$ref": "#/$defs/check" }
         },
         "gates": {
+          "description": "Policies for the three supported formal targets. Declaring these policies does not select an assessment or impose them on POC 1.",
           "type": "object",
           "additionalProperties": false,
           "required": ["prototype", "production_candidate", "customer_validated"],

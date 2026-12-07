@@ -61,10 +61,10 @@
     },
     "production": {
       "status": "blocked",
-      "reason": "Production readiness depends on verified Azure runtime evidence.",
+      "reason": "Diagnostic only; production readiness requires independent trust validation, not just Azure runtime evidence.",
       "required_checks": ["SECURITY-REVIEW", "COST-REVIEW", "HUMAN-RISK-ACCEPTANCE"],
       "evidence": [],
-      "blockers": ["Azure runtime readiness is unverified."]
+      "blockers": ["Azure runtime readiness and independent trust validation are unverified."]
     }
   }
 }

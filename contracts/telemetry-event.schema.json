@@ -1,6 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Privacy-safe blueprint telemetry event",
+  "description": "Allowlisted event shape for emitted telemetry at any maturity. This schema does not require every event, model/tool execution, deployment metadata, or production observability infrastructure.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema_version", "event"],
