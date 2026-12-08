@@ -4,6 +4,18 @@ This log records significant implementation and deployment corrections together
 with their evidence and remaining validation gaps. An entry does not change a
 plan or release status unless the corresponding validation is complete.
 
+## 2026-12-08 — SPA entry-point cache correction
+
+After deployment, the browser reused a cached old HTML page; a cache-bypassed
+URL displayed the intended UI. Require revalidation of the SPA entry point and
+disable ambiguous HTML validators while preserving the existing security and
+proxy configuration. Independent default and profile images passed root and
+fallback revalidation, security-header, conditional-request and static-asset
+checks. Existing clients may need a hard refresh after saving any draft.
+Exact-head checks and the web-only correction remain pending. The newly
+submitted approval returned HTTP 200 but its terminal result is unverified;
+do not repeat its submission or decision. See [#62](https://github.com/ppenumatsa1/agent-blueprints/pull/62).
+
 ## 2026-12-08 — ORS history and UI alignment
 
 Removed Foundry reconciliation from authorized history listing and batched

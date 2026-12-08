@@ -12,6 +12,10 @@ plans and private execution evidence are preserved in the private checkpoint.
   with the reference while retaining structured requests and authorization.
   Exclude RAG Evidence, Run Metadata, Selected Thread Assistant and AG-UI
   Selected Thread panels.
+- Prevent newly served HTML from remaining stale across future web updates by
+  requiring revalidation for the SPA entry point and fallback. Preserve proxy
+  TLS and security headers. Existing cached pages may need a hard refresh
+  after any draft is saved. Verify and redeploy only the affected web component.
 - Deploy only affected API and web components. Keep one API and one web
   replica warm in the existing POC, retain maximums, and explicitly pass
   `appMinReplicas=1` for this environment in future authorized IaC operations.
@@ -29,6 +33,8 @@ plans and private execution evidence are preserved in the private checkpoint.
   and static/security checks. Generate independent default and profile builds
   outside the checkout. Use targeted configuration and compatibility checks;
   do not import unselected Prototype gates.
+- Verify root and fallback HTML revalidation alongside existing security
+  headers and unaffected static assets on independently generated web images.
 - Smoke web, direct and proxied API health, and authenticated capabilities.
   Verify actual history, policy retry, UI layout and accessibility using the
   authorized Edge profile. Select only a verified completed case or the new

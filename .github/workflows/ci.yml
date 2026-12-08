@@ -161,7 +161,13 @@ jobs:
           done
           test "$(curl --silent "${curl_retry[@]}" --output /dev/null --write-out '%{http_code}' http://127.0.0.1:18080/healthz)" = 204
           test "$(curl --silent "${curl_retry[@]}" --output /dev/null --write-out '%{http_code}' http://127.0.0.1:18080/api/cases/40000000-0000-4000-8000-000000000004)" = 401
-          curl --silent "${curl_retry[@]}" --head http://127.0.0.1:18080/ | grep -qi 'content-security-policy:'
+          for path in / /client-route; do
+            headers="$(curl --fail --silent "${curl_retry[@]}" --head "http://127.0.0.1:18080$path")"
+            grep -qi '^cache-control: no-cache' <<< "$headers"
+            grep -qi '^content-security-policy:' <<< "$headers"
+            ! grep -qi '^etag:' <<< "$headers"
+            test "$(curl --silent --output /dev/null --write-out '%{http_code}' -H 'If-Modified-Since: Thu, 31 Dec 2099 23:59:59 GMT' "http://127.0.0.1:18080$path")" = 200
+          done
           docker compose -p maf-app-ci exec -T api python -c "import os, stat; assert os.getuid() != 0; assert stat.S_IMODE(os.stat('/var/lib/blueprint/checkpoints').st_mode) == 0o700"
       - name: Remove isolated stack
         if: always()
@@ -385,6 +391,12 @@ jobs:
           docker compose -p maf-generated-ci run --rm api python -m examples.synthetic_application
           docker compose -p maf-generated-ci up --build --wait --wait-timeout 300
           curl --fail --silent http://127.0.0.1:18080/ >/dev/null
+          for path in / /client-route; do
+            headers="$(curl --fail --silent --head "http://127.0.0.1:18080$path")"
+            grep -qi '^cache-control: no-cache' <<< "$headers"
+            grep -qi '^content-security-policy:' <<< "$headers"
+            ! grep -qi '^etag:' <<< "$headers"
+          done
           test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:18080/healthz)" = 204
           test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:18080/api/cases/40000000-0000-4000-8000-000000000004)" = 401
       - name: Build and verify generated Order Resolution Compose stack
@@ -398,6 +410,12 @@ jobs:
           docker compose -p maf-order-resolution-ci run --rm api python -m app.order_resolution.migrations upgrade
           docker compose -p maf-order-resolution-ci up --build --wait --wait-timeout 300
           curl --fail --silent http://127.0.0.1:18081/ >/dev/null
+          for path in / /client-route; do
+            headers="$(curl --fail --silent --head "http://127.0.0.1:18081$path")"
+            grep -qi '^cache-control: no-cache' <<< "$headers"
+            grep -qi '^content-security-policy:' <<< "$headers"
+            ! grep -qi '^etag:' <<< "$headers"
+          done
           test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:18081/healthz)" = 204
           test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:18081/api/cases/40000000-0000-4000-8000-000000000004)" = 401
       - name: Retain synthetic run evidence
