@@ -4,6 +4,26 @@ This log records significant implementation and deployment corrections together
 with their evidence and remaining validation gaps. An entry does not change a
 plan or release status unless the corresponding validation is complete.
 
+## 2026-12-08 — ORS observability qualification and scan fixtures
+
+The hosted HTTP privacy tests exercise the pinned Azure Monitor envelope
+converter directly; they no longer construct an exporter with an
+instrumentation-key literal. Naming, exported path, and error assertions remain
+in place. This changes neither the exporter configuration nor the scanner.
+
+The baseline 404 evidence groups 20 state-item, 18 state-store, and nine
+task-item misses. Retained parents distinguish agent from workflow invocation
+but do not establish which misses came from optional probes. Keep all 47
+visible and retain native checkpoints, required dependencies, and resume
+links. Native workflow spans and privacy guards remain in place.
+
+The local Foundry relevance input selects one authorized synthetic order
+summary and excludes order data and authored responses. The project data plane
+listed the existing judge; the evaluation still requires explicit approval
+and a real bounded observation. Browser export still needs approved
+same-origin ingestion. See the [deployment plan](../.azure/deployment-plan.md)
+for qualification and intermediate versus final acceptance on [draft #62](https://github.com/ppenumatsa1/agent-blueprints/pull/62).
+
 ## 2026-12-08 — ORS dependency export and model trace privacy
 
 The pinned Azure Monitor exporter derives HTTP dependency names from URL

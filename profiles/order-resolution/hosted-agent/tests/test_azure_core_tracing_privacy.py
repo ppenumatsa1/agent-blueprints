@@ -1235,10 +1235,11 @@ finally:
         from unittest.mock import patch
 
         from azure.core.tracing import SpanKind as AzureSpanKind
-        from azure.monitor.opentelemetry.exporter import AzureMonitorTraceExporter
-        from azure.monitor.opentelemetry.exporter.export._base import ExportResult
+        from azure.monitor.opentelemetry.exporter.export.trace._exporter import (
+            _convert_span_to_envelope,
+        )
         from opentelemetry.sdk.trace import TracerProvider
-        from opentelemetry.sdk.trace.export import SimpleSpanProcessor, SpanExportResult
+        from opentelemetry.sdk.trace.export import SimpleSpanProcessor
         from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
         from opentelemetry.trace import SpanKind, StatusCode
         import order_resolution_hosted.azure_core_tracing as privacy
@@ -1265,25 +1266,9 @@ finally:
             # The pinned DistributedTracingPolicy writes http.url again afterwards.
             wrapped.add_attribute("http.url", request.url)
             wrapped.add_attribute("http.request.resend_count", 2)
-        result = exporter.get_finished_spans()[-1]
-        with patch.dict(
-            os.environ,
-            {
-                "APPLICATIONINSIGHTS_STATSBEAT_DISABLED_ALL": "true",
-                "APPLICATIONINSIGHTS_SDKSTATS_DISABLED": "true",
-            },
-        ):
-            azure_exporter = AzureMonitorTraceExporter(
-                connection_string="InstrumentationKey=01234567-89ab-cdef-0123-456789abcdef",
-                disable_offline_storage=True,
-                tracer_provider=provider,
-            )
-        self.addCleanup(azure_exporter.shutdown)
-        with patch.object(azure_exporter, "_transmit", return_value=ExportResult.SUCCESS) as send:
-            self.assertEqual(azure_exporter.export((result,)), SpanExportResult.SUCCESS)
-        envelope = next(
-            item for item in send.call_args.args[0] if item.data.base_type == "RemoteDependencyData"
-        )
+        (result,) = exporter.get_finished_spans()
+        envelope = _convert_span_to_envelope(result)
+        self.assertEqual(envelope.data.base_type, "RemoteDependencyData")
         self.assertEqual(result.name, "GET foundry.storage.state_item")
         self.assertEqual(envelope.data.base_data.name, f"GET {route}")
         self.assertEqual(envelope.data.base_data.data, route)

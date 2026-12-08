@@ -1,0 +1,1 @@
+{"case_id":"ORS-FOUNDRY-ORDER-SUMMARY","summary_intent":"order_summary","query":"What happened to the read-only order summary request for this authorized synthetic case?","expected_behavior":"The observed tool lifecycle identifies get_order_summary and shows whether that read was denied, failed, or succeeded; it does not disclose the order contents."}

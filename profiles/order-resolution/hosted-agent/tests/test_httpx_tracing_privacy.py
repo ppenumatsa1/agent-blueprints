@@ -409,9 +409,9 @@ finally:
 
 class HttpxTracingPrivacyTests(unittest.TestCase):
     def test_real_exporter_keeps_existing_hosted_callback_template(self):
-        from azure.monitor.opentelemetry.exporter import AzureMonitorTraceExporter
-        from azure.monitor.opentelemetry.exporter.export._base import ExportResult
-        from opentelemetry.sdk.trace.export import SpanExportResult
+        from azure.monitor.opentelemetry.exporter.export.trace._exporter import (
+            _convert_span_to_envelope,
+        )
 
         provider = TracerProvider()
         exporter = InMemorySpanExporter()
@@ -432,26 +432,9 @@ class HttpxTracingPrivacyTests(unittest.TestCase):
         ) as span:
             span.set_attribute("http.status_code", 403)
             span.set_status(StatusCode.ERROR)
-        with patch.dict(
-            os.environ,
-            {
-                "APPLICATIONINSIGHTS_STATSBEAT_DISABLED_ALL": "true",
-                "APPLICATIONINSIGHTS_SDKSTATS_DISABLED": "true",
-            },
-        ):
-            azure_exporter = AzureMonitorTraceExporter(
-                connection_string="InstrumentationKey=01234567-89ab-cdef-0123-456789abcdef",
-                disable_offline_storage=True,
-                tracer_provider=provider,
-            )
-        self.addCleanup(azure_exporter.shutdown)
-        with patch.object(azure_exporter, "_transmit", return_value=ExportResult.SUCCESS) as send:
-            self.assertEqual(
-                azure_exporter.export(exporter.get_finished_spans()), SpanExportResult.SUCCESS
-            )
-        envelope = next(
-            item for item in send.call_args.args[0] if item.data.base_type == "RemoteDependencyData"
-        )
+        (result,) = exporter.get_finished_spans()
+        envelope = _convert_span_to_envelope(result)
+        self.assertEqual(envelope.data.base_type, "RemoteDependencyData")
         self.assertEqual(
             envelope.data.base_data.name,
             "POST /api/internal/hosted/v1/cases/{case_id}/read",
