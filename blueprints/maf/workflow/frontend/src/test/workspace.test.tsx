@@ -78,6 +78,23 @@ describe("workflow workspace", () => {
     expect(signIn).toHaveBeenCalledOnce();
   });
 
+  it("places review before output for both empty and selected workflows", async () => {
+    render(workspace(client()));
+    const review = screen.getByRole("complementary", { name: "Workflow review" });
+    const expectReviewFirst = () => {
+      const approval = within(review).getByText("Human-in-the-loop");
+      const output = within(review).getByRole("heading", { name: "Latest Output" });
+      expect(approval.compareDocumentPosition(output) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    };
+    expectReviewFirst();
+
+    revealCaseLookup();
+    await userEvent.type(screen.getByLabelText("Case ID"), id);
+    await userEvent.click(screen.getByRole("button", { name: "Open" }));
+    await screen.findByRole("status", { name: "Case status: pending" });
+    expectReviewFirst();
+  });
+
   it("shows loading, a pending request, and the approved outcome", async () => {
     let finish!: (value: WorkflowCase) => void;
     const submit = vi.fn().mockReturnValue(new Promise<WorkflowCase>((resolve) => { finish = resolve; }));

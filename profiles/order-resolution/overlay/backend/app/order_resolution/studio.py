@@ -50,6 +50,11 @@ class StudioProjection:
             proposal = self.store.get_current_proposal(str(case.id))
         except (Conflict, NotFound):
             return None, None
+        return self._validated_proposal(case, proposal)
+
+    def _validated_proposal(self, case, proposal):
+        if proposal is None:
+            return None, None
         try:
             expected = self.service.rules.validate(
                 {
@@ -90,10 +95,18 @@ class StudioProjection:
     def history(self, actor: Principal, *, status, cursor, limit) -> StudioHistoryOutput:
         # The base service applies the policy to candidates before page boundaries.
         page = self.service.history(actor, status=status, cursor=cursor, limit=limit)
+        records = self.store.get_history_projection(actor, [item.id for item in page.items])
         items = []
         for item in page.items:
-            case = self.service.read(actor, item.id)
-            proposal, _ = self._proposal(case)
+            record = records.get(item.id)
+            if record is None:
+                continue
+            case, stored_proposal = record
+            try:
+                self.service.policy.authorize_read(actor, case)
+            except AccessDenied:
+                continue
+            proposal, _ = self._validated_proposal(case, stored_proposal)
             items.append(
                 StudioHistoryItem(
                     id=case.id,

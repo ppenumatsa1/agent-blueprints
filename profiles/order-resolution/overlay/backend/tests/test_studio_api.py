@@ -137,6 +137,37 @@ class StudioApiTests(unittest.TestCase):
             other_history = client.get("/api/studio/cases", headers=self.headers(other_token))
             self.assertEqual(other_history.json()["items"], [])
 
+    def test_history_batch_is_tenant_scoped_and_paginated(self):
+        owner = Principal(TENANT, OWNER, frozenset({"workflow.read"}), frozenset())
+        other = Principal(TENANT, str(uuid4()), owner.scopes, frozenset())
+        foreign = Principal(str(uuid4()), OWNER, owner.scopes, frozenset())
+        body = fixtures.payload("private-order", "50.00", 5, [fixtures.late_policy()])
+        with self.client() as client:
+            cases = [
+                self.store.create(actor, str(uuid4()), body, uuid4().hex, "a" * 64)
+                for actor in (owner, owner, other, foreign)
+            ]
+            selected = self.store.get_history_projection(owner, [case.id for case in cases])
+            self.assertEqual(set(selected), {cases[0].id, cases[1].id})
+            self.assertTrue(all(proposal is None for _, proposal in selected.values()))
+            headers = self.headers(self.owner_token)
+            first = client.get("/api/studio/cases?limit=1", headers=headers)
+            self.assertEqual(first.status_code, 200, first.text)
+            cursor = first.json()["next_cursor"]
+            self.assertIsNotNone(cursor)
+            second = client.get(
+                "/api/studio/cases", params={"limit": 1, "cursor": cursor}, headers=headers
+            )
+            self.assertEqual(second.status_code, 200, second.text)
+            self.assertIsNone(second.json()["next_cursor"])
+            self.assertEqual(
+                {first.json()["items"][0]["id"], second.json()["items"][0]["id"]},
+                {str(cases[0].id), str(cases[1].id)},
+            )
+            self.assertEqual(
+                client.get("/api/studio/cases?status=failed", headers=headers).json()["items"], []
+            )
+
     def test_studio_reads_follow_strict_and_shared_case_policy(self):
         owner = Principal(TENANT, OWNER, frozenset({"workflow.read"}), frozenset())
         case = self.store.create(

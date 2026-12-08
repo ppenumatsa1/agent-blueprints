@@ -4273,6 +4273,12 @@ class OrderResolutionApiTests(unittest.TestCase):
             )
             self.assertEqual(unauthorized.status_code, 403)
             self.assertEqual(gets, [])
+            history = client.get("/api/studio/cases", headers=self.headers(self.owner_token))
+            self.assertEqual(history.status_code, 200, history.text)
+            self.assertEqual([item["id"] for item in history.json()["items"]], [str(case.id)])
+            self.assertFalse(history.json()["items"][0]["execution_complete"])
+            self.assertEqual(gets, [])
+            self.assertFalse(self.store.get(case.id).execution_complete)
             pending = client.get(f"/api/cases/{case.id}", headers=self.headers(self.owner_token))
             self.assertFalse(pending.json()["execution_complete"])
             response_body["status"] = "completed"

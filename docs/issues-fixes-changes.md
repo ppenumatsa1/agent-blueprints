@@ -4,6 +4,24 @@ This log records significant implementation and deployment corrections together
 with their evidence and remaining validation gaps. An entry does not change a
 plan or release status unless the corresponding validation is complete.
 
+## 2026-12-08 — ORS history and UI alignment
+
+Removed Foundry reconciliation from authorized history listing and batched
+case and proposal reads while preserving recovery on individual case reads.
+Aligned the selected workspace with a compact light/blue reference layout,
+focus-revealed navigation and approval before output. Kept submission
+fail-closed and excluded panels disabled. Scale-from-zero contributed to
+observed availability failures; the exact live history cause remains
+unconfirmed.
+
+Independent default and profile frontends passed 225 and 257 unit tests,
+builds, CSP checks and 18 browser checks each. Five generated-profile
+PostgreSQL tests passed for history, authorization and recovery. Seventeen
+focused backend and fixture-evaluator tests passed; fixture evaluation does
+not establish live model quality. Exact-head CI/security, affected deployment,
+fresh synthetic approval, live UI and telemetry remain pending. The prior
+unresolved operations remain frozen. See [#62](https://github.com/ppenumatsa1/agent-blueprints/pull/62).
+
 ## 2026-12-07 — POC history and hosted approval resilience
 
 A selected hosted approval returned HTTP 500 after a correlated hosted

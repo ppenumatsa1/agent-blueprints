@@ -594,8 +594,6 @@ export function StudioShell({
           <aside className="review-rail" id="review-panel" aria-label="Workflow review" tabIndex={-1}>
             {record && status ? (
               <>
-                <LatestOutput view={view} loading={studioLoading} legacySummary={outcome} />
-                {studioError && <p role="alert" className="alert">{studioError}</p>}
                 <section className="card">
                   <p className="eyebrow">Human-in-the-loop</p>
                   <ApprovalPanel
@@ -612,6 +610,8 @@ export function StudioShell({
                     <p className="hint">Decision availability: {view.decision_availability.reason.replaceAll("_", " ")}.</p>
                   )}
                 </section>
+                <LatestOutput view={view} loading={studioLoading} legacySummary={outcome} />
+                {studioError && <p role="alert" className="alert">{studioError}</p>}
                 <section className="card">
                   <CaseSummaryPanel record={record} profile={profile} />
                 </section>
@@ -629,13 +629,13 @@ export function StudioShell({
               </>
             ) : (
               <>
-              <section className="card">
-                <h2>Latest Output</h2>
-                <p>Select a workflow to inspect its output. No execution receipt is available.</p>
-              </section>
               <section className="card approval-empty">
                 <h2>Human-in-the-loop</h2>
                 <p>Select a workflow to view its approval state.</p>
+              </section>
+              <section className="card">
+                <h2>Latest Output</h2>
+                <p>Select a workflow to inspect its output. No execution receipt is available.</p>
               </section>
               </>
             )}

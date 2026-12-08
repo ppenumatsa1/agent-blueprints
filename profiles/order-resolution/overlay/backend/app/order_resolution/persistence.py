@@ -15,7 +15,7 @@ from app.domain.errors import (
     InvalidInput,
     NotFound,
 )
-from app.domain.models import Principal, TransactionalAction
+from app.domain.models import Case, Principal, TransactionalAction
 from app.infrastructure.store import PostgresStore, _case
 from app.infrastructure.telemetry import instrumented
 from app.order_resolution.durability import (
@@ -155,6 +155,39 @@ class OrderResolutionStore(StudioStore, PostgresStore):
             "(c.approval_mode = 'app_users' AND c.reviewer_id IS NULL AND %s)))",
             [actor.subject, actor.subject, admitted(actor)],
         )
+
+    def get_history_projection(
+        self, actor: Principal, case_ids: list[UUID]
+    ) -> dict[UUID, tuple[Case, Proposal | None]]:
+        if not case_ids:
+            return {}
+        if len(case_ids) > 100:
+            raise ValueError("The history projection exceeds the page size.")
+        access, parameters = self._read_filter(actor)
+        with self.connect() as connection:
+            cases = connection.execute(
+                f"""
+                SELECT c.*, d.decision
+                FROM wf_cases AS c
+                LEFT JOIN wf_decisions AS d ON d.case_id = c.id
+                WHERE c.tenant_id = %s AND {access} AND c.id = ANY(%s)
+                """,
+                [actor.tenant_id, *parameters, case_ids],
+            ).fetchall()
+            authorized_ids = [row["id"] for row in cases]
+            proposals = (
+                connection.execute(
+                    """
+                    SELECT * FROM order_resolution_proposals
+                    WHERE case_id = ANY(%s) AND is_current
+                    """,
+                    (authorized_ids,),
+                ).fetchall()
+                if authorized_ids
+                else []
+            )
+        proposals_by_case = {row["case_id"]: _proposal(row) for row in proposals}
+        return {row["id"]: (_case(row), proposals_by_case.get(row["id"])) for row in cases}
 
     @staticmethod
     def hosted_decision_kind(case) -> str:

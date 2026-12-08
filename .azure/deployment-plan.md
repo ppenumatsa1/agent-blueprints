@@ -1,85 +1,48 @@
-# POC 1 execution plan
+# POC 1 ORS availability and UI correction
 
 This plan selects work; it is not authorization or evidence. Keep PR #62 draft.
-Apply the [POC policy](../factory/maturity/poc.yaml). Use the
-[Azure POC skill](../.github/skills/azure-poc-deploy/SKILL.md) for operations
-and native Edge `browser-use` for selected live UI checks.
+Apply the [POC policy](../factory/maturity/poc.yaml) and the selected
+[Azure POC procedures](../.github/skills/azure-poc-deploy/SKILL.md). Earlier
+plans and private execution evidence are preserved in the private checkpoint.
 
-## Scope, parameters, and identities
+## Scope and safeguards
 
-- Resume the nine cases in the existing isolated synthetic environment using
-  the deployed API, web, and hosted-agent version 20. Rebuild or redeploy only
-  an affected component when necessary and authorized. Reuse applicable
-  verified deployment evidence; a policy-only PR change does not require a
-  new image.
-- Use the approved `app_users` policy and **No summary requested**. Preserve
-  `ORDER_RESOLUTION_TOOL_MCP_ENABLED=true`,
-  `ORDER_RESOLUTION_HOSTED_TOOLS_ENABLED=true`, and
-  `ORDER_RESOLUTION_POC_SELF_DECISION=false`; reconfirm their actual values.
-  Keep the nine case executions below and all applicable security checks.
-- Preserve infrastructure, database, identities, permissions, and unrelated
-  configuration. Exclude provisioning, direct database maintenance, migrations,
-  seeding, grants, identity or RBAC changes, firewall or network changes, real
-  data, and POC 2. Application-mediated synthetic case, decision, audit,
-  idempotency, and effect records are within the recorded case authorization.
-- Use the existing operator and resource identities for authorized updates.
-  Use one admitted person as submitter and reviewer. The existing operator may
-  inspect acceptance evidence within its authorized scope. Report proven
-  missing roles or scopes without granting them. Keep target identifiers,
-  credentials, and private evidence outside Git.
+- Correct history retrieval without losing existing recovery, resolve the
+  submission-policy availability issue, and align the selected light/blue UI
+  with the reference while retaining structured requests and authorization.
+  Exclude RAG Evidence, Run Metadata, Selected Thread Assistant and AG-UI
+  Selected Thread panels.
+- Deploy only affected API and web components. Keep one API and one web
+  replica warm in the existing POC, retain maximums, and explicitly pass
+  `appMinReplicas=1` for this environment in future authorized IaC operations.
+  The reusable infrastructure default remains unchanged.
+- Preserve hosted-agent version, identities, secrets, networking and unrelated
+  settings. Do not provision resources, migrate or seed the database, change
+  permissions, or republish the hosted agent.
+- Do not replay or replace the existing unresolved approval and rejection
+  operations, or directly repair their database records. Reconcile ambiguous
+  writes before any safe, authorized retry.
 
-## Resume prerequisites
+## Verification and acceptance
 
-1. Reconfirm the authorized target, deployed revisions, hosted route, health,
-   selected settings, and the applicability of recorded evidence. Compare
-   runtime-relevant source and build inputs with the deployed candidate; record
-   the deployed source separately from the policy PR head.
-2. Verify applicable CI and security results for the current PR head. Review
-   findings and the scoped dispositions for #65 and #66. Do not treat
-   unselected Prototype checks or historical image-reuse gaps as POC gates.
-3. If an affected component requires an update, use the selected skill and
-   existing mechanisms. Check database compatibility and runtime access only
-   when a database dependency is impacted or an actual failure requires
-   diagnosis. Preserve unrelated settings and reconcile uncertain writes.
-
-## Application-testing prerequisites
-
-- Establish reusable authenticated sessions through supported browser or
-  Entra mechanisms. The user completes sign-in, MFA, and consent when needed.
-  Verify the shared actor's server-side `Workflow.User` admission and
-  `workflow.read`, `workflow.write`, and `workflow.approve` scopes.
-- Use an authorized same-key replay interface for ORS-004; repeated UI clicks
-  do not prove replay. If using the existing live acceptance driver, its
-  operator needs `Acceptance.Operator` and `workflow.read`, and its supplied
-  revisions must match the deployment.
-- Diagnose failures from actual errors. Stop affected operations when unsafe
-  or unauthorized; continue independent authorized work. Do not infer missing
-  permissions from an unclassified error.
-
-## Acceptance and evidence
-
-Run these nine executions using the
-[canonical cases](../scenarios/order-resolution/golden-cases.json):
-
-| Execution | Expected result |
-| --- | --- |
-| ORS-001 | Complete the low-risk $7.90 refund once. |
-| ORS-002 | Pause before the $18.50 refund; the admitted submitter approves and one effect completes. |
-| ORS-003 | Pause before replacement; the admitted submitter rejects, escalation follows, and no effect occurs. |
-| ORS-004 | Replay the same key before and after completion; return the original result with one effect. |
-| ORS-006 | Missing policy evidence fails explicitly with no effect. |
-| ORS-007 | Conflicting policy evidence fails explicitly with no effect. |
-| ORS-008, three executions | Digest-invalid, expired, and non-applicable evidence each fail explicitly with no effect. |
-
-Compare each execution with its selected business and technical outcome.
-Record observed pauses, decisions, case state, effects, and terminal results,
-including the ORS-008 aggregate and ORS-004 replay. Record the deployed source,
-revisions, and applicable image digests with the evidence. Verify privacy-safe
-telemetry and report correlation or visibility gaps. Use the designated Edge
-test profile only on the authorized application origin, not the Foundry portal.
-Report functional, security, evaluation, and telemetry results as passed,
-failed, blocked, or unverified; do not claim unobserved behavior.
-
-ORS-005 recovery, distinct-reviewer ORS-009, and fault injection are not
-selected. A no-summary run does not prove model/tool execution or production
-readiness. Store execution results in the existing private checkpoint.
+- Run applicable POC local builds, lint, focused regressions and exact-head CI
+  and static/security checks. Generate independent default and profile builds
+  outside the checkout. Use targeted configuration and compatibility checks;
+  do not import unselected Prototype gates.
+- Smoke web, direct and proxied API health, and authenticated capabilities.
+  Verify actual history, policy retry, UI layout and accessibility using the
+  authorized Edge profile. Select only a verified completed case or the new
+  test case, not an unresolved case. Preserve fail-closed submission and
+  existing recovery behavior.
+- Run one **fresh** independent synthetic no-summary $18.50 refund with a new
+  synthetic order ID, request and idempotency key. Under `app_users`, verify an
+  authorized actor submits, the workflow pauses, an authorized actor approves, one effect occurs,
+  and the decision, audit and terminal outcome are recorded. The same person
+  may submit and review where policy permits. Do not reuse unresolved operations.
+- Run available evaluations without bypassing their requirements. Report
+  unavailable evaluations as blocked or unverified without blocking deployment.
+  Check privacy-safe telemetry and report correlation or visibility gaps.
+- Target 15 minutes for deployment and verification after implementation;
+  record elapsed time and bottlenecks without skipping required checks.
+  Report functional, security, evaluation and telemetry outcomes separately
+  with source and deployment revisions. Store private evidence outside Git.
