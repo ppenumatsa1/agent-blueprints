@@ -4,6 +4,38 @@ This log records significant implementation and deployment corrections together
 with their evidence and remaining validation gaps. An entry does not change a
 plan or release status unless the corresponding validation is complete.
 
+## 2026-12-08 — Factory performance Phase 4
+
+The independent generated-project CI work is split into isolated parallel
+shards with the existing `maf-independent` check as a fail-closed aggregate.
+The ORS live acceptance driver offers bounded, opt-in case and policy-variant
+concurrency, with ORS-004 isolated and all case assertions retained.
+Log Analytics trajectory-index and App Insights collection can overlap; that
+index is not evidence of Foundry's rendered destination. Both outputs use new
+paths and preserve existing evidence. The active plan records release
+preparation and the separate deployment approval boundary.
+
+Local generated acceptance, CI contract, and telemetry tests are recorded in
+the [deployment plan](../.azure/deployment-plan.md). Exact-head CI/security,
+comparable benchmark runs, live concurrency, telemetry ingestion, and the
+15-minute end-to-end target are not yet established. External live-driver
+hooks require thread-safe journaling before concurrency is enabled.
+
+## 2026-12-08 — ORS hosted/API observability rollout
+
+Deployed `c825b13` to hosted v22 and a new API revision only. Reused the
+passed exact-head readiness and security checks. Smoke and all nine final
+functional executions passed. The first ORS-004 response was already terminal;
+the isolated fresh case proved both replay boundaries and no duplicate
+terminal event without reusing the earlier request key.
+
+Application Insights verified sanitized HTTP names and path data, visible
+404s, native workflow parentage and the HITL resume link. Foundry UI trace
+retrieval was blocked by tab discovery cancellation. The model/tool probe
+and evaluation were not run because Alice's usable session and the live
+synthetic order binding were not established. See the [deployment plan](../.azure/deployment-plan.md)
+and [draft #62](https://github.com/ppenumatsa1/agent-blueprints/pull/62).
+
 ## 2026-12-08 — ORS observability qualification and scan fixtures
 
 The hosted HTTP privacy tests exercise the pinned Azure Monitor envelope

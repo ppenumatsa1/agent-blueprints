@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 from uuid import UUID
@@ -20,6 +21,17 @@ def _azure_cli():
 
 def _read(path):
     return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+def _require_new_output(path):
+    path = Path(path)
+    if path.exists() or path.is_symlink():
+        raise FileExistsError(f"Evidence output already exists: {path}")
+
+
+def _write_new_output(path, content):
+    with Path(path).open("x", encoding="utf-8") as output:
+        output.write(content)
 
 
 def _rows(payload):
@@ -63,7 +75,9 @@ def _expected_pairs(evidence):
                 or isinstance(http_status, bool)
                 or not 100 <= http_status <= 599
             ):
-                raise ValueError("HTTP status evidence must be an integer from 100 to 599.")
+                raise ValueError(
+                    "HTTP status evidence must be an integer from 100 to 599."
+                )
             pair["http_status"] = http_status
         hosted_phase = item.get("hosted_phase")
         if hosted_phase is not None:
@@ -114,9 +128,7 @@ def _query(expected, started_at):
         for item in expected
     ]
     datatable = ",".join(
-        str(item[field])
-        if field == "expected_http_status"
-        else _quoted(item[field])
+        str(item[field]) if field == "expected_http_status" else _quoted(item[field])
         for item in rows
         for field in fields
     )
@@ -334,17 +346,13 @@ def _validate_trace_rows(expected, rows, foundry_trace_ids):
         if not api_rows or not hosted_rows:
             raise RuntimeError("The trace lacks a required service span graph.")
         boundaries = [
-            row
-            for row in span_rows
-            if str(row.get("parent_id", "")).lower() not in ids
+            row for row in span_rows if str(row.get("parent_id", "")).lower() not in ids
         ]
         if len(boundaries) != 2:
             raise RuntimeError(
                 "The trace must expose exactly two distributed boundary parents."
             )
-        api_boundaries = [
-            row for row in boundaries if row.get("role_name") == api_role
-        ]
+        api_boundaries = [row for row in boundaries if row.get("role_name") == api_role]
         if len(api_boundaries) != 1:
             raise RuntimeError("The API caller boundary is ambiguous.")
         hosted_boundary = next(
@@ -360,9 +368,7 @@ def _validate_trace_rows(expected, rows, foundry_trace_ids):
             raise RuntimeError(
                 "The hosted invoke_agent root lacks its propagated platform parent."
             )
-        external_parents = {
-            str(row.get("parent_id", "")).lower() for row in boundaries
-        }
+        external_parents = {str(row.get("parent_id", "")).lower() for row in boundaries}
         if "" in external_parents or len(external_parents) != 2:
             raise RuntimeError("The distributed boundary parents are not explicit.")
         children = {}
@@ -458,6 +464,16 @@ def _query_workspace(workspace):
     return customer_id
 
 
+def _validate_evidence(evidence, source_revision, deployment_revision, environment):
+    if evidence.get("source_revision") != source_revision:
+        raise ValueError("Hosted evidence source revision mismatch.")
+    if evidence.get("deployment_revision") != deployment_revision:
+        raise ValueError("Hosted evidence deployment revision mismatch.")
+    if evidence.get("environment") != environment:
+        raise ValueError("Hosted evidence environment mismatch.")
+    return _expected_pairs(evidence)
+
+
 def verify(
     evidence_path,
     workspace,
@@ -469,21 +485,91 @@ def verify(
     foundry_evidence=None,
     attempts=1,
     wait_seconds=0,
+    capture_foundry=False,
+):
+    output_path = Path(output)
+    protected = [Path(evidence_path)]
+    if foundry_evidence is not None:
+        protected.append(Path(foundry_evidence))
+    if any(output_path.resolve() == path.resolve() for path in protected):
+        raise ValueError("Output must not overwrite input or Foundry evidence.")
+    _require_new_output(output_path)
+    if not 1 <= attempts <= 30 or not 0 <= wait_seconds <= 300:
+        raise ValueError("Invalid retry settings.")
+    if capture_foundry:
+        if foundry_evidence is None:
+            raise ValueError("A Foundry index output path is required for capture.")
+        if Path(foundry_evidence).resolve() == Path(evidence_path).resolve():
+            raise ValueError("Foundry index must not overwrite hosted evidence.")
+        _require_new_output(foundry_evidence)
+        _validate_evidence(
+            _read(evidence_path), source_revision, deployment_revision, environment
+        )
+        try:
+            from scripts.capture_foundry_trajectory_evidence import capture
+        except ModuleNotFoundError:
+            from capture_foundry_trajectory_evidence import capture
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            future = executor.submit(
+                capture,
+                evidence_path,
+                workspace,
+                foundry_evidence,
+                source_revision=source_revision,
+                deployment_revision=deployment_revision,
+                environment=environment,
+                attempts=attempts,
+                wait_seconds=wait_seconds,
+            )
+            return _verify(
+                evidence_path,
+                workspace,
+                output,
+                source_revision=source_revision,
+                deployment_revision=deployment_revision,
+                environment=environment,
+                foundry_evidence=foundry_evidence,
+                attempts=attempts,
+                wait_seconds=wait_seconds,
+                foundry_future=future,
+            )
+    return _verify(
+        evidence_path,
+        workspace,
+        output,
+        source_revision=source_revision,
+        deployment_revision=deployment_revision,
+        environment=environment,
+        foundry_evidence=foundry_evidence,
+        attempts=attempts,
+        wait_seconds=wait_seconds,
+    )
+
+
+def _verify(
+    evidence_path,
+    workspace,
+    output,
+    *,
+    source_revision,
+    deployment_revision,
+    environment,
+    foundry_evidence,
+    attempts,
+    wait_seconds,
+    foundry_future=None,
 ):
     evidence = _read(evidence_path)
-    if evidence.get("source_revision") != source_revision:
-        raise ValueError("Hosted evidence source revision mismatch.")
-    if evidence.get("deployment_revision") != deployment_revision:
-        raise ValueError("Hosted evidence deployment revision mismatch.")
-    if evidence.get("environment") != environment:
-        raise ValueError("Hosted evidence environment mismatch.")
-    expected = _expected_pairs(evidence)
+    expected = _validate_evidence(
+        evidence, source_revision, deployment_revision, environment
+    )
     hosted_expected = any(item.get("hosted_phase") for item in expected)
     if hosted_expected and foundry_evidence is None:
         raise ValueError("Foundry trajectory evidence is required for hosted traces.")
     foundry_trace_ids = set()
     foundry_value = None
-    if foundry_evidence is not None:
+
+    def load_foundry():
         foundry_trace_ids, foundry_value = _foundry_trace_ids(foundry_evidence)
         for key, expected_value in (
             ("source_revision", source_revision),
@@ -492,6 +578,16 @@ def verify(
         ):
             if foundry_value.get(key) != expected_value:
                 raise ValueError(f"Foundry trajectory {key} does not match.")
+        if hosted_expected and foundry_trace_ids != {
+            item["trace_id"].lower() for item in expected if item.get("hosted_phase")
+        }:
+            raise ValueError(
+                "Foundry trajectory trace IDs do not match hosted evidence."
+            )
+        return foundry_trace_ids, foundry_value
+
+    if foundry_evidence is not None and foundry_future is None:
+        foundry_trace_ids, foundry_value = load_foundry()
     query = _query(expected, evidence["started_at"])
     trace_query = _trace_query(expected, evidence["started_at"])
     query_workspace = _query_workspace(workspace)
@@ -574,6 +670,10 @@ def verify(
                         trace_rows = _rows(json.loads(detail.stdout))
                     except json.JSONDecodeError:
                         trace_rows = []
+                if foundry_future is not None:
+                    foundry_future.result()
+                    foundry_trace_ids, foundry_value = load_foundry()
+                    foundry_future = None
                 try:
                     validated_traces = _validate_trace_rows(
                         expected,
@@ -599,6 +699,10 @@ def verify(
             "App Insights did not corroborate every exact correlation pair."
         )
 
+    if foundry_future is not None:
+        foundry_future.result()
+        foundry_trace_ids, foundry_value = load_foundry()
+
     artifact = {
         "schema_version": "1.0.0",
         "source_revision": source_revision,
@@ -620,10 +724,7 @@ def verify(
             else None
         ),
     }
-    Path(output).write_text(
-        json.dumps(artifact, indent=2, ensure_ascii=False) + "\n",
-        encoding="utf-8",
-    )
+    _write_new_output(output, json.dumps(artifact, indent=2, ensure_ascii=False) + "\n")
     return artifact
 
 
@@ -631,11 +732,21 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--evidence", type=Path, required=True)
     parser.add_argument("--workspace", required=True)
-    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument(
+        "--output", type=Path, required=True, help="New output path; never overwritten."
+    )
     parser.add_argument("--source-revision", required=True)
     parser.add_argument("--deployment-revision", required=True)
     parser.add_argument("--environment", required=True)
     parser.add_argument("--foundry-evidence", type=Path)
+    parser.add_argument(
+        "--capture-foundry",
+        action="store_true",
+        help=(
+            "Collect the Log Analytics Foundry index concurrently at a new "
+            "--foundry-evidence path; this is not UI telemetry."
+        ),
+    )
     parser.add_argument("--attempts", type=int, default=1)
     parser.add_argument("--wait-seconds", type=int, default=0)
     args = parser.parse_args()
@@ -652,6 +763,7 @@ def main():
             deployment_revision=args.deployment_revision,
             environment=args.environment,
             foundry_evidence=args.foundry_evidence,
+            capture_foundry=args.capture_foundry,
             attempts=args.attempts,
             wait_seconds=args.wait_seconds,
         )

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Capture privacy-safe Foundry trajectory-index evidence for hosted traces."""
+"""Capture a Log Analytics trajectory index, not Foundry UI-rendered telemetry."""
 
 import argparse
 import json
@@ -9,9 +9,21 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 try:
-    from scripts.verify_app_insights_correlation import _azure_cli, _quoted
+    from scripts.verify_app_insights_correlation import (
+        _azure_cli,
+        _quoted,
+        _query_workspace,
+        _require_new_output,
+        _write_new_output,
+    )
 except ModuleNotFoundError:
-    from verify_app_insights_correlation import _azure_cli, _quoted
+    from verify_app_insights_correlation import (
+        _azure_cli,
+        _quoted,
+        _query_workspace,
+        _require_new_output,
+        _write_new_output,
+    )
 
 
 def _single_line(value):
@@ -65,6 +77,12 @@ def capture(
     attempts=12,
     wait_seconds=10,
 ):
+    output = Path(output_path)
+    if output.resolve() == Path(evidence_path).resolve():
+        raise ValueError("Output must not overwrite hosted evidence.")
+    _require_new_output(output)
+    if not 1 <= attempts <= 30 or not 0 <= wait_seconds <= 300:
+        raise ValueError("Invalid retry settings.")
     evidence = json.loads(Path(evidence_path).read_text(encoding="utf-8"))
     for key, expected in (
         ("source_revision", source_revision),
@@ -89,6 +107,7 @@ def capture(
 
     az = _azure_cli()
     query = _query(sorted(expected), evidence["started_at"])
+    query_workspace = _query_workspace(workspace)
     result = None
     for attempt in range(1, attempts + 1):
         result = subprocess.run(
@@ -98,7 +117,7 @@ def capture(
                 "log-analytics",
                 "query",
                 "--workspace",
-                workspace,
+                query_workspace,
                 "--analytics-query",
                 query,
                 "--output",
@@ -107,6 +126,7 @@ def capture(
             capture_output=True,
             text=True,
             check=False,
+            timeout=120,
         )
         if result.returncode == 0:
             rows = json.loads(result.stdout or "[]")
@@ -156,9 +176,8 @@ def capture(
         "trajectories": [rows_by_trace[key] for key in sorted(rows_by_trace)],
         "query": query,
     }
-    output = Path(output_path)
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(json.dumps(artifact, indent=2) + "\n", encoding="utf-8")
+    _write_new_output(output, json.dumps(artifact, indent=2) + "\n")
     return artifact
 
 
@@ -166,7 +185,9 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--evidence", required=True)
     parser.add_argument("--workspace", required=True)
-    parser.add_argument("--output", required=True)
+    parser.add_argument(
+        "--output", required=True, help="New output path; never overwritten."
+    )
     parser.add_argument("--source-revision", required=True)
     parser.add_argument("--deployment-revision", required=True)
     parser.add_argument("--environment", required=True)

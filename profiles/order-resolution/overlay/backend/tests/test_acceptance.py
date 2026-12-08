@@ -8,7 +8,7 @@ import urllib.request
 import unittest
 from copy import deepcopy
 from pathlib import Path
-from threading import Event
+from threading import Barrier, Event, Lock
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 from uuid import UUID, uuid4
@@ -17,6 +17,7 @@ import httpx
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from tests import live_acceptance
 from app.api.dependencies import current_identity, workflow_service
 from app.api.routes.acceptance import _authorized, case_control
 from app.api.routes.cases import router as cases_router
@@ -1225,6 +1226,499 @@ class AcceptanceFaultTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "ORS-008"):
                     run(records, snapshots)
 
+    def test_ors008_parallel_workers_are_isolated_bounded_and_report_all_failures(self):
+        for fail in ("none", "poll", "evidence"):
+            with self.subTest(fail=fail):
+                lock = Lock()
+                barrier = Barrier(2, timeout=5)
+                state = {"active": 0, "max_active": 0, "calls": [], "clients": []}
+
+                class Client:
+                    def __init__(self, *_args, **_kwargs):
+                        self.correlations = []
+                        self.owner = self.reviewer = self.operator = {"object_id": "synthetic"}
+                        with lock:
+                            state["clients"].append(self)
+
+                    def submit(self, payload, key):
+                        evidence = payload["policy_evidence"][0]
+                        reason = (
+                            "digest-invalid"
+                            if not evidence["digest_valid"]
+                            else "expired"
+                            if not evidence["current"]
+                            else "non-applicable"
+                        )
+                        self.reason = reason
+                        with lock:
+                            state["active"] += 1
+                            state["max_active"] = max(state["max_active"], state["active"])
+                            state["calls"].append((self, payload["order"]["id"], key, reason))
+                            call_number = len(state["calls"])
+                        if call_number <= 2:
+                            barrier.wait()
+                        return {
+                            "id": str(uuid4()),
+                            "reason": reason,
+                            "status": "failed",
+                            "execution_complete": True,
+                            "failure_code": "policy_evidence_invalid",
+                            "decision": "pending",
+                            "payload": {
+                                "proposal": None,
+                                "resolution_failure": "policy_evidence_invalid",
+                            },
+                        }, {}
+
+                    def wait_for_failure(self, record, _code):
+                        with lock:
+                            state["active"] -= 1
+                        if fail == "poll" and record["reason"] != "non-applicable":
+                            raise RuntimeError(f"failure: {record['reason']}")
+                        return record
+
+                    def snapshot(self, _case_id):
+                        return {
+                            "status": "failed",
+                            "execution_complete": True,
+                            "failure_code": "policy_evidence_invalid",
+                            "proposal": None,
+                            "decision": None,
+                            "verified_actions": [],
+                            "counts": {
+                                "approved": 0,
+                                "rejected": 0,
+                                "approval_requests": 0,
+                                "claims": 0,
+                                "effects": 0,
+                                "terminal": (
+                                    2
+                                    if fail == "evidence" and self.reason != "non-applicable"
+                                    else 1
+                                ),
+                            },
+                        }
+
+                def run():
+                    return create_results(
+                        base_url="https://example.invalid",
+                        auth_file="unused",
+                        source_revision=REVISION,
+                        deployment_revision=REVISION,
+                        case_ids=["ORS-008"],
+                        ors008_parallelism=2,
+                    )
+
+                with (
+                    patch.dict("os.environ", {"MAF_LIVE_POC_OWNER_DATABASE_URL": ""}),
+                    patch("tests.live_acceptance.LiveClient", Client),
+                ):
+                    if fail != "none":
+                        with self.assertRaises(ExceptionGroup) as raised:
+                            run()
+                        errors = raised.exception.exceptions
+                        self.assertEqual(len(errors), 2)
+                        if fail == "poll":
+                            self.assertEqual(
+                                {str(error) for error in errors},
+                                {"failure: digest-invalid", "failure: expired"},
+                            )
+                        else:
+                            self.assertTrue(all("inconsistent evidence" in str(e) for e in errors))
+                    else:
+                        result = run()["ORS-008"]
+                        self.assertTrue(
+                            result["technical_execution"]["all_variants_failed_explicitly"]
+                        )
+                        self.assertEqual(
+                            result["technical_execution"]["terminal_event_count_per_variant"],
+                            1,
+                        )
+
+                self.assertEqual(state["max_active"], 2)
+                self.assertEqual(len(state["clients"]), 4)
+                count = 3 if fail == "none" else 2
+                self.assertEqual(len({id(call[0]) for call in state["calls"]}), count)
+                self.assertEqual(len({call[1] for call in state["calls"]}), count)
+                self.assertEqual(len({call[2] for call in state["calls"]}), count)
+                self.assertTrue(all(call[1].startswith("live-ors-008-") for call in state["calls"]))
+
+    def test_ors008_parallelism_rejects_shared_clients_before_submission(self):
+        client = Mock(correlations=[])
+        with (
+            patch.dict("os.environ", {"MAF_LIVE_POC_OWNER_DATABASE_URL": ""}),
+            patch("tests.live_acceptance.LiveClient", return_value=client),
+            self.assertRaisesRegex(ValueError, "independent clients"),
+        ):
+            create_results(
+                base_url="https://example.invalid",
+                auth_file="unused",
+                source_revision=REVISION,
+                deployment_revision=REVISION,
+                case_ids=["ORS-008"],
+                ors008_parallelism=3,
+            )
+        client.submit.assert_not_called()
+
+    def test_ors008_parallelism_rejects_shared_correlations_and_identity_changes(self):
+        for problem in ("correlations", "identity"):
+            with self.subTest(problem=problem):
+                clients = [
+                    Mock(correlations=[], owner={"id": "owner"}, reviewer={}, operator={})
+                    for _ in range(4)
+                ]
+                if problem == "correlations":
+                    clients[2].correlations = clients[1].correlations
+                else:
+                    clients[2].owner = {"id": "different"}
+                with (
+                    patch.dict("os.environ", {"MAF_LIVE_POC_OWNER_DATABASE_URL": ""}),
+                    patch("tests.live_acceptance.LiveClient", side_effect=clients),
+                    self.assertRaises(ValueError),
+                ):
+                    create_results(
+                        base_url="https://example.invalid",
+                        auth_file="unused",
+                        source_revision=REVISION,
+                        deployment_revision=REVISION,
+                        case_ids=["ORS-008"],
+                        ors008_parallelism=3,
+                    )
+                for client in clients:
+                    client.submit.assert_not_called()
+
+    def test_ors008_parallelism_rejects_invalid_limits_before_client_creation(self):
+        for limit in (True, 0, 4, 1.5, "2"):
+            with (
+                self.subTest(limit=limit),
+                patch("tests.live_acceptance.LiveClient") as factory,
+                self.assertRaisesRegex(ValueError, "parallelism"),
+            ):
+                create_results(
+                    base_url="https://example.invalid",
+                    auth_file="unused",
+                    source_revision=REVISION,
+                    deployment_revision=REVISION,
+                    case_ids=["ORS-008"],
+                    ors008_parallelism=limit,
+                )
+            factory.assert_not_called()
+
+    def test_ors008_parallelism_preserves_caller_synthetic_bindings(self):
+        snapshot = {
+            "status": "failed",
+            "execution_complete": True,
+            "failure_code": "policy_evidence_invalid",
+            "proposal": None,
+            "decision": None,
+            "verified_actions": [],
+            "counts": {
+                "approved": 0,
+                "rejected": 0,
+                "approval_requests": 0,
+                "claims": 0,
+                "effects": 0,
+                "terminal": 1,
+            },
+        }
+        clients = [Mock(correlations=[], owner={}, reviewer={}, operator={}) for _ in range(4)]
+        for client in clients[1:]:
+            record = {
+                "id": str(uuid4()),
+                "status": "failed",
+                "execution_complete": True,
+                "failure_code": "policy_evidence_invalid",
+                "decision": "pending",
+                "payload": {"proposal": None, "resolution_failure": "policy_evidence_invalid"},
+            }
+            client.submit.return_value = (record, {})
+            client.wait_for_failure.return_value = record
+            client.snapshot.return_value = snapshot
+        payloads = [{"order": {"id": f"fixture-{index}"}} for index in range(3)]
+        with (
+            patch.dict("os.environ", {"MAF_LIVE_POC_OWNER_DATABASE_URL": ""}),
+            patch("tests.live_acceptance.LiveClient", side_effect=clients),
+            patch("tests.live_acceptance._payload", side_effect=payloads),
+        ):
+            create_results(
+                base_url="https://example.invalid",
+                auth_file="unused",
+                source_revision=REVISION,
+                deployment_revision=REVISION,
+                case_ids=["ORS-008"],
+                ors008_parallelism=3,
+            )
+        self.assertEqual(
+            [client.submit.call_args.args[0]["order"]["id"] for client in clients[1:]],
+            ["fixture-0", "fixture-1", "fixture-2"],
+        )
+
+    def test_case_scheduler_isolates_exclusive_cases_and_bounds_nested_variants(self):
+        for fail in (False, True):
+            with self.subTest(fail=fail):
+                lock = Lock()
+                case_barrier = Barrier(2, timeout=5)
+                variant_barrier = Barrier(2, timeout=5)
+                state = {
+                    "active": [],
+                    "maximum": 0,
+                    "violations": [],
+                    "orders": [],
+                    "keys": [],
+                    "started": [],
+                    "variant_calls": 0,
+                }
+
+                def enter(label):
+                    with lock:
+                        if (label == "ORS-004" and state["active"]) or (
+                            label != "ORS-004" and "ORS-004" in state["active"]
+                        ):
+                            state["violations"].append("ORS-004")
+                        if (label == "ORS-008" and any(v != label for v in state["active"])) or (
+                            label != "ORS-008" and "ORS-008" in state["active"]
+                        ):
+                            state["violations"].append("ORS-008")
+                        state["active"].append(label)
+                        state["started"].append(label)
+                        state["maximum"] = max(state["maximum"], len(state["active"]))
+
+                def leave(label):
+                    with lock:
+                        state["active"].remove(label)
+
+                class Client:
+                    def __init__(self, *_args, **_kwargs):
+                        self.correlations = []
+                        self.owner = self.reviewer = self.operator = {"object_id": "synthetic"}
+                        self.record = None
+                        self.snapshots = 0
+
+                    def verify_shared_mode(self):
+                        pass
+
+                    def submit(self, payload, key, *, reviewer_id=None):
+                        if key.startswith("live-ors-004-"):
+                            if self.record is None:
+                                enter("ORS-004")
+                                with lock:
+                                    state["orders"].append(payload["order"]["id"])
+                                self.record = {
+                                    "id": str(uuid4()),
+                                    "status": "created",
+                                    "execution_complete": False,
+                                    "failure_code": None,
+                                    "decision": "pending",
+                                    "payload": {"proposal": None},
+                                }
+                            return deepcopy(self.record), {}
+                        enter("ORS-008")
+                        with lock:
+                            state["orders"].append(payload["order"]["id"])
+                            state["keys"].append(key)
+                            state["variant_calls"] += 1
+                            call = state["variant_calls"]
+                        if call <= 2:
+                            variant_barrier.wait()
+                        return {
+                            "id": str(uuid4()),
+                            "status": "failed",
+                            "execution_complete": True,
+                            "failure_code": "policy_evidence_invalid",
+                            "decision": "pending",
+                            "payload": {
+                                "proposal": None,
+                                "resolution_failure": "policy_evidence_invalid",
+                            },
+                        }, {}
+
+                    def wait_for_failure(self, record, _code):
+                        return record
+
+                    def wait_for_completion(self, _record, _status):
+                        self.record.update(status="completed", execution_complete=True)
+                        return deepcopy(self.record)
+
+                    def snapshot(self, _case_id):
+                        if self.record is not None:
+                            self.snapshots += 1
+                            if self.snapshots == 2:
+                                leave("ORS-004")
+                            return {
+                                "status": "completed",
+                                "execution_complete": True,
+                                "failure_code": None,
+                                "proposal": None,
+                                "decision": None,
+                                "verified_actions": [],
+                                "counts": {
+                                    "approved": 0,
+                                    "claims": 0,
+                                    "effects": 0,
+                                    "terminal": 1,
+                                },
+                            }
+                        leave("ORS-008")
+                        return {
+                            "status": "failed",
+                            "execution_complete": True,
+                            "failure_code": "policy_evidence_invalid",
+                            "proposal": None,
+                            "decision": None,
+                            "verified_actions": [],
+                            "counts": {
+                                "approved": 0,
+                                "rejected": 0,
+                                "approval_requests": 0,
+                                "claims": 0,
+                                "effects": 0,
+                                "terminal": 1,
+                            },
+                        }
+
+                real_create = live_acceptance._create_results
+
+                def execute(**kwargs):
+                    if kwargs.get("_client") is None or kwargs["case_ids"] in (
+                        ["ORS-004"],
+                        ["ORS-008"],
+                    ):
+                        return real_create(**kwargs)
+                    case_id = kwargs["case_ids"][0]
+                    enter(case_id)
+                    try:
+                        with lock:
+                            state["orders"].append(kwargs["_prepared_payloads"][0]["order"]["id"])
+                        if case_id in {"ORS-006", "ORS-007"}:
+                            case_barrier.wait()
+                            if fail:
+                                raise RuntimeError(f"failure: {case_id}")
+                        return {case_id: {"case": case_id}}
+                    finally:
+                        leave(case_id)
+
+                with (
+                    patch.dict(
+                        "os.environ",
+                        {
+                            "MAF_LIVE_APPROVAL_MODE": "app_users",
+                            "MAF_LIVE_POC_OWNER_DATABASE_URL": "",
+                        },
+                    ),
+                    patch("tests.live_acceptance.LiveClient", Client),
+                    patch("tests.live_acceptance._create_results", side_effect=execute),
+                ):
+                    options = {
+                        "base_url": "https://example.invalid",
+                        "auth_file": "unused",
+                        "source_revision": REVISION,
+                        "deployment_revision": REVISION,
+                        "case_ids": [
+                            "ORS-001",
+                            "ORS-004",
+                            "ORS-005",
+                            "ORS-006",
+                            "ORS-007",
+                            "ORS-008",
+                            "ORS-009",
+                        ],
+                        "case_parallelism": 2,
+                        "ors008_parallelism": 2,
+                        "max_concurrency": 2,
+                    }
+                    if fail:
+                        with self.assertRaises(ExceptionGroup) as raised:
+                            create_results(**options)
+                        self.assertEqual(
+                            {str(error) for error in raised.exception.exceptions},
+                            {"failure: ORS-006", "failure: ORS-007"},
+                        )
+                        self.assertNotIn("ORS-008", state["started"])
+                    else:
+                        result = create_results(**options)
+                        self.assertTrue(
+                            result["ORS-004"]["technical_execution"]["request_identity_reused"]
+                        )
+                        self.assertEqual(result["ORS-005"]["status"], "blocked")
+                        self.assertEqual(result["ORS-009"]["status"], "blocked")
+                        self.assertEqual(result["ORS-002"]["status"], "not_run")
+                        self.assertEqual(result["ORS-003"]["status"], "not_run")
+                        self.assertTrue(
+                            result["ORS-008"]["technical_execution"][
+                                "all_variants_failed_explicitly"
+                            ]
+                        )
+                        self.assertEqual(len(set(state["keys"])), 3)
+                self.assertEqual(state["maximum"], 2)
+                self.assertEqual(state["active"], [])
+                self.assertEqual(state["violations"], [])
+                self.assertEqual(len(state["orders"]), len(set(state["orders"])))
+
+    def test_case_scheduler_rejects_bad_bounds_and_shared_clients_before_writes(self):
+        options = {
+            "base_url": "https://example.invalid",
+            "auth_file": "unused",
+            "source_revision": REVISION,
+            "deployment_revision": REVISION,
+            "case_ids": ["ORS-001", "ORS-006"],
+        }
+        for changes in (
+            {"case_parallelism": True},
+            {"case_parallelism": 0},
+            {"case_parallelism": 10},
+            {"case_parallelism": 3, "max_concurrency": 2},
+            {"ors008_parallelism": 3, "max_concurrency": 2},
+            {"max_concurrency": False},
+        ):
+            with (
+                self.subTest(changes=changes),
+                patch("tests.live_acceptance.LiveClient") as factory,
+                self.assertRaises(ValueError),
+            ):
+                create_results(**options, **changes)
+            factory.assert_not_called()
+        client = Mock(correlations=[])
+        with (
+            patch.dict("os.environ", {"MAF_LIVE_POC_OWNER_DATABASE_URL": ""}),
+            patch("tests.live_acceptance.LiveClient", return_value=client),
+            self.assertRaisesRegex(ValueError, "independent clients"),
+        ):
+            create_results(**options, case_parallelism=2)
+        client.submit.assert_not_called()
+        clients = [
+            Mock(correlations=[], owner={"id": "owner"}, reviewer={}, operator={}) for _ in range(3)
+        ]
+        clients[2].owner = {"id": "different"}
+        with (
+            patch.dict("os.environ", {"MAF_LIVE_POC_OWNER_DATABASE_URL": ""}),
+            patch("tests.live_acceptance.LiveClient", side_effect=clients),
+            self.assertRaisesRegex(ValueError, "same authorized identities"),
+        ):
+            create_results(**options, case_parallelism=2)
+        for item in clients:
+            item.submit.assert_not_called()
+
+    def test_case_scheduler_rejects_reused_caller_order_before_writes(self):
+        client = Mock(correlations=[])
+        with (
+            patch.dict("os.environ", {"MAF_LIVE_POC_OWNER_DATABASE_URL": ""}),
+            patch("tests.live_acceptance.LiveClient", return_value=client),
+            patch(
+                "tests.live_acceptance._payload",
+                side_effect=lambda _case: {"order": {"id": "reused-synthetic-order"}},
+            ),
+            self.assertRaisesRegex(ValueError, "distinct synthetic order bindings"),
+        ):
+            create_results(
+                base_url="https://example.invalid",
+                auth_file="unused",
+                source_revision=REVISION,
+                deployment_revision=REVISION,
+                case_ids=["ORS-001", "ORS-006"],
+                case_parallelism=2,
+            )
+        client.submit.assert_not_called()
+
     def test_single_identity_no_decision_subset_never_grants_or_decides(self):
         actor_id = str(uuid4())
         client = object.__new__(LiveClient)
@@ -1363,7 +1857,8 @@ class AcceptanceFaultTests(unittest.TestCase):
                 client._read_for_poll = AsyncMock(return_value=failed)
                 with patch("tests.live_acceptance.CASE_POLL_INTERVAL_SECONDS", 0):
                     self.assertEqual(
-                        client.wait_for_failure(initial, "policy_evidence_missing"), failed
+                        client.wait_for_failure(initial, "policy_evidence_missing"),
+                        failed,
                     )
                 client._read_for_poll.assert_awaited_once_with(case_id)
         client._read_for_poll.reset_mock()

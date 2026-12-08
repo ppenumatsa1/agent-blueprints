@@ -1,4 +1,5 @@
 import os
+import shlex
 import shutil
 import subprocess
 import tempfile
@@ -51,8 +52,8 @@ class VerificationWorkflowTests(unittest.TestCase):
         workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(
             encoding="utf-8"
         )
-        independent = workflow.split("  maf-independent:\n", 1)[1].split(
-            "\n  maf-browser:\n", 1
+        independent = workflow.split("  maf-independent-shards:\n", 1)[1].split(
+            "\n  maf-independent:\n", 1
         )[0]
         self.assertIn(
             "ref: ${{ github.event.pull_request.head.sha || github.sha }}",
@@ -62,6 +63,132 @@ class VerificationWorkflowTests(unittest.TestCase):
             'echo "SOURCE_REVISION=$(git rev-parse HEAD)" >> "$GITHUB_ENV"',
             independent,
         )
+        self.assertIn(
+            'test -z "$(git status --porcelain --untracked-files=no)"', independent
+        )
+        self.assertIn('python scripts/instantiate_maf.py "$destination"', independent)
+        self.assertIn(
+            'python scripts/instantiate_maf.py "$order_resolution" --profile order-resolution',
+            independent,
+        )
+
+    def test_independent_shards_preserve_check_ownership_and_evidence(self):
+        workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(
+            encoding="utf-8"
+        )
+        shards = workflow.split("  maf-independent-shards:\n", 1)[1].split(
+            "\n  maf-independent:\n", 1
+        )[0]
+        self.assertIn("fail-fast: false", shards)
+        self.assertIn(
+            "kind: [default, profile, hosted, compose-default, compose-profile]",
+            shards,
+        )
+        assignments = {
+            "Validate generated infrastructure without Azure credentials": "default",
+            "Run generated backend and frontend tests": "default",
+            "Run generated contracts and golden acceptance without skips": "default",
+            "Run real evidence producer and independent validator": "default",
+            "Run generated Order Resolution API, workflow, database, and UI tests": "profile",
+            "Produce Order Resolution evaluation evidence and run independent validator": "profile",
+            "Build and verify the generated hosted image without Azure": "hosted",
+            "Build and verify generated Compose stack": "compose-default",
+            "Build and verify generated Order Resolution Compose stack": "compose-profile",
+        }
+        for name, kind in assignments.items():
+            with self.subTest(step=name):
+                step = shards.split(f"      - name: {name}\n", 1)[1].split(
+                    "      - name:", 1
+                )[0]
+                self.assertIn(f"if: matrix.kind == '{kind}'\n", step)
+        for marker in (
+            "verify_framework_supply_chain.py",
+            "uv sync --locked --project",
+            "npm ci --no-audit --no-fund",
+            "maf-instance-test",
+            "maf-generated-ci",
+            "maf-order-resolution-ci",
+            "docker compose -p maf-generated-ci down --volumes --remove-orphans",
+            "docker compose -p maf-order-resolution-ci down --volumes --remove-orphans",
+            "name: maf-generated-evidence-${{ matrix.kind }}",
+            "name: maf-independent-completion-${{ matrix.kind }}",
+        ):
+            self.assertIn(marker, shards)
+
+        aggregate = workflow.split("  maf-independent:\n", 1)[1].split(
+            "\n  maf-browser:\n", 1
+        )[0]
+        self.assertIn("if: always()", aggregate)
+        self.assertIn("needs: [maf-independent-shards]", aggregate)
+        self.assertIn("name: maf-generated-evidence-default", aggregate)
+        self.assertIn("name: maf-generated-evidence-profile", aggregate)
+        self.assertIn("name: maf-generated-evidence\n", aggregate)
+        self.assertIn("pattern: maf-independent-completion-*", aggregate)
+        self.assertIn("merge-multiple: true", aggregate)
+        self.assertIn("maf-generated/verification/evidence/run", aggregate)
+        self.assertIn(
+            "maf-order-resolution-generated/verification/evidence/order-resolution",
+            aggregate,
+        )
+
+    def test_independent_aggregate_rejects_non_success_and_missing_evidence(self):
+        bash = shutil.which("bash")
+        if not bash:
+            self.skipTest("Bash is required to exercise the GitHub Actions step.")
+        workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(
+            encoding="utf-8"
+        )
+        aggregate = workflow.split("  maf-independent:\n", 1)[1].split(
+            "\n  maf-browser:\n", 1
+        )[0]
+        step = aggregate.split(
+            "      - name: Require every independent shard to succeed\n", 1
+        )[1]
+        self.assertIn("if: always()", step)
+        self.assertIn("${{ needs.maf-independent-shards.result }}", step)
+        self.assertIn("${{ steps.default_evidence.outcome }}", step)
+        self.assertIn("${{ steps.profile_evidence.outcome }}", step)
+        self.assertIn("${{ steps.completions.outcome }}", step)
+        script = textwrap.dedent(step.split("        run: |\n", 1)[1])
+        for shard, default, profile, completions, missing, expected in (
+            ("success", "success", "success", "success", "", 0),
+            ("failure", "success", "success", "success", "", 1),
+            ("skipped", "success", "success", "success", "", 1),
+            ("cancelled", "success", "success", "success", "", 1),
+            ("", "success", "success", "success", "", 1),
+            ("success", "failure", "success", "success", "", 1),
+            ("success", "success", "skipped", "success", "", 1),
+            ("success", "success", "success", "failure", "", 1),
+            *(
+                ("success", "success", "success", "success", kind, 1)
+                for kind in (
+                    "default",
+                    "profile",
+                    "hosted",
+                    "compose-default",
+                    "compose-profile",
+                )
+            ),
+        ):
+            with self.subTest(
+                shard=shard, default=default, profile=profile, missing=missing
+            ):
+                assignments = (
+                    f"SHARD_RESULT={shlex.quote(shard)}\n"
+                    f"DEFAULT_EVIDENCE={shlex.quote(default)}\n"
+                    f"PROFILE_EVIDENCE={shlex.quote(profile)}\n"
+                    f"COMPLETIONS={shlex.quote(completions)}\n"
+                    f"MISSING={shlex.quote(missing)}\n"
+                    "COMPLETION_DIR=/evidence\n"
+                    'test() { [ "$1" = -f ] && [ "$2" != "$COMPLETION_DIR/$MISSING" ]; }\n'
+                )
+                result = subprocess.run(
+                    [bash, "-e", "-s"],
+                    input=(assignments + script).encode(),
+                    capture_output=True,
+                    check=False,
+                )
+                self.assertEqual(result.returncode, expected, result.stderr.decode())
 
     def test_cloud_validation_is_manual_exact_revision_and_non_deploying(self):
         workflow = (ROOT / ".github" / "workflows" / "cloud-validation.yml").read_text(
@@ -73,7 +200,7 @@ class VerificationWorkflowTests(unittest.TestCase):
         self.assertIn('test "$(git rev-parse HEAD)" = "$SOURCE_REVISION"', workflow)
         self.assertIn("verify_active_revision.py", workflow)
         self.assertIn("verify_app_insights_correlation.py", workflow)
-        self.assertIn("capture_foundry_trajectory_evidence.py", workflow)
+        self.assertIn("--capture-foundry", workflow)
         self.assertIn("--foundry-evidence", workflow)
         self.assertIn("tests.hosted_failure_runner", workflow)
         self.assertIn("tests.test_order_resolution_real_provider", workflow)
@@ -160,7 +287,9 @@ class VerificationWorkflowTests(unittest.TestCase):
             job.index("Restore hosted adapter authentication material"),
             job.index("Run bounded hosted failure injection"),
         )
-        provenance_gate = "Block injection without independent source-to-image provenance"
+        provenance_gate = (
+            "Block injection without independent source-to-image provenance"
+        )
         self.assertIn(provenance_gate, job)
         provenance_step = job.split(f"- name: {provenance_gate}", 1)[1].split(
             "\n      - name:", 1
@@ -250,8 +379,8 @@ class VerificationWorkflowTests(unittest.TestCase):
         )
         marker = "      - name: Run generated contracts and golden acceptance without skips\n"
         step = workflow.split(marker, 1)[1].split("      - name:", 1)[0]
-        self.assertTrue(step.startswith("        run: |\n"))
-        script = textwrap.dedent(step.split("\n", 1)[1])
+        self.assertIn("        run: |\n", step)
+        script = textwrap.dedent(step.split("        run: |\n", 1)[1])
         stub = (
             'python() { printf "%s\\n" "$TEST_OUTPUT"; return "$TEST_STATUS"; }\n'
             "uv() {\n"

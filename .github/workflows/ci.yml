@@ -176,8 +176,12 @@ jobs:
             docker compose -p maf-app-ci down --volumes --remove-orphans
           fi
 
-  maf-independent:
+  maf-independent-shards:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [default, profile, hosted, compose-default, compose-profile]
     env:
       ENTRA_TENANT_ID: 10000000-0000-4000-8000-000000000001
       ENTRA_API_CLIENT_ID: 20000000-0000-4000-8000-000000000002
@@ -193,6 +197,7 @@ jobs:
         with:
           python-version: "3.12"
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        if: matrix.kind == 'default' || matrix.kind == 'profile'
         with:
           node-version: "22"
       - name: Instantiate outside the checkout
@@ -201,25 +206,30 @@ jobs:
           echo "SOURCE_REVISION=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
           destination="$RUNNER_TEMP/maf-generated"
           order_resolution="$RUNNER_TEMP/maf-order-resolution-generated"
-          python scripts/instantiate_maf.py "$destination"
-          python scripts/instantiate_maf.py "$order_resolution" --profile order-resolution
+          case "${{ matrix.kind }}" in
+            default|compose-default) python scripts/instantiate_maf.py "$destination" ;;
+            profile|hosted|compose-profile) python scripts/instantiate_maf.py "$order_resolution" --profile order-resolution ;;
+            *) exit 1 ;;
+          esac
           echo "GENERATED_DIR=$destination" >> "$GITHUB_ENV"
           echo "ORDER_RESOLUTION_DIR=$order_resolution" >> "$GITHUB_ENV"
       - name: Install generated project test dependencies
+        if: matrix.kind == 'default' || matrix.kind == 'profile'
         run: |
-          wheel_dir="$RUNNER_TEMP/maf-generated-framework-core"
-          python "$GENERATED_DIR/backend/scripts/verify_framework_supply_chain.py" \
-            --output-dir "$wheel_dir"
-          python "$ORDER_RESOLUTION_DIR/backend/scripts/verify_framework_supply_chain.py" \
-            --output-dir "$RUNNER_TEMP/maf-order-resolution-framework-core"
+          if [ "${{ matrix.kind }}" = default ]; then
+            project="$GENERATED_DIR"
+            wheel_dir="$RUNNER_TEMP/maf-generated-framework-core"
+          else
+            project="$ORDER_RESOLUTION_DIR"
+            wheel_dir="$RUNNER_TEMP/maf-order-resolution-framework-core"
+          fi
+          python "$project/backend/scripts/verify_framework_supply_chain.py" --output-dir "$wheel_dir"
           python -m pip install uv==0.9.26
-          uv sync --locked --project "$GENERATED_DIR/backend"
-          uv sync --locked --project "$ORDER_RESOLUTION_DIR/backend"
-          cd "$GENERATED_DIR/frontend"
-          npm ci --no-audit --no-fund
-          cd "$ORDER_RESOLUTION_DIR/frontend"
+          uv sync --locked --project "$project/backend"
+          cd "$project/frontend"
           npm ci --no-audit --no-fund
       - name: Validate generated infrastructure without Azure credentials
+        if: matrix.kind == 'default'
         run: |
           if ! python "$GENERATED_DIR/infra/validate.py" --check-compiler; then
             az bicep install --version v0.49.2
@@ -227,6 +237,7 @@ jobs:
           python "$GENERATED_DIR/infra/validate.py"
           python -m unittest discover -s "$GENERATED_DIR/infra/tests" -v
       - name: Start isolated test PostgreSQL
+        if: matrix.kind == 'default' || matrix.kind == 'profile'
         run: |
           password="$(openssl rand -hex 24)"
           echo "::add-mask::$password"
@@ -250,6 +261,7 @@ jobs:
           fi
           docker exec maf-instance-test createdb -U blueprint_test order_resolution_test
       - name: Run generated backend and frontend tests
+        if: matrix.kind == 'default'
         run: |
           cd "$GENERATED_DIR/backend"
           uv run --locked ruff check .
@@ -261,6 +273,7 @@ jobs:
           npm run build
           npm run check-csp
       - name: Run generated Order Resolution API, workflow, database, and UI tests
+        if: matrix.kind == 'profile'
         run: |
           set -o pipefail
           export MAF_TEST_DATABASE_URL="$ORDER_RESOLUTION_TEST_DATABASE_URL"
@@ -290,6 +303,7 @@ jobs:
             exit 1
           fi
       - name: Build and verify the generated hosted image without Azure
+        if: matrix.kind == 'hosted'
         run: |
           python "$ORDER_RESOLUTION_DIR/scripts/foundry/publish_order_resolution_hosted.py" \
             "$ORDER_RESOLUTION_DIR" --archive "$RUNNER_TEMP/hosted-source.zip" \
@@ -309,6 +323,7 @@ jobs:
           assert os.access(os.environ["HOME"], os.W_OK)
           '
       - name: Produce Order Resolution evaluation evidence and run independent validator
+        if: matrix.kind == 'profile'
         run: |
           cd "$ORDER_RESOLUTION_DIR/backend"
           export MAF_TEST_DATABASE_URL="$ORDER_RESOLUTION_TEST_DATABASE_URL"
@@ -351,6 +366,7 @@ jobs:
           assert report["gate_status"] == "unverified"
           PY
       - name: Run generated contracts and golden acceptance without skips
+        if: matrix.kind == 'default'
         run: |
           set -o pipefail
           cd "$GENERATED_DIR/verification"
@@ -361,6 +377,7 @@ jobs:
             exit 1
           fi
       - name: Run real evidence producer and independent validator
+        if: matrix.kind == 'default'
         run: |
           cd "$GENERATED_DIR/backend"
           set +e
@@ -381,7 +398,14 @@ jobs:
             python -c "import json; r=json.load(open('evidence/run/readiness-report.json')); assert r['gate_status'] == 'unverified'; i=json.load(open('evidence/run/readiness-input.json')); s={x['check_id']:x['outcome'] for x in i['results']}; assert s == {'CHECK-APPROVAL':'passed','CHECK-RECOVERY':'passed','CHECK-EXPLANATION':'unverified','CHECK-HINT':'unverified'}"
           fi
           exit "$runner_status"
+      - name: Configure isolated generated Compose database password
+        if: matrix.kind == 'compose-default' || matrix.kind == 'compose-profile'
+        run: |
+          password="$(openssl rand -hex 24)"
+          echo "::add-mask::$password"
+          echo "POSTGRES_PASSWORD=$password" >> "$GITHUB_ENV"
       - name: Build and verify generated Compose stack
+        if: matrix.kind == 'compose-default'
         run: |
           cd "$GENERATED_DIR"
           docker compose -p maf-generated-ci config --format json > "$RUNNER_TEMP/maf-compose.json"
@@ -400,6 +424,7 @@ jobs:
           test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:18080/healthz)" = 204
           test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:18080/api/cases/40000000-0000-4000-8000-000000000004)" = 401
       - name: Build and verify generated Order Resolution Compose stack
+        if: matrix.kind == 'compose-profile'
         run: |
           cd "$ORDER_RESOLUTION_DIR"
           export BLUEPRINT_APPLICATION=app.order_resolution.application:build_application
@@ -419,13 +444,11 @@ jobs:
           test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:18081/healthz)" = 204
           test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:18081/api/cases/40000000-0000-4000-8000-000000000004)" = 401
       - name: Retain synthetic run evidence
-        if: always()
+        if: always() && (matrix.kind == 'default' || matrix.kind == 'profile')
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: maf-generated-evidence
-          path: |
-            ${{ runner.temp }}/maf-generated/verification/evidence/run
-            ${{ runner.temp }}/maf-order-resolution-generated/verification/evidence/order-resolution
+          name: maf-generated-evidence-${{ matrix.kind }}
+          path: ${{ runner.temp }}/${{ matrix.kind == 'default' && 'maf-generated/verification/evidence/run' || 'maf-order-resolution-generated/verification/evidence/order-resolution' }}
           if-no-files-found: warn
           retention-days: 7
       - name: Remove isolated services
@@ -444,6 +467,85 @@ jobs:
           if docker inspect maf-instance-test >/dev/null 2>&1; then
             docker stop maf-instance-test
           fi
+      - name: Record successful shard completion
+        run: |
+          mkdir -p "$RUNNER_TEMP/maf-independent-completion"
+          touch "$RUNNER_TEMP/maf-independent-completion/${{ matrix.kind }}"
+      - name: Retain successful shard completion
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: maf-independent-completion-${{ matrix.kind }}
+          path: ${{ runner.temp }}/maf-independent-completion/${{ matrix.kind }}
+          if-no-files-found: error
+          retention-days: 7
+
+  maf-independent:
+    if: always()
+    needs: [maf-independent-shards]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download default evidence
+        id: default_evidence
+        if: always()
+        continue-on-error: true
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: maf-generated-evidence-default
+          path: ${{ runner.temp }}/maf-generated/verification/evidence/run
+      - name: Download profile evidence
+        id: profile_evidence
+        if: always()
+        continue-on-error: true
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: maf-generated-evidence-profile
+          path: ${{ runner.temp }}/maf-order-resolution-generated/verification/evidence/order-resolution
+      - name: Download successful shard completions
+        id: completions
+        if: always()
+        continue-on-error: true
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: maf-independent-completion-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/maf-independent-completion
+      - name: Retain combined synthetic run evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: maf-generated-evidence
+          path: |
+            ${{ runner.temp }}/maf-generated/verification/evidence/run
+            ${{ runner.temp }}/maf-order-resolution-generated/verification/evidence/order-resolution
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Require every independent shard to succeed
+        if: always()
+        env:
+          SHARD_RESULT: ${{ needs.maf-independent-shards.result }}
+          DEFAULT_EVIDENCE: ${{ steps.default_evidence.outcome }}
+          PROFILE_EVIDENCE: ${{ steps.profile_evidence.outcome }}
+          COMPLETIONS: ${{ steps.completions.outcome }}
+          COMPLETION_DIR: ${{ runner.temp }}/maf-independent-completion
+        run: |
+          if [ "$SHARD_RESULT" != success ]; then
+            echo "Independent shards did not all succeed: $SHARD_RESULT" >&2
+            exit 1
+          fi
+          if [ "$DEFAULT_EVIDENCE" != success ] || [ "$PROFILE_EVIDENCE" != success ]; then
+            echo "Independent evidence could not be collected" >&2
+            exit 1
+          fi
+          if [ "$COMPLETIONS" != success ]; then
+            echo "Independent shard completions could not be collected" >&2
+            exit 1
+          fi
+          for kind in default profile hosted compose-default compose-profile; do
+            if ! test -f "$COMPLETION_DIR/$kind"; then
+              echo "Missing successful shard completion: $kind" >&2
+              exit 1
+            fi
+          done
 
   maf-browser:
     runs-on: ubuntu-latest

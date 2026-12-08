@@ -12,6 +12,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from uuid import UUID, uuid4
 
@@ -384,7 +385,12 @@ class LiveClient:
         return record
 
     def _wait_for_case(
-        self, record: dict, ready, description: str, *, expected_failure: str | None = None
+        self,
+        record: dict,
+        ready,
+        description: str,
+        *,
+        expected_failure: str | None = None,
     ) -> dict:
         case_id = str(UUID(record["id"]))
 
@@ -1036,9 +1042,57 @@ def create_results(
     source_revision: str,
     deployment_revision: str,
     case_ids: list[str] | None = None,
+    ors008_parallelism: int = 1,
+    case_parallelism: int = 1,
+    max_concurrency: int | None = None,
+) -> dict[str, dict]:
+    """Run selected cases; opt-in parallel hooks must safely journal and reconcile writes.
+
+    Independent clients do not make shared state in external client hooks thread-safe.
+    Concurrent cases use fresh synthetic order IDs when canonical IDs are shared.
+    The default global bound is the larger parallelism limit; an explicit bound
+    must cover both. ORS-004 and parallel ORS-008 run exclusively.
+    """
+    return _create_results(
+        base_url=base_url,
+        auth_file=auth_file,
+        source_revision=source_revision,
+        deployment_revision=deployment_revision,
+        case_ids=case_ids,
+        ors008_parallelism=ors008_parallelism,
+        case_parallelism=case_parallelism,
+        max_concurrency=max_concurrency,
+    )
+
+
+def _create_results(
+    *,
+    base_url: str,
+    auth_file: str,
+    source_revision: str,
+    deployment_revision: str,
+    case_ids: list[str] | None,
+    ors008_parallelism: int,
+    case_parallelism: int,
+    max_concurrency: int | None,
+    _client: LiveClient | None = None,
+    _independent_orders: bool = False,
+    _prepared_payloads: list[dict] | None = None,
 ) -> dict[str, dict]:
     if source_revision != deployment_revision:
         raise ValueError("Live provider results require exact source/deployment parity.")
+    if type(ors008_parallelism) is not int or not 1 <= ors008_parallelism <= 3:
+        raise ValueError("ORS-008 parallelism must be an integer from 1 to 3.")
+    if type(case_parallelism) is not int or not 1 <= case_parallelism <= 9:
+        raise ValueError("Case parallelism must be an integer from 1 to 9.")
+    if max_concurrency is None:
+        max_concurrency = max(case_parallelism, ors008_parallelism)
+    if (
+        type(max_concurrency) is not int
+        or not 1 <= max_concurrency <= 9
+        or max(case_parallelism, ors008_parallelism) > max_concurrency
+    ):
+        raise ValueError("The global concurrency bound must cover both parallelism limits.")
     known = {case["id"] for case in GOLDEN_CASES}
     selected = known if case_ids is None else set(case_ids)
     if not selected or selected - known:
@@ -1055,19 +1109,142 @@ def create_results(
         raise UnsupportedScenario(
             "ORS-005 requires independently verified native continuation evidence."
         )
-    if approval_mode == "app_users":
-        client = LiveClient(base_url, auth_file, deployment_revision, approval_mode=approval_mode)
-    elif poc_database_url:
-        client = LiveClient(
-            base_url,
-            auth_file,
-            deployment_revision,
-            poc_owner_database_url=poc_database_url,
-        )
-    else:
-        client = LiveClient(base_url, auth_file, deployment_revision)
+
+    def new_client():
+        if approval_mode == "app_users":
+            return LiveClient(base_url, auth_file, deployment_revision, approval_mode=approval_mode)
+        if poc_database_url:
+            return LiveClient(
+                base_url,
+                auth_file,
+                deployment_revision,
+                poc_owner_database_url=poc_database_url,
+            )
+        return LiveClient(base_url, auth_file, deployment_revision)
+
+    client = new_client() if _client is None else _client
     if approval_mode == "app_users":
         client.verify_shared_mode()
+
+    prepared = iter(_prepared_payloads) if _prepared_payloads is not None else None
+
+    def case_payload(case, evidence_items=None, *, independent=_independent_orders):
+        if prepared is not None:
+            return next(prepared)
+        payload = _payload(case, evidence_items) if evidence_items is not None else _payload(case)
+        if independent and payload["order"]["id"] == case["input"]["order"]:
+            payload["order"]["id"] = f"live-{case['id'].lower()}-{uuid4().hex}"
+        return payload
+
+    if case_parallelism > 1:
+        results = {
+            case["id"]: {
+                "status": "not_run",
+                "reason": "Excluded by explicit canonical scenario selection.",
+            }
+            for case in GOLDEN_CASES
+        }
+        cases = []
+        for case in GOLDEN_CASES:
+            case_id = case["id"]
+            if case_id not in selected:
+                continue
+            if case_id == "ORS-005":
+                result = {
+                    "status": "blocked",
+                    "reason": "Native hosted interruption and continuation evidence is unavailable.",
+                }
+                if approval_mode == "app_users":
+                    _mark_shared_user_poc(result)
+                else:
+                    _mark_same_user_poc(result)
+                results[case_id] = result
+            elif case_id == "ORS-009" and approval_mode == "app_users":
+                results[case_id] = {
+                    "status": "blocked",
+                    "reason": (
+                        "The distinct-reviewer authorization oracle does not apply to shared mode; "
+                        "separate unauthorized-user evidence is required."
+                    ),
+                }
+            else:
+                cases.append(case)
+        payloads = {}
+        order_ids = []
+        for case in cases:
+            case_id = case["id"]
+            if case_id == "ORS-008":
+                payloads[case_id] = [
+                    case_payload(case, [variant], independent=True)
+                    for variant in case["input"]["policy_evidence_variants"]
+                ]
+            else:
+                payloads[case_id] = [case_payload(case, independent=True)]
+            order_ids.extend(payload["order"]["id"] for payload in payloads[case_id])
+        if len(set(order_ids)) != len(order_ids):
+            raise ValueError("Parallel cases require distinct synthetic order bindings.")
+        workers = [new_client() for _ in cases]
+        clients = [client, *workers]
+        if len({id(item) for item in clients}) != len(clients) or len(
+            {id(item.correlations) for item in clients}
+        ) != len(clients):
+            raise ValueError("Parallel cases require independent clients and correlations.")
+        if any(
+            getattr(worker, name) != getattr(client, name)
+            for worker in workers
+            for name in ("owner", "reviewer", "operator")
+        ):
+            raise ValueError("Parallel case clients must use the same authorized identities.")
+
+        def execute(case, worker):
+            case_id = case["id"]
+            return _create_results(
+                base_url=base_url,
+                auth_file=auth_file,
+                source_revision=source_revision,
+                deployment_revision=deployment_revision,
+                case_ids=[case_id],
+                ors008_parallelism=ors008_parallelism,
+                case_parallelism=1,
+                max_concurrency=max_concurrency,
+                _client=worker,
+                _independent_orders=True,
+                _prepared_payloads=payloads[case_id],
+            )[case_id]
+
+        def exclusive(case):
+            return case["id"] == "ORS-004" or (case["id"] == "ORS-008" and ors008_parallelism > 1)
+
+        with ThreadPoolExecutor(max_workers=case_parallelism) as pool:
+            jobs = list(zip(cases, workers))
+            offset = 0
+            while offset < len(jobs):
+                if exclusive(jobs[offset][0]):
+                    case, worker = jobs[offset]
+                    results[case["id"]] = execute(case, worker)
+                    offset += 1
+                    continue
+                end = offset
+                while (
+                    end < len(jobs)
+                    and end - offset < case_parallelism
+                    and not exclusive(jobs[end][0])
+                ):
+                    end += 1
+                batch = jobs[offset:end]
+                futures = [pool.submit(execute, case, worker) for case, worker in batch]
+                failures = []
+                for (case, _), future in zip(batch, futures):
+                    try:
+                        results[case["id"]] = future.result()
+                    except Exception as error:
+                        error.add_note(f"Acceptance case: {case['id']}")
+                        failures.append(error)
+                if failures:
+                    raise ExceptionGroup("Acceptance case failures", failures)
+                offset = end
+        return results
+
     results = {}
     for case in GOLDEN_CASES:
         case_id = case["id"]
@@ -1098,12 +1275,12 @@ def create_results(
             }
             continue
         if case_id == "ORS-008":
-            snapshots = []
-            records = []
-            for variant in case["input"]["policy_evidence_variants"]:
-                record, _ = client.submit(_payload(case, [variant]), str(uuid4()))
-                record = client.wait_for_failure(record, "policy_evidence_invalid")
-                snapshot = client.snapshot(record["id"])
+            variants = case["input"]["policy_evidence_variants"]
+
+            def check_variant(worker, variant, payload, key):
+                record, _ = worker.submit(payload, key)
+                record = worker.wait_for_failure(record, "policy_evidence_invalid")
+                snapshot = worker.snapshot(record["id"])
                 counts = snapshot.get("counts")
                 names = (
                     "approved",
@@ -1138,8 +1315,62 @@ def create_results(
                     raise RuntimeError(
                         f"ORS-008 has missing or inconsistent evidence for {variant['invalid_reason']}."
                     )
-                records.append(record)
-                snapshots.append(snapshot)
+                return record, snapshot
+
+            if ors008_parallelism == 1:
+                checked = [
+                    check_variant(client, variant, case_payload(case, [variant]), str(uuid4()))
+                    for variant in variants
+                ]
+            else:
+                payloads = [case_payload(case, [variant]) for variant in variants]
+                order_ids = [payload["order"]["id"] for payload in payloads]
+                if len(set(order_ids)) != len(order_ids):
+                    if any(order_id != case["input"]["order"] for order_id in order_ids):
+                        raise ValueError(
+                            "Parallel ORS-008 requires distinct synthetic order bindings."
+                        )
+                    for payload in payloads:
+                        payload["order"]["id"] = f"live-ors-008-{uuid4().hex}"
+                if len({payload["order"]["id"] for payload in payloads}) != len(payloads):
+                    raise ValueError("Parallel ORS-008 requires distinct synthetic order bindings.")
+                workers = [new_client() for _ in variants]
+                clients = [client, *workers]
+                if len({id(item) for item in clients}) != len(clients) or len(
+                    {id(item.correlations) for item in clients}
+                ) != len(clients):
+                    raise ValueError(
+                        "Parallel ORS-008 requires independent clients and correlations."
+                    )
+                if any(
+                    getattr(worker, name) != getattr(client, name)
+                    for worker in workers
+                    for name in ("owner", "reviewer", "operator")
+                ):
+                    raise ValueError(
+                        "Parallel ORS-008 clients must use the same authorized identities."
+                    )
+                keys = [str(uuid4()) for _ in variants]
+                jobs = list(zip(workers, variants, payloads, keys))
+                with ThreadPoolExecutor(max_workers=ors008_parallelism) as pool:
+                    checked = []
+                    for start in range(0, len(variants), ors008_parallelism):
+                        batch = jobs[start : start + ors008_parallelism]
+                        futures = [
+                            pool.submit(check_variant, worker, variant, payload, key)
+                            for worker, variant, payload, key in batch
+                        ]
+                        failures = []
+                        for (_, variant, _, _), future in zip(batch, futures):
+                            try:
+                                checked.append(future.result())
+                            except Exception as error:
+                                error.add_note(f"ORS-008 variant: {variant['invalid_reason']}")
+                                failures.append(error)
+                        if failures:
+                            raise ExceptionGroup("ORS-008 variant failures", failures)
+            records = [record for record, _ in checked]
+            snapshots = [snapshot for _, snapshot in checked]
             business_outcome = _result(
                 snapshots[0],
                 native_pause=snapshots[0]["counts"]["approval_requests"] > 0,
@@ -1174,7 +1405,7 @@ def create_results(
         elif poc_database_url and case_id in {"ORS-002", "ORS-003"}:
             reviewer_id = client.owner["object_id"]
         if case_id == "ORS-004":
-            payload = _payload(case)
+            payload = case_payload(case)
             first, _ = client.submit(payload, key, reviewer_id=reviewer_id)
             if first.get("status") == "failed" or first.get("failure_code"):
                 raise RuntimeError("ORS-004 failed before the pre-completion replay.")
@@ -1217,7 +1448,7 @@ def create_results(
             result["technical_execution"].pop("authorized_decision_count")
             results[case_id] = result
             continue
-        record, _ = client.submit(_payload(case), key, reviewer_id=reviewer_id)
+        record, _ = client.submit(case_payload(case), key, reviewer_id=reviewer_id)
         if case_id in {"ORS-002", "ORS-003", "ORS-009"}:
             record = client.wait_for_pending(record)
         elif case_id == "ORS-001":

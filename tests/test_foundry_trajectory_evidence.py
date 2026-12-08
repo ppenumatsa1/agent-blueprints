@@ -130,6 +130,35 @@ class FoundryTrajectoryEvidenceTests(unittest.TestCase):
             )
         self.assertFalse(self.output.exists())
 
+    def test_existing_evidence_is_never_overwritten(self):
+        self.output.write_text("prior evidence", encoding="utf-8")
+        with (
+            patch("scripts.capture_foundry_trajectory_evidence.subprocess.run") as run,
+            self.assertRaises(FileExistsError),
+        ):
+            capture(
+                self.evidence,
+                "workspace-id",
+                self.output,
+                source_revision="wrong",
+                deployment_revision="deployment-123",
+                environment="synthetic-azure",
+            )
+        run.assert_not_called()
+        self.assertEqual(self.output.read_text(encoding="utf-8"), "prior evidence")
+
+    def test_capture_rejects_input_as_output_without_destroying_it(self):
+        with self.assertRaisesRegex(ValueError, "overwrite"):
+            capture(
+                self.evidence,
+                "workspace-id",
+                self.evidence,
+                source_revision="source-123",
+                deployment_revision="deployment-123",
+                environment="synthetic-azure",
+            )
+        self.assertTrue(self.evidence.exists())
+
 
 if __name__ == "__main__":
     unittest.main()

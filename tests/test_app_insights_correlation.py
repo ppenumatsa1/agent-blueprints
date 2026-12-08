@@ -1,5 +1,6 @@
 import json
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
@@ -15,7 +16,7 @@ class AppInsightsCorrelationTests(unittest.TestCase):
         )
         self.which.start()
         self.addCleanup(self.which.stop)
-        self.temporary = tempfile.TemporaryDirectory()
+        self.temporary = tempfile.TemporaryDirectory(dir=".")
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
         self.evidence = self.root / "hosted.json"
@@ -176,7 +177,7 @@ class AppInsightsCorrelationTests(unittest.TestCase):
             verify(
                 self.evidence,
                 "workspace-id",
-                self.output,
+                self.root / "failed-status.json",
                 source_revision="source-123",
                 deployment_revision="deployment-123",
                 environment="synthetic-azure",
@@ -260,6 +261,68 @@ class AppInsightsCorrelationTests(unittest.TestCase):
                 environment="synthetic-azure",
             )
         run.assert_not_called()
+        self.output.write_text("stale", encoding="utf-8")
+        with (
+            patch("scripts.capture_foundry_trajectory_evidence.capture") as capture,
+            self.assertRaises(FileExistsError),
+        ):
+            verify(
+                self.evidence,
+                "workspace-id",
+                self.output,
+                source_revision="different",
+                deployment_revision="deployment-123",
+                environment="synthetic-azure",
+                foundry_evidence=self.foundry,
+                capture_foundry=True,
+            )
+        capture.assert_not_called()
+        self.assertEqual(self.output.read_text(encoding="utf-8"), "stale")
+        self.assertTrue(self.foundry.exists())
+
+    def test_existing_index_blocks_concurrent_capture_without_queries(self):
+        previous = self.foundry.read_bytes()
+        with (
+            patch("scripts.capture_foundry_trajectory_evidence.capture") as capture,
+            patch("scripts.verify_app_insights_correlation.subprocess.run") as query,
+            self.assertRaises(FileExistsError),
+        ):
+            verify(
+                self.evidence,
+                "workspace-id",
+                self.output,
+                source_revision="source-123",
+                deployment_revision="deployment-123",
+                environment="synthetic-azure",
+                foundry_evidence=self.foundry,
+                capture_foundry=True,
+            )
+        capture.assert_not_called()
+        query.assert_not_called()
+        self.assertEqual(self.foundry.read_bytes(), previous)
+        self.assertFalse(self.output.exists())
+
+    def test_output_created_during_query_is_not_overwritten(self):
+        def query(*args, **kwargs):
+            self.output.write_text("other evidence", encoding="utf-8")
+            return self.result()
+
+        with (
+            patch(
+                "scripts.verify_app_insights_correlation.subprocess.run",
+                side_effect=query,
+            ),
+            self.assertRaises(FileExistsError),
+        ):
+            verify(
+                self.evidence,
+                "workspace-id",
+                self.output,
+                source_revision="source-123",
+                deployment_revision="deployment-123",
+                environment="synthetic-azure",
+            )
+        self.assertEqual(self.output.read_text(encoding="utf-8"), "other evidence")
 
     def test_hosted_trace_requires_complete_graph_restart_link_and_foundry_visibility(
         self,
@@ -446,7 +509,143 @@ class AppInsightsCorrelationTests(unittest.TestCase):
             {2},
         )
 
+        index = json.loads(self.foundry.read_text(encoding="utf-8"))
+        self.output = self.root / "concurrent-telemetry.json"
+        self.foundry = self.root / "concurrent-foundry.json"
+        detail_queried = threading.Event()
+        capture_started = threading.Event()
+
+        def query(*args, **kwargs):
+            command = args[0]
+            if "foundry_marker=coalesce(" in command[-3]:
+                capture_started.set()
+                if not detail_queried.wait(5):
+                    raise RuntimeError(
+                        "App Insights detail query did not overlap capture"
+                    )
+                rows = [
+                    {
+                        "trace_id": item["trace_id"],
+                        "span_id": "1" * 16,
+                        "parent_id": "8" * 16,
+                        "conversation_id": item["conversation_id"],
+                        "agent_name": item["hosted_agent_name"],
+                        "agent_version": item["hosted_agent_version"],
+                    }
+                    for item in (start, resume)
+                ]
+                return Mock(returncode=0, stdout=json.dumps(rows), stderr="")
+            self.assertTrue(capture_started.wait(5))
+            if "summarize telemetry_count=count()" in command[-3]:
+                return exact
+            detail_queried.set()
+            return details
+
+        with patch(
+            "scripts.verify_app_insights_correlation.subprocess.run", side_effect=query
+        ):
+            result = verify(
+                self.evidence,
+                "workspace-id",
+                self.output,
+                source_revision="source-123",
+                deployment_revision="deployment-123",
+                environment="synthetic-azure",
+                foundry_evidence=self.foundry,
+                capture_foundry=True,
+            )
+        self.assertEqual(len(result["validated_hosted_traces"]), 2)
+        self.output.unlink()
+        self.foundry.unlink()
+
+        for label, changed_index in (
+            ("wrong source revision", {**index, "source_revision": "stale"}),
+            ("wrong deployment revision", {**index, "deployment_revision": "stale"}),
+            ("wrong environment", {**index, "environment": "stale"}),
+            ("extra trace", {**index, "trace_ids": index["trace_ids"] + ["f" * 32]}),
+            ("missing trace", {**index, "trace_ids": index["trace_ids"][:1]}),
+        ):
+
+            def write_index(*args, **kwargs):
+                self.foundry.write_text(json.dumps(changed_index), encoding="utf-8")
+
+            with (
+                self.subTest(label=label),
+                patch(
+                    "scripts.capture_foundry_trajectory_evidence.capture",
+                    side_effect=write_index,
+                ),
+                patch(
+                    "scripts.verify_app_insights_correlation.subprocess.run",
+                    side_effect=(exact, details),
+                ),
+                self.assertRaises(ValueError),
+            ):
+                verify(
+                    self.evidence,
+                    "workspace-id",
+                    self.output,
+                    source_revision="source-123",
+                    deployment_revision="deployment-123",
+                    environment="synthetic-azure",
+                    foundry_evidence=self.foundry,
+                    capture_foundry=True,
+                )
+            self.assertFalse(self.output.exists())
+            self.foundry.unlink()
+
+        with (
+            patch(
+                "scripts.capture_foundry_trajectory_evidence.capture",
+                side_effect=RuntimeError("index failed"),
+            ),
+            patch(
+                "scripts.verify_app_insights_correlation.subprocess.run",
+                side_effect=(exact, details),
+            ),
+            self.assertRaisesRegex(RuntimeError, "index failed"),
+        ):
+            verify(
+                self.evidence,
+                "workspace-id",
+                self.output,
+                source_revision="source-123",
+                deployment_revision="deployment-123",
+                environment="synthetic-azure",
+                foundry_evidence=self.foundry,
+                capture_foundry=True,
+            )
+        self.assertFalse(self.output.exists())
+        self.assertFalse(self.foundry.exists())
+
+        def good_index(*args, **kwargs):
+            self.foundry.write_text(json.dumps(index), encoding="utf-8")
+
+        with (
+            patch(
+                "scripts.capture_foundry_trajectory_evidence.capture",
+                side_effect=good_index,
+            ),
+            patch(
+                "scripts.verify_app_insights_correlation.subprocess.run",
+                return_value=Mock(returncode=1, stdout="", stderr="query failed"),
+            ),
+            self.assertRaises(RuntimeError),
+        ):
+            verify(
+                self.evidence,
+                "workspace-id",
+                self.output,
+                source_revision="source-123",
+                deployment_revision="deployment-123",
+                environment="synthetic-azure",
+                foundry_evidence=self.foundry,
+                capture_foundry=True,
+            )
+        self.assertFalse(self.output.exists())
+
         invalid_rows = span_rows(start) + span_rows(resume)
+        self.foundry.write_text(json.dumps(index), encoding="utf-8")
         variants = {
             "missing marker": [
                 {
@@ -473,6 +672,7 @@ class AppInsightsCorrelationTests(unittest.TestCase):
                     "span_name": "unexpected.hosted.orphan",
                 }
             ],
+            "raw content": [{**invalid_rows[0], "raw_content": 1}] + invalid_rows[1:],
         }
         for label, rows in variants.items():
             with (
@@ -499,6 +699,33 @@ class AppInsightsCorrelationTests(unittest.TestCase):
                     environment="synthetic-azure",
                     foundry_evidence=self.foundry,
                 )
+
+        self.foundry.unlink()
+        with (
+            patch(
+                "scripts.capture_foundry_trajectory_evidence.capture",
+                side_effect=good_index,
+            ),
+            patch(
+                "scripts.verify_app_insights_correlation.subprocess.run",
+                side_effect=(
+                    exact,
+                    Mock(returncode=0, stdout=json.dumps(variants["raw content"])),
+                ),
+            ),
+            self.assertRaises(RuntimeError),
+        ):
+            verify(
+                self.evidence,
+                "workspace-id",
+                self.output,
+                source_revision="source-123",
+                deployment_revision="deployment-123",
+                environment="synthetic-azure",
+                foundry_evidence=self.foundry,
+                capture_foundry=True,
+            )
+        self.assertFalse(self.output.exists())
 
     def test_hosted_trace_never_passes_without_foundry_evidence(self):
         value = json.loads(self.evidence.read_text(encoding="utf-8"))

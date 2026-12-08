@@ -481,7 +481,7 @@ jobs:
           gh run download "$GITHUB_RUN_ID" \
             --name workstream-d-failure-injection \
             --dir evidence/failure
-      - name: Query exact correlated App Insights pairs
+      - name: Collect Log Analytics index and verify correlated App Insights pairs
         env:
           SOURCE_REVISION: ${{ inputs.source_revision }}
           DEPLOYMENT_REVISION: ${{ inputs.deployment_revision }}
@@ -489,17 +489,12 @@ jobs:
           AZURE_LOG_ANALYTICS_WORKSPACE_ID: ${{ vars.AZURE_LOG_ANALYTICS_WORKSPACE_ID }}
         run: |
           mkdir -p evidence/telemetry
-          python scripts/capture_foundry_trajectory_evidence.py \
-            --evidence evidence/failure/hosted-failure.json \
-            --workspace "$AZURE_LOG_ANALYTICS_WORKSPACE_ID" \
-            --output evidence/telemetry/foundry-trajectory.json \
-            --source-revision "$SOURCE_REVISION" \
-            --deployment-revision "$DEPLOYMENT_REVISION" \
-            --environment "$EVIDENCE_ENVIRONMENT" \
-            --attempts 12 --wait-seconds 10
+          # Both output paths must be new. The index is queried from Log Analytics,
+          # not the Foundry rendered UI.
           python scripts/verify_app_insights_correlation.py \
             --evidence evidence/failure/hosted-failure.json \
             --foundry-evidence evidence/telemetry/foundry-trajectory.json \
+            --capture-foundry \
             --workspace "$AZURE_LOG_ANALYTICS_WORKSPACE_ID" \
             --output evidence/telemetry/app-insights-correlation.json \
             --source-revision "$SOURCE_REVISION" \

@@ -34,6 +34,16 @@ conformance or independent human oversight. ORS-005, ORS-009, full-canonical
 acceptance, and formal readiness apply only when selected or otherwise required
 for their scope; their requirements remain unchanged.
 
+For an authorized live run, the generated `tests.live_acceptance.create_results`
+accepts opt-in `case_parallelism`, `ors008_parallelism`, and `max_concurrency`
+arguments. For example, setting each to `2` bounds concurrent work at two:
+ORS-004 runs alone, and ORS-008 runs alone while its variants run in parallel.
+The default remains serial. Use fresh synthetic order bindings and separate
+clients; any external client hooks or journals must themselves be thread-safe
+and preserve intent, acknowledgement, and ambiguous-outcome reconciliation
+before parallel execution is enabled. Separate invocations are not coordinated
+by this scheduler. This option is not a live acceptance result or authorization.
+
 ## In-progress permissioned read tools
 
 The [active plan](../../.azure/deployment-plan.md) selects current operations.

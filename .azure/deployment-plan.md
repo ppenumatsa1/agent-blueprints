@@ -6,6 +6,83 @@ rejection, authorization, idempotency, or recovery. The prior plans and
 revision-bound evidence are archived privately. The [POC policy](../factory/maturity/poc.yaml)
 and selected [POC procedures](../.github/skills/azure-poc-deploy/SKILL.md) apply.
 
+## Phase 4: performance implementation and release hold
+
+The user approved implementation and CI verification, not publication, Azure
+deployment, or live submissions. Preserve draft #62 and the functional and
+security coverage above. Split independent CI checks into isolated parallel
+jobs with a fail-closed `maf-independent` aggregate; optimize authorized
+release preparation, bounded E2E scheduling, and concurrent telemetry
+collection where supported. Defer security polling redesign, affected-component
+CI narrowing, browser ingestion, remaining observability corrections, and
+API/MCP and identity redesign.
+
+One integrator owns shared check contracts and the candidate; one deployment
+owner controls any later approved Azure actions. Acceptance requires equivalent
+default and profile generation, checks and evidence; failure and skip handling;
+affected local build, lint and tests; exact-head CI and security; and comparable
+cold/warm CI timings where both states can be established. Database migrations,
+live E2E, telemetry ingestion, image publication and deployment do not apply to
+this implementation-only qualification and remain unverified until separately
+authorized. No contract or maturity policy change is selected. If a changed
+generator or blueprint requires independent default and profile builds, run them
+outside the checkout. Record functional, security and telemetry results
+separately without importing unselected maturity controls.
+
+Measure from implementation completion through verified deployment, including
+queueing, approvals, handoffs, publication, verification and telemetry delays;
+record concurrent intervals without double counting. Targets are 5 minutes
+CI/security, 4 minutes publication/deployment and 6 minutes verification and
+reporting, with 15 minutes end-to-end. Treat targets as goals, not authorization
+to bypass checks. Preserve the existing hosted publication and route before
+dependent API deployment, and reconcile ambiguous writes before retry.
+
+For a future selected rollout, the integrator can generate clean, revision-bound
+build contexts and build independent affected images concurrently with CI.
+Preflight and other read-only checks can run concurrently when authorized.
+The deployment owner collects their results, applicable exact-head checks and
+scoped approval before any registry push or deployment. Record build inputs,
+image identities and actual readiness; do not treat an image label alone as
+source provenance. The existing general Azure deploy script can provision and
+change RBAC, so do not substitute it for an existing-resource-only release.
+Independent telemetry collection may overlap selected cases once their exact
+selectors are available; report each destination and incomplete evidence
+separately.
+
+Local qualification so far: the independent default and profile API/web
+images built using the user's package-feed proxies after direct PyPI and npm
+downloads failed. Both API imports passed without network access. The final
+generated profile passed 54 acceptance tests and its Ruff checks. The CI and
+security-gate contract suite passed 11 tests in an isolated Linux container;
+the Windows run exposed Bash and temporary-path incompatibilities. Telemetry
+collection passed 15 local tests. These are not exact-head CI or live results.
+The existing private rollout driver requires thread-safe journaling before it
+can enable the new parallel scheduler; no live case was submitted.
+
+## Final rollout result
+
+The user approved the hosted/API rollout of `c825b13` and the selected
+live cases and one scoped Foundry evaluation on December 8, 2026.
+[Exact-head readiness](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/48179215571)
+and [security](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/48179215544)
+passed and were reused. Hosted v22 is active on the fixed 100% route.
+The digest-bound API revision `p1-c825b13-3f4884` is healthy on 100% traffic.
+Web, identity, security configuration and database were not changed.
+
+| Area | Result |
+| --- | --- |
+| Functional | Smoke and intermediate ORS-001/002 passed. Final 9/9 passed, including three ORS-008 variants. Parallel ORS-004 initially returned terminal too early to test the pre-completion replay. One isolated fresh case passed both replay boundaries and produced no duplicate terminal event. The earlier key was not reused. |
+| Application Insights | Three exact candidate operations verified. All 472 marked HTTP dependencies had matching sanitized name and data templates, including 135 `/msi/token` calls. Eleven 404s remained visible as failures. API-to-hosted and native workflow parents and the HITL resume link were verified. |
+| Foundry trace rendering | Blocked: Edge was online, but Browser Use cancelled discovery of the verified Traces tab. Exact trace selectors are retained privately. App Insights evidence is not a Foundry rendering pass. |
+| Model, tools, usage and evaluation | Blocked: Alice's direct roles are verified, but a usable Alice session and live synthetic order binding were not established. The existing Foundry project, judge and `builtin.relevance` preflight passed. No tool probe or evaluation ran; the prepared evaluator requires real authorized, sanitized observations. |
+
+Phase timings: parallel hosted/API builds 4.98s/4.36s; ACR pushes
+18.66s/18.86s; hosted publication 31.95s; route cutover 6.83s; API
+deployment/readback 69.91s; smoke 14.63s; intermediate cases 35.57s; final
+batch 164.97s plus isolated ORS-004 26.10s. The five unresolved historical
+operations were not replayed. Keep exact digests, case selectors and
+verification journals in the private rollout report.
+
 ## Scope and approval
 
 - Correct the hosted Azure Core and HTTPX dependency names at export, using
@@ -20,15 +97,11 @@ and selected [POC procedures](../.github/skills/azure-poc-deploy/SKILL.md) apply
   misses. The parent projection shows 38 under agent invocation and nine
   under workflow invocation. This does not distinguish an expected lookup
   miss from a failed required read; retain all 47.
-- Actual browser export is blocked on ingestion configuration. Direct
-  Application Insights JavaScript export cannot use Entra ingestion. The
-  same-origin option needs a protected telemetry route that accepts only
-  allowlisted fields, enforces authentication and rate limits, and forwards
-  server-side with managed identity and Monitoring Metrics Publisher access
-  to the existing Application Insights resource. Verify network reachability
-  and approve the route and any needed permission before implementation. Do
-  not weaken CSP, add a browser connection string, or count W3C propagation
-  alone as exported browser telemetry.
+- Deferred: browser ingestion and authenticated forwarding, individual
+  404 classification where evidence is absent, identity redesign (agent,
+  delegated identity or Foundry Toolbox), and Order/Customer/Payment API and
+  FastMCP architecture. Do not suppress failed dependencies, weaken CSP, or
+  treat W3C propagation alone as exported browser telemetry.
 - Only the integrator publishes or performs live operations. Select the exact
   qualified #62 head and affected component set in the private release record.
   **Obtain separate scoped approval before publication, Azure writes or live
