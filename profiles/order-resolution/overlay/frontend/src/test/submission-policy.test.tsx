@@ -78,6 +78,18 @@ describe("server-selected submission policy", () => {
     expect(screen.getByRole("button", { name: "Submit issue" })).toBeEnabled();
   });
 
+  it("reports a safe authentication reason while keeping submissions disabled", async () => {
+    const api = client({
+      studioSubmissionCapabilities: vi.fn().mockRejectedValue(
+        new WorkflowClientError("Your session is invalid or expired.", true),
+      ),
+    });
+    render(workspace(api));
+    expect(await screen.findByText("Your session is invalid or expired.")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Submit issue" })).toBeDisabled();
+    expect(api.submit).not.toHaveBeenCalled();
+  });
+
   it("refreshes policy without changing the retry key for the same draft", async () => {
     const read = vi.fn().mockResolvedValueOnce(capability("assigned_reviewer")).mockResolvedValue(capability("app_users"));
     const submit = vi.fn().mockRejectedValue(new WorkflowClientError("Try again."));
@@ -104,6 +116,7 @@ describe("server-selected submission policy", () => {
       expect(screen.getByRole("button", { name: "Submit issue" })).toBeDisabled();
       await act(async () => { await vi.advanceTimersByTimeAsync(15_000); });
       expect(screen.getByText(/Submission policy is unavailable or invalid/)).toBeVisible();
+      expect(screen.getByText("Submission policy request timed out.")).toBeVisible();
       expect(api.submit).not.toHaveBeenCalled();
     } finally { vi.useRealTimers(); }
   });

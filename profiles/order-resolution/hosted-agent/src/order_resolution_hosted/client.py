@@ -6,6 +6,7 @@ import json as json_module
 import logging
 import re
 import threading
+import time
 from dataclasses import dataclass, replace
 from enum import Enum
 from typing import Any, Callable, Protocol
@@ -21,6 +22,8 @@ from .credentials import application_credential, application_credential_prewarm
 
 
 FOUNDRY_SCOPE = "https://ai.azure.com/.default"
+_CONVERSATION_LOCK_WAIT_SECONDS = 10.0
+_CONVERSATION_LOCK_INTERVAL_SECONDS = 0.5
 _propagator = TraceContextTextMapPropagator()
 
 
@@ -134,6 +137,22 @@ class _JsonResponse:
 
     def raise_for_status(self) -> None:
         raise RuntimeError(f"Responses request failed with HTTP {self.status_code}.")
+
+
+def _is_in_progress_conversation_lock(response: Any) -> bool:
+    if response.status_code != 409:
+        return False
+    try:
+        body = response.json()
+    except (TypeError, ValueError):
+        return False
+    error = body.get("error") if isinstance(body, dict) else None
+    return (
+        isinstance(error, dict)
+        and error.get("type") == "conflict"
+        and error.get("code") == "conversation_locked"
+        and error.get("message") == "Conversation is locked \u2014 task is in_progress"
+    )
 
 
 class _RejectRedirects(HTTPRedirectHandler):
@@ -273,6 +292,7 @@ class ResponsesClient:
         payload: dict[str, Any],
         *,
         response_create: bool,
+        retry_conversation_lock: bool = False,
     ) -> str:
         if not isinstance(operation_id, str) or not operation_id.strip() or len(operation_id) > 256:
             raise ValueError("A bounded operation ID is required.")
@@ -318,6 +338,25 @@ class ResponsesClient:
                         json=payload,
                         timeout=self._timeout_seconds,
                     )
+                    # The pinned hosted server rejects this lock conflict before invoking the handler.
+                    if retry_conversation_lock and _is_in_progress_conversation_lock(response):
+                        deadline = time.monotonic() + min(
+                            _CONVERSATION_LOCK_WAIT_SECONDS, self._timeout_seconds
+                        )
+                        while _is_in_progress_conversation_lock(response):
+                            remaining = deadline - time.monotonic()
+                            if remaining <= _CONVERSATION_LOCK_INTERVAL_SECONDS:
+                                break
+                            time.sleep(_CONVERSATION_LOCK_INTERVAL_SECONDS)
+                            remaining = deadline - time.monotonic()
+                            if remaining <= 0:
+                                break
+                            response = self._post(
+                                endpoint,
+                                headers=headers,
+                                json=payload,
+                                timeout=min(self._timeout_seconds, remaining),
+                            )
                 except BaseException as error:
                     error_type = type(error).__name__
                     span.set_attribute(
@@ -519,6 +558,7 @@ class ResponsesClient:
                 "store": True,
             },
             response_create=True,
+            retry_conversation_lock=True,
         )
 
     def reconcile_acknowledgment(

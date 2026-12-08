@@ -44,6 +44,15 @@ payload/identity/checkpoint fields, and only expose a versioned, status-bound
 cursor from the last returned authorized record when another authorized
 record exists. Policy input is never converted into SQL.
 
+The history sidebar bounds initial and paginated reads to 15 seconds, cancels
+obsolete requests, and offers a retry after an error. Cancellation also stops
+waiting for MSAL token acquisition, but cannot cancel MSAL's underlying work.
+Same-account authentication status updates retain the client; an account
+change still replaces it. Token acquisition resolves that same account from
+the current MSAL cache and fails if it is no longer present. The optional
+submission-policy read fails closed and shows safe error details without
+exposing raw service responses.
+
 Per-record activity reads only committed `wf_audit` rows, repeats the same
 tenant/owner/reviewer predicate in SQL, and filters to a fixed event allowlist
 before pagination. Public activity contains only fixed generic event types

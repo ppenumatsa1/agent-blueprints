@@ -1,5 +1,5 @@
 import { InteractionStatus } from "@azure/msal-browser";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 
@@ -13,12 +13,51 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+it("keeps an in-flight submission policy read across authentication status updates", async () => {
+  const account = { homeAccountId: "home", tenantId: "tenant", localAccountId: "user", username: "synthetic@example.test" };
+  const instance = {
+    getActiveAccount: vi.fn().mockReturnValue(account),
+    getAllAccounts: vi.fn().mockReturnValue([account]),
+    acquireTokenSilent: vi.fn().mockResolvedValue({ accessToken: "synthetic-token" }),
+  };
+  const config = {
+    tenantId: "10000000-0000-4000-8000-000000000001",
+    clientId: "20000000-0000-4000-8000-000000000002",
+    scopes: { read: "read", write: "write", approve: "approve" },
+  };
+  let finishPolicy!: (response: Response) => void;
+  const policy = new Promise<Response>((resolve) => { finishPolicy = resolve; });
+  const fetcher = vi.fn((path: string) => {
+    if (path === "/api/studio/capabilities") return policy;
+    if (path.startsWith("/api/studio/cases?")) return Promise.resolve(Response.json({
+      schema_version: "workflow-history/2", items: [], next_cursor: null,
+    }));
+    throw new Error("Unexpected synthetic endpoint.");
+  });
+  vi.stubGlobal("fetch", fetcher);
+  useMsal.mockReturnValue({ instance, accounts: [account], inProgress: InteractionStatus.None });
+  const { rerender } = render(<AuthenticatedApplication config={config} />);
+  await waitFor(() => expect(fetcher.mock.calls.filter(([path]) => path === "/api/studio/capabilities")).toHaveLength(1));
+  useMsal.mockReturnValue({ instance, accounts: [{ ...account }], inProgress: InteractionStatus.AcquireToken });
+  rerender(<AuthenticatedApplication config={config} />);
+  await act(async () => { await Promise.resolve(); });
+  expect(fetcher.mock.calls.filter(([path]) => path === "/api/studio/capabilities")).toHaveLength(1);
+  await act(async () => {
+    finishPolicy(Response.json({ schema_version: "workflow-studio-capabilities/1", approval_mode: "app_users" }));
+  });
+  useMsal.mockReturnValue({ instance, accounts: [account], inProgress: InteractionStatus.None });
+  rerender(<AuthenticatedApplication config={config} />);
+  await waitFor(() => expect(screen.getByRole("button", { name: "Submit issue" })).toBeEnabled());
+  expect(fetcher.mock.calls.filter(([path]) => path === "/api/studio/capabilities")).toHaveLength(1);
+});
+
 it("runs a synthetic authenticated UI flow with server-gated decisions", async () => {
   const id = "80000000-0000-4000-8000-000000000008";
   const reviewer = "90000000-0000-4000-8000-000000000009";
   const account = { homeAccountId: "home", tenantId: "tenant", localAccountId: "user", username: "synthetic@example.test" };
   const instance = {
     getActiveAccount: vi.fn().mockReturnValue(account),
+    getAllAccounts: vi.fn().mockReturnValue([account]),
     acquireTokenSilent: vi.fn().mockImplementation(async ({ scopes }: { scopes: string[] }) => ({
       accessToken: `token-${scopes[0]}`,
     })),
@@ -146,6 +185,7 @@ it("requests v2 and submits only the outcome granted to the synthetic actor", as
   const account = { homeAccountId: "home", tenantId: "tenant", localAccountId: "user", username: "synthetic@example.test" };
   const instance = {
     getActiveAccount: vi.fn().mockReturnValue(account),
+    getAllAccounts: vi.fn().mockReturnValue([account]),
     acquireTokenSilent: vi.fn().mockImplementation(async ({ scopes }: { scopes: string[] }) => ({
       accessToken: `token-${scopes[0]}`,
     })),

@@ -384,7 +384,7 @@ class LiveClient:
         return record
 
     def _wait_for_case(
-        self, record: dict, ready, description: str, *, accept_failure: bool = False
+        self, record: dict, ready, description: str, *, expected_failure: str | None = None
     ) -> dict:
         case_id = str(UUID(record["id"]))
 
@@ -397,9 +397,15 @@ class LiveClient:
                         if current.get("id") != case_id:
                             raise RuntimeError("The live read returned a different case.")
                         if current.get("failure_code") or current.get("status") == "failed":
-                            if accept_failure and ready(current):
-                                return current
-                            raise RuntimeError("The live case reported a failure while waiting.")
+                            if (
+                                expected_failure is None
+                                or current.get("status") != "failed"
+                                or current.get("failure_code") != expected_failure
+                                or type(current.get("execution_complete")) is not bool
+                            ):
+                                raise RuntimeError(
+                                    "The live case reported a failure while waiting."
+                                )
                         if ready(current):
                             return current
                         if current.get("execution_complete"):
@@ -459,7 +465,7 @@ class LiveClient:
                 and value.get("failure_code") == failure_code
             ),
             "the expected policy failure",
-            accept_failure=True,
+            expected_failure=failure_code,
         )
 
     def decide(

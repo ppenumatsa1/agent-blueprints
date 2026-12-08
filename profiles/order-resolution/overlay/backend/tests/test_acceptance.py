@@ -1357,12 +1357,19 @@ class AcceptanceFaultTests(unittest.TestCase):
             "execution_complete": True,
             "failure_code": "policy_evidence_missing",
         }
-        client._read_for_poll = AsyncMock(return_value=failed)
-        with patch("tests.live_acceptance.CASE_POLL_INTERVAL_SECONDS", 0):
-            self.assertEqual(client.wait_for_failure(created, "policy_evidence_missing"), failed)
-        client._read_for_poll.assert_awaited_once_with(case_id)
+        incomplete_failure = {**failed, "execution_complete": False}
+        for initial in (created, incomplete_failure):
+            with self.subTest(initial_status=initial["status"]):
+                client._read_for_poll = AsyncMock(return_value=failed)
+                with patch("tests.live_acceptance.CASE_POLL_INTERVAL_SECONDS", 0):
+                    self.assertEqual(
+                        client.wait_for_failure(initial, "policy_evidence_missing"), failed
+                    )
+                client._read_for_poll.assert_awaited_once_with(case_id)
+        client._read_for_poll.reset_mock()
         with self.assertRaises(RuntimeError):
-            client.wait_for_failure(failed, "policy_evidence_invalid")
+            client.wait_for_failure(incomplete_failure, "policy_evidence_invalid")
+        client._read_for_poll.assert_not_awaited()
         with self.assertRaises(RuntimeError):
             client.wait_for_pending(
                 {

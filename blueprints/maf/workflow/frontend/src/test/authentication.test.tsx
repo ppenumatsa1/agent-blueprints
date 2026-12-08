@@ -1,5 +1,5 @@
 import { InteractionStatus } from "@azure/msal-browser";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 
@@ -25,6 +25,7 @@ it("shows the account name when its username is unavailable", () => {
   const account = { homeAccountId: "home", tenantId: "tenant", localAccountId: "user", username: "", name: "Synthetic Alice" };
   const instance = {
     getActiveAccount: vi.fn().mockReturnValue(account),
+    getAllAccounts: vi.fn().mockReturnValue([account]),
     acquireTokenSilent: vi.fn().mockResolvedValue({ accessToken: "synthetic-token" }),
   };
   useMsal.mockReturnValue({ instance, accounts: [account], inProgress: InteractionStatus.None });
@@ -39,6 +40,43 @@ it("shows the account name when its username is unavailable", () => {
   expect(screen.getByText("Signed in as Synthetic Alice")).toBeVisible();
 });
 
+it("does not reload history when the same account's authentication status changes", async () => {
+  const account = { homeAccountId: "home", tenantId: "tenant", localAccountId: "user", username: "synthetic@example.test" };
+  const instance = {
+    getActiveAccount: vi.fn().mockReturnValue(account),
+    getAllAccounts: vi.fn().mockReturnValue([account]),
+    acquireTokenSilent: vi.fn().mockResolvedValue({ accessToken: "synthetic-token" }),
+  };
+  const config = {
+    tenantId: "10000000-0000-4000-8000-000000000001",
+    clientId: "20000000-0000-4000-8000-000000000002",
+    scopes: { read: "read", write: "write", approve: "approve" },
+  };
+  const fetcher = vi.fn((path: string) => Promise.resolve(Response.json(
+    path === "/api/studio/capabilities"
+      ? { schema_version: "workflow-studio-capabilities/1", approval_mode: "app_users" }
+      : { schema_version: path.startsWith("/api/studio/cases") ? "workflow-history/2" : "workflow-history/1",
+        items: [], next_cursor: null },
+  )));
+  vi.stubGlobal("fetch", fetcher);
+  useMsal.mockReturnValue({ instance, accounts: [account], inProgress: InteractionStatus.None });
+  const { rerender } = render(<AuthenticatedApplication config={config} />);
+  await screen.findByText("No workflows found.");
+  const updatedAccount = { ...account, name: "Updated synthetic account" };
+  instance.getAllAccounts.mockReturnValue([updatedAccount]);
+  useMsal.mockReturnValue({ instance, accounts: [updatedAccount], inProgress: InteractionStatus.AcquireToken });
+  rerender(<AuthenticatedApplication config={config} />);
+  await act(async () => { await Promise.resolve(); });
+  expect(fetcher.mock.calls.filter(([path]) =>
+    path.startsWith("/api/studio/cases?") || path.startsWith("/api/cases?"))).toHaveLength(1);
+  useMsal.mockReturnValue({ instance, accounts: [updatedAccount], inProgress: InteractionStatus.None });
+  rerender(<AuthenticatedApplication config={config} />);
+  await userEvent.selectOptions(screen.getByLabelText("Filter by status"), "pending");
+  await waitFor(() => expect(instance.acquireTokenSilent).toHaveBeenLastCalledWith({
+    account: updatedAccount, scopes: ["read"],
+  }));
+});
+
 it("clears record data and ignores stale active accounts when the signed-in user changes", async () => {
   const first = {
     homeAccountId: "same-home", tenantId: "first", localAccountId: "first", username: "first@example.test",
@@ -48,6 +86,7 @@ it("clears record data and ignores stale active accounts when the signed-in user
   };
   const instance = {
     getActiveAccount: vi.fn().mockReturnValue(first),
+    getAllAccounts: vi.fn().mockReturnValue([first]),
     acquireTokenSilent: vi.fn().mockResolvedValue({ accessToken: "synthetic-token" }),
   };
   const id = "80000000-0000-4000-8000-000000000008";
@@ -84,6 +123,7 @@ it("clears record data and ignores stale active accounts when the signed-in user
   expect(await screen.findByRole("status", { name: "Case status: pending" })).toBeVisible();
   await waitFor(() => expect(streamSignal).toBeDefined());
 
+  instance.getAllAccounts.mockReturnValue([second]);
   useMsal.mockReturnValue({ instance, accounts: [second], inProgress: InteractionStatus.None });
   rerender(<AuthenticatedApplication config={config} />);
   expect(screen.getByText("Signed in as second@example.test")).toBeVisible();
@@ -97,10 +137,12 @@ it("clears record data and ignores stale active accounts when the signed-in user
   expect(instance.acquireTokenSilent).toHaveBeenLastCalledWith({ account: second, scopes: ["read"] });
   expect(await screen.findByRole("status", { name: "Case status: pending" })).toBeVisible();
 
+  instance.getAllAccounts.mockReturnValue([]);
   useMsal.mockReturnValue({ instance, accounts: [], inProgress: InteractionStatus.None });
   rerender(<AuthenticatedApplication config={config} />);
   expect(screen.getByRole("heading", { name: "Sign in to continue" })).toBeVisible();
   expect(screen.queryByText(/Signed in as/)).not.toBeInTheDocument();
+  instance.getAllAccounts.mockReturnValue([second]);
   useMsal.mockReturnValue({ instance, accounts: [second], inProgress: InteractionStatus.None });
   rerender(<AuthenticatedApplication config={config} />);
   expect(screen.queryByRole("status", { name: "Case status: pending" })).not.toBeInTheDocument();

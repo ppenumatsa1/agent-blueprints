@@ -1592,6 +1592,83 @@ class OrderResolutionApiTests(unittest.TestCase):
             resume(restarted)
         self.assertEqual(len(sent), 1)
 
+    def test_hosted_resume_retries_lock_under_one_durable_claim(self):
+        from order_resolution_hosted.client import (
+            ConversationBinding,
+            OperationStatus,
+            ResponsesClient,
+        )
+
+        from app.order_resolution.hosted_journal import PostgresOperationJournal
+
+        _, case, _ = self.hosted_case("ORDER-JOURNAL-LOCK", "185.00")
+        operation_id = f"case:{case.id}:decision:1"
+        binding = ConversationBinding("conversation-lock")
+        sent = []
+
+        class Token:
+            def authorization_header(self):
+                return "Bearer test"
+
+        class Response:
+            def __init__(self, status_code, body):
+                self.status_code = status_code
+                self.body = body
+
+            def json(self):
+                return self.body
+
+        def post(*_args, **kwargs):
+            sent.append(kwargs["json"])
+            if len(sent) == 1:
+                return Response(
+                    409,
+                    {
+                        "error": {
+                            "type": "conflict",
+                            "code": "conversation_locked",
+                            "message": "Conversation is locked \u2014 task is in_progress",
+                        }
+                    },
+                )
+            return Response(200, {"id": "response-after-lock"})
+
+        journal = PostgresOperationJournal(self.store)
+        client = ResponsesClient(
+            "http://127.0.0.1:1/responses",
+            journal,
+            token_provider=Token(),
+            post=post,
+        )
+        arguments = {
+            "operation_id": operation_id,
+            "binding": binding,
+            "request_id": "request-1",
+            "decision": {
+                "conversation_id": binding.conversation_id,
+                "channel": HOSTED_CHANNEL,
+                "handle": "request-1",
+                "decision": "approved",
+            },
+        }
+        with patch("order_resolution_hosted.client.time.sleep"):
+            self.assertEqual(client.resume(**arguments), "response-after-lock")
+            self.assertEqual(client.resume(**arguments), "response-after-lock")
+        self.assertEqual(len(sent), 2)
+        self.assertEqual(sent[0], sent[1])
+        record = journal.get(operation_id)
+        self.assertEqual(
+            (record.status, record.remote_id),
+            (OperationStatus.ACKNOWLEDGED, "response-after-lock"),
+        )
+        with self.store.connect() as connection:
+            count = connection.execute(
+                "SELECT count(*) AS count FROM order_resolution_hosted_operations "
+                "WHERE operation_id = %s",
+                (operation_id,),
+            ).fetchone()["count"]
+        self.assertEqual(count, 1)
+
     def test_hosted_lost_ack_survives_restart_and_requires_reconciliation(self):
         from order_resolution_hosted.client import (
             AmbiguousCreate,

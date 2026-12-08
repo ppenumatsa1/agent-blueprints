@@ -167,6 +167,7 @@ export interface WorkflowClient {
     status?: WorkflowStatus;
     limit?: number;
     cursor?: string;
+    signal?: AbortSignal;
   }): Promise<WorkflowHistoryPage>;
   activity(id: string, options?: { limit?: number; cursor?: string; signal?: AbortSignal }): Promise<WorkflowActivityPage>;
   activityStream?(id: string, signal: AbortSignal, refresh: () => void, connected?: () => void): Promise<void>;
@@ -826,13 +827,13 @@ export class HttpWorkflowClient implements WorkflowClient {
     return result;
   }
 
-  listHistory(options: { status?: WorkflowStatus; limit?: number; cursor?: string } = {}): Promise<WorkflowHistoryPage> {
+  listHistory(options: { status?: WorkflowStatus; limit?: number; cursor?: string; signal?: AbortSignal } = {}): Promise<WorkflowHistoryPage> {
     const query = new URLSearchParams();
     if (options.status) query.set("status", options.status);
     if (options.limit !== undefined) query.set("limit", String(options.limit));
     if (options.cursor) query.set("cursor", options.cursor);
     const suffix = query.size ? `?${query.toString()}` : "";
-    return this.request("read", `/api/cases${suffix}`, isHistoryPage);
+    return this.request("read", `/api/cases${suffix}`, isHistoryPage, { signal: options.signal });
   }
 
   activity(id: string, options: { limit?: number; cursor?: string; signal?: AbortSignal } = {}): Promise<WorkflowActivityPage> {

@@ -67,7 +67,7 @@ export function StudioShell({
     client: WorkflowClient;
     retry: number;
     mode: ApprovalMode | null;
-    failed: boolean;
+    error: string;
   } | null>(null);
   const policyEnabled = !!profile.studioSubmissionPolicy;
   const currentPolicy = signedIn && policyEnabled && submissionPolicy?.client === client
@@ -88,14 +88,17 @@ export function StudioShell({
     const timeout = setTimeout(() => request.abort(), 15_000);
     async function readPolicy() {
       try {
-        if (!client.studioSubmissionCapabilities) throw new Error("Unavailable");
+        if (!client.studioSubmissionCapabilities) throw new WorkflowClientError("Submission policy is not available in this client.");
         const result = await abortableRead(client.studioSubmissionCapabilities({ signal: request.signal }), request.signal);
-        if (!isStudioSubmissionCapabilities(result)) throw new Error("Invalid");
+        if (!isStudioSubmissionCapabilities(result)) throw new WorkflowClientError("The service returned an invalid submission policy.");
         if (active && !request.signal.aborted) {
-          setSubmissionPolicy({ client, retry: capabilityRetry, mode: result.approval_mode, failed: false });
+          setSubmissionPolicy({ client, retry: capabilityRetry, mode: result.approval_mode, error: "" });
         }
-      } catch {
-        if (active) setSubmissionPolicy({ client, retry: capabilityRetry, mode: null, failed: true });
+      } catch (reason) {
+        if (active) setSubmissionPolicy({
+          client, retry: capabilityRetry, mode: null,
+          error: request.signal.aborted ? "Submission policy request timed out." : message(reason),
+        });
       } finally {
         clearTimeout(timeout);
       }
@@ -484,9 +487,10 @@ export function StudioShell({
             <div className="composer-dock">
               <div id="composer-content">
                 {policyEnabled && !submissionMode && (
-                  currentPolicy?.failed ? (
+                  currentPolicy?.error ? (
                     <div className="alert" role="alert">
                       Submission policy is unavailable or invalid. New requests are disabled.
+                      <p>{currentPolicy.error}</p>
                       <button type="button" className="secondary" disabled={busy}
                         onClick={() => setCapabilityRetry((value) => value + 1)}>Retry submission policy</button>
                     </div>

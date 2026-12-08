@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { describe, expect, it, vi } from "vitest";
@@ -74,6 +74,89 @@ describe("workflow history sidebar", () => {
     expect(await screen.findByRole("button", { name: new RegExp(firstId) })).toBeVisible();
   });
 
+  it("times out an unresponsive history read and allows a safe retry", async () => {
+    vi.useFakeTimers();
+    try {
+      let finishStale!: (page: WorkflowHistoryPage) => void;
+      const listHistory = vi.fn()
+        .mockImplementationOnce(() => new Promise<WorkflowHistoryPage>((resolve) => { finishStale = resolve; }))
+        .mockResolvedValueOnce(historyPage([historyRecord(firstId)]));
+      const { container, unmount } = render(
+        <HistorySidebar profile={defaultWorkflowStudioProfile} client={client({ listHistory })}
+          selectedId={null} onSelect={vi.fn()} />,
+      );
+      await act(async () => { await vi.advanceTimersByTimeAsync(15_000); });
+      expect(screen.getByRole("alert")).toHaveTextContent("Workflow history could not be loaded.");
+      expect(container.querySelector("aside")).toHaveAttribute("aria-busy", "false");
+      expect(listHistory.mock.calls[0][0].signal.aborted).toBe(true);
+      fireEvent.click(screen.getByRole("button", { name: "Retry history" }));
+      await act(async () => { await Promise.resolve(); });
+      expect(screen.getByRole("button", { name: new RegExp(firstId) })).toBeVisible();
+      await act(async () => { finishStale(historyPage([historyRecord(secondId)])); });
+      expect(screen.queryByRole("button", { name: new RegExp(secondId) })).not.toBeInTheDocument();
+      unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("times out an unresponsive history page and permits a retry", async () => {
+    vi.useFakeTimers();
+    try {
+      const listHistory = vi.fn()
+        .mockResolvedValueOnce(historyPage([historyRecord(firstId)], "next"))
+        .mockReturnValueOnce(new Promise<WorkflowHistoryPage>(() => {}))
+        .mockResolvedValueOnce(historyPage([historyRecord(firstId)]));
+      const { container, unmount } = render(
+        <HistorySidebar profile={defaultWorkflowStudioProfile} client={client({ listHistory })}
+          selectedId={null} onSelect={vi.fn()} />,
+      );
+      await act(async () => { await Promise.resolve(); });
+      fireEvent.click(screen.getByRole("button", { name: "Load more history" }));
+      await act(async () => { await vi.advanceTimersByTimeAsync(15_000); });
+      expect(screen.getByRole("alert")).toHaveTextContent("Workflow history could not be loaded.");
+      expect(container.querySelector("aside")).toHaveAttribute("aria-busy", "false");
+      expect(listHistory.mock.calls[1][0].signal.aborted).toBe(true);
+      fireEvent.click(screen.getByRole("button", { name: "Retry history" }));
+      await act(async () => { await Promise.resolve(); });
+      expect(screen.getByRole("button", { name: new RegExp(firstId) })).toBeVisible();
+      unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("also bounds unresponsive Studio history reads", async () => {
+    vi.useFakeTimers();
+    try {
+      const studioHistory = vi.fn().mockReturnValue(new Promise(() => {}));
+      const listHistory = vi.fn();
+      const { unmount } = render(
+        <HistorySidebar profile={{ ...defaultWorkflowStudioProfile, studio: true }}
+          client={client({ studioHistory, listHistory })} selectedId={null} onSelect={vi.fn()} />,
+      );
+      await act(async () => { await vi.advanceTimersByTimeAsync(15_000); });
+      expect(screen.getByRole("alert")).toHaveTextContent("Workflow history could not be loaded.");
+      expect(studioHistory.mock.calls[0][0].signal.aborted).toBe(true);
+      expect(listHistory).not.toHaveBeenCalled();
+      unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("passes the history abort signal to the HTTP request", async () => {
+    const fetcher = vi.fn().mockResolvedValue(Response.json(historyPage([])));
+    vi.stubGlobal("fetch", fetcher);
+    try {
+      const request = new AbortController();
+      await new HttpWorkflowClient(async () => "synthetic-token").listHistory({ signal: request.signal });
+      expect(fetcher).toHaveBeenCalledWith("/api/cases", expect.objectContaining({ signal: request.signal }));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("filters status, paginates, and selects only listed records", async () => {
     const onSelect = vi.fn();
     const listHistory = vi.fn()
@@ -91,7 +174,9 @@ describe("workflow history sidebar", () => {
     const selected = await screen.findByRole("button", { name: new RegExp(firstId) });
     expect(selected).toHaveAttribute("aria-pressed", "true");
     await userEvent.selectOptions(screen.getByLabelText("Filter by status"), "pending");
-    await waitFor(() => expect(listHistory).toHaveBeenLastCalledWith({ status: "pending", limit: 20 }));
+    await waitFor(() => expect(listHistory).toHaveBeenLastCalledWith({
+      status: "pending", limit: 20, signal: expect.any(AbortSignal),
+    }));
     await userEvent.click(await screen.findByRole("button", { name: new RegExp(firstId) }));
     expect(onSelect).toHaveBeenCalledWith(firstId);
     await userEvent.click(screen.getByRole("button", { name: "Load more history" }));

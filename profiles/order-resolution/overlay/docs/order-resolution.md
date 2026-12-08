@@ -353,6 +353,15 @@ self-approval is also rejected at the effect boundary. These tests use
 synthetic identities and a disposable database; they do not prove downstream
 transport or cloud isolation.
 
+For a new hosted decision, the client can retry the pinned server's exact
+`conversation_locked` / `in_progress` admission rejection within the original
+active journal claim and a bounded deadline. The server rejects that request
+before the handler runs. Completed locks, other errors, lost acknowledgments,
+and operations already recorded as rejected are not replayed. A rejected
+operation whose specific upstream response was not retained has no automatic
+recovery; reconcile it and use an authorized resolution rather than resetting
+the journal or bypassing it with a replacement.
+
 ## Optional generic development reviewer
 
 The existing strict-mode POC requires distinct requester and reviewer

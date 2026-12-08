@@ -25,6 +25,7 @@ from azure.ai.agentserver.core import (
 from azure.ai.agentserver.core._tracing import _setup_distro_export
 from azure.ai.agentserver.responses import ResponsesServerOptions
 from azure.ai.agentserver.responses.hosting._endpoint_handler import (
+    TaskConflictError,
     _ResponseEndpointHandler,
     _flush_spans_for_mode,
 )
@@ -48,12 +49,29 @@ from azure.ai.projects.models import (
     VersionSelector,
 )
 from azure.ai.projects.operations import AgentsOperations
+from order_resolution_hosted.client import _JsonResponse, _is_in_progress_conversation_lock
 from order_resolution_hosted.model import create_chat_client
 from order_resolution_hosted.observability import InvokeAgentSpanHook
 from starlette.requests import Request
 
 
 class SdkCompatibilityTests(unittest.TestCase):
+    def test_retryable_lock_matches_the_pinned_server_rejection(self):
+        handler = SimpleNamespace(_session_headers=lambda _: {})
+        context = SimpleNamespace(response_id="synthetic-response")
+        for status in ("in_progress", "completed"):
+            with self.subTest(status=status):
+                response = _ResponseEndpointHandler._execution_error_response(
+                    handler, context, TaskConflictError(current_status=status), None
+                )
+                self.assertEqual(response.status_code, 409)
+                self.assertEqual(
+                    _is_in_progress_conversation_lock(
+                        _JsonResponse(response.status_code, response.body)
+                    ),
+                    status == "in_progress",
+                )
+
     def test_tool_stage_import_does_not_require_mcp_server(self):
         result = subprocess.run(
             [

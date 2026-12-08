@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 
-import type { StudioHistoryItem, WorkflowClient, WorkflowHistoryItem, WorkflowStatus } from "../api";
+import type { StudioHistoryItem, StudioHistoryPage, WorkflowClient, WorkflowHistoryItem, WorkflowHistoryPage, WorkflowStatus } from "../api";
+import { abortableRead } from "../abortable-read";
 import { decisionLabel } from "../decision-label";
 import type { WorkflowStudioProfile } from "../studio-profile";
 
 const pageSize = 20;
+const readTimeoutMs = 15_000;
 type HistoryItem = WorkflowHistoryItem | StudioHistoryItem;
 function historyDecision(item: HistoryItem): string {
   return decisionLabel(
@@ -47,8 +49,10 @@ export function HistorySidebar({
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState(false);
+  const [retry, setRetry] = useState(0);
   const [loadedStatus, setLoadedStatus] = useState<WorkflowStatus | "all">("all");
   const generation = useRef(0);
+  const loadMoreRequest = useRef<AbortController | null>(null);
   const stale = loadedStatus !== status;
   const query = search.trim().toLocaleLowerCase();
   const visibleItems = items.filter((item) =>
@@ -58,6 +62,8 @@ export function HistorySidebar({
   useEffect(() => {
     const requestGeneration = ++generation.current;
     let active = true;
+    const request = new AbortController();
+    const timeout = setTimeout(() => request.abort(), readTimeoutMs);
     setItems([]);
     setCursor(null);
     setLoading(true);
@@ -65,10 +71,11 @@ export function HistorySidebar({
     setError(false);
     setLoadedStatus(status);
     const readHistory = profile.studio && client.studioHistory ? client.studioHistory.bind(client) : client.listHistory.bind(client);
-    void readHistory({
+    void abortableRead<StudioHistoryPage | WorkflowHistoryPage>(readHistory({
       ...(status === "all" ? {} : { status }),
       limit: pageSize,
-    }).then((page) => {
+      signal: request.signal,
+    }), request.signal).then((page) => {
       if (active && generation.current === requestGeneration) {
         setItems(page.items);
         setCursor(page.next_cursor);
@@ -76,24 +83,33 @@ export function HistorySidebar({
     }).catch(() => {
       if (active && generation.current === requestGeneration) setError(true);
     }).finally(() => {
+      clearTimeout(timeout);
       if (active && generation.current === requestGeneration) setLoading(false);
     });
     return () => {
       active = false;
+      generation.current += 1;
+      clearTimeout(timeout);
+      request.abort();
+      loadMoreRequest.current?.abort();
     };
-  }, [client, status, refreshKey, profile.studio]);
+  }, [client, status, refreshKey, profile.studio, retry]);
 
   async function loadMore() {
     if (!cursor || loadingMore) return;
     const requestGeneration = generation.current;
+    const request = new AbortController();
+    loadMoreRequest.current = request;
+    const timeout = setTimeout(() => request.abort(), readTimeoutMs);
     setLoadingMore(true);
     try {
       const readHistory = profile.studio && client.studioHistory ? client.studioHistory.bind(client) : client.listHistory.bind(client);
-      const page = await readHistory({
+      const page = await abortableRead<StudioHistoryPage | WorkflowHistoryPage>(readHistory({
         ...(status === "all" ? {} : { status }),
         limit: pageSize,
         cursor,
-      });
+        signal: request.signal,
+      }), request.signal);
       if (generation.current === requestGeneration) {
         setItems((current) => {
           const merged = new Map(current.map((item) => [item.id, item]));
@@ -105,6 +121,8 @@ export function HistorySidebar({
     } catch {
       if (generation.current === requestGeneration) setError(true);
     } finally {
+      clearTimeout(timeout);
+      if (loadMoreRequest.current === request) loadMoreRequest.current = null;
       if (generation.current === requestGeneration) setLoadingMore(false);
     }
   }
@@ -131,7 +149,14 @@ export function HistorySidebar({
       <p className="hint">Search covers loaded items only; load more to search additional history.</p>
       <p className="hint">Times are browser-local ({Intl.DateTimeFormat().resolvedOptions().timeZone || "time zone unavailable"}).</p>
       {(loading || stale) && <p role="status">{profile.history.loading}</p>}
-      {!loading && !stale && error && <p className="alert" role="alert">{profile.history.error}</p>}
+      {!loading && !stale && error && (
+        <div className="alert" role="alert">
+          <p>{profile.history.error}</p>
+          <button type="button" className="secondary" disabled={disabled} onClick={() => setRetry((value) => value + 1)}>
+            Retry history
+          </button>
+        </div>
+      )}
       {!loading && !stale && !error && items.length === 0 && <p>{profile.history.empty}</p>}
       {!loading && !stale && !error && items.length > 0 && visibleItems.length === 0 && (
         <p>No matching loaded workflows.</p>

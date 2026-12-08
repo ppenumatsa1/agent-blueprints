@@ -520,6 +520,157 @@ class ClientTests(unittest.TestCase):
             OperationStatus.ACKNOWLEDGED,
         )
 
+    def test_resume_retries_only_the_in_progress_conversation_lock(self):
+        requests = []
+        locked = FakeResponse(
+            status_code=409,
+            body={
+                "error": {
+                    "type": "conflict",
+                    "code": "conversation_locked",
+                    "message": "Conversation is locked \u2014 task is in_progress",
+                }
+            },
+        )
+        responses = iter((locked, FakeResponse(body={"id": "resume-response"})))
+
+        def post(*args, **kwargs):
+            requests.append((args, kwargs))
+            return next(responses)
+
+        client = self.client(post)
+        arguments = {
+            "operation_id": "resume-lock",
+            "binding": self.binding,
+            "request_id": "request-1",
+            "decision": {
+                "handle": "request-1",
+                "channel": "foundry-responses",
+                "conversation_id": "conversation",
+                "decision": "approved",
+            },
+        }
+        with patch("order_resolution_hosted.client.time.sleep") as sleep:
+            self.assertEqual(client.resume(**arguments), "resume-response")
+        sleep.assert_called_once()
+        self.assertEqual(len(requests), 2)
+        self.assertEqual(requests[0][1]["json"], requests[1][1]["json"])
+        self.assertGreater(requests[1][1]["timeout"], 0)
+        self.assertLessEqual(requests[1][1]["timeout"], requests[0][1]["timeout"])
+        self.assertEqual(self.journal.get("resume-lock").status, OperationStatus.ACKNOWLEDGED)
+        self.assertEqual(client.resume(**arguments), "resume-response")
+        self.assertEqual(len(requests), 2)
+
+    def test_resume_does_not_retry_other_rejections_or_an_exhausted_lock(self):
+        lock_error = {
+            "type": "conflict",
+            "code": "conversation_locked",
+            "message": "Conversation is locked \u2014 task is in_progress",
+        }
+        cases = (
+            (409, {**lock_error, "message": "Conversation is locked \u2014 task is completed"}, 10),
+            (409, {**lock_error, "code": "conversation_fork_not_supported"}, 10),
+            (409, {**lock_error, "type": "other"}, 10),
+            (400, lock_error, 10),
+            (409, lock_error, 0),
+        )
+        for index, (status, error, wait) in enumerate(cases):
+            with self.subTest(status=status, error=error, wait=wait):
+                requests = []
+
+                def post(*_args, **kwargs):
+                    requests.append(kwargs)
+                    return FakeResponse(status_code=status, body={"error": error})
+
+                operation_id = f"resume-rejected-{index}"
+                client = self.client(post)
+                arguments = {
+                    "operation_id": operation_id,
+                    "binding": self.binding,
+                    "request_id": "request-1",
+                    "decision": {
+                        "handle": "request-1",
+                        "channel": "foundry-responses",
+                        "conversation_id": "conversation",
+                    },
+                }
+                with (
+                    patch("order_resolution_hosted.client._CONVERSATION_LOCK_WAIT_SECONDS", wait),
+                    patch("order_resolution_hosted.client.time.sleep") as sleep,
+                    self.assertRaises(RuntimeError),
+                ):
+                    client.resume(**arguments)
+                sleep.assert_not_called()
+                self.assertEqual(len(requests), 1)
+                self.assertEqual(self.journal.get(operation_id).status, OperationStatus.REJECTED)
+                with self.assertRaisesRegex(RuntimeError, "previously rejected"):
+                    client.resume(**arguments)
+                self.assertEqual(len(requests), 1)
+
+    def test_resume_lock_followed_by_lost_acknowledgment_is_not_replayed(self):
+        calls = 0
+
+        def post(*_args, **_kwargs):
+            nonlocal calls
+            calls += 1
+            if calls == 1:
+                return FakeResponse(
+                    status_code=409,
+                    body={
+                        "error": {
+                            "type": "conflict",
+                            "code": "conversation_locked",
+                            "message": "Conversation is locked \u2014 task is in_progress",
+                        }
+                    },
+                )
+            raise TimeoutError("ack lost")
+
+        client = self.client(post)
+        arguments = {
+            "operation_id": "resume-lock-unknown",
+            "binding": self.binding,
+            "request_id": "request-1",
+            "decision": {
+                "handle": "request-1",
+                "channel": "foundry-responses",
+                "conversation_id": "conversation",
+            },
+        }
+        with patch("order_resolution_hosted.client.time.sleep"):
+            for _ in range(2):
+                with self.assertRaises(AmbiguousCreate):
+                    client.resume(**arguments)
+        self.assertEqual(calls, 2)
+        self.assertEqual(self.journal.get("resume-lock-unknown").status, OperationStatus.UNKNOWN)
+
+    def test_start_does_not_retry_a_conversation_lock(self):
+        requests = []
+
+        def post(*_args, **kwargs):
+            requests.append(kwargs)
+            return FakeResponse(
+                status_code=409,
+                body={
+                    "error": {
+                        "type": "conflict",
+                        "code": "conversation_locked",
+                        "message": "Conversation is locked \u2014 task is in_progress",
+                    }
+                },
+            )
+
+        with patch("order_resolution_hosted.client.time.sleep") as sleep:
+            with self.assertRaises(RuntimeError):
+                self.client(post).start(
+                    operation_id="start-lock",
+                    binding=self.binding,
+                    case_id="c3dc94c3-7772-4249-bf63-95597591f49c",
+                )
+        sleep.assert_not_called()
+        self.assertEqual(len(requests), 1)
+        self.assertEqual(self.journal.get("start-lock").status, OperationStatus.REJECTED)
+
     def test_malformed_success_is_unknown_without_private_response_evidence(self):
         client = self.client(lambda *_args, **_kwargs: MalformedResponse())
         with self.assertRaises(AmbiguousCreate) as captured:

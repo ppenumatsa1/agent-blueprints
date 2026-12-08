@@ -4,6 +4,34 @@ This log records significant implementation and deployment corrections together
 with their evidence and remaining validation gaps. An entry does not change a
 plan or release status unless the corresponding validation is complete.
 
+## 2026-12-07 — POC history and hosted approval resilience
+
+A selected hosted approval returned HTTP 500 after a correlated hosted
+`409 conversation_locked` conflict while a task was in progress. The original
+resume was recorded as rejected without the specific upstream error; no
+decision or effect was observed. Added a bounded retry for that exact pinned
+server admission rejection while the original new-operation claim is active.
+Completed locks, other rejections, previously rejected operations, and
+ambiguous or acknowledged outcomes are not replayed.
+
+Bound initial and paginated history reads, added a retry, retained the client
+across same-account MSAL updates, and exposed safe submission-policy errors.
+Corrected the live test driver's handling of an expected policy failure before
+its terminal acknowledgment. Existing authorization and fail-closed behavior
+remain in place.
+
+Independent generated default and profile frontends passed 224 and 256 tests,
+typechecked builds, CSP checks, and ten isolated Chromium tests each. The
+hosted client passed 23 tests; three journal regressions passed against a
+disposable local PostgreSQL database. The live-driver suite passed 46 tests.
+These are local results for the candidate based on `5160828`, not live proof.
+Seven of nine selected executions passed on the existing deployment; the
+rejected approval lacks an established safe recovery and the remaining
+rejection case has not run. Exact-head CI/security, affected deployment, live
+UI and correction verification, and missing telemetry correlation remain
+unverified. See [#62](https://github.com/ppenumatsa1/agent-blueprints/pull/62)
+and retain private case evidence outside Git.
+
 ## 2026-12-07 — POC and Prototype maturity
 
 Made POC and Prototype the active maturity policies and deferred advanced
