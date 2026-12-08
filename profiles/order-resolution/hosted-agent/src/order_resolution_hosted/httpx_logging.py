@@ -1,7 +1,8 @@
 """Privacy-safe logging for HTTPX's own ``httpx`` logger.
 
-Duplicate HTTPX request INFO logs and HTTP Core DEBUG logs are suppressed;
-HTTPX warnings and errors remain filtered and correlated. This does not protect
+Successful HTTPX request INFO logs and HTTP Core DEBUG logs are suppressed;
+unexpected statuses, unknown formats, warnings and errors remain filtered and
+correlated. Explicitly stricter logger levels are respected. This does not protect
 other loggers or application logs that report HTTPX exceptions themselves.
 The service-name log field is blanked because its value is not constrained.
 """
@@ -69,6 +70,18 @@ class _HttpxPrivacyFilter(logging.Filter):
             and len(record.args) == 5
         ):
             method, _, version, status, _ = record.args
+            if (
+                record.levelno == logging.INFO
+                and not record.exc_info
+                and not record.exc_text
+                and type(status) is int
+                and 200 <= status <= 299
+                and type(method) is str
+                and method in _METHODS
+                and type(version) is str
+                and version in _HTTP_VERSIONS
+            ):
+                return False
             method = method if type(method) is str and method in _METHODS else "OTHER"
             version = (
                 version if type(version) is str and version in _HTTP_VERSIONS else "HTTP/unknown"
@@ -104,7 +117,7 @@ def assert_httpx_logging_privacy_installed() -> None:
     logger = logging.getLogger("httpx")
     if (
         _FILTER not in logger.filters
-        or logger.level < logging.WARNING
+        or logger.level < logging.INFO
         or logging.getLogger("httpcore").level < logging.INFO
     ):
         raise RuntimeError("HTTPX logging privacy is not installed.")
@@ -115,8 +128,8 @@ def install_httpx_logging_privacy() -> None:
     with _INSTALL_LOCK:
         logger = logging.getLogger("httpx")
         logger.addFilter(_FILTER)
-        if logger.level < logging.WARNING:
-            logger.setLevel(logging.WARNING)
+        if logger.level < logging.INFO:
+            logger.setLevel(logging.INFO)
         core_logger = logging.getLogger("httpcore")
         if core_logger.level < logging.INFO:
             core_logger.setLevel(logging.INFO)

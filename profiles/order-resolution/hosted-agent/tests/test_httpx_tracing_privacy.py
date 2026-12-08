@@ -405,6 +405,64 @@ finally:
 
 
 class HttpxTracingPrivacyTests(unittest.TestCase):
+    def test_foundry_labels_are_bounded_and_do_not_hide_errors_or_unknown_routes(self):
+        from order_resolution_hosted.observability import sanitize_httpx_url
+
+        provider = TracerProvider()
+        exporter = InMemorySpanExporter()
+        provider.add_span_processor(SimpleSpanProcessor(exporter))
+        self.addCleanup(provider.shutdown)
+        endpoint = "https://foundry.example.test/api/projects/project-canary"
+        wrapper = HttpxPrivacyTracerProvider(
+            provider,
+            allowed_hosts=("foundry.example.test",),
+            foundry_project_endpoint=endpoint,
+        )
+        tracer = wrapper.get_tracer("opentelemetry.instrumentation.httpx")
+        cases = (
+            (f"{endpoint}/tasks/task-canary", "foundry.task.item", 200),
+            (f"{endpoint}/tasks/task-canary", "foundry.task.item", 404),
+            (f"{endpoint}/storage/state_stores/store-canary/items/key-canary",
+             "foundry.storage.state_item", 404),
+            (f"{endpoint}/storage/responses/response-canary",
+             "foundry.storage.responses", 503),
+            (f"{endpoint}/tasks/task-canary/unrecognized", None, 200),
+            ("https://untrusted.example.test/tasks/task-canary", None, 401),
+        )
+        with provider.get_tracer("semantic").start_as_current_span("workflow") as parent:
+            for url, _, status in cases:
+                request = httpx.Request("GET", url + "?token=query-canary")
+                with tracer.start_as_current_span(
+                    "GET", kind=SpanKind.CLIENT,
+                    attributes={"http.method": "GET", "http.url": str(request.url)},
+                ) as span:
+                    sanitize_httpx_url(span, request)
+                    span.set_attribute("http.status_code", status)
+                    if status >= 400:
+                        span.set_status(StatusCode.ERROR)
+        spans = [
+            span for span in exporter.get_finished_spans() if span.kind == SpanKind.CLIENT
+        ]
+        self.assertEqual(len(spans), len(cases))
+        for span, (_, operation, status) in zip(spans, cases):
+            self.assertEqual(span.parent.span_id, parent.get_span_context().span_id)
+            self.assertEqual(span.attributes["blueprint.dependency.producer"], "httpx")
+            self.assertEqual(span.attributes.get("blueprint.dependency.operation"), operation)
+            self.assertEqual(span.name, f"GET {operation}" if operation else "GET")
+            self.assertEqual(span.attributes["http.status_code"], status)
+            self.assertEqual(span.status.status_code == StatusCode.ERROR, status >= 400)
+            self.assertGreaterEqual(span.end_time, span.start_time)
+            self.assertNotIn("canary", span.to_json())
+
+    def test_foundry_classification_rejects_untrusted_configuration(self):
+        for kwargs in (
+            {"allowed_hosts": "foundry.example.test"},
+            {"allowed_hosts": ("https://foundry.example.test",)},
+            {"foundry_project_endpoint": "https://foundry.example.test/api/projects/private"},
+        ):
+            with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
+                HttpxPrivacyTracerProvider(**kwargs)
+
     def test_assert_installed_rejects_unreviewed_httpx_instrumentation(self):
         provider = HttpxPrivacyTracerProvider()
         with patch("order_resolution_hosted.httpx_tracing.version", return_value="9.0.0"):

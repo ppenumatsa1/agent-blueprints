@@ -1132,6 +1132,9 @@ class AzureCoreTracingPrivacyTests(unittest.TestCase):
             ),
             ("https://foundry.example.test/other/storage/state_stores/store-canary", None),
             ("https://untrusted.example.test/storage/state_stores/store-canary", None),
+            (f"{base}/responses/response-canary", "foundry.storage.responses"),
+            (f"{base}/responses/response-canary/unrecognized", None),
+            (f"{base}/state_stores/store-canary/items/key-canary/unrecognized", None),
         )
         tracer = provider.get_tracer("test")
         with (
@@ -1158,6 +1161,11 @@ class AzureCoreTracingPrivacyTests(unittest.TestCase):
             self.assertEqual(span.status.status_code, StatusCode.ERROR)
             self.assertEqual(envelope.data.base_data.result_code, "404")
             self.assertEqual(span.attributes.get("blueprint.dependency.operation"), expected)
+            self.assertEqual(span.attributes["blueprint.dependency.producer"], "azure-core")
+            self.assertEqual(
+                span.attributes.get("blueprint.dependency.service"),
+                "foundry" if expected else None,
+            )
             self.assertEqual(
                 envelope.data.base_data.properties.get("blueprint.dependency.operation"), expected
             )
@@ -1169,6 +1177,7 @@ class AzureCoreTracingPrivacyTests(unittest.TestCase):
                 "key-canary",
                 "task-canary",
                 "query-canary",
+                "response-canary",
             ):
                 self.assertNotIn(canary, str(envelope))
 

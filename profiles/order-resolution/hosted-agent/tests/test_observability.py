@@ -17,6 +17,7 @@ from opentelemetry.trace import (
 
 from app.order_resolution.observability import (
     capture_trace_link,
+    record_workflow_outcome,
     workflow_business_stage,
     workflow_marker_span,
     workflow_stage_span,
@@ -329,6 +330,34 @@ class ObservabilityTests(unittest.TestCase):
         self.assertEqual(span.name, "workflow.hitl_resume")
         self.assertEqual(span.links[0].context.trace_id, trace_id)
         self.assertEqual(span.attributes["blueprint.workflow.outcome"], "approved")
+
+    def test_authoritative_outcome_enriches_existing_spans_without_duplicate_spans(self):
+        with patch(
+            "app.order_resolution.observability.trace.get_tracer", return_value=self.tracer
+        ):
+            with self.tracer.start_as_current_span("executor.process hitl"):
+                with workflow_stage_span(
+                    "resume", case_id=self.case_id, conversation_id="conversation-1"
+                ):
+                    with workflow_business_stage(
+                        "effect", case_id=self.case_id, conversation_id="conversation-1"
+                    ):
+                        record_workflow_outcome("rejected")
+        spans = self.exporter.get_finished_spans()
+        self.assertEqual(len(spans), 4)
+        self.assertEqual(
+            {span.attributes["blueprint.workflow.outcome"] for span in spans}, {"rejected"}
+        )
+        executor = next(span for span in spans if span.name == "executor.process hitl")
+        self.assertEqual(executor.attributes["blueprint.workflow.outcome"], "rejected")
+        self.assertTrue(all(span.end_time >= span.start_time for span in spans))
+        with self.tracer.start_as_current_span("unrelated") as unrelated:
+            with self.assertRaises(ValueError):
+                record_workflow_outcome("privacy-canary-outcome")
+            self.assertNotIn("blueprint.workflow.outcome", unrelated.attributes)
+        self.assertNotIn(
+            "privacy-canary", "".join(span.to_json() for span in self.exporter.get_finished_spans())
+        )
 
 
 if __name__ == "__main__":

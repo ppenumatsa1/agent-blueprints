@@ -10,6 +10,7 @@ from app.domain.errors import HostedWorkflowError
 from .client import (
     FOUNDRY_SCOPE,
     ConversationBinding,
+    HostedContinuationUnavailable,
     HostedResponseFailed,
     OperationJournal,
     ResponsesClient,
@@ -136,7 +137,7 @@ class ResponsesWorkflowHost:
     async def _dispatch(create: Callable[..., str], **values: Any) -> None:
         try:
             await asyncio.to_thread(create, **values)
-        except HostedResponseFailed as exc:
+        except (HostedResponseFailed, HostedContinuationUnavailable) as exc:
             raise HostedWorkflowError(str(exc)) from exc
 
     async def start(self, case_id: UUID, actor: Any) -> None:

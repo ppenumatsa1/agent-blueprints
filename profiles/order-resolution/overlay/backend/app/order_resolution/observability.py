@@ -10,6 +10,7 @@ from uuid import UUID, uuid4
 from opentelemetry import trace
 from opentelemetry.trace import (
     Link,
+    Span,
     SpanContext,
     SpanKind,
     Status,
@@ -26,12 +27,23 @@ _MARKERS = frozenset({"resolution_submit", "hitl_waiting", "hitl_resume"})
 _PHASES = frozenset({"start", "resume"})
 _OUTCOMES = frozenset({"automatic", "approved", "rejected", "pending"})
 _ERROR_TYPE = re.compile(r"^[A-Za-z_][A-Za-z0-9_.]{0,127}$")
+_active_workflow_spans: ContextVar[tuple[Span, ...]] = ContextVar(
+    "order_resolution_active_workflow_spans", default=()
+)
 stage_observer: ContextVar[Callable[..., None] | None] = ContextVar(
     "order_resolution_stage_observer", default=None
 )
 stage_completion_observer: ContextVar[Callable[[BaseException | None], None] | None] = ContextVar(
     "order_resolution_stage_completion_observer", default=None
 )
+
+
+def record_workflow_outcome(outcome: str) -> None:
+    """Record an authoritative outcome on the active execution, not a human wait."""
+    if outcome not in _OUTCOMES | {"failed"}:
+        raise ValueError("The workflow outcome is invalid.")
+    for span in (*_active_workflow_spans.get(), trace.get_current_span()):
+        span.set_attribute("blueprint.workflow.outcome", outcome)
 
 
 def capture_trace_link() -> dict[str, str] | None:
@@ -137,6 +149,7 @@ def _signal_span(
                 )
 
         notify("started")
+        workflow_token = _active_workflow_spans.set((*_active_workflow_spans.get(), span))
         try:
             yield
         except BaseException as exc:
@@ -156,6 +169,8 @@ def _signal_span(
                 span.update_name(f"workflow.stage.{stage_name}.succeeded")
             span.set_attribute("blueprint.workflow.status", "succeeded")
             notify("succeeded")
+        finally:
+            _active_workflow_spans.reset(workflow_token)
 
 
 @contextmanager
@@ -238,6 +253,9 @@ def workflow_stage_span(
         "gen_ai.operation.name": "workflow.run",
     }
     caught: BaseException | None = None
+    execution_token = _active_workflow_spans.set(
+        (*_active_workflow_spans.get(), trace.get_current_span())
+    )
     try:
         with _signal_span(
             "workflow.run",
@@ -268,6 +286,7 @@ def workflow_stage_span(
                 record_exception=False,
                 set_status_on_exception=False,
             ) as span:
+                workflow_token = _active_workflow_spans.set((*_active_workflow_spans.get(), span))
                 try:
                     yield
                 except BaseException as exc:
@@ -278,10 +297,13 @@ def workflow_stage_span(
                     )
                     span.set_status(Status(StatusCode.ERROR))
                     raise
+                finally:
+                    _active_workflow_spans.reset(workflow_token)
     except BaseException as exc:
         caught = exc
         raise
     finally:
+        _active_workflow_spans.reset(execution_token)
         completion = stage_completion_observer.get()
         if completion is not None:
             completion(caught)

@@ -13,6 +13,11 @@ from agent_framework import (
 )
 from mcp import Client
 from mcp.types import CallToolResult
+from agent_framework.observability import ChatTelemetryLayer, enable_instrumentation
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+from opentelemetry.trace import StatusCode
 
 from order_resolution_hosted.application import CallerContext
 from order_resolution_hosted.tools import HostedToolStage
@@ -72,7 +77,9 @@ class HostedToolRecoveryTests(unittest.IsolatedAsyncioTestCase):
         self.stage = HostedToolStage(Store(), self.caller, "conversation")
 
     async def fresh_run(self, receipt):
-        class ScriptedClient(FunctionInvocationLayer, ChatMiddlewareLayer, BaseChatClient):
+        class ScriptedClient(
+            FunctionInvocationLayer, ChatMiddlewareLayer, ChatTelemetryLayer, BaseChatClient
+        ):
             def __init__(self):
                 super().__init__()
                 self.responses = 0
@@ -84,7 +91,11 @@ class HostedToolRecoveryTests(unittest.IsolatedAsyncioTestCase):
                     if self.responses == 1
                     else ["done"]
                 )
-                return ChatResponse(messages=[Message(role="assistant", contents=contents)])
+                return ChatResponse(
+                    messages=[Message(role="assistant", contents=contents)],
+                    model="synthetic-model",
+                    usage_details={"input_token_count": 7, "output_token_count": 3},
+                )
 
         model = ScriptedClient()
         client = MagicMock(spec=Client)
@@ -159,3 +170,87 @@ class HostedToolRecoveryTests(unittest.IsolatedAsyncioTestCase):
         self.authority["case_id"] = str(uuid4())
         outcome = await self.stage.run(self.case, "conversation", summary_intent="order_summary")
         self.assertEqual(outcome.status, "denied")
+
+    async def test_executed_native_model_tool_turns_have_real_parents_usage_and_no_content(self):
+        provider = TracerProvider()
+        exporter = InMemorySpanExporter()
+        provider.add_span_processor(SimpleSpanProcessor(exporter))
+        tracer = provider.get_tracer("test-native-tools")
+        enable_instrumentation(
+            enable_sensitive_data=False, enable_message_events=False, force=True
+        )
+        self.receipt["payload"]["customer_name"] = "privacy-canary-tool-result"
+        try:
+            with (
+                patch("opentelemetry.trace.get_tracer", return_value=tracer),
+                patch("agent_framework.observability.get_tracer", return_value=tracer),
+                tracer.start_as_current_span("executor.process tool_stage") as executor,
+            ):
+                outcome, model, _ = await self.fresh_run(self.receipt)
+            self.assertEqual(outcome.status, "success")
+            spans = exporter.get_finished_spans()
+            stage = next(span for span in spans if span.name == "executor.process tool_stage")
+            self.assertEqual(stage.context.span_id, executor.get_span_context().span_id)
+            self.assertEqual(stage.attributes["blueprint.tool_stage.status"], "success")
+            self.assertFalse(stage.attributes["blueprint.tool_stage.receipt_reused"])
+            chats = [span for span in spans if span.attributes.get("gen_ai.operation.name") == "chat"]
+            tools = [
+                span for span in spans
+                if span.attributes.get("gen_ai.operation.name") == "execute_tool"
+            ]
+            agents = [
+                span for span in spans
+                if span.attributes.get("gen_ai.operation.name") == "invoke_agent"
+            ]
+            self.assertEqual(len(chats), model.responses)
+            self.assertEqual(len(chats), 2)
+            self.assertEqual(len(tools), 1)
+            self.assertEqual(len(agents), 1)
+            self.assertEqual(len(spans), 5)
+            self.assertEqual(agents[0].attributes["gen_ai.agent.name"], "order-resolution-tools")
+            self.assertEqual(agents[0].parent.span_id, stage.context.span_id)
+            self.assertTrue(all(span.parent.span_id == agents[0].context.span_id for span in chats))
+            self.assertEqual(tools[0].parent.span_id, agents[0].context.span_id)
+            chats.sort(key=lambda span: span.start_time)
+            self.assertLessEqual(chats[0].end_time, tools[0].start_time)
+            self.assertLessEqual(tools[0].end_time, chats[1].start_time)
+            for span in chats:
+                self.assertEqual(span.attributes["gen_ai.usage.input_tokens"], 7)
+                self.assertEqual(span.attributes["gen_ai.usage.output_tokens"], 3)
+            self.assertEqual(agents[0].attributes["gen_ai.usage.input_tokens"], 14)
+            self.assertEqual(agents[0].attributes["gen_ai.usage.output_tokens"], 6)
+            self.assertTrue(all(span.end_time > span.start_time for span in spans))
+            serialized = "".join(span.to_json() for span in spans)
+            self.assertNotIn("privacy-canary-tool-result", serialized)
+            self.assertNotIn("Bearer synthetic-workload", serialized)
+            self.assertFalse(any(span.events for span in chats + tools))
+        finally:
+            provider.shutdown()
+
+    async def test_receipt_recovery_records_outcome_without_fabricated_agent_or_model(self):
+        provider = TracerProvider()
+        exporter = InMemorySpanExporter()
+        provider.add_span_processor(SimpleSpanProcessor(exporter))
+        tracer = provider.get_tracer("test")
+        try:
+            with patch("opentelemetry.trace.get_tracer", return_value=tracer):
+                with tracer.start_as_current_span("executor.process tool_stage"):
+                    outcome = await self.stage.run(
+                        self.case, "conversation", summary_intent="order_summary"
+                    )
+                self.receipt["run_id"] = str(uuid4())
+                with tracer.start_as_current_span(
+                    "executor.process tool_stage", record_exception=False
+                ), self.assertRaises(RuntimeError):
+                    await self.stage.run(
+                        self.case, "conversation", summary_intent="order_summary"
+                    )
+            self.assertEqual(outcome.status, "success")
+            spans = exporter.get_finished_spans()
+            self.assertEqual([span.name for span in spans], ["executor.process tool_stage"] * 2)
+            self.assertTrue(spans[0].attributes["blueprint.tool_stage.receipt_reused"])
+            self.assertEqual(spans[1].status.status_code, StatusCode.ERROR)
+            self.assertEqual(spans[1].attributes["error.type"], "RuntimeError")
+            self.assertFalse(spans[1].events)
+        finally:
+            provider.shutdown()

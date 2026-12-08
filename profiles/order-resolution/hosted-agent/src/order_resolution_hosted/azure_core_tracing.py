@@ -178,7 +178,9 @@ def _foundry_dependency_operation(value: Any, scope: _FoundryDependencyScope | N
             return "foundry.storage.state_item"
         if len(parts) == 3 and parts[1] and parts[2] == "items:keys":
             return "foundry.storage.state_item_list"
-    if parts[0] in ("responses", "history", "items"):
+    if parts[0] in ("responses", "history", "items") and (
+        len(parts) == 1 or len(parts) == 2 and parts[1]
+    ):
         return f"foundry.storage.{parts[0]}"
     return None
 
@@ -459,6 +461,7 @@ class PrivacyAzureSpan(OpenTelemetrySpan):
 
     def set_http_attributes(self, request: Any, response: Any = None) -> None:
         self._http_span = True
+        self.span_instance.set_attribute("blueprint.dependency.producer", "azure-core")
         self.add_attribute("component", "http")
         self.add_attribute("http.method", request.method)
         self.add_attribute("http.url", request.url)
@@ -466,6 +469,7 @@ class PrivacyAzureSpan(OpenTelemetrySpan):
         if operation is not None:
             method = request.method if request.method in _HTTP_METHODS else "_OTHER"
             self.span_instance.set_attribute("blueprint.dependency.operation", operation)
+            self.span_instance.set_attribute("blueprint.dependency.service", "foundry")
             self.span_instance.update_name(f"{method} {operation}")
         try:
             parsed = urlsplit(request.url)

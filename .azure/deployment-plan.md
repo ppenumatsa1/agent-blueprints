@@ -1,54 +1,61 @@
-# POC 1 ORS availability and UI correction
+# POC 1: ORS reliability and observability
 
-This plan selects work; it is not authorization or evidence. Keep PR #62 draft.
-Apply the [POC policy](../factory/maturity/poc.yaml) and the selected
-[Azure POC procedures](../.github/skills/azure-poc-deploy/SKILL.md). Earlier
-plans and private execution evidence are preserved in the private checkpoint.
+Approved scope: Package 1. Keep PR #62 draft. This plan selects current work,
+not evidence or a waiver. Apply the [POC policy](../factory/maturity/poc.yaml)
+and selected [POC procedures](../.github/skills/azure-poc-deploy/SKILL.md)
+by reference. Previous plans, approvals and evidence are archived privately.
 
-## Scope and safeguards
+## Scope and ownership
 
-- Correct history retrieval without losing existing recovery, resolve the
-  submission-policy availability issue, and align the selected light/blue UI
-  with the reference while retaining structured requests and authorization.
-  Exclude RAG Evidence, Run Metadata, Selected Thread Assistant and AG-UI
-  Selected Thread panels.
-- Prevent newly served HTML from remaining stale across future web updates by
-  requiring revalidation for the SPA entry point and fallback. Preserve proxy
-  TLS and security headers. Existing cached pages may need a hard refresh
-  after any draft is saved. Verify and redeploy only the affected web component.
-- Deploy only affected API and web components. Keep one API and one web
-  replica warm in the existing POC, retain maximums, and explicitly pass
-  `appMinReplicas=1` for this environment in future authorized IaC operations.
-  The reusable infrastructure default remains unchanged.
-- Preserve hosted-agent version, identities, secrets, networking and unrelated
-  settings. Do not provision resources, migrate or seed the database, change
-  permissions, or republish the hosted agent.
-- Do not replay or replace the existing unresolved approval and rejection
-  operations, or directly repair their database records. Reconcile ambiguous
-  writes before any safe, authorized retry.
+- Fix ORS-002 approval and ORS-003 rejection continuation across API dispatch,
+  hosted workflow, callback, native resume and terminal persistence. Preserve
+  authorization, idempotency, recovery and existing effect boundaries.
+- Reduce demonstrated routine HTTP/SDK/identity/polling telemetry noise.
+  Classify 404s; retain genuine failures, unknown results and actionable errors.
+- Verify backend API -> Foundry invocation -> workflow -> executor/agent ->
+  model/tool turns -> HITL/resume -> outcome using native supported telemetry.
+  Use real parentage or supported links across asynchronous boundaries.
+- Three exclusive lanes own HITL runtime, transport telemetry and semantic
+  tracing respectively. One integrator owns shared seams and all live operations.
+  Use requested Autopilot, Auto Permission and Fleet within actual approvals.
 
-## Verification and acceptance
+## Execution and dependencies
 
-- Run applicable POC local builds, lint, focused regressions and exact-head CI
-  and static/security checks. Generate independent default and profile builds
-  outside the checkout. Use targeted configuration and compatibility checks;
-  do not import unselected Prototype gates.
-- Verify root and fallback HTML revalidation alongside existing security
-  headers and unaffected static assets on independently generated web images.
-- Smoke web, direct and proxied API health, and authenticated capabilities.
-  Verify actual history, policy retry, UI layout and accessibility using the
-  authorized Edge profile. Select only a verified completed case or the new
-  test case, not an unresolved case. Preserve fail-closed submission and
-  existing recovery behavior.
-- Run one **fresh** independent synthetic no-summary $18.50 refund with a new
-  synthetic order ID, request and idempotency key. Under `app_users`, verify an
-  authorized actor submits, the workflow pauses, an authorized actor approves, one effect occurs,
-  and the decision, audit and terminal outcome are recorded. The same person
-  may submit and review where policy permits. Do not reuse unresolved operations.
-- Run available evaluations without bypassing their requirements. Report
-  unavailable evaluations as blocked or unverified without blocking deployment.
-  Check privacy-safe telemetry and report correlation or visibility gaps.
-- Target 15 minutes for deployment and verification after implementation;
-  record elapsed time and bottlenecks without skipping required checks.
-  Report functional, security, evaluation and telemetry outcomes separately
-  with source and deployment revisions. Store private evidence outside Git.
+1. Reconfirm existing targets, deployed versions, `app_users` and affected
+   generated inputs. Reuse applicable evidence. Reconcile historical operations
+   read-only; never replay acknowledged/ambiguous writes or directly repair state.
+2. Independently generate default/profile builds outside the checkout; run
+   affected build, lint and local tests, then exact-head CI/static analysis and
+   applicable security checks. Check database dependencies only when impacted.
+3. Publish to the authorized ACR and deploy affected components only. Verify
+   mixed-version/active-case compatibility and rollback points. If hosted code
+   changes, use the existing journaled publisher and verify concrete version
+   creation and routing separately. Preserve warm replicas, proxy TLS, identities
+   and unrelated settings. Verify actual running revisions and image digests.
+4. Smoke, then run nine fresh synthetic executions: ORS-001/002/003/004/006/007
+   and digest-invalid, expired and non-applicable ORS-008. Require 9/9 with
+   audited approval/one effect, rejection/no effect, and selected same-key replay
+   boundaries/counts. Record failures and continue independent safe cases.
+5. Verify per-stage parent/link, duration, outcome and reported token/usage
+   evidence in Foundry and App Insights; compare matched-scenario noise.
+   Use an admitted non-effecting synthetic model/tool probe with existing
+   read-only capabilities. Disclose absent turns, unsupported views and gaps.
+   Run available authorized evaluations; unavailable quality evaluation does
+   not block deployment or establish a quality pass.
+
+## Limits and reporting
+
+Metadata is default; raw content recording stays off. Allow only supported,
+bounded, allowlisted synthetic previews and verify privacy in logs/exporters.
+No new resources/evaluation setup, schema/grant/RBAC changes, architecture or
+unrelated CI/deployment/UI work, or factory instruction/skill/maturity edits.
+ORS-005/009 remain outside the selected nine. Previous unresolved operations,
+404 significance, image-layer scan coverage and scoped #65/#66 gaps remain
+separate from fresh acceptance; prior trace-ID matches do not prove hierarchy.
+
+Record functional, security, evaluation and telemetry results separately,
+with source/environment/revision/digest evidence. Target 15 minutes after
+implementation for deployment/verification; record actual stage times and
+bottlenecks without skipping checks. Keep evidence and cumulative Central-time
+milestones in the private handoff. Archive completed/superseded plans privately,
+then replace active content; carry forward only open issues and dependencies.

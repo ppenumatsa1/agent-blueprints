@@ -8,14 +8,9 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from azure.core.exceptions import ClientAuthenticationError
-from opentelemetry.instrumentation.logging import LoggingInstrumentor
-from opentelemetry.instrumentation.logging.handler import LoggingHandler
-from opentelemetry.sdk._logs import LoggerProvider
-from opentelemetry.sdk._logs.export import InMemoryLogRecordExporter, SimpleLogRecordProcessor
-from opentelemetry.sdk.trace import TracerProvider
-
 from order_resolution_hosted.identity_logging import (
     _LOGGERS,
+    _IdentityPrivacyFilter,
     assert_identity_logging_privacy_installed,
     install_identity_logging_privacy,
 )
@@ -33,6 +28,93 @@ class _Capture(logging.Handler):
 
 
 class IdentityLoggingPrivacyTests(unittest.TestCase):
+    def test_real_managed_identity_success_noise_reduction_keeps_auth_failure(self):
+        from azure.core.credentials import AccessToken
+        from azure.identity import ManagedIdentityCredential
+
+        logger = logging.getLogger("azure.identity._internal.decorators")
+        original_filters = {name: logging.getLogger(name).filters[:] for name in _LOGGERS}
+        original_level, original_propagate = logger.level, logger.propagate
+        for name, filters in original_filters.items():
+            self.addCleanup(logging.getLogger(name).filters.__setitem__, slice(None), filters)
+        self.addCleanup(logger.setLevel, original_level)
+        self.addCleanup(setattr, logger, "propagate", original_propagate)
+        capture = _Capture()
+        logger.addHandler(capture)
+        self.addCleanup(logger.removeHandler, capture)
+        logger.setLevel(logging.INFO)
+        logger.propagate = False
+        credential = ManagedIdentityCredential.__new__(ManagedIdentityCredential)
+        token = AccessToken("private-token-canary", 4102444800)
+        credential._credential = SimpleNamespace(get_token=lambda *a, **k: token)
+        for _ in range(2):
+            self.assertIs(credential.get_token("https://scope-canary/.default"), token)
+        self.assertEqual(len(capture.records), 2)
+        capture.records.clear()
+        capture.rendered.clear()
+
+        install_identity_logging_privacy()
+        for _ in range(3):
+            self.assertIs(credential.get_token("https://scope-canary/.default"), token)
+        self.assertEqual(capture.records, [])
+        error = ClientAuthenticationError("private-error-canary")
+        error.response = SimpleNamespace(status_code=401)
+
+        def fail(*args, **kwargs):
+            raise error
+
+        credential._credential = SimpleNamespace(get_token=fail)
+        with self.assertRaises(ClientAuthenticationError) as caught:
+            credential.get_token("https://scope-canary/.default")
+        self.assertIs(caught.exception, error)
+        self.assertEqual(len(capture.records), 1)
+        self.assertEqual(capture.records[0].levelno, logging.WARNING)
+        self.assertIn("exception=ClientAuthenticationError; status=401", capture.rendered[0])
+        self.assertNotIn("canary", str(capture.records[0].__dict__))
+
+    def test_only_reviewed_managed_identity_success_messages_are_suppressed(self):
+        privacy_filter = _IdentityPrivacyFilter()
+        for name in (
+            "azure.identity._internal.get_token_mixin",
+            "azure.identity.aio._internal.get_token_mixin",
+            "azure.identity._internal.msal_managed_identity_client",
+        ):
+            for level in (logging.INFO, logging.DEBUG):
+                record = logging.LogRecord(
+                    name, level, __file__, 1, "%s.%s succeeded",
+                    ("ImdsCredential", "get_token_info"), None,
+                )
+                self.assertFalse(privacy_filter.filter(record))
+        for name in (
+            "azure.identity._internal.decorators",
+            "azure.identity.aio._internal.decorators",
+        ):
+            record = logging.LogRecord(
+                name, logging.INFO, __file__, 1, "%s succeeded",
+                ("ManagedIdentityCredential.get_token",), None,
+            )
+            self.assertFalse(privacy_filter.filter(record))
+
+    def test_success_shaped_warnings_failures_and_unknown_formats_are_preserved(self):
+        privacy_filter = _IdentityPrivacyFilter()
+        for level, template, args, exception in (
+            (logging.WARNING, "%s.%s succeeded", ("ImdsCredential", "get_token"), None),
+            (logging.INFO, "%s.%s succeeded", ("private-canary", "get_token"), None),
+            (logging.INFO, "%s.%s succeeded", ("ImdsCredential", "private-canary"), None),
+            (logging.INFO, "new format %s", ("private-canary",), None),
+            (logging.INFO, "%s failed: %s", ("ImdsCredential", "private-canary"), None),
+            (logging.INFO, "%s.%s succeeded", ("ImdsCredential", "get_token"),
+             (ClientAuthenticationError, ClientAuthenticationError("private-canary"), None)),
+        ):
+            record = logging.LogRecord(
+                "azure.identity._internal.get_token_mixin", level, __file__, 1,
+                template, args, exception,
+            )
+            self.assertTrue(privacy_filter.filter(record))
+            self.assertNotIn("private-canary", str(record.__dict__))
+            self.assertEqual(record.levelno, level)
+            self.assertIsNone(record.exc_info)
+
     def test_version_guard_and_reconfiguration_check(self):
         originals = {name: logging.getLogger(name).filters[:] for name in _LOGGERS}
         for name, filters in originals.items():
@@ -48,6 +130,15 @@ class IdentityLoggingPrivacyTests(unittest.TestCase):
             assert_identity_logging_privacy_installed()
 
     def test_late_handlers_keep_safe_status_severity_and_correlation(self):
+        from opentelemetry.instrumentation.logging import LoggingInstrumentor
+        from opentelemetry.instrumentation.logging.handler import LoggingHandler
+        from opentelemetry.sdk._logs import LoggerProvider
+        from opentelemetry.sdk._logs.export import (
+            InMemoryLogRecordExporter,
+            SimpleLogRecordProcessor,
+        )
+        from opentelemetry.sdk.trace import TracerProvider
+
         logger = logging.getLogger("azure.identity.aio._internal.get_token_mixin")
         original_filters = {name: logging.getLogger(name).filters[:] for name in _LOGGERS}
         original_level, original_propagate = logger.level, logger.propagate

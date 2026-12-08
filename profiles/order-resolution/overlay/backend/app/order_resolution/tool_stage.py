@@ -451,6 +451,7 @@ class ToolStage:
 
                 agent = Agent(
                     client=client,
+                    name="order-resolution-tools",
                     instructions="Use the available read tools only when needed for the authorized case.",
                     tools=[get_order_summary, get_payment_summary],
                     middleware=[middleware, _ModelCallLimit()],

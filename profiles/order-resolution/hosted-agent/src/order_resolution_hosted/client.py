@@ -24,6 +24,8 @@ from .credentials import application_credential, application_credential_prewarm
 FOUNDRY_SCOPE = "https://ai.azure.com/.default"
 _CONVERSATION_LOCK_WAIT_SECONDS = 10.0
 _CONVERSATION_LOCK_INTERVAL_SECONDS = 0.5
+_CONTINUATION_WAIT_SECONDS = 10.0
+_CONTINUATION_POLL_SECONDS = 0.5
 _propagator = TraceContextTextMapPropagator()
 
 
@@ -112,6 +114,13 @@ class AmbiguousCreate(RuntimeError):
 class HostedResponseFailed(RuntimeError):
     def __init__(self) -> None:
         super().__init__("Foundry returned a failed response; do not retry the create.")
+
+
+class HostedContinuationUnavailable(RuntimeError):
+    def __init__(self) -> None:
+        super().__init__(
+            "The exact pending hosted workflow reply is unavailable; no continuation was submitted."
+        )
 
 
 class TokenProvider:
@@ -293,10 +302,13 @@ class ResponsesClient:
         *,
         response_create: bool,
         retry_conversation_lock: bool = False,
+        identity_payload: dict[str, Any] | None = None,
     ) -> str:
         if not isinstance(operation_id, str) or not operation_id.strip() or len(operation_id) > 256:
             raise ValueError("A bounded operation ID is required.")
-        digest = self._digest(endpoint, payload)
+        digest = self._digest(
+            endpoint, identity_payload if identity_payload is not None else payload
+        )
         authorization = None
         if self._journal.get(operation_id) is None:
             authorization = self._token_provider.authorization_header()
@@ -521,6 +533,99 @@ class ResponsesClient:
             return None
         return record.remote_id
 
+    def _pending_wire_call_id(self, binding: ConversationBinding, case_id: Any) -> str:
+        """Resolve the SDK's wire alias from the exact acknowledged start response."""
+        from azure.core.exceptions import AzureError
+
+        if not isinstance(case_id, str) or not case_id or len(case_id) > 256:
+            raise HostedContinuationUnavailable()
+        operation_id = f"case:{case_id}:start"
+        record = self._journal.get(operation_id)
+        expected_digest = self._digest(
+            self._endpoint, self._start_payload(operation_id, binding, case_id)
+        )
+        parsed = urlsplit(self._endpoint)
+        if (
+            record is None
+            or record.status is not OperationStatus.ACKNOWLEDGED
+            or not hmac.compare_digest(record.request_digest, expected_digest)
+            or not isinstance(record.remote_id, str)
+            or re.fullmatch(r"[A-Za-z0-9_-]{1,256}", record.remote_id) is None
+            or parsed.fragment
+            or not parsed.path.rstrip("/").endswith("/responses")
+        ):
+            raise HostedContinuationUnavailable()
+        endpoint = urlunsplit(
+            (
+                parsed.scheme,
+                parsed.netloc,
+                f"{parsed.path.rstrip('/')}/{record.remote_id}",
+                parsed.query,
+                "",
+            )
+        )
+        deadline = time.monotonic() + min(_CONTINUATION_WAIT_SECONDS, self._timeout_seconds)
+        while True:
+            try:
+                response = self._get(
+                    endpoint,
+                    headers={
+                        "Authorization": self._token_provider.authorization_header(),
+                        "Accept": "application/json",
+                    },
+                    timeout=min(self._timeout_seconds, max(0.001, deadline - time.monotonic())),
+                )
+                body = response.json() if response.status_code == 200 else None
+            except (AzureError, OSError, RuntimeError, TypeError, ValueError):
+                raise HostedContinuationUnavailable() from None
+            if not isinstance(body, dict) or (
+                body.get("id") != record.remote_id
+                or body.get("conversation") != {"id": binding.conversation_id}
+                or not isinstance(body.get("metadata"), dict)
+                or body["metadata"].get("operation_id") != operation_id
+            ):
+                raise HostedContinuationUnavailable()
+            status = body.get("status")
+            if status not in ("queued", "in_progress"):
+                break
+            remaining = deadline - time.monotonic()
+            if remaining <= _CONTINUATION_POLL_SECONDS:
+                raise HostedContinuationUnavailable()
+            time.sleep(_CONTINUATION_POLL_SECONDS)
+        if status == "failed":
+            raise HostedResponseFailed()
+        if status != "completed" or body.get("error") is not None:
+            raise HostedContinuationUnavailable()
+        output = body.get("output")
+        if not isinstance(output, list) or any(not isinstance(item, dict) for item in output):
+            raise HostedContinuationUnavailable()
+        requests = [
+            item
+            for item in output
+            if item.get("type") == "function_call" and item.get("name") == "request_info"
+        ]
+        if len(requests) != 1:
+            raise HostedContinuationUnavailable()
+        pending = requests[0]
+        call_id = pending.get("call_id")
+        try:
+            arguments = json_module.loads(pending["arguments"])
+        except (KeyError, TypeError, ValueError):
+            raise HostedContinuationUnavailable() from None
+        if (
+            not isinstance(call_id, str)
+            or re.fullmatch(r"[A-Za-z0-9_-]{1,256}", call_id) is None
+            or not isinstance(arguments, dict)
+            or set(arguments) != {"request_id", "request"}
+            or arguments["request_id"] != call_id
+            or not isinstance(arguments["request"], dict)
+            or set(arguments["request"]) - {"case_id", "conversation_id", "trace_link"}
+            or arguments["request"].get("case_id") != case_id
+            or arguments["request"].get("conversation_id") != binding.conversation_id
+        ):
+            raise HostedContinuationUnavailable()
+        return call_id
+
     def resume(
         self,
         *,
@@ -535,30 +640,41 @@ class ResponsesClient:
             or decision.get("handle") != request_id
         ):
             raise PermissionError("The structured decision does not match the client binding.")
+        payload = {
+            "background": True,
+            "conversation": {"id": binding.conversation_id},
+            "input": [
+                {
+                    "type": "function_call_output",
+                    "call_id": request_id,
+                    "output": json_module.dumps(
+                        decision,
+                        sort_keys=True,
+                        separators=(",", ":"),
+                        ensure_ascii=False,
+                        allow_nan=False,
+                    ),
+                }
+            ],
+            "metadata": {"operation_id": operation_id},
+            "store": True,
+        }
+        wire_payload = payload
+        if self._journal.get(operation_id) is None:
+            # Native hosting projects a separate call ID. Keep the durable operation
+            # identity bound to the business handle, including for pre-fix acknowledgments.
+            wire_call_id = self._pending_wire_call_id(binding, decision.get("case_id"))
+            wire_payload = {
+                **payload,
+                "input": [{**payload["input"][0], "call_id": wire_call_id}],
+            }
         return self._post_once(
             self._endpoint,
             operation_id,
-            {
-                "background": True,
-                "conversation": {"id": binding.conversation_id},
-                "input": [
-                    {
-                        "type": "function_call_output",
-                        "call_id": request_id,
-                        "output": json_module.dumps(
-                            decision,
-                            sort_keys=True,
-                            separators=(",", ":"),
-                            ensure_ascii=False,
-                            allow_nan=False,
-                        ),
-                    }
-                ],
-                "metadata": {"operation_id": operation_id},
-                "store": True,
-            },
+            wire_payload,
             response_create=True,
             retry_conversation_lock=True,
+            identity_payload=payload,
         )
 
     def reconcile_acknowledgment(

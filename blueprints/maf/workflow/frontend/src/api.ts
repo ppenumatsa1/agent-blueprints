@@ -452,7 +452,21 @@ export function isIsolatedResult(value: unknown): value is IsolatedResult {
 }
 
 export class HttpWorkflowClient implements WorkflowClient {
-  constructor(private readonly tokenFor: (scope: Scope) => Promise<string>) {}
+  constructor(
+    private readonly tokenFor: (scope: Scope) => Promise<string>,
+    private readonly traceparentFor?: () => string | undefined,
+  ) {}
+
+  private traceHeaders(): Record<string, string> {
+    // The browser telemetry owner supplies a real active span, never a fabricated parent.
+    let value: unknown;
+    try { value = this.traceparentFor?.(); } catch { return {}; }
+    if (typeof value !== "string"
+      || !/^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$/.test(value)
+      || value.slice(3, 35) === "0".repeat(32)
+      || value.slice(36, 52) === "0".repeat(16)) return {};
+    return { traceparent: value };
+  }
 
   private readonly eventVersionStates = new Map<string, EventVersionState>();
 
@@ -517,6 +531,7 @@ export class HttpWorkflowClient implements WorkflowClient {
         method: options.method ?? (options.body === undefined ? "GET" : "POST"),
         headers: {
           Authorization: `Bearer ${token}`,
+          ...this.traceHeaders(),
           ...(options.body === undefined ? {} : { "Content-Type": "application/json" }),
           ...(options.idempotencyKey ? { "Idempotency-Key": options.idempotencyKey } : {}),
         },
@@ -703,6 +718,7 @@ export class HttpWorkflowClient implements WorkflowClient {
       const response = await fetch(`/api/studio/cases/${encodeURIComponent(id)}/events/stream?schema_version=${version}`, {
         headers: {
           Authorization: `Bearer ${token}`,
+          ...this.traceHeaders(),
           Accept: "text/event-stream",
           ...(after ? { "Last-Event-ID": after } : {}),
         },
@@ -858,7 +874,11 @@ export class HttpWorkflowClient implements WorkflowClient {
     const connectTimeout = setTimeout(abort, 15_000);
     try {
       const response = await fetch(`/api/cases/${encodeURIComponent(id)}/activity/stream`, {
-        headers: { Authorization: `Bearer ${token}`, Accept: "text/event-stream" },
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: "text/event-stream",
+          ...this.traceHeaders(),
+        },
         credentials: "omit",
         redirect: "error",
         signal: connection.signal,

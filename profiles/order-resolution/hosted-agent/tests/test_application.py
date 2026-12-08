@@ -1,5 +1,8 @@
+import asyncio
 import hashlib
+import os
 import shutil
+import tempfile
 import unittest
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
@@ -8,7 +11,15 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 from uuid import uuid4
 
-from agent_framework import FileCheckpointStorage, WorkflowCheckpointException
+from agent_framework import (
+    FileCheckpointStorage,
+    InMemoryCheckpointStorage,
+    WorkflowCheckpointException,
+)
+from agent_framework_foundry_hosting._workflow_responses import NativeResponsesWorkflow
+from azure.ai.agentserver.core import AgentConfig, FoundryAgentRequestContext
+from azure.ai.agentserver.responses import ResponseContext
+from azure.ai.agentserver.responses._response_context import ResponseModeFlags
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
@@ -31,6 +42,13 @@ from order_resolution_hosted.application import (
     build_generated_application,
 )
 from order_resolution_hosted.business import _BoundBusinessStore
+from order_resolution_hosted.bridge import ResponsesWorkflowHost
+from order_resolution_hosted.client import (
+    ConversationBinding,
+    MemoryOperationJournal,
+    ResponsesClient,
+)
+from order_resolution_hosted.host import parse_turn
 
 
 def synthetic_payload(*, approval=True):
@@ -247,6 +265,162 @@ class ApplicationTests(unittest.IsolatedAsyncioTestCase):
         }
         value.update(changes)
         return OrderResolutionDecision.model_validate(value)
+
+    async def test_native_responses_bridge_resumes_exact_checkpoint_for_both_decisions(self):
+        config = AgentConfig(
+            agent_name="synthetic", agent_version="1", agent_id="synthetic",
+            is_hosted=False, project_endpoint="", project_id="", session_id="session-1",
+            port=0, appinsights_connection_string="", otlp_endpoint="", sse_keepalive_interval=0,
+        )
+        for decision, incorrect_native_id in (
+            ("approved", True), ("rejected", True), ("approved", False), ("rejected", False)
+        ):
+            with self.subTest(decision=decision, incorrect_native_id=incorrect_native_id):
+                caller = replace(self.caller, session_id=f"session-{uuid4()}")
+                platform = FoundryAgentRequestContext(
+                    user_id=caller.user_id, session_id=caller.session_id, call_id="native-call"
+                )
+                store = FakeStore(self.case, self.proposal)
+                application = GeneratedOrderResolutionApplication(
+                    store=store, action=object(), policy=CaseAccessPolicy(),
+                    identity_bindings=self.bindings,
+                    workflow_factory=build_order_resolution_workflow,
+                )
+                storage = InMemoryCheckpointStorage()
+                provider = SimpleNamespace(get_store=lambda **_kwargs: storage)
+
+                async def parse(request):
+                    return await parse_turn(application, request)
+
+                native = NativeResponsesWorkflow(
+                    lambda request: application.build_workflow(
+                        caller, request.conversation_id
+                    ),
+                    parse, config=config, checkpoint_store_provider=provider,
+                    prepare_options=None, resilient_background=True,
+                    allowed_oauth_consent_origins=None,
+                )
+                completed = {}
+                submitted = []
+
+                async def dispatch(payload):
+                    response_id = f"resp_{len(submitted)}"
+                    context = ResponseContext(
+                        response_id=response_id,
+                        mode_flags=ResponseModeFlags(stream=False, store=True, background=True),
+                        request=payload, conversation_id="conversation-1",
+                    )
+                    events = [
+                        event async for event in native.response_events(
+                            payload, context, asyncio.Event()
+                        )
+                    ]
+                    terminal = next(
+                        event["response"] for event in reversed(events)
+                        if isinstance(event, dict)
+                        and event.get("type") in ("response.completed", "response.failed")
+                    )
+                    completed[response_id] = terminal
+                    return terminal
+
+                loop = asyncio.get_running_loop()
+
+                def post(_endpoint, **values):
+                    submitted.append(values["json"])
+                    body = asyncio.run_coroutine_threadsafe(
+                        dispatch(values["json"]), loop
+                    ).result(timeout=15)
+                    return SimpleNamespace(
+                        status_code=200, json=lambda: {"id": body["id"], "status": "queued"}
+                    )
+
+                def get(endpoint, **_values):
+                    response_id = endpoint.rsplit("/", 1)[-1].split("?")[0]
+                    return SimpleNamespace(
+                        status_code=200, json=lambda: completed[response_id]
+                    )
+
+                journal = MemoryOperationJournal()
+                responses = ResponsesClient(
+                    "https://example.test/responses?api-version=v1", journal,
+                    token_provider=SimpleNamespace(authorization_header=lambda: "Bearer synthetic"),
+                    post=post, get=get,
+                )
+                authority = Mock()
+                binding = ConversationBinding("conversation-1")
+                authority.load_binding.return_value = binding
+                bridge = ResponsesWorkflowHost(responses, authority)
+                with (
+                    tempfile.TemporaryDirectory(dir=Path.cwd()) as directory,
+                    patch.dict(os.environ, {"AGENTSERVER_STATE_ROOT": directory}),
+                    patch(
+                        "agent_framework_foundry_hosting._workflow_responses.get_request_context",
+                        return_value=platform,
+                    ),
+                ):
+                    await asyncio.to_thread(
+                        responses.start, operation_id=f"case:{self.case_id}:start",
+                        binding=binding, case_id=str(self.case_id),
+                    )
+                    self.assertEqual(store.case.status, "pending")
+                    self.assertEqual(store.decisions, [])
+                    command = self.decision(
+                        handle=store.case.request_id, decision=decision, session_id=None
+                    )
+                    from app.order_resolution.durability import Decision, DecisionCommand
+
+                    if incorrect_native_id:
+                        self.enterContext(patch.object(
+                            responses, "_pending_wire_call_id", return_value=command.handle
+                        ))
+                    decision_command = DecisionCommand(
+                        case_id=str(self.case_id), proposal_version=1,
+                        action=command.action, destination_id=command.destination_id,
+                        handle=command.handle, decision=Decision(decision),
+                        scope="workflow.approve", channel="foundry-responses",
+                    )
+                    await bridge.resume(self.case_id, self.principal, decision_command)
+                    await bridge.resume(self.case_id, self.principal, decision_command)
+                    self.assertEqual(len(submitted), 2)
+                    terminal = completed["resp_2"]
+                    if incorrect_native_id:
+                        self.assertEqual(terminal["status"], "failed")
+                        self.assertIn("wire ID", terminal["error"]["message"])
+                        self.assertEqual(store.decisions, [])
+                        self.assertEqual(store.applied, [])
+                        self.assertEqual(store.case.status, "pending")
+                        self.assertFalse(store.case.execution_complete)
+                        self.assertEqual(
+                            journal.get(f"case:{self.case_id}:decision:1").status.value,
+                            "acknowledged",
+                        )
+                        continue
+                    self.assertNotEqual(
+                        submitted[1]["input"][0]["call_id"], store.case.request_id
+                    )
+                    self.assertEqual(len(store.decisions), 1)
+                    self.assertEqual(store.decisions[0].actor_id, self.principal.subject)
+                    self.assertEqual(store.case.decision, decision)
+                    self.assertTrue(store.case.execution_complete)
+                    self.assertEqual(store.applied, [decision == "approved"])
+                    self.assertEqual(store.finished, 1)
+                    self.assertEqual(terminal["status"], "completed", terminal.get("error"))
+                    outputs = [
+                        item["output"] for item in terminal["output"]
+                        if item["type"] == "structured_outputs"
+                    ]
+                    self.assertEqual(
+                        outputs, [{"case_id": str(self.case_id), "decision": decision}]
+                    )
+                    from app.workflows.workflow import WORKFLOW_NAME
+
+                    checkpoints = await storage.list_checkpoints(workflow_name=WORKFLOW_NAME)
+                    self.assertTrue(any(
+                        checkpoint.pending_request_info_events for checkpoint in checkpoints
+                    ))
+                    latest = await storage.get_latest(workflow_name=WORKFLOW_NAME)
+                    self.assertIsNotNone(latest)
+                    self.assertFalse(latest.pending_request_info_events)
 
     def test_authorizes_start_and_binds_opaque_caller_context(self):
         value = self.application.authorize_start(

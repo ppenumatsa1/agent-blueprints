@@ -23,6 +23,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.domain.errors import ToolReadUnavailable
 from app.domain.models import StateRepository, TransactionalAction
 from app.order_resolution.observability import (
+    record_workflow_outcome,
     stage_completion_observer,
     stage_observer,
     workflow_business_stage,
@@ -193,6 +194,7 @@ class OrderResolutionExecutor(Executor):
                                 response_type=OrderResolutionDecision,
                                 request_id=request_id,
                             )
+                        record_workflow_outcome("pending")
                         return
                     if self._native_graph and case.owner_id == case.reviewer_id:
                         raise PermissionError("Self-review cannot authorize an automatic effect.")
@@ -203,6 +205,7 @@ class OrderResolutionExecutor(Executor):
                     outcome="automatic",
                 ):
                     self._store.apply_automatic(case_id, self._action)
+                    record_workflow_outcome("automatic")
                 await ctx.yield_output({"case_id": str(case_id), "decision": "automatic"})
 
     @response_handler
@@ -246,6 +249,7 @@ class OrderResolutionExecutor(Executor):
                         proposal_version=response.proposal_version,
                     ):
                         self._store.apply_once(case_id, response.approved, self._action)
+                        record_workflow_outcome(response.decision)
                 await ctx.yield_output(
                     {
                         "case_id": str(case_id),
@@ -400,6 +404,7 @@ class ResolutionExecutor(Executor):
                     case_id=case_id,
                     conversation_id=conversation_id,
                 ):
+                    record_workflow_outcome("failed")
                     output = {
                         "case_id": str(case_id),
                         "decision": "failed",

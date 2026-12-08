@@ -3,13 +3,6 @@ import logging
 import unittest
 
 import httpx
-from opentelemetry.instrumentation.logging import LoggingInstrumentor
-from opentelemetry.instrumentation.logging.handler import LoggingHandler
-from opentelemetry.sdk._logs import LoggerProvider
-from opentelemetry.sdk._logs.export import InMemoryLogRecordExporter, SimpleLogRecordProcessor
-from opentelemetry.sdk.resources import Resource
-from opentelemetry.sdk.trace import TracerProvider
-
 from order_resolution_hosted.httpx_logging import install_httpx_logging_privacy
 
 
@@ -61,7 +54,7 @@ class HttpxLoggingPrivacyTests(unittest.TestCase):
             self.assertIsNone(record.exc_text)
             self.assertIsNone(record.stack_info)
 
-    def test_real_sync_and_async_request_info_logs_are_suppressed(self):
+    def test_real_success_is_suppressed_but_async_failure_is_preserved(self):
         url = (
             "https://user-canary:password-canary@example.test/cases/case-canary?token=query-canary"
         )
@@ -80,7 +73,38 @@ class HttpxLoggingPrivacyTests(unittest.TestCase):
                 return await client.post(url)
 
         self.assertEqual(asyncio.run(send()).status_code, 503)
-        self.assertEqual(self.capture.records, [])
+        self.assertEqual(len(self.capture.records), 1)
+        self.assertIn('HTTP/1.1 503"', self.capture.rendered[0])
+        self.assert_private()
+
+    def test_unexpected_and_unknown_results_are_not_suppressed(self):
+        for status in (101, 302, 401, 403, 404, 409, 429, 500, 503, None, True, 600):
+            with self.subTest(status=status):
+                record = self.logger.makeRecord(
+                    "httpx", logging.INFO, __file__, 1,
+                    'HTTP Request: %s %s "%s %d %s"',
+                    ("GET", "https://example.test/case-canary", "HTTP/1.1", status,
+                     "reason-canary"), None,
+                )
+                self.logger.handle(record)
+                self.assertIn("HTTP Request: GET", self.capture.rendered[-1])
+        self.assertEqual(len(self.capture.records), 12)
+        self.logger.info("new format %s", "case-canary")
+        self.assertIn("HTTPX diagnostic", self.capture.rendered[-1])
+        self.assert_private()
+
+    def test_warning_or_exception_on_success_status_is_preserved(self):
+        for level, exception in (
+            (logging.WARNING, None),
+            (logging.INFO, (httpx.ReadError, httpx.ReadError("query-canary"), None)),
+        ):
+            record = self.logger.makeRecord(
+                "httpx", level, __file__, 1, 'HTTP Request: %s %s "%s %d %s"',
+                ("GET", "case-canary", "HTTP/1.1", 200, "reason-canary"), exception,
+            )
+            self.logger.handle(record)
+        self.assertEqual(len(self.capture.records), 2)
+        self.assertIn("exception=ReadError", self.capture.rendered[-1])
         self.assert_private()
 
     def test_real_failures_logged_with_exceptions_keep_safe_diagnostics(self):
@@ -111,16 +135,16 @@ class HttpxLoggingPrivacyTests(unittest.TestCase):
             else:
                 self.fail("expected HTTP status failure")
 
-        self.assertEqual([r.levelno for r in self.capture.records], [40, 40])
+        self.assertEqual([r.levelno for r in self.capture.records], [40, 20, 40])
         self.assertIn("exception=ConnectError", self.capture.rendered[0])
-        self.assertIn("exception=HTTPStatusError; status=503", self.capture.rendered[1])
+        self.assertIn("exception=HTTPStatusError; status=503", self.capture.rendered[2])
         self.assert_private()
 
     def test_install_is_idempotent_and_preserves_warning_level(self):
         count = len(self.logger.filters)
         install_httpx_logging_privacy()
         self.assertEqual(len(self.logger.filters), count)
-        self.assertEqual(self.logger.level, logging.WARNING)
+        self.assertEqual(self.logger.level, logging.INFO)
         self.assertGreaterEqual(self.core_logger.level, logging.INFO)
         self.logger.warning("warning: %s", "https://example.test/case-canary?query-canary")
         self.assertEqual(len(self.capture.records), 1)
@@ -149,6 +173,16 @@ class HttpxLoggingPrivacyTests(unittest.TestCase):
         self.assert_private()
 
     def test_instrumented_log_preserves_valid_active_correlation(self):
+        from opentelemetry.instrumentation.logging import LoggingInstrumentor
+        from opentelemetry.instrumentation.logging.handler import LoggingHandler
+        from opentelemetry.sdk._logs import LoggerProvider
+        from opentelemetry.sdk._logs.export import (
+            InMemoryLogRecordExporter,
+            SimpleLogRecordProcessor,
+        )
+        from opentelemetry.sdk.resources import Resource
+        from opentelemetry.sdk.trace import TracerProvider
+
         provider = TracerProvider(resource=Resource.create({"service.name": "case-canary"}))
         instrumentor = LoggingInstrumentor()
         instrumentor.instrument(
@@ -198,6 +232,8 @@ class HttpxLoggingPrivacyTests(unittest.TestCase):
         self.assert_private()
 
     def test_forged_correlation_values_and_other_extras_are_redacted(self):
+        from opentelemetry.sdk.trace import TracerProvider
+
         provider = TracerProvider()
         self.addCleanup(provider.shutdown)
         with provider.get_tracer("privacy-test").start_as_current_span("request"):

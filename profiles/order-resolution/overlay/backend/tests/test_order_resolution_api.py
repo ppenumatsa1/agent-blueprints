@@ -83,6 +83,34 @@ def late_policy() -> dict:
     }
 
 
+def pending_hosted_response(
+    case_id: UUID, conversation_id: str, response_id: str, wire_call_id: str
+) -> dict:
+    return {
+        "id": response_id,
+        "status": "completed",
+        "error": None,
+        "conversation": {"id": conversation_id},
+        "metadata": {"operation_id": f"case:{case_id}:start"},
+        "output": [
+            {
+                "type": "function_call",
+                "name": "request_info",
+                "call_id": wire_call_id,
+                "arguments": json.dumps(
+                    {
+                        "request_id": wire_call_id,
+                        "request": {
+                            "case_id": str(case_id),
+                            "conversation_id": conversation_id,
+                        },
+                    }
+                ),
+            }
+        ],
+    }
+
+
 class OrderResolutionApiTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -1533,6 +1561,8 @@ class OrderResolutionApiTests(unittest.TestCase):
         operation_id = f"case:{case.id}:decision:1"
         binding = ConversationBinding("conversation-failed-response")
         sent = []
+        starts = []
+        retrieved = []
 
         class Token:
             def authorization_header(self):
@@ -1541,24 +1571,47 @@ class OrderResolutionApiTests(unittest.TestCase):
         class FailedResponse:
             status_code = 200
 
+            def __init__(self, body):
+                self.body = body
+
             def json(self):
-                return {"id": "response-failed", "status": "failed"}
+                return self.body
 
         def post(*_args, **kwargs):
+            if isinstance(kwargs["json"]["input"], str):
+                starts.append(kwargs["json"])
+                return FailedResponse({"id": "response-start"})
             sent.append(kwargs["json"])
-            return FailedResponse()
+            return FailedResponse({"id": "response-failed", "status": "failed"})
+
+        def get(endpoint, **_kwargs):
+            retrieved.append(endpoint)
+            self.assertEqual(endpoint, "http://127.0.0.1:1/responses/response-start")
+            return FailedResponse(
+                pending_hosted_response(
+                    case.id, binding.conversation_id, "response-start", "call-failed-resume"
+                )
+            )
 
         def resume(store):
-            return ResponsesClient(
+            client = ResponsesClient(
                 "http://127.0.0.1:1/responses",
                 PostgresOperationJournal(store),
                 token_provider=Token(),
                 post=post,
-            ).resume(
+                get=get,
+            )
+            client.start(
+                operation_id=f"case:{case.id}:start",
+                binding=binding,
+                case_id=str(case.id),
+            )
+            return client.resume(
                 operation_id=operation_id,
                 binding=binding,
                 request_id="request-1",
                 decision={
+                    "case_id": str(case.id),
                     "conversation_id": binding.conversation_id,
                     "channel": HOSTED_CHANNEL,
                     "handle": "request-1",
@@ -1591,6 +1644,10 @@ class OrderResolutionApiTests(unittest.TestCase):
         with self.assertRaises(HostedResponseFailed):
             resume(restarted)
         self.assertEqual(len(sent), 1)
+        self.assertEqual(len(starts), 1)
+        self.assertEqual(len(retrieved), 1)
+        self.assertEqual(sent[0]["input"][0]["call_id"], "call-failed-resume")
+        self.assertEqual(json.loads(sent[0]["input"][0]["output"])["handle"], "request-1")
 
     def test_hosted_resume_retries_lock_under_one_durable_claim(self):
         from order_resolution_hosted.client import (
@@ -1605,6 +1662,8 @@ class OrderResolutionApiTests(unittest.TestCase):
         operation_id = f"case:{case.id}:decision:1"
         binding = ConversationBinding("conversation-lock")
         sent = []
+        starts = []
+        retrieved = []
 
         class Token:
             def authorization_header(self):
@@ -1619,6 +1678,9 @@ class OrderResolutionApiTests(unittest.TestCase):
                 return self.body
 
         def post(*_args, **kwargs):
+            if isinstance(kwargs["json"]["input"], str):
+                starts.append(kwargs["json"])
+                return Response(200, {"id": "response-start"})
             sent.append(kwargs["json"])
             if len(sent) == 1:
                 return Response(
@@ -1633,18 +1695,31 @@ class OrderResolutionApiTests(unittest.TestCase):
                 )
             return Response(200, {"id": "response-after-lock"})
 
+        def get(endpoint, **_kwargs):
+            retrieved.append(endpoint)
+            self.assertEqual(endpoint, "http://127.0.0.1:1/responses/response-start")
+            return Response(
+                200,
+                pending_hosted_response(
+                    case.id, binding.conversation_id, "response-start", "call-lock-resume"
+                ),
+            )
+
         journal = PostgresOperationJournal(self.store)
         client = ResponsesClient(
             "http://127.0.0.1:1/responses",
             journal,
             token_provider=Token(),
             post=post,
+            get=get,
         )
+        client.start(operation_id=f"case:{case.id}:start", binding=binding, case_id=str(case.id))
         arguments = {
             "operation_id": operation_id,
             "binding": binding,
             "request_id": "request-1",
             "decision": {
+                "case_id": str(case.id),
                 "conversation_id": binding.conversation_id,
                 "channel": HOSTED_CHANNEL,
                 "handle": "request-1",
@@ -1655,7 +1730,11 @@ class OrderResolutionApiTests(unittest.TestCase):
             self.assertEqual(client.resume(**arguments), "response-after-lock")
             self.assertEqual(client.resume(**arguments), "response-after-lock")
         self.assertEqual(len(sent), 2)
+        self.assertEqual(len(starts), 1)
+        self.assertEqual(len(retrieved), 1)
         self.assertEqual(sent[0], sent[1])
+        self.assertEqual(sent[0]["input"][0]["call_id"], "call-lock-resume")
+        self.assertEqual(json.loads(sent[0]["input"][0]["output"])["handle"], "request-1")
         record = journal.get(operation_id)
         self.assertEqual(
             (record.status, record.remote_id),
@@ -3581,6 +3660,7 @@ class OrderResolutionApiTests(unittest.TestCase):
             identity=self.identity,
         )
         foundry_calls: list[tuple[str, dict]] = []
+        foundry_retrievals: list[str] = []
 
         @application.post("/conversations")
         def create_conversation(payload: dict) -> dict:
@@ -3591,6 +3671,14 @@ class OrderResolutionApiTests(unittest.TestCase):
         def create_response(payload: dict) -> dict:
             foundry_calls.append(("response", payload))
             return {"id": f"response-{len(foundry_calls)}"}
+
+        @application.get("/responses/{response_id}")
+        def retrieve_response(response_id: str) -> dict:
+            foundry_retrievals.append(response_id)
+            self.assertEqual(response_id, "response-2")
+            return pending_hosted_response(
+                case.id, "conversation-agent-a", response_id, "call-agent-a-approval"
+            )
 
         listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         listener.bind(("127.0.0.1", 0))
@@ -3832,6 +3920,11 @@ class OrderResolutionApiTests(unittest.TestCase):
         self.assertEqual(foundry_calls[1][1]["metadata"], {"operation_id": start_operation})
         self.assertEqual(foundry_calls[2][1]["metadata"], {"operation_id": decision_operation})
         self.assertEqual(foundry_calls[2][1]["input"][0]["type"], "function_call_output")
+        self.assertEqual(foundry_calls[2][1]["input"][0]["call_id"], "call-agent-a-approval")
+        decision_reply = json.loads(foundry_calls[2][1]["input"][0]["output"])
+        self.assertEqual(decision_reply["handle"], request_id)
+        self.assertEqual(decision_reply["case_id"], str(case.id))
+        self.assertEqual(foundry_retrievals, ["response-2"])
         stored = self.store.get(case.id)
         self.assertEqual((stored.status, stored.execution_complete), ("completed", True))
         self.assertIsNone(stored.checkpoint_id)

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 from uuid import UUID
@@ -11,6 +12,8 @@ import httpx2
 from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 from pydantic import BaseModel, ConfigDict
+from opentelemetry import trace
+from opentelemetry.trace import Status, StatusCode
 
 from app.order_resolution.tool_contracts import OrderSummary, PaymentSummary, VerifiedReadBinding
 from app.order_resolution.tool_middleware import DurableToolEventSink, TrustedPrincipal
@@ -50,6 +53,31 @@ class HostedToolStage:
         self.conversation_id = conversation_id
 
     async def run(self, case_id, conversation_id, *, summary_intent=None):
+        span = trace.get_current_span()
+        span.set_attribute("blueprint.workflow.stage", "tool_stage")
+        try:
+            outcome = await self._run(case_id, conversation_id, summary_intent=summary_intent)
+        except BaseException as error:
+            error_type = type(error).__name__
+            span.set_attribute(
+                "error.type",
+                error_type
+                if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.]{0,127}", error_type)
+                else "Error",
+            )
+            span.set_attribute("blueprint.tool_stage.status", "failed")
+            span.set_status(Status(StatusCode.ERROR))
+            raise
+        span.set_attribute("blueprint.tool_stage.status", outcome.status)
+        if outcome.status in {"failed", "timeout"}:
+            span.set_attribute(
+                "error.type",
+                "TimeoutError" if outcome.status == "timeout" else "ToolStageFailure",
+            )
+            span.set_status(Status(StatusCode.ERROR))
+        return outcome
+
+    async def _run(self, case_id, conversation_id, *, summary_intent=None):
         if summary_intent is None:
             return ToolStageOutcome("no_call")
         requested = {
@@ -109,6 +137,7 @@ class HostedToolStage:
             result_type = OrderSummary if requested == "get_order_summary" else PaymentSummary
             if result_type.model_validate(receipt["payload"]).order_id != authority.order_id:
                 raise RuntimeError("The tool receipt acknowledgment is invalid.")
+            trace.get_current_span().set_attribute("blueprint.tool_stage.receipt_reused", True)
             return ToolStageOutcome("success")
         if authority.expires_at <= datetime.now(timezone.utc):
             return ToolStageOutcome("denied")
@@ -186,6 +215,7 @@ class HostedToolStage:
             model_factory=create_chat_client,
             event_sink_factory=lambda case: sink,
         )
+        trace.get_current_span().set_attribute("blueprint.tool_stage.receipt_reused", False)
         try:
             return await stage.run(
                 case_id, conversation_id, summary_intent=summary_intent, run_context=context

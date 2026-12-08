@@ -116,7 +116,10 @@ def _configure_host_observability(
     with _OBSERVABILITY_LOCK:
         os.environ.update(_PRIVACY_ENVIRONMENT)
         _install_logging_privacy()
-        httpx_provider = HttpxPrivacyTracerProvider()
+        httpx_provider = HttpxPrivacyTracerProvider(
+            allowed_hosts=_configured_azure_hosts(),
+            foundry_project_endpoint=os.environ.get("FOUNDRY_PROJECT_ENDPOINT"),
+        )
         options = {
             **_INSTRUMENTATION_OPTIONS,
             "httpx": {**_INSTRUMENTATION_OPTIONS["httpx"], "tracer_provider": httpx_provider},

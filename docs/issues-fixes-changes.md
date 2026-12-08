@@ -4,6 +4,36 @@ This log records significant implementation and deployment corrections together
 with their evidence and remaining validation gaps. An entry does not change a
 plan or release status unless the corresponding validation is complete.
 
+## 2026-12-08 — ORS continuation and trace visibility
+
+The pinned hosted SDK requires its generated wire `call_id` for a native
+approval response, not the distinct business approval handle. Sending the
+business handle failed input parsing before authorization or a decision claim;
+HTTP acknowledgement alone therefore left the case pending. Resolve and
+validate the exact start-response alias read-only, retaining business bindings,
+request digests, same-key conflict detection and acknowledged/unknown no-replay
+boundaries. Historical unresolved operations are not repaired or replayed.
+
+Preserve native workflow, executor and model spans; annotate authoritative
+outcomes and actual tool-agent usage. Propagate a browser parent only when
+provided by a real SDK span. Reduce recognized successful HTTP and identity
+log noise, use bounded semantic dependency names, and retain errors and 404s.
+Storage and task misses have different caller semantics and are not globally
+classified as harmless. Raw model content stays disabled; supported safe
+preview and live dual-destination visibility remain unverified.
+
+Focused hosted checks passed 70 reliability, 12 protocol, 32 transport and
+43 semantic tests. Independent generated default/profile frontends passed
+238/270 tests, builds and CSP checks. The independent default backend passed
+189 tests. Profile qualification exposed outdated protocol fixtures and the
+Windows default event loop's incompatibility with async PostgreSQL. Corrected
+the fixtures and used a compatible validation-only Windows selector loop:
+46 protocol/studio/event tests and nine native model/MCP/PostgreSQL tests passed.
+The optional real-provider evaluation was not enabled; Linux exact-head
+CI/security, affected deployment, nine fresh executions, telemetry
+and available evaluations remain pending. See [#62](https://github.com/ppenumatsa1/agent-blueprints/pull/62),
+which remains draft; private journals retain historical operations and timings.
+
 ## 2026-12-08 — SPA entry-point cache correction
 
 After deployment, the browser reused a cached old HTML page; a cache-bypassed

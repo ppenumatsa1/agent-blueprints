@@ -23,7 +23,15 @@ from opentelemetry import trace
 from opentelemetry.instrumentation.httpx import HTTPXClientInstrumentor
 from opentelemetry.trace import Span, Status, StatusCode, Tracer, TracerProvider
 
+from .azure_core_tracing import (
+    _FoundryDependencyScope,
+    _foundry_dependency_operation,
+    _make_foundry_dependency_scope,
+    _normalize_host,
+)
+
 _HTTPX_SCOPE = "opentelemetry.instrumentation.httpx"
+_METHODS = frozenset({"CONNECT", "DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT", "TRACE"})
 _HTTPX_ERROR_NAMES = (
     "CloseError",
     "ConnectError",
@@ -71,8 +79,11 @@ def _exception_type(error: Exception) -> tuple[str, str]:
 
 
 class _HttpxPrivacyTracer(Tracer):
-    def __init__(self, delegate: Tracer) -> None:
+    def __init__(
+        self, delegate: Tracer, dependency_scope: _FoundryDependencyScope | None = None
+    ) -> None:
         self._delegate = delegate
+        self._dependency_scope = dependency_scope
 
     def start_span(self, *args: Any, **kwargs: Any) -> Span:
         return self._delegate.start_span(*args, **kwargs)
@@ -90,11 +101,25 @@ class _HttpxPrivacyTracer(Tracer):
         set_status_on_exception: bool = True,
         end_on_exit: bool = True,
     ) -> Iterator[Span]:
+        safe_attributes = dict(attributes or {})
+        safe_attributes["blueprint.dependency.producer"] = "httpx"
+        operation = _foundry_dependency_operation(
+            safe_attributes.get("url.full", safe_attributes.get("http.url")),
+            self._dependency_scope,
+        )
+        if operation is not None:
+            method = safe_attributes.get(
+                "http.request.method", safe_attributes.get("http.method")
+            )
+            method = method if type(method) is str and method in _METHODS else "_OTHER"
+            name = f"{method} {operation}"
+            safe_attributes["blueprint.dependency.operation"] = operation
+            safe_attributes["blueprint.dependency.service"] = "foundry"
         with self._delegate.start_as_current_span(
             name,
             context=context,
             kind=kind,
-            attributes=attributes,
+            attributes=safe_attributes,
             links=links,
             start_time=start_time,
             record_exception=False,
@@ -115,9 +140,28 @@ class _HttpxPrivacyTracer(Tracer):
 
 
 class HttpxPrivacyTracerProvider(TracerProvider):
-    """Delegate HTTPX spans while omitting untrusted exception messages and stacks."""
+    """Keep HTTPX spans and safe failures, optionally naming trusted Foundry routes.
 
-    def __init__(self, delegate: TracerProvider | None = None) -> None:
+    Pass the same explicit host allowlist and project endpoint as Azure Core to
+    enable route classification. Neither recognized successes nor 404s are
+    dropped; hooks must still sanitize URL attributes before export.
+    """
+
+    def __init__(
+        self,
+        delegate: TracerProvider | None = None,
+        *,
+        allowed_hosts: tuple[str, ...] = (),
+        foundry_project_endpoint: str | None = None,
+    ) -> None:
+        if isinstance(allowed_hosts, str):
+            raise ValueError("allowed_hosts must contain exact hostnames.")
+        hosts = [_normalize_host(host) for host in allowed_hosts]
+        if any(host is None for host in hosts):
+            raise ValueError("allowed_hosts must contain exact valid hostnames.")
+        self._dependency_scope = _make_foundry_dependency_scope(
+            foundry_project_endpoint, frozenset(host for host in hosts if host is not None)
+        )
         self._delegate = delegate
         self._tracer_created = False
 
@@ -149,7 +193,8 @@ class HttpxPrivacyTracerProvider(TracerProvider):
                 instrumenting_library_version,
                 schema_url,
                 attributes,
-            )
+            ),
+            self._dependency_scope,
         )
         self._tracer_created = True
         return tracer

@@ -1,4 +1,6 @@
+import copy
 import io
+import json
 import threading
 import unittest
 import urllib.request
@@ -11,11 +13,12 @@ from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from opentelemetry.trace import SpanKind
 from opentelemetry.trace import StatusCode
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from order_resolution_hosted.client import (
     AmbiguousCreate,
     ConversationBinding,
+    HostedContinuationUnavailable,
     HostedResponseFailed,
     MemoryOperationJournal,
     OperationStatus,
@@ -59,13 +62,15 @@ class ClientTests(unittest.TestCase):
         self.binding = ConversationBinding("conversation")
 
     def client(self, post):
-        return ResponsesClient(
+        client = ResponsesClient(
             "https://example.test/agents/order/endpoint/responses?api-version=v1",
             self.journal,
             conversation_endpoint="https://example.test/openai/conversations?api-version=v1",
             token_provider=TokenProvider(self.credential),
             post=post,
         )
+        client._pending_wire_call_id = Mock(return_value="call-native-projection")
+        return client
 
     def test_redirect_never_forwards_bearer_and_create_remains_unknown(self):
         observed = []
@@ -775,6 +780,146 @@ class ClientTests(unittest.TestCase):
         self.assertIsInstance(output, str)
         self.assertEqual(__import__("json").loads(output), decision)
         self.assertNotIn("agent_session_id", requests[0][1]["json"])
+
+    def test_pending_wire_alias_requires_exact_authoritative_response(self):
+        case_id = "synthetic-case"
+        operation_id = f"case:{case_id}:start"
+        arguments = {
+            "request_id": "call-wire",
+            "request": {"case_id": case_id, "conversation_id": "conversation"},
+        }
+        expected = {
+            "id": "resp-start", "status": "completed", "error": None,
+            "conversation": {"id": "conversation"},
+            "metadata": {"operation_id": operation_id},
+            "output": [{
+                "type": "function_call", "name": "request_info", "call_id": "call-wire",
+                "arguments": json.dumps(arguments),
+            }],
+        }
+        variants = [expected]
+        for field, value in (
+            ("id", "resp-other"), ("status", "incomplete"),
+            ("conversation", {"id": "other"}), ("metadata", {"operation_id": "other"}),
+            ("error", {"message": "synthetic"}), ("output", []),
+            ("output", expected["output"] * 2),
+        ):
+            variants.append({**expected, field: value})
+        for field, value in (("call_id", "../unsafe"), ("arguments", "malformed")):
+            variants.append({**expected, "output": [{**expected["output"][0], field: value}]})
+        for value in (
+            {**arguments, "request_id": "other"},
+            {**arguments, "request": {**arguments["request"], "case_id": "other"}},
+            {**arguments, "request": {**arguments["request"], "conversation_id": "other"}},
+        ):
+            variants.append({
+                **expected,
+                "output": [{**expected["output"][0], "arguments": json.dumps(value)}],
+            })
+        for index, body in enumerate(variants):
+            with self.subTest(index=index):
+                journal = MemoryOperationJournal()
+                posted = []
+
+                def post(_endpoint, **values):
+                    posted.append(values["json"])
+                    return FakeResponse(body={"id": "resp-start"})
+
+                client = ResponsesClient(
+                    "https://example.test/responses?api-version=v1", journal,
+                    token_provider=TokenProvider(self.credential),
+                    post=post, get=lambda *_args, **_kwargs: FakeResponse(body=copy.deepcopy(body)),
+                )
+                client.start(operation_id=operation_id, binding=self.binding, case_id=case_id)
+                decision = {
+                    "case_id": case_id, "handle": "native-handle",
+                    "channel": "foundry-responses", "conversation_id": "conversation",
+                }
+                if index == 0:
+                    client.resume(
+                        operation_id="resume", binding=self.binding,
+                        request_id="native-handle", decision=decision,
+                    )
+                    self.assertEqual(posted[1]["input"][0]["call_id"], "call-wire")
+                else:
+                    with self.assertRaises(HostedContinuationUnavailable):
+                        client.resume(
+                            operation_id="resume", binding=self.binding,
+                            request_id="native-handle", decision=decision,
+                        )
+                    self.assertEqual(len(posted), 1)
+                    self.assertIsNone(journal.get("resume"))
+                self.assertEqual(journal.get(operation_id).status, OperationStatus.ACKNOWLEDGED)
+
+        for states in (
+            ("queued", "completed"),
+            ("in_progress", "in_progress"),
+            ("failed",),
+        ):
+            with self.subTest(states=states):
+                client = ResponsesClient(
+                    "https://example.test/responses?api-version=v1", self.journal,
+                    token_provider=TokenProvider(self.credential),
+                    post=lambda *_args, **_kwargs: FakeResponse(body={"id": "resp-start"}),
+                    get=Mock(side_effect=[
+                        FakeResponse(body={**expected, "status": state}) for state in states
+                    ]),
+                )
+                client.start(operation_id=operation_id, binding=self.binding, case_id=case_id)
+                with (
+                    patch("order_resolution_hosted.client.time.sleep") as sleep,
+                    patch(
+                        "order_resolution_hosted.client.time.monotonic",
+                        side_effect=[0, 0, 0, 0, 10],
+                    ),
+                ):
+                    if states[-1] == "completed":
+                        self.assertEqual(
+                            client._pending_wire_call_id(self.binding, case_id), "call-wire"
+                        )
+                    else:
+                        error = (
+                            HostedResponseFailed
+                            if states[-1] == "failed"
+                            else HostedContinuationUnavailable
+                        )
+                        with self.assertRaises(error):
+                            client._pending_wire_call_id(self.binding, case_id)
+                self.assertEqual(client._get.call_count, len(states))
+                self.assertEqual(sleep.call_count, len(states) - 1)
+                self.assertEqual(
+                    self.journal.get(operation_id).status, OperationStatus.ACKNOWLEDGED
+                )
+
+    def test_unavailable_start_cannot_claim_or_dispatch_a_resume(self):
+        for status in (None, OperationStatus.UNKNOWN):
+            with self.subTest(status=status):
+                journal = MemoryOperationJournal()
+                post = Mock()
+                client = ResponsesClient(
+                    "https://example.test/responses?api-version=v1", journal,
+                    token_provider=TokenProvider(self.credential), post=post, get=Mock(),
+                )
+                if status is not None:
+                    digest = client._digest(
+                        client._endpoint,
+                        client._start_payload("case:synthetic:start", self.binding, "synthetic"),
+                    )
+                    record = journal.claim("case:synthetic:start", digest).record
+                    from dataclasses import replace
+
+                    journal.update(replace(record, status=status))
+                with self.assertRaises(HostedContinuationUnavailable):
+                    client.resume(
+                        operation_id="resume", binding=self.binding, request_id="native-handle",
+                        decision={
+                            "case_id": "synthetic", "handle": "native-handle",
+                            "conversation_id": "conversation", "channel": "foundry-responses",
+                        },
+                    )
+                post.assert_not_called()
+                client._get.assert_not_called()
+                self.assertIsNone(journal.get("resume"))
 
 
 if __name__ == "__main__":

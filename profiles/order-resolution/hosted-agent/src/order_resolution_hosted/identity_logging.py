@@ -4,6 +4,8 @@ Install before credentials are created or used. Filters run on the listed
 originating loggers, including before handlers added later. Recheck after logging
 reconfiguration. This does not cover other credential paths, other loggers, or
 exceptions subsequently logged by callers. It does not configure logging or tracing.
+Only reviewed successful managed-identity token messages are suppressed; unknown
+formats, credential selection, retries and authentication failures remain visible.
 """
 
 import logging
@@ -42,6 +44,55 @@ _EXCEPTION_TYPES = (
     ServiceRequestError,
     ServiceResponseError,
 )
+_TOKEN_CREDENTIALS = frozenset(
+    {
+        "ManagedIdentityCredential",
+        "AppServiceCredential",
+        "AzureArcCredential",
+        "AzureMLCredential",
+        "CloudShellCredential",
+        "ImdsCredential",
+        "ServiceFabricCredential",
+        "TokenExchangeCredential",
+    }
+)
+_TOKEN_METHODS = frozenset({"get_token", "get_token_info"})
+
+
+def _successful_token_message(record: logging.LogRecord) -> bool:
+    if (
+        record.name not in _LOGGERS
+        or record.levelno not in (logging.DEBUG, logging.INFO)
+        or record.exc_info
+        or record.exc_text
+        or not isinstance(record.args, tuple)
+    ):
+        return False
+    if record.name.endswith("._internal.decorators"):
+        return (
+            record.msg == "%s succeeded"
+            and len(record.args) == 1
+            and type(record.args[0]) is str
+            and record.args[0] in {
+                "ManagedIdentityCredential.get_token",
+                "ManagedIdentityCredential.get_token_info",
+            }
+        )
+    if (
+        not record.name.endswith(
+            ("._internal.get_token_mixin", "._internal.msal_managed_identity_client")
+        )
+        or record.msg != "%s.%s succeeded"
+        or len(record.args) != 2
+    ):
+        return False
+    credential, method = record.args
+    return (
+        type(credential) is str
+        and credential in _TOKEN_CREDENTIALS
+        and type(method) is str
+        and method in _TOKEN_METHODS
+    )
 
 
 def _safe_exception(record: logging.LogRecord) -> tuple[str, int | None] | None:
@@ -89,6 +140,8 @@ def _sanitize_correlation(record: logging.LogRecord) -> None:
 
 class _IdentityPrivacyFilter(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
+        if _successful_token_message(record):
+            return False
         diagnostic = _safe_exception(record)
         message = "Azure Identity diagnostic (details redacted)"
         if diagnostic:

@@ -160,6 +160,10 @@ class ProtocolTests(unittest.TestCase):
                 enable_sensitive_data=True,
             )
         logging_privacy.assert_called_once_with()
+        provider_type.assert_called_once_with(
+            allowed_hosts=("trusted.example",),
+            foundry_project_endpoint="https://trusted.example/project",
+        )
         azure_privacy.assert_called_once_with(
             allowed_hosts=("trusted.example",),
             foundry_project_endpoint="https://trusted.example/project",

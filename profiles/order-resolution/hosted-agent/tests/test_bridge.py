@@ -1,3 +1,4 @@
+import json
 import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
@@ -185,6 +186,9 @@ class BridgeTests(unittest.IsolatedAsyncioTestCase):
             token_provider=TokenProvider(Credential()),
             post=post,
         )
+        self.enterContext(
+            patch.object(responses, "_pending_wire_call_id", return_value="call-native-projection")
+        )
         host = ResponsesWorkflowHost(responses, authority)
         command = self.command()
 
@@ -200,6 +204,81 @@ class BridgeTests(unittest.IsolatedAsyncioTestCase):
                 self.command(action="different-valid-action"),
             )
         self.assertEqual(len(requests), 1)
+
+    async def test_resume_uses_native_host_wire_alias_not_business_approval_handle(self):
+        requests = []
+        operation_id = f"case:{self.case_id}:start"
+        binding = ConversationBinding("conversation-server-selected")
+
+        class Credential:
+            @staticmethod
+            def get_token(_scope):
+                return SimpleNamespace(token="token")
+
+        class Response:
+            status_code = 200
+
+            def __init__(self, body):
+                self.body = body
+
+            def json(self):
+                return self.body
+
+        def post(_endpoint, **values):
+            requests.append(values["json"])
+            return Response({"id": "response-start" if len(requests) == 1 else "response-resume"})
+
+        def get(_endpoint, **_values):
+            return Response(
+                {
+                    "id": "response-start",
+                    "status": "completed",
+                    "error": None,
+                    "conversation": {"id": binding.conversation_id},
+                    "metadata": {"operation_id": operation_id},
+                    "output": [
+                        {
+                            "type": "function_call",
+                            "name": "request_info",
+                            "call_id": "call-native-projection",
+                            "arguments": json.dumps(
+                                {
+                                    "request_id": "call-native-projection",
+                                    "request": {
+                                        "case_id": str(self.case_id),
+                                        "conversation_id": binding.conversation_id,
+                                    },
+                                }
+                            ),
+                        }
+                    ],
+                }
+            )
+
+        responses = ResponsesClient(
+            "https://example.test/responses?api-version=v1",
+            MemoryOperationJournal(),
+            token_provider=TokenProvider(Credential()),
+            post=post,
+            get=get,
+        )
+        responses.start(operation_id=operation_id, binding=binding, case_id=str(self.case_id))
+        host = ResponsesWorkflowHost(responses, FakeAuthority([], binding))
+
+        await host.resume(self.case_id, self.reviewer, self.command())
+
+        reply = requests[1]["input"][0]
+        self.assertEqual(reply["call_id"], "call-native-projection")
+        self.assertEqual(json.loads(reply["output"])["handle"], "approval-request")
+        responses._get = Mock(side_effect=RuntimeError("retrieval unavailable"))
+        await host.resume(self.case_id, self.reviewer, self.command())
+        self.assertEqual(len(requests), 2)
+        with self.assertRaises(ValueError):
+            await host.resume(
+                self.case_id, self.reviewer, self.command(decision=Decision.REJECTED)
+            )
+        self.assertEqual(len(requests), 2)
+        responses._get.assert_not_called()
 
     async def test_invalid_decision_never_prebinds_or_dispatches(self):
         events = []
