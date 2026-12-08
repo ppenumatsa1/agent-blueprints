@@ -28,6 +28,77 @@ class _Capture(logging.Handler):
 
 
 class IdentityLoggingPrivacyTests(unittest.TestCase):
+    def test_exact_repeated_configuration_and_managed_token_chain_noise(self):
+        privacy_filter = _IdentityPrivacyFilter()
+        for name, message in (
+            ("azure.identity._credentials.environment", "No environment configuration found."),
+            ("azure.identity.aio._credentials.environment", "No environment configuration found."),
+            (
+                "azure.identity._credentials.managed_identity",
+                "ManagedIdentityCredential will use App Service managed identity",
+            ),
+        ):
+            for expected in (True, False, False):
+                record = logging.LogRecord(name, logging.INFO, __file__, 1, message, (), None)
+                self.assertEqual(privacy_filter.filter(record), expected)
+            warning = logging.LogRecord(name, logging.WARNING, __file__, 1, message, (), None)
+            self.assertTrue(privacy_filter.filter(warning))
+        for client_id in (
+            "4e4329ec-a063-472e-9018-325f26dc049a",
+            "4e4329ec-a063-472e-9018-325f26dc049b",
+        ):
+            record = logging.LogRecord(
+                "azure.identity._credentials.managed_identity",
+                logging.INFO,
+                __file__,
+                1,
+                f"ManagedIdentityCredential will use App Service managed identity with client_id: {client_id}",
+                (),
+                None,
+            )
+            self.assertTrue(privacy_filter.filter(record))
+            self.assertNotIn(client_id, str(record.__dict__))
+        for name in (
+            "azure.identity._credentials.default",
+            "azure.identity.aio._credentials.chained",
+        ):
+            record = logging.LogRecord(
+                name,
+                logging.INFO,
+                __file__,
+                1,
+                "%s acquired a token from %s",
+                ("DefaultAzureCredential", "ManagedIdentityCredential"),
+                None,
+            )
+            self.assertFalse(privacy_filter.filter(record))
+            unknown = logging.LogRecord(
+                name,
+                logging.INFO,
+                __file__,
+                1,
+                "%s acquired a token from %s",
+                ("DefaultAzureCredential", "unknown-canary"),
+                None,
+            )
+            self.assertTrue(privacy_filter.filter(unknown))
+            self.assertNotIn("canary", str(unknown.__dict__))
+        for message in (
+            "No environment configuration found. changed-canary",
+            "ManagedIdentityCredential will use unknown-canary",
+        ):
+            record = logging.LogRecord(
+                "azure.identity._credentials.environment",
+                logging.INFO,
+                __file__,
+                1,
+                message,
+                (),
+                None,
+            )
+            self.assertTrue(privacy_filter.filter(record))
+            self.assertNotIn("canary", str(record.__dict__))
+
     def test_real_managed_identity_success_noise_reduction_keeps_auth_failure(self):
         from azure.core.credentials import AccessToken
         from azure.identity import ManagedIdentityCredential
@@ -81,8 +152,13 @@ class IdentityLoggingPrivacyTests(unittest.TestCase):
         ):
             for level in (logging.INFO, logging.DEBUG):
                 record = logging.LogRecord(
-                    name, level, __file__, 1, "%s.%s succeeded",
-                    ("ImdsCredential", "get_token_info"), None,
+                    name,
+                    level,
+                    __file__,
+                    1,
+                    "%s.%s succeeded",
+                    ("ImdsCredential", "get_token_info"),
+                    None,
                 )
                 self.assertFalse(privacy_filter.filter(record))
         for name in (
@@ -90,8 +166,13 @@ class IdentityLoggingPrivacyTests(unittest.TestCase):
             "azure.identity.aio._internal.decorators",
         ):
             record = logging.LogRecord(
-                name, logging.INFO, __file__, 1, "%s succeeded",
-                ("ManagedIdentityCredential.get_token",), None,
+                name,
+                logging.INFO,
+                __file__,
+                1,
+                "%s succeeded",
+                ("ManagedIdentityCredential.get_token",),
+                None,
             )
             self.assertFalse(privacy_filter.filter(record))
 
@@ -103,12 +184,21 @@ class IdentityLoggingPrivacyTests(unittest.TestCase):
             (logging.INFO, "%s.%s succeeded", ("ImdsCredential", "private-canary"), None),
             (logging.INFO, "new format %s", ("private-canary",), None),
             (logging.INFO, "%s failed: %s", ("ImdsCredential", "private-canary"), None),
-            (logging.INFO, "%s.%s succeeded", ("ImdsCredential", "get_token"),
-             (ClientAuthenticationError, ClientAuthenticationError("private-canary"), None)),
+            (
+                logging.INFO,
+                "%s.%s succeeded",
+                ("ImdsCredential", "get_token"),
+                (ClientAuthenticationError, ClientAuthenticationError("private-canary"), None),
+            ),
         ):
             record = logging.LogRecord(
-                "azure.identity._internal.get_token_mixin", level, __file__, 1,
-                template, args, exception,
+                "azure.identity._internal.get_token_mixin",
+                level,
+                __file__,
+                1,
+                template,
+                args,
+                exception,
             )
             self.assertTrue(privacy_filter.filter(record))
             self.assertNotIn("private-canary", str(record.__dict__))

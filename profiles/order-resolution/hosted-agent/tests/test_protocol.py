@@ -25,11 +25,7 @@ from order_resolution_hosted.host import (
     run,
 )
 from order_resolution_hosted.httpx_tracing import HttpxPrivacyTracerProvider
-from order_resolution_hosted.observability import (
-    InvokeAgentSpanHook,
-    sanitize_async_httpx_url,
-    sanitize_httpx_url,
-)
+from order_resolution_hosted.observability import InvokeAgentSpanHook
 
 
 class FakeApplication:
@@ -153,6 +149,9 @@ class ProtocolTests(unittest.TestCase):
             patch(
                 "order_resolution_hosted.host.HttpxPrivacyTracerProvider", autospec=True
             ) as provider_type,
+            patch(
+                "order_resolution_hosted.host.HttpxPrivacyMeterProvider", autospec=True
+            ) as meter_provider_type,
         ):
             provider = _configure_host_observability(
                 connection_string="InstrumentationKey=test",
@@ -181,6 +180,7 @@ class ProtocolTests(unittest.TestCase):
                 **_INSTRUMENTATION_OPTIONS,
                 "httpx": {
                     **_INSTRUMENTATION_OPTIONS["httpx"],
+                    "meter_provider": meter_provider_type.return_value,
                     "tracer_provider": provider_type.return_value,
                 },
             },
@@ -197,11 +197,7 @@ class ProtocolTests(unittest.TestCase):
                 "fastapi": {
                     "excluded_urls": r"^https?://[^/?#]+/healthz$",
                 },
-                "httpx": {
-                    "enabled": True,
-                    "request_hook": sanitize_httpx_url,
-                    "async_request_hook": sanitize_async_httpx_url,
-                },
+                "httpx": {"enabled": True},
                 "openai_agents": {"enabled": False},
                 "urllib": {"enabled": False},
             },

@@ -275,6 +275,17 @@ capabilities there. A committed receipt can be reconciled after grant expiry
 within the bounded window, but no new read or model call is authorized by
 expired authority.
 
+## Reading dependency telemetry
+
+Use the full Foundry trajectory and Application Insights transaction for
+parent/link and failure diagnosis. For a compact Application Insights review,
+scope `dependencies` to the matched runs and summarize by `name`, `resultCode`
+and `success`, showing call count and maximum duration per group. Keep the
+unsummarized rows available for drill-down; the compact view does not remove
+spans or turn a 404 into success. State and task 404s can look identical for
+optional and required reads. Interpret them alongside the caller stage and
+authoritative workflow outcome, not the route alone.
+
 ## Runtime selection
 
 Compose selects

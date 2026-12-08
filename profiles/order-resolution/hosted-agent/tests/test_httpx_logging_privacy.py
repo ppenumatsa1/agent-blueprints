@@ -54,7 +54,7 @@ class HttpxLoggingPrivacyTests(unittest.TestCase):
             self.assertIsNone(record.exc_text)
             self.assertIsNone(record.stack_info)
 
-    def test_real_success_is_suppressed_but_async_failure_is_preserved(self):
+    def test_unproven_success_and_async_failure_remain_visible(self):
         url = (
             "https://user-canary:password-canary@example.test/cases/case-canary?token=query-canary"
         )
@@ -73,18 +73,28 @@ class HttpxLoggingPrivacyTests(unittest.TestCase):
                 return await client.post(url)
 
         self.assertEqual(asyncio.run(send()).status_code, 503)
-        self.assertEqual(len(self.capture.records), 1)
-        self.assertIn('HTTP/1.1 503"', self.capture.rendered[0])
+        self.assertEqual(len(self.capture.records), 2)
+        self.assertIn('HTTP/1.1 200"', self.capture.rendered[0])
+        self.assertIn('HTTP/1.1 503"', self.capture.rendered[1])
         self.assert_private()
 
     def test_unexpected_and_unknown_results_are_not_suppressed(self):
         for status in (101, 302, 401, 403, 404, 409, 429, 500, 503, None, True, 600):
             with self.subTest(status=status):
                 record = self.logger.makeRecord(
-                    "httpx", logging.INFO, __file__, 1,
+                    "httpx",
+                    logging.INFO,
+                    __file__,
+                    1,
                     'HTTP Request: %s %s "%s %d %s"',
-                    ("GET", "https://example.test/case-canary", "HTTP/1.1", status,
-                     "reason-canary"), None,
+                    (
+                        "GET",
+                        "https://example.test/case-canary",
+                        "HTTP/1.1",
+                        status,
+                        "reason-canary",
+                    ),
+                    None,
                 )
                 self.logger.handle(record)
                 self.assertIn("HTTP Request: GET", self.capture.rendered[-1])
@@ -99,8 +109,13 @@ class HttpxLoggingPrivacyTests(unittest.TestCase):
             (logging.INFO, (httpx.ReadError, httpx.ReadError("query-canary"), None)),
         ):
             record = self.logger.makeRecord(
-                "httpx", level, __file__, 1, 'HTTP Request: %s %s "%s %d %s"',
-                ("GET", "case-canary", "HTTP/1.1", 200, "reason-canary"), exception,
+                "httpx",
+                level,
+                __file__,
+                1,
+                'HTTP Request: %s %s "%s %d %s"',
+                ("GET", "case-canary", "HTTP/1.1", 200, "reason-canary"),
+                exception,
             )
             self.logger.handle(record)
         self.assertEqual(len(self.capture.records), 2)
@@ -224,11 +239,12 @@ class HttpxLoggingPrivacyTests(unittest.TestCase):
         self.assertIn(record.otelTraceID, self.capture.rendered[0])
         self.assertIn(record.otelSpanID, self.capture.rendered[0])
         exported = logs.get_finished_logs()
-        self.assertEqual(len(exported), 1)
-        self.assertEqual(exported[0].log_record.trace_id, context.trace_id)
-        self.assertEqual(exported[0].log_record.span_id, context.span_id)
-        self.assertNotIn("case-canary", str(exported[0]))
-        self.assertNotIn("query-canary", str(exported[0]))
+        self.assertEqual(len(exported), 2)
+        for item in exported:
+            self.assertEqual(item.log_record.trace_id, context.trace_id)
+            self.assertEqual(item.log_record.span_id, context.span_id)
+            self.assertNotIn("case-canary", str(item))
+            self.assertNotIn("query-canary", str(item))
         self.assert_private()
 
     def test_forged_correlation_values_and_other_extras_are_redacted(self):

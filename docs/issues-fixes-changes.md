@@ -4,6 +4,24 @@ This log records significant implementation and deployment corrections together
 with their evidence and remaining validation gaps. An entry does not change a
 plan or release status unless the corresponding validation is complete.
 
+## 2026-12-08 — ORS dependency export and model trace privacy
+
+The pinned Azure Monitor exporter derives HTTP dependency names from URL
+attributes. Hosted Azure Core and HTTPX now supply only safe route templates,
+including `/msi/token` for recognized managed-identity traffic, rather than
+absolute URLs. HTTPX duration metrics retain bounded protocol/status dimensions.
+Native model/tool spans retain actual calls and reported usage without exporting
+provider call IDs or prompt/response bodies.
+
+The pinned hosted suite passed 51 tests; 31 generated-profile tool-stage tests
+passed. The storage fixture reduced routine response logs from nine to six and
+retained all nine dependency spans, including the 404, retry and slow call.
+Pinned SDK fixtures demonstrated that optional and required state reads can
+have the same HTTP shape, so these misses remain visible and unresolved.
+Hosted and API images built locally. Live Foundry rendering, Application
+Insights exports and candidate 9/9 are pending scoped rollout approval and
+verification. See [draft #62](https://github.com/ppenumatsa1/agent-blueprints/pull/62).
+
 ## 2026-12-08 — ORS continuation and trace visibility
 
 The pinned hosted SDK requires its generated wire `call_id` for a native
@@ -29,9 +47,17 @@ Focused hosted checks passed 70 reliability, 12 protocol, 32 transport and
 Windows default event loop's incompatibility with async PostgreSQL. Corrected
 the fixtures and used a compatible validation-only Windows selector loop:
 46 protocol/studio/event tests and nine native model/MCP/PostgreSQL tests passed.
-The optional real-provider evaluation was not enabled; Linux exact-head
-CI/security, affected deployment, nine fresh executions, telemetry
-and available evaluations remain pending. See [#62](https://github.com/ppenumatsa1/agent-blueprints/pull/62),
+Linux exact-head CI/security passed for `1acb85c`, including deterministic
+evaluations. Affected components were deployed; nine fresh executions passed,
+including approval with one effect and rejection with none. Foundry and App
+Insights show actual workflow/resume parentage and HITL links. Raw capture stays
+off; current exported metadata/log checks found no credential-pattern candidates.
+Live verification also exposed an unmet HTTP requirement: the pinned Azure
+Monitor exporter overwrites semantic names using the sanitized URL path, while
+routine SDK volume remains high. Correct this within Package 1 before claiming
+noise/naming acceptance. The model/tool probe is blocked before submission by
+the current actor's missing tool role; no grants were added. Existing model
+quality evaluation remains unavailable, not passed. See [#62](https://github.com/ppenumatsa1/agent-blueprints/pull/62),
 which remains draft; private journals retain historical operations and timings.
 
 ## 2026-12-08 — SPA entry-point cache correction

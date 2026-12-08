@@ -1057,6 +1057,243 @@ settings.tracing_enabled.unset_value()
 
 
 class AzureCoreTracingPrivacyTests(unittest.TestCase):
+    def test_routine_storage_log_guard_preserves_slow_retry_and_unknown_results(self):
+        import logging
+        from unittest.mock import patch
+        from opentelemetry.sdk.trace import TracerProvider
+        import order_resolution_hosted.azure_core_tracing as privacy
+
+        provider = TracerProvider()
+        self.addCleanup(provider.shutdown)
+        request_id = "7636e46c-5784-4c81-a557-c071b6ae3240"
+        privacy_filter = privacy.FoundryStorageLogPrivacyFilter()
+        with provider.get_tracer("test").start_as_current_span("workflow") as parent:
+            completed = privacy._CompletedDependency(
+                privacy._request_id(request_id),
+                f"{parent.get_span_context().trace_id:032x}",
+                "GET",
+                "foundry.storage.responses",
+                200,
+                0,
+            )
+            token = privacy._completed_dependency.set(completed)
+            self.addCleanup(privacy._completed_dependency.reset, token)
+            for level, status, duration, retry, known, expected in (
+                (logging.INFO, 200, 10.0, 0, True, False),
+                (logging.INFO, 200, 1000.0, 0, True, True),
+                (logging.INFO, 200, float("nan"), 0, True, True),
+                (logging.INFO, 200, 10.0, 1, True, True),
+                (logging.INFO, 200, 10.0, 0, False, True),
+                (logging.INFO, None, 10.0, 0, True, True),
+                (logging.WARNING, 200, 10.0, 0, True, True),
+                (logging.WARNING, 404, 10.0, 0, True, True),
+                (logging.ERROR, 503, 10.0, 0, True, True),
+            ):
+                from dataclasses import replace
+
+                with self.subTest(status=status, duration=duration, retry=retry, known=known):
+                    metadata = replace(completed, retry_count=retry) if known else None
+                    with patch.object(privacy, "_completed_dependency") as context:
+                        context.get.return_value = metadata
+                        record = logging.LogRecord(
+                            "azure.ai.agentserver",
+                            level,
+                            "_foundry_logging_policy.py",
+                            1,
+                            privacy._STORAGE_RESPONSE,
+                            (
+                                "GET",
+                                "***/storage/responses/id-canary",
+                                status,
+                                duration,
+                                request_id,
+                                "trace-canary",
+                                "request-canary",
+                                "apim-canary",
+                                True,
+                            ),
+                            None,
+                            "send",
+                        )
+                        self.assertEqual(privacy_filter.filter(record), expected)
+                        if expected:
+                            self.assertNotIn("canary", str(record.__dict__))
+
+    def test_real_storage_pipeline_noise_reduction_keeps_spans_retries_and_latency(self):
+        probe = r"""
+import asyncio, json, logging, sys, threading, time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from unittest.mock import patch
+from azure.ai.agentserver.responses.store._foundry_provider import FoundryStorageProvider
+from azure.ai.agentserver.responses.store._foundry_settings import FoundryStorageSettings
+from azure.core.pipeline.policies import AsyncBearerTokenCredentialPolicy
+from azure.core.rest import HttpRequest
+from azure.monitor.opentelemetry.exporter.export.trace._exporter import _convert_span_to_envelope
+from opentelemetry import trace
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+from order_resolution_hosted.azure_core_tracing import (
+    FoundryStorageLogPrivacyFilter, install_azure_core_tracing_privacy,
+)
+attempts = {}
+class Server(BaseHTTPRequestHandler):
+    def do_GET(self):
+        path = self.path.split("?", 1)[0]
+        attempts[path] = attempts.get(path, 0) + 1
+        status = 503 if path.endswith("/retry") and attempts[path] == 1 else (
+            404 if path.endswith("/missing") else 200)
+        if path.endswith("/slow"): time.sleep(1.05)
+        self.send_response(status); self.end_headers(); self.wfile.write(b"{}")
+    def do_PUT(self): self.do_GET()
+    def log_message(self, *_): pass
+class Capture(logging.Handler):
+    def __init__(self): super().__init__(); self.records = []
+    def emit(self, record):
+        if record.module == "_foundry_logging_policy" and record.funcName == "send":
+            self.records.append((record.levelno, record.getMessage()))
+class Credential:
+    async def get_token(self, *_a, **_k): raise AssertionError("no credential requests")
+async def no_auth(*_a, **_k): pass
+server = ThreadingHTTPServer(("127.0.0.1", 0), Server)
+thread = threading.Thread(target=server.serve_forever); thread.start()
+provider = TracerProvider(); trace.set_tracer_provider(provider)
+exporter = InMemorySpanExporter(); provider.add_span_processor(SimpleSpanProcessor(exporter))
+endpoint = f"http://127.0.0.1:{server.server_port}/api/projects/project-canary"
+install_azure_core_tracing_privacy(
+    allowed_hosts=("127.0.0.1",), foundry_project_endpoint=endpoint)
+logger = logging.getLogger("azure.ai.agentserver"); logger.setLevel(logging.INFO)
+capture = Capture(); logger.addHandler(capture); logger.propagate = False
+if sys.argv[1] == "candidate": logger.addFilter(FoundryStorageLogPrivacyFilter())
+async def run():
+    client = FoundryStorageProvider(
+        Credential(), FoundryStorageSettings(storage_base_url=endpoint + "/storage/"))
+    try:
+        with provider.get_tracer("semantic").start_as_current_span("workflow") as parent:
+            for method, suffix in (
+                ("GET", "responses/fast-a"), ("GET", "responses/fast-b"),
+                ("GET", "responses/fast-c"), ("GET", "responses/retry"),
+                ("GET", "responses/missing"), ("GET", "unknown/unclassified"),
+                ("PUT", "responses/write"), ("GET", "responses/slow"),
+            ):
+                try:
+                    await client._send_storage_request(HttpRequest(
+                        method, endpoint + "/storage/" + suffix))
+                except Exception:
+                    if not suffix.endswith("/missing"): raise
+            parent_id = parent.get_span_context().span_id
+    finally: await client.aclose()
+    return parent_id
+try:
+    with patch.object(AsyncBearerTokenCredentialPolicy, "on_request", no_auth):
+        parent_id = asyncio.run(run())
+    spans = [s for s in exporter.get_finished_spans() if s.kind == trace.SpanKind.CLIENT]
+    print(json.dumps({
+        "logs": len(capture.records),
+        "warnings": sum(level >= logging.WARNING for level, _ in capture.records),
+        "spans": len(spans),
+        "retry_counts": [s.attributes.get("http.request.resend_count") for s in spans
+                         if s.attributes.get("http.request.resend_count")],
+        "slow_spans": sum(s.end_time-s.start_time >= 1000000000 for s in spans),
+        "parents_preserved": all(s.parent.span_id == parent_id for s in spans),
+        "classified_names_preserved": all(
+            _convert_span_to_envelope(s).data.base_data.name != (
+                s.attributes.get("http.request.method") or s.attributes.get("http.method")
+            ) + " /"
+            for s in spans if s.attributes.get("blueprint.dependency.operation")),
+        "private_spans": any("canary" in s.to_json() for s in spans),
+        "private": any("canary" in text for _, text in capture.records),
+    }))
+finally:
+    server.shutdown(); server.server_close(); thread.join(); provider.shutdown()
+"""
+        results = []
+        for mode in ("baseline", "candidate"):
+            result = subprocess.run(
+                [sys.executable, "-c", probe, mode],
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            results.append(json.loads(result.stdout))
+        baseline, candidate = results
+        self.assertEqual(baseline["logs"], 9)
+        self.assertEqual(candidate["logs"], 6)
+        self.assertEqual(candidate["warnings"], baseline["warnings"])
+        self.assertEqual(candidate["spans"], baseline["spans"])
+        self.assertEqual(candidate["spans"], 9)
+        self.assertEqual(candidate["retry_counts"], [1])
+        self.assertEqual(candidate["slow_spans"], 1)
+        self.assertTrue(candidate["parents_preserved"])
+        self.assertTrue(candidate["classified_names_preserved"])
+        self.assertFalse(candidate["private_spans"])
+        self.assertFalse(candidate["private"])
+
+    def test_real_exporter_uses_truthful_sanitized_route_template(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        from azure.core.tracing import SpanKind as AzureSpanKind
+        from azure.monitor.opentelemetry.exporter import AzureMonitorTraceExporter
+        from azure.monitor.opentelemetry.exporter.export._base import ExportResult
+        from opentelemetry.sdk.trace import TracerProvider
+        from opentelemetry.sdk.trace.export import SimpleSpanProcessor, SpanExportResult
+        from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+        from opentelemetry.trace import SpanKind, StatusCode
+        import order_resolution_hosted.azure_core_tracing as privacy
+
+        provider = TracerProvider()
+        exporter = InMemorySpanExporter()
+        provider.add_span_processor(SimpleSpanProcessor(exporter))
+        self.addCleanup(provider.shutdown)
+        endpoint = "https://foundry.example.test/api/projects/project-canary"
+        hosts = frozenset({"foundry.example.test"})
+        scope = privacy._make_foundry_dependency_scope(endpoint, hosts)
+        route = "/api/projects/{project_id}/storage/state_stores/{store_id}/items/{item_id}"
+        with (
+            patch.object(privacy, "_allowed_hosts", hosts),
+            patch.object(privacy, "_foundry_dependency_scope", scope),
+            provider.get_tracer("test").start_as_current_span("GET", kind=SpanKind.CLIENT) as span,
+        ):
+            wrapped = privacy.PrivacyAzureSpan(span=span, name="GET", kind=AzureSpanKind.CLIENT)
+            request = SimpleNamespace(
+                method="GET",
+                url=f"{endpoint}/storage/state_stores/store-canary/items/key-canary?token=query-canary",
+            )
+            wrapped.set_http_attributes(request, SimpleNamespace(status_code=404))
+            # The pinned DistributedTracingPolicy writes http.url again afterwards.
+            wrapped.add_attribute("http.url", request.url)
+            wrapped.add_attribute("http.request.resend_count", 2)
+        result = exporter.get_finished_spans()[-1]
+        with patch.dict(
+            os.environ,
+            {
+                "APPLICATIONINSIGHTS_STATSBEAT_DISABLED_ALL": "true",
+                "APPLICATIONINSIGHTS_SDKSTATS_DISABLED": "true",
+            },
+        ):
+            azure_exporter = AzureMonitorTraceExporter(
+                connection_string="InstrumentationKey=01234567-89ab-cdef-0123-456789abcdef",
+                disable_offline_storage=True,
+                tracer_provider=provider,
+            )
+        self.addCleanup(azure_exporter.shutdown)
+        with patch.object(azure_exporter, "_transmit", return_value=ExportResult.SUCCESS) as send:
+            self.assertEqual(azure_exporter.export((result,)), SpanExportResult.SUCCESS)
+        envelope = next(
+            item for item in send.call_args.args[0] if item.data.base_type == "RemoteDependencyData"
+        )
+        self.assertEqual(result.name, "GET foundry.storage.state_item")
+        self.assertEqual(envelope.data.base_data.name, f"GET {route}")
+        self.assertEqual(envelope.data.base_data.data, route)
+        self.assertFalse(envelope.data.base_data.success)
+        self.assertEqual(result.attributes["http.route"], route)
+        self.assertEqual(result.attributes["http.request.resend_count"], 2)
+        self.assertEqual(result.status.status_code, StatusCode.ERROR)
+        self.assertEqual(envelope.data.base_data.result_code, "404")
+        self.assertNotIn("canary", str(envelope))
+
     def run_probe(self, mode, probe=_PROBE):
         environment = os.environ.copy()
         for name in (
@@ -1080,7 +1317,54 @@ class AzureCoreTracingPrivacyTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         return json.loads(result.stdout)
 
-    def test_foundry_storage_labels_preserve_origin_status_and_parent(self):
+    def test_pinned_storage_optional_and_required_lookups_share_http_shape(self):
+        import asyncio
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        from agent_framework import WorkflowCheckpointException
+        from agent_framework_foundry_hosting import FoundryCheckpointStore
+        from azure.ai.agentserver.core.storage import FoundryStateStore, FoundryStorageNotFoundError
+
+        from order_resolution_hosted import azure_core_tracing as privacy
+
+        endpoint = "https://foundry.example.test/api/projects/private-project"
+        hosts = frozenset({"foundry.example.test"})
+        scope = privacy._make_foundry_dependency_scope(endpoint, hosts)
+        requests = []
+
+        async def send(_, request):
+            route, operation, _ = privacy._classify_dependency(
+                request.url, request.method, hosts, scope
+            )
+            requests.append((request.method, route, operation))
+            if request.method == "POST":
+                return SimpleNamespace(text=lambda: "{}")
+            raise FoundryStorageNotFoundError("synthetic 404", status_code=404)
+
+        async def run():
+            arguments = ("private-store", object(), endpoint)
+            async with await FoundryStateStore.get_or_create(*arguments) as store:
+                with self.assertRaises(FoundryStorageNotFoundError):
+                    await store.get()
+                self.assertIsNone(await store.get_item("private-key"))
+            checkpoint = FoundryCheckpointStore("private-context", SimpleNamespace(call_id=None))
+            with patch.object(checkpoint, "_get_store", return_value=FoundryStateStore(*arguments)):
+                with self.assertRaises(WorkflowCheckpointException):
+                    await checkpoint.load("private-key")
+
+        with (
+            patch.dict(os.environ, {"FOUNDRY_HOSTING_ENVIRONMENT": "synthetic"}),
+            patch.object(FoundryStateStore, "_send_storage_request", new=send),
+        ):
+            asyncio.run(run())
+        self.assertEqual([method for method, *_ in requests], ["GET", "POST", "GET", "GET", "GET"])
+        self.assertEqual(requests[0], requests[2])
+        self.assertEqual(requests[3], requests[4])
+        for method, _, operation in (requests[0], requests[3]):
+            self.assertEqual(privacy._not_found_kind(method, operation), "lookup-intent-unresolved")
+
+    def test_dependency_routes_preserve_status_and_parent_without_origin(self):
         from types import SimpleNamespace
         from unittest.mock import patch
 
@@ -1135,6 +1419,10 @@ class AzureCoreTracingPrivacyTests(unittest.TestCase):
             (f"{base}/responses/response-canary", "foundry.storage.responses"),
             (f"{base}/responses/response-canary/unrecognized", None),
             (f"{base}/state_stores/store-canary/items/key-canary/unrecognized", None),
+            (
+                "https://foundry.example.test/msi/token?secret=query-canary",
+                "identity.managed_token",
+            ),
         )
         tracer = provider.get_tracer("test")
         with (
@@ -1164,13 +1452,31 @@ class AzureCoreTracingPrivacyTests(unittest.TestCase):
             self.assertEqual(span.attributes["blueprint.dependency.producer"], "azure-core")
             self.assertEqual(
                 span.attributes.get("blueprint.dependency.service"),
-                "foundry" if expected else None,
+                "managed-identity"
+                if expected == "identity.managed_token"
+                else "foundry"
+                if expected
+                else None,
             )
             self.assertEqual(
                 envelope.data.base_data.properties.get("blueprint.dependency.operation"), expected
             )
-            if url.startswith("https://foundry.example.test/"):
-                self.assertEqual(envelope.data.base_data.data, "https://foundry.example.test/")
+            route = span.attributes["url.full"]
+            self.assertEqual(envelope.data.base_data.data, route)
+            self.assertEqual(envelope.data.base_data.name, f"GET {route}")
+            self.assertFalse(envelope.data.base_data.success)
+            if expected == "identity.managed_token":
+                self.assertEqual(route, "/msi/token")
+                self.assertEqual(
+                    span.attributes["blueprint.dependency.not_found"], "managed-identity-token-404"
+                )
+            elif expected in ("foundry.storage.state_store", "foundry.storage.state_item"):
+                self.assertEqual(
+                    span.attributes["blueprint.dependency.not_found"], "lookup-intent-unresolved"
+                )
+            elif expected is None:
+                self.assertEqual(route, "/dependency.unknown")
+                self.assertNotIn("http.route", span.attributes)
             for canary in (
                 "project-canary",
                 "store-canary",
@@ -1354,10 +1660,8 @@ class AzureCoreTracingPrivacyTests(unittest.TestCase):
         self.assertFalse(protected["all_spans_canary"])
         self.assertFalse(protected["sentinel_host_canary"])
         self.assertFalse(protected["trusted_canary"])
-        self.assertEqual(
-            protected["trusted_attributes"]["url.full"], "https://trusted.example.test/"
-        )
-        self.assertEqual(protected["trusted_attributes"]["server.address"], "trusted.example.test")
+        self.assertEqual(protected["trusted_attributes"]["url.full"], "/dependency.unknown")
+        self.assertNotIn("server.address", protected["trusted_attributes"])
         self.assertEqual(protected["trusted_attributes"]["az.namespace"], "Microsoft.Storage")
         self.assertEqual(protected["trusted_attributes"]["http.request.method"], "GET")
         self.assertEqual(protected["trusted_attributes"]["http.response.status_code"], 503)
@@ -1403,12 +1707,7 @@ class AzureCoreTracingPrivacyTests(unittest.TestCase):
             },
         )
         self.assertTrue(
-            all(
-                span["target"]
-                and span["target"].startswith("http://127.0.0.1:")
-                and span["target"].endswith("/")
-                for span in protected["clients"]
-            )
+            all(span["target"] == "/dependency.unknown" for span in protected["clients"])
         )
         self.assertTrue(all(span["parent"] for span in protected["clients"]))
         self.assertTrue(protected["workflow_parent"])
@@ -1558,8 +1857,7 @@ class AzureCoreTracingPrivacyTests(unittest.TestCase):
         self.assertEqual(result["status"], 200)
         self.assertEqual(result["client_count"], 1)
         self.assertEqual(result["host"], "127.0.0.1")
-        self.assertTrue(result["target"].startswith(f"http://{result['host']}:"))
-        self.assertTrue(result["target"].endswith("/"))
+        self.assertEqual(result["target"], "/dependency.unknown")
         self.assertTrue(result["parent"])
         self.assertTrue(result["runtime_failure_swallowed"])
         self.assertTrue(result["value_failure_propagated"])

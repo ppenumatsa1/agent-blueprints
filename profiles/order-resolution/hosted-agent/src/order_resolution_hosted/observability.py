@@ -106,26 +106,6 @@ def _match_hosted_callback(request: Any) -> tuple[str, str] | None:
     return _HOSTED_CALLBACK_ROUTES.get(match.group("operation"))
 
 
-def sanitize_httpx_url(span: Span, request: Any) -> None:
-    if not span.is_recording():
-        return
-    origin = str(
-        request.url.copy_with(path="/", query=None, fragment=None, username=None, password=None)
-    )
-    attributes: dict[str, Any] = {"http.url": origin, "url.full": origin}
-    matched = _match_hosted_callback(request)
-    if matched is not None:
-        route_template, callback_operation = matched
-        attributes["http.route"] = route_template
-        attributes["blueprint.callback.operation"] = callback_operation
-        span.update_name(f"POST {route_template}")
-    span.set_attributes(attributes)
-
-
-async def sanitize_async_httpx_url(span: Span, request: Any) -> None:
-    sanitize_httpx_url(span, request)
-
-
 @dataclass
 class _ActiveAnchor:
     span: Span

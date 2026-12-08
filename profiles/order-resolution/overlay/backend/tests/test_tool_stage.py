@@ -15,6 +15,12 @@ from agent_framework import (
     FunctionInvocationLayer,
     Message,
 )
+from agent_framework.observability import OBSERVABILITY_SETTINGS, ChatTelemetryLayer
+from opentelemetry import trace
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+from opentelemetry.trace import StatusCode
 
 from app.domain.errors import ToolReadUnavailable
 from app.order_resolution.tool_middleware import (
@@ -34,7 +40,9 @@ from agent_framework import InMemoryCheckpointStorage
 from test_order_resolution_graph import GraphStore, collect, source
 
 
-class ScriptedClient(FunctionInvocationLayer, ChatMiddlewareLayer, BaseChatClient):
+class ScriptedClient(
+    FunctionInvocationLayer, ChatMiddlewareLayer, ChatTelemetryLayer, BaseChatClient
+):
     def __init__(self, turns):
         super().__init__()
         self.turns = list(turns)
@@ -198,7 +206,9 @@ class ToolStageTests(unittest.IsolatedAsyncioTestCase):
             ["get_order_summary", "get_payment_summary"],
         )
 
-    async def test_model_content_filter_after_read_blocks_graph_resolution_and_effect(self):
+    async def test_model_content_filter_after_read_blocks_graph_resolution_and_effect(
+        self,
+    ):
         rules = OrderResolutionRules()
         request = {**source(amount="79.00"), "summary_intent": "order_summary"}
         store = GraphStore(rules.normalize_input(request))
@@ -235,7 +245,8 @@ class ToolStageTests(unittest.IsolatedAsyncioTestCase):
     async def test_model_failure_after_read_fails_closed(self):
         failures = {
             "error": model_response(
-                Content.from_error(message="private model message"), finish_reason="stop"
+                Content.from_error(message="private model message"),
+                finish_reason="stop",
             ),
             "error-without-reason": model_response(Content.from_error(error_code="provider_error")),
             "content-filter": model_response(finish_reason="content_filter"),
@@ -250,7 +261,10 @@ class ToolStageTests(unittest.IsolatedAsyncioTestCase):
                 self.events.clear()
                 stage, client = self.stage(
                     principal(("Order.Support",)),
-                    [model_response(order_call("a"), finish_reason="tool_calls"), response],
+                    [
+                        model_response(order_call("a"), finish_reason="tool_calls"),
+                        response,
+                    ],
                 )
                 result = await stage.run("case", "conversation", summary_intent="order_summary")
                 self.assertEqual(result.status, "failed")
@@ -272,7 +286,10 @@ class ToolStageTests(unittest.IsolatedAsyncioTestCase):
             "in-progress": model_response(order_call("b"), continuation_token={}),
             "function-exception": model_response(
                 Content.from_function_call(
-                    "b", "get_order_summary", arguments={}, exception="private provider error"
+                    "b",
+                    "get_order_summary",
+                    arguments={},
+                    exception="private provider error",
                 ),
                 finish_reason="tool_calls",
             ),
@@ -283,7 +300,11 @@ class ToolStageTests(unittest.IsolatedAsyncioTestCase):
                 self.events.clear()
                 stage, client = self.stage(
                     principal(("Order.Support",)),
-                    [model_response(order_call("a"), finish_reason="tool_calls"), response, []],
+                    [
+                        model_response(order_call("a"), finish_reason="tool_calls"),
+                        response,
+                        [],
+                    ],
                 )
                 result = await stage.run("case", "conversation", summary_intent="order_summary")
                 self.assertEqual(result.status, "failed")
@@ -645,6 +666,102 @@ class ToolStageTests(unittest.IsolatedAsyncioTestCase):
                     },
                 )
 
+    async def test_native_trace_records_reported_usage_without_capture_or_extra_turns(
+        self,
+    ):
+        exporter = InMemorySpanExporter()
+        provider = TracerProvider()
+        provider.add_span_processor(SimpleSpanProcessor(exporter))
+        self.addCleanup(provider.shutdown)
+        tracer = provider.get_tracer("test")
+        for intent in (None, "order_summary"):
+            with (
+                self.subTest(intent=intent),
+                patch.object(OBSERVABILITY_SETTINGS, "_enable_instrumentation", True),
+                patch.object(OBSERVABILITY_SETTINGS, "_enable_sensitive_data", False),
+                patch.object(OBSERVABILITY_SETTINGS, "enable_message_events", False),
+                patch.object(trace, "get_tracer", return_value=tracer),
+            ):
+                exporter.clear()
+                rules = OrderResolutionRules()
+                request = source() if intent is None else {**source(), "summary_intent": intent}
+                store = GraphStore(rules.normalize_input(request))
+                case_id = str(store.case.id)
+                actor = principal(("Order.Support",), case=case_id, conversation=f"local:{case_id}")
+                tool_call_id = "private-model-call-id"
+                first = model_response(order_call(tool_call_id), finish_reason="tool_calls")
+                first.usage_details = {"input_token_count": 20, "output_token_count": 3}
+                second = model_response(
+                    Content.from_text("private-model-response"), finish_reason="stop"
+                )
+
+                async def transport(name, who, policy, call_id):
+                    self.assertEqual(call_id, tool_call_id)
+                    await asyncio.sleep(0.001)
+                    return VerifiedToolResult({"result": "private-tool-result"}, "server-1")
+
+                stage, client = self.stage(actor, [first, second], transport=transport)
+                inner_get_response = client._inner_get_response
+
+                async def timed_get_response(*args, **kwargs):
+                    await asyncio.sleep(0.001)
+                    return await inner_get_response(*args, **kwargs)
+
+                client._inner_get_response = timed_get_response
+                workflow = build_order_resolution_workflow(store, object(), tool_stage=stage)
+                with (
+                    tracer.start_as_current_span("request") as anchor,
+                    self.assertLogs("agent_framework", level="DEBUG") as logs,
+                ):
+                    await collect(workflow.run({"case_id": case_id}, stream=True))
+
+                spans = exporter.get_finished_spans()
+                workflows = [span for span in spans if span.name.startswith("invoke_workflow ")]
+                executors = [span for span in spans if span.name == "executor.process tool_stage"]
+                agents = [
+                    span for span in spans if span.name == "invoke_agent order-resolution-tools"
+                ]
+                model_calls = sorted(
+                    (span for span in spans if span.name.startswith("chat ")),
+                    key=lambda span: span.start_time,
+                )
+                tools = [span for span in spans if span.name == "execute_tool get_order_summary"]
+                self.assertEqual(len(workflows), 1)
+                self.assertEqual(len(executors), 1)
+                self.assertEqual(workflows[0].parent.span_id, anchor.get_span_context().span_id)
+                self.assertEqual(executors[0].parent.span_id, workflows[0].context.span_id)
+                if intent is None:
+                    self.assertEqual(client.responses, 0)
+                    self.assertFalse(agents or model_calls or tools)
+                    continue
+                self.assertEqual((len(agents), len(model_calls), len(tools)), (1, 2, 1))
+                self.assertEqual(agents[0].parent.span_id, executors[0].context.span_id)
+                for span in (*model_calls, *tools):
+                    self.assertEqual(span.parent.span_id, agents[0].context.span_id)
+                    self.assertGreater(span.end_time, span.start_time)
+                    self.assertNotEqual(span.status.status_code, StatusCode.ERROR)
+                self.assertEqual(model_calls[0].attributes["gen_ai.usage.input_tokens"], 20)
+                self.assertEqual(model_calls[0].attributes["gen_ai.usage.output_tokens"], 3)
+                self.assertNotIn("gen_ai.usage.input_tokens", model_calls[1].attributes)
+                self.assertNotIn("gen_ai.usage.output_tokens", model_calls[1].attributes)
+                self.assertEqual(
+                    model_calls[0].attributes["gen_ai.response.finish_reasons"],
+                    '["tool_calls"]',
+                )
+                self.assertEqual(
+                    model_calls[1].attributes["gen_ai.response.finish_reasons"],
+                    '["stop"]',
+                )
+                exported = "".join(span.to_json() for span in spans)
+                for canary in (
+                    "Gather the order summary",
+                    tool_call_id,
+                    "private-model-response",
+                    "private-tool-result",
+                ):
+                    self.assertNotIn(canary, exported, canary)
+                    self.assertNotIn(canary, "\n".join(logs.output), canary)
+
     async def test_opt_in_graph_keeps_rules_and_does_not_repeat_tools_on_approval_resume(
         self,
     ):
@@ -666,7 +783,8 @@ class ToolStageTests(unittest.IsolatedAsyncioTestCase):
         events = await collect(workflow.run({"case_id": case_id}, stream=True))
         request = next(event for event in events if event.type == "request_info")
         self.assertEqual(
-            store.commits, [rules.validate({**source(), "summary_intent": "order_summary"})]
+            store.commits,
+            [rules.validate({**source(), "summary_intent": "order_summary"})],
         )
         self.assertEqual(len(self.dispatched), 1)
         checkpoint_id = workflow.get_last_checkpoint_id()

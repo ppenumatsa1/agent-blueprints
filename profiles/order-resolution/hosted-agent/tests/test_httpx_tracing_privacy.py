@@ -226,7 +226,9 @@ try:
         any(f"{span.context.span_id:016x}" in header for header in server.headers_seen if header)
         for span in successes
     )
-    status = next(span for span in errors if span.attributes.get("http.status_code") == 503)
+    status = next(span for span in errors if (
+        span.attributes.get("http.response.status_code") or span.attributes.get("http.status_code")
+    ) == 503)
     assert _convert_span_to_envelope(status).data.base_data.result_code == "503"
     callback_parent = next(span for span in spans if span.name == "callback-parent")
     assert query_canary not in callback_parent.to_json()
@@ -264,11 +266,12 @@ try:
     assert all(query_canary in span.to_json() for span in parents)
 
     for span in transport_errors:
-        assert span.attributes["http.url"].endswith("/")
-        assert path_canary not in span.attributes["http.url"]
         event_envelopes = _convert_span_events_to_envelopes(span)
         assert len(event_envelopes) == 1
         if mode == "candidate":
+            assert span.attributes["http.url"].startswith("/")
+            assert path_canary not in span.attributes["http.url"]
+            assert host_canary not in span.to_json()
             assert span.status.description is None
             assert span.events[0].attributes == {"exception.type": "httpx.ConnectError"}
             assert query_canary not in span.to_json()
@@ -290,7 +293,7 @@ try:
         metric = metrics[name]
         points = metric.data.data_points
         assert sum(point.count for point in points) == 3
-        assert host_canary in str(points)
+        assert host_canary not in str(points)
         summary[name] = sorted(
             (
                 json.dumps({
@@ -405,8 +408,100 @@ finally:
 
 
 class HttpxTracingPrivacyTests(unittest.TestCase):
+    def test_real_exporter_keeps_existing_hosted_callback_template(self):
+        from azure.monitor.opentelemetry.exporter import AzureMonitorTraceExporter
+        from azure.monitor.opentelemetry.exporter.export._base import ExportResult
+        from opentelemetry.sdk.trace.export import SpanExportResult
+
+        provider = TracerProvider()
+        exporter = InMemorySpanExporter()
+        provider.add_span_processor(SimpleSpanProcessor(exporter))
+        self.addCleanup(provider.shutdown)
+        case_id = "4e4329ec-a063-472e-9018-325f26dc049a"
+        request = httpx.Request(
+            "POST",
+            f"https://api.example.test/api/internal/hosted/v1/cases/{case_id}/read?key=query-canary",
+        )
+        tracer = HttpxPrivacyTracerProvider(provider).get_tracer(
+            "opentelemetry.instrumentation.httpx"
+        )
+        with tracer.start_as_current_span(
+            "POST",
+            kind=SpanKind.CLIENT,
+            attributes={"http.method": "POST", "http.url": str(request.url)},
+        ) as span:
+            span.set_attribute("http.status_code", 403)
+            span.set_status(StatusCode.ERROR)
+        with patch.dict(
+            os.environ,
+            {
+                "APPLICATIONINSIGHTS_STATSBEAT_DISABLED_ALL": "true",
+                "APPLICATIONINSIGHTS_SDKSTATS_DISABLED": "true",
+            },
+        ):
+            azure_exporter = AzureMonitorTraceExporter(
+                connection_string="InstrumentationKey=01234567-89ab-cdef-0123-456789abcdef",
+                disable_offline_storage=True,
+                tracer_provider=provider,
+            )
+        self.addCleanup(azure_exporter.shutdown)
+        with patch.object(azure_exporter, "_transmit", return_value=ExportResult.SUCCESS) as send:
+            self.assertEqual(
+                azure_exporter.export(exporter.get_finished_spans()), SpanExportResult.SUCCESS
+            )
+        envelope = next(
+            item for item in send.call_args.args[0] if item.data.base_type == "RemoteDependencyData"
+        )
+        self.assertEqual(
+            envelope.data.base_data.name,
+            "POST /api/internal/hosted/v1/cases/{case_id}/read",
+        )
+        self.assertEqual(envelope.data.base_data.result_code, "403")
+        self.assertEqual(
+            envelope.data.base_data.data, "/api/internal/hosted/v1/cases/{case_id}/read"
+        )
+        self.assertFalse(envelope.data.base_data.success)
+        self.assertNotIn(case_id, str(envelope))
+        self.assertNotIn("canary", str(envelope))
+
+    def test_real_exporter_keeps_template_with_current_http_semantics(self):
+        from azure.monitor.opentelemetry.exporter.export.trace._exporter import (
+            _convert_span_to_envelope,
+        )
+
+        provider = TracerProvider()
+        exporter = InMemorySpanExporter()
+        provider.add_span_processor(SimpleSpanProcessor(exporter))
+        self.addCleanup(provider.shutdown)
+        endpoint = "https://foundry.example.test/api/projects/project-canary"
+        tracer = HttpxPrivacyTracerProvider(
+            provider,
+            allowed_hosts=("foundry.example.test",),
+            foundry_project_endpoint=endpoint,
+        ).get_tracer("opentelemetry.instrumentation.httpx")
+        request = httpx.Request("GET", f"{endpoint}/tasks/task-canary?token=query-canary")
+        with tracer.start_as_current_span(
+            "GET",
+            kind=SpanKind.CLIENT,
+            attributes={"http.request.method": "GET", "url.full": str(request.url)},
+        ) as span:
+            span.set_attribute("http.response.status_code", 404)
+            span.set_status(StatusCode.ERROR)
+        result = exporter.get_finished_spans()[-1]
+        envelope = _convert_span_to_envelope(result)
+        self.assertEqual(result.name, "GET foundry.task.item")
+        self.assertEqual(
+            envelope.data.base_data.name, "GET /api/projects/{project_id}/tasks/{task_id}"
+        )
+        self.assertEqual(envelope.data.base_data.result_code, "404")
+        self.assertEqual(envelope.data.base_data.data, "/api/projects/{project_id}/tasks/{task_id}")
+        self.assertFalse(envelope.data.base_data.success)
+        self.assertNotIn("canary", str(envelope))
+
     def test_foundry_labels_are_bounded_and_do_not_hide_errors_or_unknown_routes(self):
-        from order_resolution_hosted.observability import sanitize_httpx_url
+        from azure.monitor.opentelemetry.exporter.export.trace._exporter import (
+            _convert_span_to_envelope,
+        )
 
         provider = TracerProvider()
         exporter = InMemorySpanExporter()
@@ -415,44 +510,64 @@ class HttpxTracingPrivacyTests(unittest.TestCase):
         endpoint = "https://foundry.example.test/api/projects/project-canary"
         wrapper = HttpxPrivacyTracerProvider(
             provider,
-            allowed_hosts=("foundry.example.test",),
+            allowed_hosts=("foundry.example.test", "identity.example.test"),
             foundry_project_endpoint=endpoint,
         )
         tracer = wrapper.get_tracer("opentelemetry.instrumentation.httpx")
         cases = (
             (f"{endpoint}/tasks/task-canary", "foundry.task.item", 200),
             (f"{endpoint}/tasks/task-canary", "foundry.task.item", 404),
-            (f"{endpoint}/storage/state_stores/store-canary/items/key-canary",
-             "foundry.storage.state_item", 404),
-            (f"{endpoint}/storage/responses/response-canary",
-             "foundry.storage.responses", 503),
+            (
+                f"{endpoint}/storage/state_stores/store-canary/items/key-canary",
+                "foundry.storage.state_item",
+                404,
+            ),
+            (f"{endpoint}/storage/responses/response-canary", "foundry.storage.responses", 503),
             (f"{endpoint}/tasks/task-canary/unrecognized", None, 200),
             ("https://untrusted.example.test/tasks/task-canary", None, 401),
+            ("https://identity.example.test/msi/token", "identity.managed_token", 404),
+            ("https://untrusted.example.test/msi/token", None, 404),
         )
         with provider.get_tracer("semantic").start_as_current_span("workflow") as parent:
             for url, _, status in cases:
                 request = httpx.Request("GET", url + "?token=query-canary")
                 with tracer.start_as_current_span(
-                    "GET", kind=SpanKind.CLIENT,
-                    attributes={"http.method": "GET", "http.url": str(request.url)},
+                    "GET",
+                    kind=SpanKind.CLIENT,
+                    attributes={
+                        "http.method": "GET",
+                        "http.url": str(request.url),
+                        "server.address": "host-canary",
+                        "http.request.method_original": "canary",
+                        "http.request.header.authorization": ("credential-canary",),
+                    },
                 ) as span:
-                    sanitize_httpx_url(span, request)
                     span.set_attribute("http.status_code", status)
                     if status >= 400:
                         span.set_status(StatusCode.ERROR)
-        spans = [
-            span for span in exporter.get_finished_spans() if span.kind == SpanKind.CLIENT
-        ]
+        spans = [span for span in exporter.get_finished_spans() if span.kind == SpanKind.CLIENT]
         self.assertEqual(len(spans), len(cases))
         for span, (_, operation, status) in zip(spans, cases):
+            envelope = _convert_span_to_envelope(span)
             self.assertEqual(span.parent.span_id, parent.get_span_context().span_id)
             self.assertEqual(span.attributes["blueprint.dependency.producer"], "httpx")
             self.assertEqual(span.attributes.get("blueprint.dependency.operation"), operation)
-            self.assertEqual(span.name, f"GET {operation}" if operation else "GET")
+            self.assertEqual(span.name, f"GET {operation or 'dependency.unknown'}")
             self.assertEqual(span.attributes["http.status_code"], status)
             self.assertEqual(span.status.status_code == StatusCode.ERROR, status >= 400)
             self.assertGreaterEqual(span.end_time, span.start_time)
             self.assertNotIn("canary", span.to_json())
+            self.assertEqual(envelope.data.base_data.result_code, str(status))
+            self.assertEqual(envelope.data.base_data.success, status < 400)
+            self.assertEqual(envelope.data.base_data.name, f"GET {envelope.data.base_data.data}")
+            self.assertNotIn("://", envelope.data.base_data.data)
+            if operation == "identity.managed_token":
+                self.assertEqual(envelope.data.base_data.data, "/msi/token")
+                self.assertEqual(
+                    span.attributes["blueprint.dependency.not_found"], "managed-identity-token-404"
+                )
+            elif operation is None:
+                self.assertEqual(envelope.data.base_data.data, "/dependency.unknown")
 
     def test_foundry_classification_rejects_untrusted_configuration(self):
         for kwargs in (

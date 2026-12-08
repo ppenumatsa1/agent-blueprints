@@ -30,12 +30,12 @@ from .httpx_logging import (
     assert_httpx_logging_privacy_installed,
     install_httpx_logging_privacy,
 )
-from .httpx_tracing import HttpxPrivacyTracerProvider
+from .httpx_tracing import HttpxPrivacyMeterProvider, HttpxPrivacyTracerProvider
 from .identity_logging import (
     assert_identity_logging_privacy_installed,
     install_identity_logging_privacy,
 )
-from .observability import InvokeAgentSpanHook, sanitize_async_httpx_url, sanitize_httpx_url
+from .observability import InvokeAgentSpanHook
 
 
 _PRIVACY_ENVIRONMENT = {
@@ -52,11 +52,7 @@ _INSTRUMENTATION_OPTIONS = {
     "fastapi": {
         "excluded_urls": r"^https?://[^/?#]+/healthz$",
     },
-    "httpx": {
-        "enabled": True,
-        "request_hook": sanitize_httpx_url,
-        "async_request_hook": sanitize_async_httpx_url,
-    },
+    "httpx": {"enabled": True},
     "openai_agents": {"enabled": False},
     "urllib": {"enabled": False},
 }
@@ -116,13 +112,20 @@ def _configure_host_observability(
     with _OBSERVABILITY_LOCK:
         os.environ.update(_PRIVACY_ENVIRONMENT)
         _install_logging_privacy()
+        allowed_hosts = _configured_azure_hosts()
+        project_endpoint = os.environ.get("FOUNDRY_PROJECT_ENDPOINT")
         httpx_provider = HttpxPrivacyTracerProvider(
-            allowed_hosts=_configured_azure_hosts(),
-            foundry_project_endpoint=os.environ.get("FOUNDRY_PROJECT_ENDPOINT"),
+            allowed_hosts=allowed_hosts,
+            foundry_project_endpoint=project_endpoint,
         )
+        httpx_meter_provider = HttpxPrivacyMeterProvider()
         options = {
             **_INSTRUMENTATION_OPTIONS,
-            "httpx": {**_INSTRUMENTATION_OPTIONS["httpx"], "tracer_provider": httpx_provider},
+            "httpx": {
+                **_INSTRUMENTATION_OPTIONS["httpx"],
+                "meter_provider": httpx_meter_provider,
+                "tracer_provider": httpx_provider,
+            },
         }
         configure_agentserver_observability(
             connection_string=connection_string,
@@ -136,8 +139,8 @@ def _configure_host_observability(
             force=True,
         )
         install_azure_core_tracing_privacy(
-            allowed_hosts=_configured_azure_hosts(),
-            foundry_project_endpoint=os.environ.get("FOUNDRY_PROJECT_ENDPOINT"),
+            allowed_hosts=allowed_hosts,
+            foundry_project_endpoint=project_endpoint,
         )
         _assert_privacy_controls()
         httpx_provider.assert_installed()

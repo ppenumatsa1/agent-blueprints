@@ -17,8 +17,8 @@ from agent_framework import (
     ChatResponse,
     FunctionInvocationContext,
     FunctionInvocationLayer,
+    FunctionTool,
     MiddlewareFailure,
-    tool,
 )
 from mcp import Client
 from mcp.types import CallToolResult
@@ -279,6 +279,13 @@ class _ModelCallLimit(ChatMiddleware):
                     raise MiddlewareFailure("Invalid tool request.")
 
 
+class _SummaryReadTool(FunctionTool):
+    async def invoke(self, *, tool_call_id: str | None = None, **kwargs: Any) -> Any:
+        # MAF uses this parameter only for telemetry. Middleware still receives
+        # the original provider call ID through the invocation context.
+        return await super().invoke(**kwargs)
+
+
 class ToolStage:
     """Dependencies must be supplied by the host; no credentials or fixture identity are created here.
 
@@ -437,12 +444,10 @@ class ToolStage:
                         requested_summary_read = True
                     return serialized
 
-                @tool
                 async def get_order_summary(context: FunctionInvocationContext) -> str:
                     """Read the authorized case's order summary."""
                     return await dispatch("get_order_summary", context)
 
-                @tool
                 async def get_payment_summary(
                     context: FunctionInvocationContext,
                 ) -> str:
@@ -453,7 +458,10 @@ class ToolStage:
                     client=client,
                     name="order-resolution-tools",
                     instructions="Use the available read tools only when needed for the authorized case.",
-                    tools=[get_order_summary, get_payment_summary],
+                    tools=[
+                        _SummaryReadTool(name=read.__name__, description=read.__doc__, func=read)
+                        for read in (get_order_summary, get_payment_summary)
+                    ],
                     middleware=[middleware, _ModelCallLimit()],
                 )
                 response = await agent.run(prompt, stream=False)

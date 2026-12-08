@@ -16,7 +16,7 @@ from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from opentelemetry.trace import StatusCode
 
-from order_resolution_hosted.observability import sanitize_async_httpx_url, sanitize_httpx_url
+from order_resolution_hosted.httpx_tracing import HttpxPrivacyTracerProvider
 
 
 class HttpxUrlPrivacyTests(unittest.TestCase):
@@ -166,10 +166,8 @@ finally:
         exporter.clear()
         requests.clear()
         instrumentor.instrument(
-            tracer_provider=provider,
+            tracer_provider=HttpxPrivacyTracerProvider(provider),
             meter_provider=meter_provider,
-            request_hook=sanitize_httpx_url,
-            async_request_hook=sanitize_async_httpx_url,
         )
         tracer = provider.get_tracer("test")
 
@@ -188,17 +186,19 @@ finally:
                 )
             self.assertEqual(asyncio.run(async_request()).status_code, 503)
             parent_id = parent.get_span_context().span_id
-        spans = [span for span in exporter.get_finished_spans() if span.name == "POST"]
+        spans = [
+            span
+            for span in exporter.get_finished_spans()
+            if span.instrumentation_scope.name == "opentelemetry.instrumentation.httpx"
+        ]
         self.assertEqual(len(spans), 2)
         self.assertEqual(len(requests), 2)
         for span, traceparent in zip(spans, requests):
             self.assertEqual(span.instrumentation_scope.name, "opentelemetry.instrumentation.httpx")
             self.assertEqual(span.parent.span_id, parent_id)
             self.assertIn(f"{span.context.span_id:016x}", traceparent)
-            self.assertEqual(span.attributes["http.url"], f"{base}/")
-            self.assertEqual(span.attributes["url.full"], f"{base}/")
             envelope = _convert_span_to_envelope(span)
-            for value in (canary, query_canary, credentials_canary):
+            for value in (base, canary, query_canary, credentials_canary):
                 self.assertNotIn(value, str(envelope))
                 self.assertNotIn(value.encode(), encode_spans([span]).SerializeToString())
         self.assertEqual(spans[1].status.status_code, StatusCode.ERROR)
@@ -240,9 +240,7 @@ finally:
         instrumentor = HTTPXClientInstrumentor()
         self.addCleanup(instrumentor.uninstrument)
         instrumentor.instrument(
-            tracer_provider=provider,
-            request_hook=sanitize_httpx_url,
-            async_request_hook=sanitize_async_httpx_url,
+            tracer_provider=HttpxPrivacyTracerProvider(provider, allowed_hosts=("127.0.0.1",)),
         )
         base = f"http://127.0.0.1:{server.server_port}"
         case_uuid = "052fd45d-d4bd-4f59-9cd5-e22650f1a982"
@@ -283,34 +281,28 @@ finally:
             "/api/internal/hosted/v1/cases/{case_id}/finish",
         )
         self.assertEqual(finish_span.attributes["blueprint.callback.operation"], "hosted.finish")
-        self.assertEqual(finish_span.attributes["http.url"], f"{base}/")
-        self.assertEqual(finish_span.attributes["url.full"], f"{base}/")
 
         self.assertEqual(obs_span.name, "POST /api/internal/hosted/v1/cases/{case_id}/observations")
         self.assertEqual(
             obs_span.attributes["blueprint.callback.operation"],
             "hosted.observations.append",
         )
-        self.assertEqual(obs_span.attributes["http.url"], f"{base}/")
 
-        self.assertEqual(unknown_span.name, "POST")
         self.assertNotIn("http.route", unknown_span.attributes)
         self.assertNotIn("blueprint.callback.operation", unknown_span.attributes)
-        self.assertEqual(unknown_span.attributes["http.url"], f"{base}/")
 
-        self.assertEqual(get_span.name, "GET")
         self.assertNotIn("http.route", get_span.attributes)
         self.assertNotIn("blueprint.callback.operation", get_span.attributes)
-        self.assertEqual(get_span.attributes["http.url"], f"{base}/")
 
         for span in spans:
             envelope = _convert_span_to_envelope(span)
-            for canary in (case_uuid, query_canary, unknown_canary):
+            for canary in (base, case_uuid, query_canary, unknown_canary):
                 self.assertNotIn(canary, str(envelope))
                 self.assertNotIn(canary, span.to_json())
                 self.assertNotIn(canary.encode(), encode_spans([span]).SerializeToString())
         finish_envelope = _convert_span_to_envelope(finish_span)
-        self.assertEqual(finish_envelope.data.base_data.data, f"{base}/")
+        self.assertEqual(finish_envelope.data.base_data.name, finish_span.name)
+        self.assertEqual(finish_envelope.data.base_data.data, finish_span.attributes["http.route"])
         self.assertEqual(
             finish_envelope.data.base_data.properties["blueprint.callback.operation"],
             "hosted.finish",

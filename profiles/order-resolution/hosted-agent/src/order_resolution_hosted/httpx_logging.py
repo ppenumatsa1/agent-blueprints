@@ -1,9 +1,9 @@
 """Privacy-safe logging for HTTPX's own ``httpx`` logger.
 
-Successful HTTPX request INFO logs and HTTP Core DEBUG logs are suppressed;
-unexpected statuses, unknown formats, warnings and errors remain filtered and
-correlated. Explicitly stricter logger levels are respected. This does not protect
-other loggers or application logs that report HTTPX exceptions themselves.
+HTTPX request logs contain neither latency nor retry count, so even successful
+requests remain visible after redaction. HTTP Core DEBUG logs are suppressed.
+Explicitly stricter logger levels are respected. This does not protect other
+loggers or application logs that report HTTPX exceptions themselves.
 The service-name log field is blanked because its value is not constrained.
 """
 
@@ -70,18 +70,6 @@ class _HttpxPrivacyFilter(logging.Filter):
             and len(record.args) == 5
         ):
             method, _, version, status, _ = record.args
-            if (
-                record.levelno == logging.INFO
-                and not record.exc_info
-                and not record.exc_text
-                and type(status) is int
-                and 200 <= status <= 299
-                and type(method) is str
-                and method in _METHODS
-                and type(version) is str
-                and version in _HTTP_VERSIONS
-            ):
-                return False
             method = method if type(method) is str and method in _METHODS else "OTHER"
             version = (
                 version if type(version) is str and version in _HTTP_VERSIONS else "HTTP/unknown"

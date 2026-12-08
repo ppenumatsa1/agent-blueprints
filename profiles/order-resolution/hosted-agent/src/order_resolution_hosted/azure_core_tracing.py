@@ -3,6 +3,10 @@
 Install after AgentServer configures OpenTelemetry and before the first Azure
 SDK request. The separate storage log filter applies only to the tested
 AgentServer storage policy, not other loggers or instrumentation.
+Dependencies use path-only, identifier-free templates for Azure Monitor's
+HTTP name and data conversion.
+Fast successful storage read logs are omitted only when the completed native
+HTTP span confirms the same request and no retry; all dependency spans remain.
 Install the separate startup log filter before constructing the AgentServer host.
 Azure Core's unset tracing setting may enable tracing when a plugin is installed;
 an explicit tracing setting is not changed.
@@ -15,11 +19,13 @@ import logging
 import math
 import re
 from collections.abc import Iterable
+from contextvars import ContextVar
 from dataclasses import dataclass
 from importlib.metadata import version
 from types import FunctionType
 from typing import Any
 from urllib.parse import urlsplit
+from uuid import UUID
 
 from azure.core.exceptions import (
     ClientAuthenticationError,
@@ -40,6 +46,8 @@ from opentelemetry.trace import Status, StatusCode
 _HTTP_METHODS = frozenset(
     {"CONNECT", "DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT", "TRACE"}
 )
+_UNKNOWN_ROUTE = "/dependency.unknown"
+_MANAGED_IDENTITY_ROUTES = frozenset({"/msi/token", "/metadata/identity/oauth2/token"})
 _SAFE_EXCEPTION_TYPES = (
     ServiceRequestError,
     ServiceResponseError,
@@ -80,6 +88,22 @@ class _FoundryDependencyScope:
 
 _allowed_hosts: frozenset[str] = frozenset()
 _foundry_dependency_scope: _FoundryDependencyScope | None = None
+
+
+@dataclass(frozen=True)
+class _CompletedDependency:
+    request_id: str
+    trace_id: str
+    method: str
+    operation: str
+    status: int
+    retry_count: int
+
+
+_completed_dependency: ContextVar[_CompletedDependency | None] = ContextVar(
+    "completed_foundry_dependency", default=None
+)
+_ROUTINE_LOG_MAX_MS = 1000
 _STORAGE_LOGGER = "azure.ai.agentserver"
 _STORAGE_START = "Foundry storage %s %s starting (x-ms-client-request-id=%s, traceparent=%s)"
 _STORAGE_ERROR = (
@@ -111,19 +135,23 @@ def _normalize_host(value: Any) -> str | None:
         return host
 
 
-def _safe_url(value: Any, allowed_hosts: frozenset[str]) -> str | None:
-    if not isinstance(value, str):
+def _managed_identity_route(value: Any, method: str, allowed_hosts: frozenset[str]) -> str | None:
+    if method != "GET" or not isinstance(value, str):
         return None
     try:
         parsed = urlsplit(value)
         host = _normalize_host(parsed.hostname)
-        port = parsed.port
     except ValueError:
         return None
-    if parsed.scheme not in ("http", "https") or host not in allowed_hosts:
-        return None
-    host_text = f"[{host}]" if ":" in host else host
-    return f"{parsed.scheme}://{host_text}{f':{port}' if port is not None else ''}/"
+    if (
+        parsed.scheme in ("http", "https")
+        and host in allowed_hosts
+        and parsed.username is None
+        and parsed.password is None
+        and parsed.path in _MANAGED_IDENTITY_ROUTES
+    ):
+        return parsed.path
+    return None
 
 
 def _make_foundry_dependency_scope(
@@ -178,11 +206,136 @@ def _foundry_dependency_operation(value: Any, scope: _FoundryDependencyScope | N
             return "foundry.storage.state_item"
         if len(parts) == 3 and parts[1] and parts[2] == "items:keys":
             return "foundry.storage.state_item_list"
+    if len(parts) == 3 and parts[0] == "responses" and parts[1] and parts[2] == "input_items":
+        return "foundry.storage.response_input_items"
+    if parts == ["items", "batch", "retrieve"]:
+        return "foundry.storage.item_batch_retrieve"
     if parts[0] in ("responses", "history", "items") and (
         len(parts) == 1 or len(parts) == 2 and parts[1]
     ):
         return f"foundry.storage.{parts[0]}"
     return None
+
+
+def _foundry_dependency_route(
+    value: str, scope: _FoundryDependencyScope, operation: str
+) -> str | None:
+    """Keep actual path structure, replacing project and record identifiers."""
+    path = urlsplit(value).path
+    if operation.startswith("foundry.task."):
+        prefix = scope.task_path
+        suffix = "" if operation == "foundry.task.collection" else "/{task_id}"
+    else:
+        prefix = scope.storage_path.rstrip("/")
+        parts = path[len(scope.storage_path) :].split("/")
+        if parts[0] == "state_stores":
+            suffix = "/state_stores"
+            if len(parts) > 1:
+                suffix += "/{store_id}"
+            if len(parts) == 4:
+                suffix += "/items/{item_id}"
+            elif len(parts) == 3:
+                suffix += "/items:keys"
+        elif operation == "foundry.storage.response_input_items":
+            suffix = "/responses/{response_id}/input_items"
+        elif operation == "foundry.storage.item_batch_retrieve":
+            suffix = "/items/batch/retrieve"
+        elif parts == ["history", "item_ids"]:
+            suffix = "/history/item_ids"
+        else:
+            suffix = f"/{parts[0]}"
+            if len(parts) == 2:
+                suffix += "/{response_id}" if parts[0] == "responses" else "/{item_id}"
+    segments = prefix.strip("/").split("/")
+    if len(segments) > 8:
+        return None
+    safe_segments = [
+        "{project_id}"
+        if index and segments[index - 1] == "projects"
+        else segment
+        if segment in ("api", "projects", "storage", "tasks")
+        else "{segment}"
+        for index, segment in enumerate(segments)
+    ]
+    return "/" + "/".join(safe_segments) + suffix
+
+
+def _classify_dependency(
+    url: Any, method: str, hosts: frozenset[str], scope: _FoundryDependencyScope | None
+) -> tuple[str, str, str] | None:
+    operation = _foundry_dependency_operation(url, scope)
+    if operation is not None and scope is not None:
+        route = _foundry_dependency_route(url, scope, operation)
+        if route is not None:
+            return route, operation, "foundry"
+    route = _managed_identity_route(url, method, hosts)
+    if route is not None:
+        return route, "identity.managed_token", "managed-identity"
+    return None
+
+
+def _not_found_kind(method: str, operation: str | None) -> str:
+    # open() can create a missing store; get() on the same route cannot.
+    # Item GET serves both optional sessions and required checkpoints/approvals.
+    if method == "GET" and operation in (
+        "foundry.storage.state_store",
+        "foundry.storage.state_item",
+        "foundry.task.item",
+    ):
+        return "lookup-intent-unresolved"
+    if operation == "identity.managed_token":
+        return "managed-identity-token-404"
+    return "unclassified"
+
+
+def _request_id(value: Any) -> str | None:
+    if type(value) is not str or len(value) != 36:
+        return None
+    try:
+        return UUID(value).hex
+    except ValueError:
+        return None
+
+
+def _routine_storage_success(record: logging.LogRecord, args: tuple[Any, ...]) -> bool:
+    completed = _completed_dependency.get()
+    _completed_dependency.set(None)
+    if record.levelno != logging.INFO or record.exc_info or record.exc_text or record.stack_info:
+        return False
+    method, url, status, duration, request_id, *_ = args
+    if (
+        method != "GET"
+        or type(status) is not int
+        or status != 200
+        or type(duration) not in (int, float)
+        or not 0 <= duration < _ROUTINE_LOG_MAX_MS
+        or type(url) is not str
+    ):
+        return False
+    parts = url.split("?", 1)[0].split("/")
+    if len(parts) == 4 and parts[:3] == ["***", "storage", "responses"] and parts[3]:
+        operation = "foundry.storage.responses"
+    elif (
+        len(parts) == 5
+        and parts[:3] == ["***", "storage", "responses"]
+        and parts[3]
+        and parts[4] == "input_items"
+    ):
+        operation = "foundry.storage.response_input_items"
+    elif parts == ["***", "storage", "history", "item_ids"]:
+        operation = "foundry.storage.history"
+    else:
+        return False
+    trace_id, _ = _active_trace_ids()
+    return bool(
+        completed
+        and completed.request_id == _request_id(request_id)
+        and completed.trace_id == trace_id
+        and completed.method == method
+        and completed.operation == operation
+        and completed.status == status
+        and completed.retry_count == 0
+    )
 
 
 def _safe_error_type(exception_type: Any) -> str:
@@ -254,6 +407,8 @@ class FoundryStorageLogPrivacyFilter(logging.Filter):
                 span_id,
             )
         elif template == _STORAGE_RESPONSE and len(args) == 9:
+            if _routine_storage_success(record, args):
+                return False
             method, url, status, elapsed, _, _, _, _, has_id = args
             record.msg = (
                 "Foundry storage %s %s (status=%s, duration_ms=%s, "
@@ -405,6 +560,9 @@ class PrivacyAzureSpan(OpenTelemetrySpan):
         **kwargs: Any,
     ) -> None:
         self._http_span = kind == SpanKind.CLIENT and name in _HTTP_METHODS
+        self._completed_request: tuple[str, str, str, int] | None = None
+        self._request_method = name if name in _HTTP_METHODS else "_OTHER"
+        self._http_attributes_set = False
         self._allowed_hosts = _allowed_hosts
         self._foundry_dependency_scope = _foundry_dependency_scope
         attributes = kwargs.pop("attributes", None)
@@ -415,13 +573,13 @@ class PrivacyAzureSpan(OpenTelemetrySpan):
 
     def add_attribute(self, key: str, value: Any) -> None:
         if key in ("http.url", "url.full"):
-            safe_url = _safe_url(value, self._allowed_hosts)
-            if safe_url is not None:
-                super().add_attribute(key, safe_url)
-        elif key in ("net.peer.name", "server.address"):
-            host = _normalize_host(value)
-            if host in self._allowed_hosts:
-                super().add_attribute(key, host)
+            if not self._http_attributes_set:
+                match = _classify_dependency(
+                    value, self._request_method, self._allowed_hosts, self._foundry_dependency_scope
+                )
+                super().add_attribute(key, match[0] if match else _UNKNOWN_ROUTE)
+        elif key in ("net.peer.name", "server.address", "http.host", "network.peer.address"):
+            return
         elif not self._http_span:
             super().add_attribute(key, value)
         elif key in ("http.method", "http.request.method"):
@@ -429,6 +587,9 @@ class PrivacyAzureSpan(OpenTelemetrySpan):
             super().add_attribute(key, method)
         elif key in ("http.status_code", "http.response.status_code"):
             if isinstance(value, int) and not isinstance(value, bool) and 100 <= value <= 599:
+                super().add_attribute(key, value)
+        elif key == "http.request.resend_count":
+            if type(value) is int and value >= 0:
                 super().add_attribute(key, value)
         elif key in ("net.peer.port", "server.port"):
             if isinstance(value, int) and not isinstance(value, bool) and 1 <= value <= 65535:
@@ -461,31 +622,67 @@ class PrivacyAzureSpan(OpenTelemetrySpan):
 
     def set_http_attributes(self, request: Any, response: Any = None) -> None:
         self._http_span = True
-        self.span_instance.set_attribute("blueprint.dependency.producer", "azure-core")
+        self._http_attributes_set = True
+        method = request.method if request.method in _HTTP_METHODS else "_OTHER"
+        match = _classify_dependency(
+            request.url, method, self._allowed_hosts, self._foundry_dependency_scope
+        )
+        route, operation, service = match or (_UNKNOWN_ROUTE, "dependency.unknown", None)
+        self.span_instance.set_attributes(
+            {
+                "blueprint.dependency.producer": "azure-core",
+                "http.url": route,
+                "url.full": route,
+            }
+        )
+        self.span_instance.update_name(f"{method} {operation}")
+        if service is not None:
+            self.span_instance.set_attributes(
+                {
+                    "blueprint.dependency.operation": operation,
+                    "blueprint.dependency.service": service,
+                    "http.route": route,
+                    "blueprint.dependency.route": route,
+                }
+            )
         self.add_attribute("component", "http")
-        self.add_attribute("http.method", request.method)
-        self.add_attribute("http.url", request.url)
-        operation = _foundry_dependency_operation(request.url, self._foundry_dependency_scope)
-        if operation is not None:
-            method = request.method if request.method in _HTTP_METHODS else "_OTHER"
-            self.span_instance.set_attribute("blueprint.dependency.operation", operation)
-            self.span_instance.set_attribute("blueprint.dependency.service", "foundry")
-            self.span_instance.update_name(f"{method} {operation}")
-        try:
-            parsed = urlsplit(request.url)
-            self.add_attribute("net.peer.name", parsed.hostname)
-            if parsed.port is not None:
-                self.add_attribute("net.peer.port", parsed.port)
-        except (TypeError, ValueError):
-            pass
+        self.add_attribute("http.request.method", method)
         status = getattr(response, "status_code", None)
-        self.add_attribute("http.status_code", status)
+        headers = getattr(request, "headers", {})
+        request_id = _request_id(headers.get("x-ms-client-request-id"))
+        if request_id and service == "foundry" and type(status) is int:
+            self._completed_request = (request_id, request.method, operation, status)
+        self.add_attribute("http.response.status_code", status)
+        if type(status) is int and status == 404:
+            self.span_instance.set_attribute(
+                "blueprint.dependency.not_found", _not_found_kind(method, operation)
+            )
         if isinstance(status, int) and not isinstance(status, bool) and 400 <= status <= 599:
             self.add_attribute("error.type", str(status))
             self.span_instance.set_status(Status(StatusCode.ERROR))
 
+    def finish(self) -> None:
+        completed = None
+        if self._completed_request is not None and self.span_instance.is_recording():
+            request_id, method, operation, status = self._completed_request
+            attributes = getattr(self.span_instance, "attributes", {}) or {}
+            retries = attributes.get("http.request.resend_count", 0)
+            context = self.span_instance.get_span_context()
+            if (
+                context.is_valid
+                and context.trace_flags.sampled
+                and type(retries) is int
+                and retries >= 0
+            ):
+                completed = _CompletedDependency(
+                    request_id, f"{context.trace_id:032x}", method, operation, status, retries
+                )
+        super().finish()
+        _completed_dependency.set(completed)
+
     def __exit__(self, exception_type: Any, exception_value: Any, traceback: Any) -> None:
         if exception_type:
+            self._completed_request = None
             error_type = _safe_error_type(exception_type)
             self.add_attribute("error.type", error_type)
             if self._http_span:
@@ -516,6 +713,8 @@ def install_azure_core_tracing_privacy(
         raise RuntimeError(
             "Initialize AgentServer observability before Azure Core privacy tracing."
         )
+    if version("azure-core") != "1.41.0":
+        raise RuntimeError("Azure Core tracing privacy requires reviewed azure-core 1.41.0.")
     if isinstance(allowed_hosts, str):
         raise ValueError("allowed_hosts must be an iterable of exact hostnames.")
     hosts = [_normalize_host(host) for host in allowed_hosts]

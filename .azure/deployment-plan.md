@@ -1,61 +1,54 @@
-# POC 1: ORS reliability and observability
+# POC 1: ORS observability correction
 
-Approved scope: Package 1. Keep PR #62 draft. This plan selects current work,
-not evidence or a waiver. Apply the [POC policy](../factory/maturity/poc.yaml)
-and selected [POC procedures](../.github/skills/azure-poc-deploy/SKILL.md)
-by reference. Previous plans, approvals and evidence are archived privately.
+PR #62 remains draft. Baseline `1acb85c` (hosted v21 and matching API/web)
+passed all nine selected executions. This correction does not change approval,
+rejection, authorization, idempotency, or recovery. The prior plans and
+revision-bound evidence are archived privately. The [POC policy](../factory/maturity/poc.yaml)
+and selected [POC procedures](../.github/skills/azure-poc-deploy/SKILL.md) apply.
 
-## Scope and ownership
+## Scope and approval
 
-- Fix ORS-002 approval and ORS-003 rejection continuation across API dispatch,
-  hosted workflow, callback, native resume and terminal persistence. Preserve
-  authorization, idempotency, recovery and existing effect boundaries.
-- Reduce demonstrated routine HTTP/SDK/identity/polling telemetry noise.
-  Classify 404s; retain genuine failures, unknown results and actionable errors.
-- Verify backend API -> Foundry invocation -> workflow -> executor/agent ->
-  model/tool turns -> HITL/resume -> outcome using native supported telemetry.
-  Use real parentage or supported links across asynchronous boundaries.
-- Three exclusive lanes own HITL runtime, transport telemetry and semantic
-  tracing respectively. One integrator owns shared seams and all live operations.
-  Use requested Autopilot, Auto Permission and Fleet within actual approvals.
+- Correct the hosted Azure Core and HTTPX dependency names at export, using
+  allowlisted path templates only. Never emit absolute URLs, sensitive
+  identifiers or query/header/body data. Retain all 404s and other genuine
+  errors, slow calls, retries, unknowns, native stages, real parents and
+  async/HITL links.
+- Reduce proven routine successful telemetry; if dropping a span cannot be shown
+  safe, keep it and filter in the view. Preserve metadata-only GenAI telemetry
+  unless supported synthetic-only preview is established. Keep the web unchanged
+  if exporting a real browser span would require a new ingress path or CSP change.
+- Only the integrator publishes or performs live operations. Select the exact
+  qualified #62 head and affected component set in the private release record.
+  **Obtain separate scoped approval before publication, Azure writes or live
+  submissions.** A passing check or earlier deployment does not authorize them.
 
-## Execution and dependencies
+## Qualify, deploy and verify
 
-1. Reconfirm existing targets, deployed versions, `app_users` and affected
-   generated inputs. Reuse applicable evidence. Reconcile historical operations
-   read-only; never replay acknowledged/ambiguous writes or directly repair state.
-2. Independently generate default/profile builds outside the checkout; run
-   affected build, lint and local tests, then exact-head CI/static analysis and
-   applicable security checks. Check database dependencies only when impacted.
-3. Publish to the authorized ACR and deploy affected components only. Verify
-   mixed-version/active-case compatibility and rollback points. If hosted code
-   changes, use the existing journaled publisher and verify concrete version
-   creation and routing separately. Preserve warm replicas, proxy TLS, identities
-   and unrelated settings. Verify actual running revisions and image digests.
-4. Smoke, then run nine fresh synthetic executions: ORS-001/002/003/004/006/007
-   and digest-invalid, expired and non-applicable ORS-008. Require 9/9 with
-   audited approval/one effect, rejection/no effect, and selected same-key replay
-   boundaries/counts. Record failures and continue independent safe cases.
-5. Verify per-stage parent/link, duration, outcome and reported token/usage
-   evidence in Foundry and App Insights; compare matched-scenario noise.
-   Use an admitted non-effecting synthetic model/tool probe with existing
-   read-only capabilities. Disclose absent turns, unsupported views and gaps.
-   Run available authorized evaluations; unavailable quality evaluation does
-   not block deployment or establish a quality pass.
+1. Run affected local build, lint and pinned real-exporter/privacy regressions
+   outside the checkout where applicable; run exact-head CI/static analysis and
+   applicable security/readiness checks. No schema or database dependency change
+   is selected. Reuse evidence for unchanged components without extending it to
+   changed code or claiming independent provenance.
+2. Push the affected hosted and API images to the existing ACR and update those
+   components. Both package the shared model/tool stage. Preserve the unchanged
+   web, identities, TLS, scaling and unrelated settings.
+   For hosted publication, use the digest-pinned journaled publisher and verify
+   creation, identity and fixed routing separately. Reconcile ambiguous writes
+   before any safe retry. Preserve compatibility and verified recovery points.
+3. Smoke, then run nine fresh synthetic executions in the approved `app_users`
+   mode: ORS-001/002/003/004/006/007 and three ORS-008 variants. Require audited
+   approval/one effect, rejection/no effect, same-key replay/one effect and
+   fail-closed policy results. Historical unresolved operations stay frozen.
+4. Verify Foundry rendering and Application Insights export independently.
+   Compare matched noise, final dependency names and data, retained errors,
+   latency, stages, real parent/link IDs and executed model/tool turns. Record
+   the significance of state/task 404s as verified or unresolved, not presumed
+   harmless. A model/tool probe requires an existing authorized actor and a
+   verified synthetic order binding; no role or grant changes.
+5. Record functional, security, evaluation and telemetry outcomes separately
+   with source/revisions/digests, actual phase times, bottlenecks and remaining
+   gaps. Run available authorized evaluations; unavailable coverage is not a
+   pass. Keep private evidence and cumulative Central-time milestones out of Git.
 
-## Limits and reporting
-
-Metadata is default; raw content recording stays off. Allow only supported,
-bounded, allowlisted synthetic previews and verify privacy in logs/exporters.
-No new resources/evaluation setup, schema/grant/RBAC changes, architecture or
-unrelated CI/deployment/UI work, or factory instruction/skill/maturity edits.
-ORS-005/009 remain outside the selected nine. Previous unresolved operations,
-404 significance, image-layer scan coverage and scoped #65/#66 gaps remain
-separate from fresh acceptance; prior trace-ID matches do not prove hierarchy.
-
-Record functional, security, evaluation and telemetry results separately,
-with source/environment/revision/digest evidence. Target 15 minutes after
-implementation for deployment/verification; record actual stage times and
-bottlenecks without skipping checks. Keep evidence and cumulative Central-time
-milestones in the private handoff. Archive completed/superseded plans privately,
-then replace active content; carry forward only open issues and dependencies.
+No new resources or evaluation setup, grants, schema changes, historical
+repairs, factory instruction/skill/maturity changes, or unrelated CI/UI work.
