@@ -25,10 +25,26 @@ verification still run on cache hits; no virtual environments or evidence
 are cached. The full isolated root suite and applicable local checks are
 recorded in the [deployment plan](../.azure/deployment-plan.md).
 
-Exact-head checks and matched cold/warm runs for this correction are pending.
-External live-driver hooks require thread-safe journaling before concurrency
-is enabled. Live concurrency, telemetry ingestion and the 15-minute end-to-end
-target require a separately approved rollout.
+At `04b5040`, matched dependency-cold and dependency-warm runs both passed
+all 14 readiness and 16 security jobs. Cold readiness/security were
+3m53s/4m16s; warm were 3m18s/3m45s, or 3m53s combined including the 8s
+rerun handoff. Exact-key cache misses/saves and later hits were verified on
+the same head and hosted-runner image. This single pair does not attribute
+the full time difference to caching. See the [deployment plan](../.azure/deployment-plan.md)
+for queue, critical-path and cache-overhead details. Live concurrency,
+telemetry ingestion and the 15-minute end-to-end target require a separately
+approved rollout.
+
+The private POC deployment-owner adapter now integrates the reusable scheduler
+with exclusive active-run reservation and durable intent/acknowledgement
+journaling. Twelve offline driver tests and three scheduler tests passed.
+Uncertain writes require reconciliation rather than automatic replay;
+ORS-004 remains isolated, and a missed pre-completion boundary is unverified.
+The deployment owner must ensure no other legacy runner is active. The
+adapter and tests are retained outside Git, separate from recreatable virtual
+environments and historical evidence. No live submission or Azure change
+was made. Security CI logging now accurately identifies exact-head shards;
+the existing polling and required checks are unchanged.
 
 ## 2026-12-08 — ORS hosted/API observability rollout
 

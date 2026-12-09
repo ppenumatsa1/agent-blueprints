@@ -504,7 +504,7 @@ def ci(repo, sha, number, attempts=60, pause=30):
                         "Required CI job evidence missing or unsuccessful"
                     )
                 print(
-                    f"CI run {run['id']} succeeded for PR head {sha}; only maf-independent checks out that exact head."
+                    f"CI run {run['id']} succeeded for PR head {sha}; independent shards verify that exact head."
                 )
                 return
         if attempt + 1 < attempts:

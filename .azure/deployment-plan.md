@@ -66,8 +66,8 @@ generated profile passed 54 acceptance tests and its Ruff checks. The CI and
 security-gate contract suite passed 11 tests in an isolated Linux container;
 the Windows run exposed Bash and temporary-path incompatibilities. Telemetry
 collection passed 15 local tests. These are not exact-head CI or live results.
-The existing private rollout driver requires thread-safe journaling before it
-can enable the new parallel scheduler; no live case was submitted.
+The historical revision-bound rollout drivers remain unchanged; no live case
+was submitted.
 
 Exact-head qualification of `85e358986e56de4387bdd83bbd3bb66fed32dc4d`
 passed [readiness](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/48192665491)
@@ -82,16 +82,60 @@ The earlier `942cb81` readiness run failed its stale supply-chain test and
 security failed the dependent CI-evidence check; individual scanners passed.
 The corrected head verifies both generated-project mappings and requires the
 guard before the locked install. The full isolated root suite passed 134 tests
-with three skips. Hosted runners have no configured persistent dependency or
-image cache, so a matched warm/cold benchmark is not established.
+with three skips. Those runs predated the dependency cache and did not establish
+a matched warm/cold benchmark.
 
-Parallel live execution remains blocked: the revision-bound private driver
-needs atomic reservation, thread-safe durable journaling, cross-invocation
-isolation and partial-failure reconciliation, tested offline against a matching
-candidate before use. Publication, deployment, actual live verification and
-Foundry-rendered telemetry remain unverified and require separate authorization.
-Approval waits, orchestration delays and telemetry ingestion for a future
-rollout are not yet measured; do not claim the 15-minute end-to-end target.
+The matched dependency-cache benchmark on `04b5040` passed all 14 readiness
+jobs and 16 security jobs on both attempts. Cold/miss readiness was 3m53s and
+security 4m16s. Warm/exact-hit readiness was 3m18s and security 3m45s; the
+sequential rerun API handoff added 8s, making the combined warm interval 3m53s.
+All three generated dependency caches were absent and saved on attempt 1,
+then restored with identical keys on attempt 2. Both used fresh hosted runners
+with image `ubuntu-26.04` version `20261129.15.1`; Docker layers were uncached.
+The six shard queues were 1-2s cold and 2-3s warm. The profile critical path
+fell to 3m40s cold and 3m06s warm; hosted tests ran independently in 1m22s
+and 1m26s. Against the 8m18s baseline, the combined qualification reductions
+were 4m02s cold and 4m25s warm. This is one matched pair, not a statistical
+estimate of cache benefit: profile dependency setup including cache restore
+was 7s on both attempts, while test-time variance explains much of the
+wall-clock difference. The 5-minute CI/security goal passed on both attempts.
+The full isolated root suite now passes 135 tests with three existing skips,
+including fail-closed missing/failed/skipped/cancelled shard checks.
+
+The candidate-scoped deployment-owner adapter and its tests are retained
+outside Git in the existing private handoff's `phase4-acceptance\tooling`
+directory. Twelve offline driver tests and three scheduler tests passed,
+with lint and formatting checks. The adapter verifies its selected source
+revision against the imported generated harness and selected acceptance inputs,
+reserves one active run, and durably serializes intent, acknowledgement and
+per-case evidence. An interrupted or uncertain write retains its reservation
+and journal for authoritative reconciliation; it is never automatically
+replayed. ORS-004 is exclusive within the batch, and an unavailable
+pre-completion replay boundary is unverified rather than passed.
+
+Before any separately authorized live run, the deployment owner must
+independently verify the deployed revision/route and confirm that no legacy
+driver or other runner is active. The adapter's lock does not coordinate
+unrelated scripts, and supplied revision evidence establishes consistency,
+not independent proof of Azure state. These checks do not authorize any live
+operation. The original five unresolved operations remain untouched.
+
+Release preparation retains native concurrent affected-image builds and
+read-only preflight while CI runs. Use native process-completion notifications
+and collect immutable results before the deployment-owner handoff; avoid
+fixed post-completion sleeps. No extra release orchestration layer or redundant
+Compose image transfer was introduced: isolated Compose jobs already reuse
+their API image for migration/start, and moving images between hosted runners
+would add export/transfer work. Registry publication and dependent hosted-route
+then API updates remain behind separate approval and exact-head checks.
+
+Private benchmark evidence is retained outside Git under the existing
+`agent-blueprints` handoff root as `phase4-ci-benchmark-04b5040.json`.
+No approval wait occurred within these implementation-only CI attempts;
+the live rollout hold is a separate, ongoing authorization boundary.
+Publication, deployment, actual live verification and Foundry-rendered telemetry
+remain unverified. Their future approval, orchestration and ingestion intervals
+must be recorded before claiming the 15-minute end-to-end target.
 
 ## Final rollout result
 

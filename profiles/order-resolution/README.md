@@ -44,6 +44,21 @@ and preserve intent, acknowledgement, and ambiguous-outcome reconciliation
 before parallel execution is enabled. Separate invocations are not coordinated
 by this scheduler. This option is not a live acceptance result or authorization.
 
+The scheduler is reusable independently of the private POC deployment-owner
+adapter; the adapter is not part of generated applications. Before an
+authorized run, the deployment owner must verify that no other acceptance
+runner, including a legacy driver, is active; stop if sole-runner status
+cannot be established. The adapter's reservation coordinates only its own
+invocations and does not detect other drivers.
+
+The private adapter records flushed intent, response, correlation, and
+per-case outcome events outside Git. It retains its reservation after an
+incomplete run: reconcile every ambiguous operation against authoritative state
+before manual resolution, and never rerun the same journal. ORS-004 same-key
+checks are deliberate within-case assertions, not a recovery retry. An offline
+synthetic test does not verify deployment, live authorization, durability
+through a host or storage failure, or another driver's concurrency.
+
 ## In-progress permissioned read tools
 
 The [active plan](../../.azure/deployment-plan.md) selects current operations.
