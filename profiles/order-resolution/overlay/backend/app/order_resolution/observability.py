@@ -248,57 +248,24 @@ def workflow_stage_span(
 ) -> Iterator[None]:
     if stage not in _PHASES:
         raise ValueError("The workflow stage is invalid.")
-    run_attributes: dict[str, str | int | bool] = {
-        "blueprint.workflow.phase": stage,
-        "gen_ai.operation.name": "workflow.run",
-    }
     caught: BaseException | None = None
     execution_token = _active_workflow_spans.set(
         (*_active_workflow_spans.get(), trace.get_current_span())
     )
     try:
+        attributes: dict[str, str | bool] = {
+            "blueprint.workflow.stage": stage,
+            "blueprint.workflow.phase": stage,
+            "gen_ai.operation.name": f"workflow.{stage}",
+        }
         with _signal_span(
-            "workflow.run",
+            f"order_resolution.workflow.{stage}",
             case_id=case_id,
             conversation_id=conversation_id,
             trace_link=trace_link,
-            attributes=run_attributes,
+            attributes=attributes,
         ):
-            attributes: dict[str, str | bool] = {
-                "blueprint.case.id": str(case_id),
-                "blueprint.workflow.stage": stage,
-                "gen_ai.conversation.id": conversation_id,
-                "gen_ai.operation.name": f"workflow.{stage}",
-            }
-            links: list[Link] = []
-            validated = _validated_link(trace_link)
-            if validated is not None:
-                link, link_attributes = validated
-                links.append(link)
-                attributes.update(link_attributes)
-                attributes["blueprint.trace.restart"] = True
-            tracer = trace.get_tracer("agent-blueprints.order-resolution")
-            with tracer.start_as_current_span(
-                f"order_resolution.workflow.{stage}",
-                kind=SpanKind.INTERNAL,
-                attributes=attributes,
-                links=links,
-                record_exception=False,
-                set_status_on_exception=False,
-            ) as span:
-                workflow_token = _active_workflow_spans.set((*_active_workflow_spans.get(), span))
-                try:
-                    yield
-                except BaseException as exc:
-                    error_type = type(exc).__name__
-                    span.set_attribute(
-                        "error.type",
-                        error_type if _ERROR_TYPE.fullmatch(error_type) else "Error",
-                    )
-                    span.set_status(Status(StatusCode.ERROR))
-                    raise
-                finally:
-                    _active_workflow_spans.reset(workflow_token)
+            yield
     except BaseException as exc:
         caught = exc
         raise

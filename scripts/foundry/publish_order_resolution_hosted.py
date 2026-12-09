@@ -1,4 +1,10 @@
-"""Package and publish the generated Order Resolution host without provisioning Azure."""
+"""Package and publish the generated Order Resolution host without provisioning Azure.
+
+Use one publication owner. Foundry metadata is not an atomic create lock: an
+absent version does not prove that an earlier create is finished or failed.
+After interruption or ambiguity, use --reconcile-only and resolve manually
+before any further create.
+"""
 
 from __future__ import annotations
 
@@ -14,7 +20,7 @@ import time
 import zipfile
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path, PurePosixPath
-from typing import Any, Mapping, NoReturn
+from typing import Any, Mapping
 from urllib.parse import urlsplit
 from uuid import uuid4
 
@@ -69,7 +75,6 @@ class PublishRecord:
     archive_sha256: str
     status: str
     agent_version: str | None = None
-    owner_token: str | None = None
     agent_version_id: str | None = None
     agent_guid: str | None = None
     provisioning_status: str | None = None
@@ -78,12 +83,6 @@ class PublishRecord:
     image_reference: str | None = None
     observed_image_reference: str | None = None
     expected_route_version: str | None = None
-
-
-@dataclass(frozen=True)
-class PublishClaim:
-    record: PublishRecord
-    acquired: bool
 
 
 class AmbiguousPublish(RuntimeError):
@@ -228,9 +227,13 @@ def _validate_route_version(version: str | None) -> None:
 
 
 def _field(value: Any, name: str) -> Any:
+    if not isinstance(value, dict):
+        attribute = getattr(value, name, None)
+        if attribute is not None:
+            return attribute
     if isinstance(value, Mapping):
         return value.get(name)
-    return getattr(value, name, None)
+    return None
 
 
 def _require_fixed_route(
@@ -482,133 +485,82 @@ def publication_digest(identity: dict[str, Any]) -> str:
     return hashlib.sha256(encoded).hexdigest()
 
 
-def _load_record(path: Path) -> PublishRecord | None:
-    if not path.is_file():
-        return None
-    return PublishRecord(**json.loads(path.read_text(encoding="utf-8")))
-
-
-@contextlib.contextmanager
-def _journal_lock(path: Path):
-    lock_path = path.with_suffix(path.suffix + ".lock")
-    lock_path.parent.mkdir(parents=True, exist_ok=True)
-    with lock_path.open("a+b") as handle:
-        if os.name == "nt":
-            import msvcrt
-
-            handle.seek(0, os.SEEK_END)
-            if handle.tell() == 0:
-                handle.write(b"\0")
-                handle.flush()
-            handle.seek(0)
-            msvcrt.locking(handle.fileno(), msvcrt.LK_LOCK, 1)
-            try:
-                yield
-            finally:
-                handle.seek(0)
-                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
-        else:
-            import fcntl
-
-            fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
-            try:
-                yield
-            finally:
-                fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
-
-
-def _save_record(path: Path, record: PublishRecord) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_suffix(path.suffix + ".tmp")
-    temporary.write_text(
-        json.dumps(asdict(record), sort_keys=True, indent=2) + "\n",
-        encoding="utf-8",
-    )
-    temporary.replace(path)
-
-
-def _claim_publish(journal_path: Path, requested: PublishRecord) -> PublishClaim:
-    with _journal_lock(journal_path):
-        existing = _load_record(journal_path)
-        if existing is None:
-            _save_record(journal_path, requested)
-            return PublishClaim(requested, acquired=True)
-        if (
-            existing.operation_id != requested.operation_id
-            or existing.publication_digest != requested.publication_digest
-            or existing.archive_sha256 != requested.archive_sha256
-            or existing.image_reference != requested.image_reference
-            or existing.expected_route_version != requested.expected_route_version
-        ):
-            raise ValueError(
-                "The publish journal is bound to different publication identity."
-            )
-        if existing.status == "acknowledged":
-            return PublishClaim(existing, acquired=False)
-        if existing.status == "unknown":
-            raise AmbiguousPublish(
-                "The prior publish is unknown and cannot be replayed."
-            )
-        if existing.status == "not_submitted":
-            _save_record(journal_path, requested)
-            return PublishClaim(requested, acquired=True)
-        if existing.status == "pending":
-            _save_record(journal_path, replace(existing, status="unknown"))
-            raise AmbiguousPublish(
-                "The pending publish has no active owner proof and cannot be replayed."
-            )
-        raise ValueError("The publish journal contains an invalid status.")
-
-
-def _finish_owned_publish(
-    journal_path: Path,
-    *,
-    owner_token: str,
-    status: str,
-    agent_version: str | None = None,
-    details: Any | None = None,
-) -> PublishRecord:
-    with _journal_lock(journal_path):
-        existing = _load_record(journal_path)
-        if existing is None:
-            raise ValueError("The publish journal is missing.")
-        if existing.status == "acknowledged":
-            if status == "acknowledged" and existing.agent_version == agent_version:
-                return existing
-            raise ValueError("An acknowledged publish cannot change outcome.")
-        if existing.owner_token != owner_token:
-            raise AmbiguousPublish(
-                "The publish owner claim is no longer authoritative."
-            )
-        updated = replace(
-            existing,
-            status=status,
-            agent_version=agent_version,
-            owner_token=None if status != "pending" else owner_token,
-            **(_version_details(details) if details is not None else {}),
+def _matching_version(
+    agents: Any, agent_name: str, record: PublishRecord
+) -> str | None:
+    matches = []
+    for item in agents.list_versions(agent_name=agent_name):
+        metadata = _field(item, "metadata") or {}
+        if _field(metadata, "publish_operation_id") != record.operation_id:
+            continue
+        expected_artifact = (
+            ("source_archive_sha256", record.archive_sha256)
+            if record.image_reference is None
+            else ("image_reference", record.image_reference)
         )
-        _save_record(journal_path, updated)
-        return updated
-
-
-def _raise_ambiguous_publish(
-    message: str,
-    *,
-    agents: Any,
-    agent_name: str,
-    image_reference: str | None,
-    expected_route_version: str | None,
-    cause: Exception | None = None,
-) -> NoReturn:
-    if image_reference is not None:
-        try:
-            _require_fixed_route(agents, agent_name, expected_route_version)
-        except Exception as route_error:
+        if (
+            _field(metadata, "publication_digest") != record.publication_digest
+            or _field(metadata, expected_artifact[0]) != expected_artifact[1]
+        ):
             raise AmbiguousPublish(
-                f"{message} The expected fixed route could not be verified after create."
-            ) from route_error
-        message += " The expected fixed route was observed after create."
-    raise AmbiguousPublish(message) from cause
+                "Operation ID is already bound to another publication; do not create."
+            )
+        version = _text(_field(item, "version"))
+        if not version:
+            raise AmbiguousPublish(
+                "A matching publication has no version; do not create."
+            )
+        matches.append(version)
+    if len(matches) > 1:
+        raise AmbiguousPublish(
+            "Multiple versions match this operation; resolve manually."
+        )
+    return matches[0] if matches else None
+
+
+def reconcile_publish(
+    *, agents: Any, agent_name: str, record: PublishRecord
+) -> PublishRecord:
+    """Read Foundry state only; an absent version does not prove a create failed."""
+    try:
+        version = _matching_version(agents, agent_name, record)
+        if version is None:
+            raise AmbiguousPublish(
+                "No matching version is visible; outcome remains unknown. Do not retry."
+            )
+        details = agents.get_version(agent_name=agent_name, agent_version=version)
+        if _field(details, "version") != version:
+            raise AmbiguousPublish(
+                "Version GET did not return the matched version; resolve manually."
+            )
+        metadata = _field(details, "metadata") or {}
+        artifact_key = (
+            "source_archive_sha256"
+            if record.image_reference is None
+            else "image_reference"
+        )
+        artifact = (
+            record.archive_sha256
+            if record.image_reference is None
+            else record.image_reference
+        )
+        if (
+            _field(metadata, "publish_operation_id") != record.operation_id
+            or _field(metadata, "publication_digest") != record.publication_digest
+            or _field(metadata, artifact_key) != artifact
+        ):
+            raise AmbiguousPublish(
+                "Version GET did not confirm publication metadata; resolve manually."
+            )
+        resolved = _version_details(details)
+        if record.image_reference is not None:
+            resolved["observed_image_reference"] = _require_configured_image(
+                details, version, record.image_reference
+            )
+        return replace(record, status="acknowledged", agent_version=version, **resolved)
+    finally:
+        if record.image_reference is not None:
+            _require_fixed_route(agents, agent_name, record.expected_route_version)
 
 
 def publish_once(
@@ -620,10 +572,14 @@ def publish_once(
     archive: Path,
     operation_id: str,
     runtime_environment: Mapping[str, str],
-    journal_path: Path,
     image_reference: str | None = None,
     expected_route_version: str | None = None,
+    reconcile_only: bool = False,
 ) -> PublishRecord:
+    if not isinstance(operation_id, str) or not re.fullmatch(
+        r"[A-Za-z0-9._:-]{1,128}", operation_id
+    ):
+        raise ValueError("Operation ID must be a bounded privacy-safe identifier.")
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
     identity_digest = publication_digest(
         publication_identity(
@@ -636,99 +592,85 @@ def publish_once(
             expected_route_version=expected_route_version,
         )
     )
+    record = PublishRecord(
+        operation_id,
+        identity_digest,
+        digest,
+        "unknown",
+        image_reference=image_reference,
+        expected_route_version=expected_route_version,
+    )
+    if reconcile_only:
+        return reconcile_publish(agents=agents, agent_name=agent_name, record=record)
+    if image_reference is not None:
+        _require_fixed_route(agents, agent_name, expected_route_version)
+    if _matching_version(agents, agent_name, record) is not None:
+        raise AmbiguousPublish(
+            "Operation ID already exists; use reconciliation, not create."
+        )
     definition = (
         build_definition(runtime_environment)
         if image_reference is None
         else build_definition(runtime_environment, image_reference=image_reference)
     )
-    owner_token = uuid4().hex
-    pending = PublishRecord(
-        operation_id,
-        identity_digest,
-        digest,
-        "pending",
-        owner_token=owner_token,
-        image_reference=image_reference,
-        expected_route_version=expected_route_version,
-    )
-    claim = _claim_publish(journal_path, pending)
-    if not claim.acquired:
-        if image_reference is not None:
-            _require_fixed_route(agents, agent_name, expected_route_version)
-        return claim.record
-    if image_reference is not None:
-        try:
-            _require_fixed_route(agents, agent_name, expected_route_version)
-        except Exception:
-            _finish_owned_publish(
-                journal_path,
-                owner_token=owner_token,
-                status="not_submitted",
-            )
-            raise
+    metadata = {
+        "publish_operation_id": operation_id,
+        "publication_digest": identity_digest,
+    }
+    if image_reference is None:
+        metadata["source_archive_sha256"] = digest
+    else:
+        metadata["image_reference"] = image_reference
+        _require_fixed_route(agents, agent_name, expected_route_version)
+    options = {
+        "agent_name": agent_name,
+        "definition": definition,
+        "description": "Order Resolution native MAF Responses host.",
+        "metadata": metadata,
+        "retry_total": 0,
+    }
     source = (
         archive.open("rb") if image_reference is None else contextlib.nullcontext(None)
     )
     with source as code:
         try:
-            metadata = {
-                "publish_operation_id": operation_id,
-                "publication_digest": identity_digest,
-            }
-            if image_reference is None:
-                metadata["source_archive_sha256"] = digest
-            else:
-                metadata["image_reference"] = image_reference
-            options = {
-                "agent_name": agent_name,
-                "definition": definition,
-                "description": "Order Resolution native MAF Responses host.",
-                "metadata": metadata,
-                "retry_total": 0,
-            }
             if image_reference is None:
                 created = agents.create_version_from_code(
                     code=code, code_zip_sha256=digest, **options
                 )
             else:
                 created = agents.create_version(**options)
+            version = _text(_field(created, "version"))
+            if not version:
+                raise AmbiguousPublish("Create response has no version.")
         except Exception as exc:
-            _finish_owned_publish(
-                journal_path,
-                owner_token=owner_token,
-                status="unknown",
-            )
-            _raise_ambiguous_publish(
-                "Hosted version creation may have applied; reconcile before any retry.",
-                agents=agents,
-                agent_name=agent_name,
-                image_reference=image_reference,
-                expected_route_version=expected_route_version,
-                cause=exc,
-            )
-    version = getattr(created, "version", None)
-    if not isinstance(version, str) or not version:
-        _finish_owned_publish(
-            journal_path,
-            owner_token=owner_token,
-            status="unknown",
-        )
-        _raise_ambiguous_publish(
-            "The create response did not contain an agent version; reconcile before any retry.",
-            agents=agents,
-            agent_name=agent_name,
-            image_reference=image_reference,
-            expected_route_version=expected_route_version,
-        )
-    record = _finish_owned_publish(
-        journal_path,
-        owner_token=owner_token,
+            try:
+                return reconcile_publish(
+                    agents=agents, agent_name=agent_name, record=record
+                )
+            except Exception as reconciliation_error:
+                reason = (
+                    str(reconciliation_error)
+                    if isinstance(reconciliation_error, (AmbiguousPublish, ValueError))
+                    else type(reconciliation_error).__name__
+                )
+                raise AmbiguousPublish(
+                    "Hosted version creation may have applied; do not retry. "
+                    f"Foundry reconciliation was inconclusive: {reason}"
+                ) from exc
+    record = replace(
+        record,
         status="acknowledged",
         agent_version=version,
-        details=created,
+        **_version_details(created),
     )
     if image_reference is not None:
-        _require_fixed_route(agents, agent_name, expected_route_version)
+        try:
+            _require_fixed_route(agents, agent_name, expected_route_version)
+        except Exception as exc:
+            raise AmbiguousPublish(
+                f"Created version {version}, but the fixed route could not be verified; do not recreate."
+            ) from exc
     return record
 
 
@@ -768,146 +710,58 @@ def resolve_publish_identity(
     *,
     agents: Any,
     agent_name: str,
-    journal_path: Path,
+    record: PublishRecord,
     timeout_seconds: float = 600,
     poll_seconds: float = 5,
     require_active: bool = False,
 ) -> PublishRecord:
     if timeout_seconds < 0 or poll_seconds <= 0:
         raise ValueError("Identity polling durations are invalid.")
+    if record.status != "acknowledged" or not record.agent_version:
+        raise ValueError("An acknowledged agent version is required.")
     deadline = time.monotonic() + timeout_seconds
     while True:
-        with _journal_lock(journal_path):
-            record = _load_record(journal_path)
-        if (
-            record is None
-            or record.status != "acknowledged"
-            or not record.agent_version
-        ):
-            raise ValueError("An acknowledged agent version is required.")
         if record.image_reference is not None:
-            _validate_route_version(record.expected_route_version)
             _require_fixed_route(agents, agent_name, record.expected_route_version)
         details = agents.get_version(
-            agent_name=agent_name,
-            agent_version=record.agent_version,
+            agent_name=agent_name, agent_version=record.agent_version
         )
+        if _field(details, "version") != record.agent_version:
+            raise ValueError(
+                "The hosted version GET did not return the expected version."
+            )
         resolved = _version_details(details)
         if record.image_reference is not None:
             resolved["observed_image_reference"] = _require_configured_image(
                 details, record.agent_version, record.image_reference
             )
-        identity_ready = (
-            resolved["identity_principal_id"]
-            and resolved["identity_client_id"]
-            and resolved["agent_version_id"]
-            and resolved["agent_guid"]
-        )
-        if identity_ready:
-            with _journal_lock(journal_path):
-                current = _load_record(journal_path)
-                if (
-                    current is None
-                    or current.operation_id != record.operation_id
-                    or current.publication_digest != record.publication_digest
-                    or current.archive_sha256 != record.archive_sha256
-                    or current.agent_version != record.agent_version
-                    or current.image_reference != record.image_reference
-                    or current.expected_route_version != record.expected_route_version
-                ):
-                    raise ValueError(
-                        "The publish journal changed during identity resolution."
-                    )
-                updated = replace(current, **resolved)
-                _save_record(journal_path, updated)
-            if not require_active or resolved["provisioning_status"] == "active":
-                if record.image_reference is not None:
-                    _require_fixed_route(
-                        agents, agent_name, record.expected_route_version
-                    )
-                return updated
+        updated = replace(record, **resolved)
         if require_active and resolved["provisioning_status"] == "failed":
             raise RuntimeError("The hosted agent version failed provisioning.")
+        if all(
+            resolved[name]
+            for name in (
+                "identity_principal_id",
+                "identity_client_id",
+                "agent_version_id",
+                "agent_guid",
+            )
+        ) and (not require_active or resolved["provisioning_status"] == "active"):
+            if record.image_reference is not None:
+                _require_fixed_route(agents, agent_name, record.expected_route_version)
+            return updated
         if time.monotonic() >= deadline:
             target = "active" if require_active else "its agent identity"
             raise TimeoutError(
-                f"The hosted version is acknowledged but {target} is not ready."
+                f"Hosted version {record.agent_version} is acknowledged but {target} is not ready; do not recreate."
             )
         time.sleep(poll_seconds)
 
 
-def reconcile_publish(
-    *,
-    agents: Any,
-    agent_name: str,
-    journal_path: Path,
-) -> PublishRecord:
-    with _journal_lock(journal_path):
-        record = _load_record(journal_path)
-    if record is None:
-        raise ValueError("The publish journal is missing.")
-    if record.status == "not_submitted":
-        return record
-    matches = []
-    try:
-        for item in agents.list_versions(agent_name=agent_name):
-            if isinstance(item, dict):
-                metadata = item.get("metadata", {})
-                version = item.get("version")
-            else:
-                metadata = getattr(item, "metadata", {}) or {}
-                version = getattr(item, "version", None)
-            if (
-                metadata.get("publish_operation_id") == record.operation_id
-                and metadata.get("publication_digest") == record.publication_digest
-                and (
-                    metadata.get("source_archive_sha256") == record.archive_sha256
-                    if record.image_reference is None
-                    else metadata.get("image_reference") == record.image_reference
-                )
-                and version
-            ):
-                matches.append(str(version))
-    finally:
-        if record.image_reference is not None:
-            _validate_route_version(record.expected_route_version)
-            _require_fixed_route(agents, agent_name, record.expected_route_version)
-    if len(set(matches)) != 1:
-        return record
-    if record.image_reference is not None:
-        try:
-            details = agents.get_version(
-                agent_name=agent_name, agent_version=matches[0]
-            )
-            _require_configured_image(details, matches[0], record.image_reference)
-        finally:
-            _require_fixed_route(agents, agent_name, record.expected_route_version)
-    with _journal_lock(journal_path):
-        current = _load_record(journal_path)
-        if current is None:
-            raise ValueError("The publish journal is missing.")
-        if (
-            current.operation_id != record.operation_id
-            or current.publication_digest != record.publication_digest
-            or current.archive_sha256 != record.archive_sha256
-            or current.image_reference != record.image_reference
-            or current.expected_route_version != record.expected_route_version
-        ):
-            raise ValueError("The publish journal changed during reconciliation.")
-        if current.status == "acknowledged":
-            return current
-        reconciled = replace(
-            current,
-            status="acknowledged",
-            agent_version=matches[0],
-            owner_token=None,
-        )
-        _save_record(journal_path, reconciled)
-        return reconciled
-
-
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("project_root", type=Path)
     parser.add_argument("--archive", type=Path, required=True)
     parser.add_argument("--container-context", type=Path)
@@ -916,7 +770,11 @@ def main() -> int:
     parser.add_argument("--expected-route-version")
     parser.add_argument("--agent-name")
     parser.add_argument("--operation-id")
-    parser.add_argument("--journal", type=Path)
+    parser.add_argument(
+        "--reconcile-only",
+        action="store_true",
+        help="Read Foundry state without creating a version",
+    )
     parser.add_argument("--identity-timeout-seconds", type=float, default=600)
     parser.add_argument("--require-active", action="store_true")
     args = parser.parse_args()
@@ -928,6 +786,8 @@ def main() -> int:
         parser.error(
             "--image-reference and --expected-route-version must be supplied together"
         )
+    if args.reconcile_only and not args.publish:
+        parser.error("--reconcile-only requires --publish")
     if args.image_reference is not None and not args.publish:
         parser.error("--image-reference requires --publish")
     digest = build_source_archive(args.project_root, args.archive)
@@ -940,7 +800,6 @@ def main() -> int:
     for name, value in (
         ("--agent-name", args.agent_name),
         ("--operation-id", args.operation_id),
-        ("--journal", args.journal),
     ):
         if not value:
             parser.error(f"{name} is required with --publish")
@@ -965,17 +824,23 @@ def main() -> int:
             archive=args.archive,
             operation_id=args.operation_id,
             runtime_environment=runtime_environment,
-            journal_path=args.journal,
+            reconcile_only=args.reconcile_only,
             image_reference=args.image_reference,
             expected_route_version=args.expected_route_version,
         )
-        record = resolve_publish_identity(
-            agents=project.agents,
-            agent_name=args.agent_name,
-            journal_path=args.journal,
-            timeout_seconds=args.identity_timeout_seconds,
-            require_active=args.require_active,
-        )
+        try:
+            record = resolve_publish_identity(
+                agents=project.agents,
+                agent_name=args.agent_name,
+                record=record,
+                timeout_seconds=args.identity_timeout_seconds,
+                require_active=args.require_active,
+            )
+        except Exception as exc:
+            raise RuntimeError(
+                f"Version {record.agent_version} was acknowledged but identity or "
+                "readiness verification failed; reconcile without recreating."
+            ) from exc
     print(json.dumps(asdict(record), sort_keys=True))
     return 0
 

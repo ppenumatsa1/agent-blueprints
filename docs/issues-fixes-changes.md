@@ -4,6 +4,28 @@ This log records significant implementation and deployment corrections together
 with their evidence and remaining validation gaps. An entry does not change a
 plan or release status unless the corresponding validation is complete.
 
+## Combined POC simplification and observability — in progress
+
+The POC policy now describes the six-stage flow without requiring a custom
+publisher journal. The hosted publisher uses Foundry metadata for read-only
+reconciliation; unknown outcomes still require manual resolution, and a
+single owner must prevent concurrent publication. Offline publisher tests
+passed against the pinned `azure-ai-projects` 2.11.0, including native source
+and image definition construction. This is not evidence of live publication.
+
+The generated acceptance harness separates caller-supplied verification and
+deployed revision attribution and provides a direct CLI. Reusing an unchanged
+runtime still requires independently checking its inputs, revision and health.
+The historical private driver and evidence remain intact; the CLI does not
+replace its durable journal or reservation. A duplicate custom workflow span
+was removed while retaining native telemetry and the observation hook.
+
+Browser export, live span timing and hierarchy, the named operation's 404s,
+an authorized model/tool probe, and evaluation remain unverified. No cloud
+writes or live submissions were made for this batch. Exact-head CI/security
+and coordinated deployment require a qualified candidate and separate
+authorization where applicable; see the [active plan](../.azure/deployment-plan.md).
+
 ## 2026-12-08 — Factory performance Phase 4
 
 The independent generated-project CI work is split into isolated parallel

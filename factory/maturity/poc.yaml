@@ -15,20 +15,19 @@ milestones:
       without one. POC-06 and POC-08 also apply to POC 1 when required.
     requirements: [POC-06, POC-08]
 flow:
-  - id: scope
-    action: Select the scope and scenarios, identify affected components, and confirm authorization.
+  - id: implement
+    action: Select the scope and scenarios, identify affected components, confirm authorization, and implement.
   - id: local-validation
-    action: Run local build, lint, and tests for affected components.
-  - id: database
-    applies_when: Database changes or database dependencies are impacted.
-    action: Prepare and verify needed migrations and checks before dependent deployment; execute migrations only when authorized.
+    action: Build, lint, and test affected components locally.
   - id: ci
     action: Run CI and static code analysis for the selected candidate.
   - id: deployment
     action: >-
       Push affected component images to the authorized ACR and deploy only affected
       components. If there is no runtime change, reuse existing deployed components
-      without a forced image push or redeployment.
+      without a forced image push or redeployment. When database changes or
+      dependencies are impacted, prepare and verify needed checks before dependent
+      deployment; execute migrations only when authorized.
   - id: smoke-and-e2e
     action: >-
       Smoke the resulting environment, then execute every selected end-to-end use
@@ -41,7 +40,7 @@ gates:
   - Block affected operations for applicable security violations, execution failures, unsafe operations, or missing required authorization.
   - Required unverified checks or prerequisites block dependent operations and the relevant acceptance claim; independent authorized work may continue when safe.
   - Prototype-only gates are deferred from POC unless separately required by the selected operation, scenario, applicable policy, or implementation; report deferred controls.
-  - Preserve applicable safeguards, contracts, and implementation prerequisites. A selected publisher's required journal remains required for POC.
+  - Preserve applicable safeguards, contracts, and implementation prerequisites.
 requirements:
   - id: POC-01
     name: Scope and authorization

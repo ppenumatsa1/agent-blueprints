@@ -236,16 +236,13 @@ class ObservabilityTests(unittest.TestCase):
             for item in spans
             if item.name == "order_resolution.workflow.resume"
         )
-        run = next(item for item in spans if item.name == "workflow.run")
         self.assertEqual(span.context.trace_id, resume_trace_id)
         self.assertNotEqual(span.context.trace_id, start_trace_id)
-        self.assertEqual(span.parent.span_id, run.context.span_id)
-        self.assertEqual(run.parent.span_id, resume_root.get_span_context().span_id)
+        self.assertEqual(span.parent.span_id, resume_root.get_span_context().span_id)
         self.assertEqual(len(span.links), 1)
-        self.assertEqual(len(run.links), 1)
         self.assertEqual(span.links[0].context.trace_id, start_trace_id)
         self.assertEqual(span.links[0].context.span_id, start_span_id)
-        self.assertEqual(run.links[0].context.trace_id, start_trace_id)
+        self.assertFalse(any(item.name == "workflow.run" for item in spans))
         self.assertTrue(span.attributes["blueprint.trace.restart"])
         self.assertEqual(
             span.attributes["blueprint.trace.link.trace_id"],
@@ -344,7 +341,7 @@ class ObservabilityTests(unittest.TestCase):
                     ):
                         record_workflow_outcome("rejected")
         spans = self.exporter.get_finished_spans()
-        self.assertEqual(len(spans), 4)
+        self.assertEqual(len(spans), 3)
         self.assertEqual(
             {span.attributes["blueprint.workflow.outcome"] for span in spans}, {"rejected"}
         )

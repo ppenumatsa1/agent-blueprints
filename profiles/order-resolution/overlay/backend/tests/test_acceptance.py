@@ -1,7 +1,9 @@
 import asyncio
 import hashlib
 import io
+import json
 import time
+from contextlib import redirect_stderr, redirect_stdout
 from email.message import Message
 import urllib.error
 import urllib.request
@@ -163,6 +165,7 @@ class AcceptanceFaultTests(unittest.TestCase):
         client.wait_for_pending.return_value = pending
         client.decide.return_value = (200, completed, {})
         client.wait_for_completion.return_value = completed
+        client.decision_events.return_value = {"approved": 1, "rejected": 0}
         client.snapshot.return_value = {
             "status": "completed",
             "counts": {"rejected": 1},
@@ -200,6 +203,7 @@ class AcceptanceFaultTests(unittest.TestCase):
         )
         client.grant_poc_decision.assert_not_called()
         self.assertEqual(client.decide.call_count, 2)
+        self.assertEqual(client.decision_events.call_count, 2)
         self.assertTrue(all(call.args[2] is actor for call in client.decide.call_args_list))
         self.assertEqual(results["ORS-005"]["status"], "blocked")
         self.assertEqual(results["ORS-009"]["status"], "blocked")
@@ -888,14 +892,16 @@ class AcceptanceFaultTests(unittest.TestCase):
                 [{"id": "ORS-001"}, {"id": "ORS-005"}],
             ),
             patch("tests.live_acceptance.LiveClient", return_value=client),
-            self.assertRaisesRegex(UnsupportedScenario, "native continuation"),
+            patch.dict("os.environ", {"MAF_LIVE_POC_OWNER_DATABASE_URL": ""}),
         ):
-            create_results(
+            results = create_results(
                 base_url="https://example.invalid",
                 auth_file="unused",
                 source_revision=REVISION,
                 deployment_revision=REVISION,
+                case_ids=["ORS-005"],
             )
+        self.assertEqual(results["ORS-005"]["status"], "blocked")
         client.submit.assert_not_called()
         client.decide.assert_not_called()
 
@@ -910,7 +916,7 @@ class AcceptanceFaultTests(unittest.TestCase):
                 "tests.live_acceptance.GOLDEN_CASES",
                 [{"id": "ORS-001"}, {"id": "ORS-005"}, {"id": "ORS-009"}],
             ),
-            patch("tests.live_acceptance.LiveClient", return_value=client),
+            patch("tests.live_acceptance.LiveClient", return_value=client) as factory,
             patch("tests.live_acceptance._payload", return_value={}),
             patch("tests.live_acceptance._result", return_value={"observed": True}) as result,
         ):
@@ -918,16 +924,289 @@ class AcceptanceFaultTests(unittest.TestCase):
             results = create_results(
                 base_url="https://example.invalid",
                 auth_file="unused",
-                source_revision=REVISION,
+                source_revision="b" * 40,
                 deployment_revision=REVISION,
                 case_ids=["ORS-001"],
             )
+        factory.assert_called_once_with("https://example.invalid", "unused", REVISION)
         self.assertEqual(results["ORS-001"], {"observed": True})
         for case_id in ("ORS-005", "ORS-009"):
             self.assertEqual(results[case_id]["status"], "not_run")
             self.assertNotIn("business_outcome", results[case_id])
         client.submit.assert_called_once()
         result.assert_called_once_with(snapshot, native_pause=False, extras={})
+
+    def test_direct_harness_attributes_revisions_and_runs_selected_cases(self):
+        output = io.StringIO()
+        env = {
+            "MAF_REAL_BASE_URL": "https://example.invalid",
+            "MAF_REAL_AUTH_FILE": "unused",
+            "MAF_LIVE_AUTHORIZED_ORIGIN": "https://example.invalid",
+            "AGENT_VERSION": "agent-version",
+            "SOURCE_REVISION": "runtime-source",
+            "DEPLOYMENT_REVISION": "deployed-revision",
+        }
+        scenarios = {"ORS-005": {"status": "blocked"}}
+        with (
+            patch.dict("os.environ", env, clear=True),
+            patch("tests.live_acceptance.create_results", return_value=scenarios) as run,
+            redirect_stdout(output),
+        ):
+            exit_code = live_acceptance.main(
+                [
+                    "--run-live",
+                    "--verification-source-revision",
+                    "verification-source",
+                    "--case-id",
+                    "ORS-005",
+                    "--case-id",
+                    "ORS-001",
+                    "--case-parallelism",
+                    "2",
+                    "--ors008-parallelism",
+                    "2",
+                    "--max-concurrency",
+                    "2",
+                ]
+            )
+        self.assertEqual(exit_code, 1)
+        run.assert_called_once_with(
+            base_url=env["MAF_REAL_BASE_URL"],
+            auth_file=env["MAF_REAL_AUTH_FILE"],
+            source_revision="runtime-source",
+            deployment_revision="deployed-revision",
+            case_ids=["ORS-005", "ORS-001"],
+            case_parallelism=2,
+            ors008_parallelism=2,
+            max_concurrency=2,
+        )
+        evidence = json.loads(output.getvalue())
+        self.assertEqual(
+            evidence["revision_attribution"], "caller-supplied; not independently verified"
+        )
+        self.assertEqual(evidence["verification_source_revision"], "verification-source")
+        self.assertEqual(evidence["runtime_source_revision"], "runtime-source")
+        self.assertEqual(evidence["deployment_revision"], "deployed-revision")
+        self.assertEqual(evidence["scenarios"], scenarios)
+        self.assertEqual(evidence["functional_assessment"]["ORS-005"]["status"], "blocked")
+        self.assertEqual(evidence["functional_assessment"]["ORS-001"]["status"], "unverified")
+
+    def test_direct_harness_evaluates_canonical_results_and_rejects_bad_observations(self):
+        env = {
+            "MAF_REAL_BASE_URL": "https://example.invalid",
+            "MAF_REAL_AUTH_FILE": "unused",
+            "MAF_LIVE_AUTHORIZED_ORIGIN": "https://example.invalid",
+            "AGENT_VERSION": "agent-version",
+            "SOURCE_REVISION": "runtime-source",
+            "DEPLOYMENT_REVISION": "deployed-revision",
+        }
+        cases = {case["id"]: deepcopy(case["expected"]) for case in live_acceptance.GOLDEN_CASES}
+        cases["ORS-001"]["technical_execution"]["extra_native_detail"] = "allowed"
+        variants = {
+            "passed": (cases, 0, "passed"),
+            "partial_mismatch": (
+                {**cases, "ORS-001": {**cases["ORS-001"], "business_outcome": {"state": "wrong"}}},
+                1,
+                "failed",
+            ),
+            "missing": (
+                {**cases, "ORS-001": {**cases["ORS-001"], "business_outcome": {}}},
+                1,
+                "unverified",
+            ),
+            "mismatch": (
+                {
+                    **cases,
+                    "ORS-001": {
+                        **cases["ORS-001"],
+                        "business_outcome": {
+                            **cases["ORS-001"]["business_outcome"],
+                            "state": "wrong",
+                        },
+                    },
+                },
+                1,
+                "failed",
+            ),
+            "unverified": ({**cases, "ORS-001": {"status": "unverified"}}, 1, "unverified"),
+            "blocked": ({**cases, "ORS-001": {"status": "blocked"}}, 1, "blocked"),
+            "explicit_failed": ({**cases, "ORS-001": {"status": "failed"}}, 1, "failed"),
+            "malformed_list": (
+                {
+                    **cases,
+                    "ORS-001": {
+                        **cases["ORS-001"],
+                        "business_outcome": {
+                            **cases["ORS-001"]["business_outcome"],
+                            "verified_actions": {"unexpected": "value"},
+                        },
+                    },
+                },
+                1,
+                "failed",
+            ),
+        }
+        for label, (observations, exit_code, status) in variants.items():
+            output = io.StringIO()
+            with (
+                self.subTest(label=label),
+                patch.dict("os.environ", env, clear=True),
+                patch("tests.live_acceptance.create_results", return_value=observations),
+                redirect_stdout(output),
+            ):
+                code = live_acceptance.main(
+                    ["--run-live", "--verification-source-revision", "test", "--case-id", "ORS-001"]
+                )
+                self.assertEqual(code, exit_code)
+                self.assertEqual(
+                    json.loads(output.getvalue())["functional_assessment"]["ORS-001"]["status"],
+                    status,
+                )
+
+    def test_direct_harness_subset_excludes_unselected_blocked_cases(self):
+        env = {
+            "MAF_REAL_BASE_URL": "https://example.invalid",
+            "MAF_REAL_AUTH_FILE": "unused",
+            "MAF_LIVE_AUTHORIZED_ORIGIN": "https://example.invalid",
+            "AGENT_VERSION": "agent-version",
+            "SOURCE_REVISION": "runtime-source",
+            "DEPLOYMENT_REVISION": "deployed-revision",
+        }
+        case = live_acceptance.GOLDEN_CASES[0]
+        observations = {
+            case["id"]: deepcopy(case["expected"]),
+            "ORS-005": {"status": "blocked"},
+        }
+        output = io.StringIO()
+        with (
+            patch.dict("os.environ", env, clear=True),
+            patch("tests.live_acceptance.create_results", return_value=observations) as run,
+            redirect_stdout(output),
+        ):
+            code = live_acceptance.main(
+                ["--run-live", "--verification-source-revision", "test", "--case-id", case["id"]]
+            )
+        self.assertEqual(code, 0)
+        self.assertEqual(run.call_args.kwargs["case_ids"], [case["id"]])
+        self.assertEqual(
+            json.loads(output.getvalue())["functional_assessment"],
+            {case["id"]: {"status": "passed"}},
+        )
+
+    def test_direct_assessment_rejects_poc_identity_and_ignores_unselected_cases(self):
+        expected = {case["id"]: case["expected"] for case in live_acceptance.GOLDEN_CASES}
+        result = deepcopy(expected["ORS-002"])
+        result["extensions"] = {"producer": {"distinct_actors_verified": False}}
+        assessed = live_acceptance._assess_cases(
+            {"ORS-002": result, "ORS-005": {"status": "blocked"}},
+            {"ORS-002"},
+            expected,
+            Mock(side_effect=AssertionError("must not assert POC evidence")),
+            approval_mode="assigned_reviewer",
+        )
+        self.assertEqual(assessed["ORS-002"]["status"], "unverified")
+        self.assertNotIn("ORS-005", assessed)
+
+    def test_shared_poc_assesses_all_canonical_fields_and_recorded_decision_events(self):
+        env = {
+            "MAF_REAL_BASE_URL": "https://example.invalid",
+            "MAF_REAL_AUTH_FILE": "unused",
+            "MAF_LIVE_AUTHORIZED_ORIGIN": "https://example.invalid",
+            "MAF_LIVE_APPROVAL_MODE": "app_users",
+            "AGENT_VERSION": "agent-version",
+            "SOURCE_REVISION": "runtime-source",
+            "DEPLOYMENT_REVISION": "deployed-revision",
+        }
+        cases = {case["id"]: case["expected"] for case in live_acceptance.GOLDEN_CASES}
+        for case_id in ("ORS-002", "ORS-003"):
+            result = deepcopy(cases[case_id])
+            result["extensions"] = {
+                "producer": {
+                    "approval_mode": "app_users_development_poc",
+                    "distinct_actors_verified": False,
+                }
+            }
+            result["technical_execution"]["decision_recorded_events"] = {
+                "approved": int(case_id == "ORS-002"),
+                "rejected": int(case_id == "ORS-003"),
+            }
+            variants = {"passed": (result, 0, "passed")}
+            missing_audit = deepcopy(result)
+            del missing_audit["technical_execution"]["decision_recorded_events"]
+            variants["missing-audit"] = (missing_audit, 1, "unverified")
+            incorrect_audit = deepcopy(result)
+            incorrect_audit["technical_execution"]["decision_recorded_events"]["approved"] += 1
+            variants["wrong-audit"] = (incorrect_audit, 1, "failed")
+            for section in ("business_outcome", "technical_execution"):
+                for field in cases[case_id][section]:
+                    missing = deepcopy(result)
+                    del missing[section][field]
+                    variants[f"missing-{section}-{field}"] = (missing, 1, "unverified")
+                    wrong = deepcopy(result)
+                    value = wrong[section][field]
+                    if isinstance(value, dict):
+                        value[next(iter(value))] = "incorrect"
+                    elif isinstance(value, list):
+                        wrong[section][field] = [] if value else ["incorrect"]
+                    else:
+                        wrong[section][field] = "incorrect"
+                    variants[f"wrong-{section}-{field}"] = (wrong, 1, "failed")
+            for name, (observation, exit_code, status) in variants.items():
+                output = io.StringIO()
+                with (
+                    self.subTest(case=case_id, variant=name),
+                    patch.dict("os.environ", env, clear=True),
+                    patch(
+                        "tests.live_acceptance.create_results", return_value={case_id: observation}
+                    ),
+                    redirect_stdout(output),
+                ):
+                    code = live_acceptance.main(
+                        [
+                            "--run-live",
+                            "--verification-source-revision",
+                            "test",
+                            "--case-id",
+                            case_id,
+                        ]
+                    )
+                    self.assertEqual(code, exit_code)
+                    assessment = json.loads(output.getvalue())["functional_assessment"][case_id]
+                    self.assertEqual(assessment["status"], status)
+                    self.assertEqual(assessment["scope"], "shared-user-poc")
+                    self.assertEqual(assessment["canonical_distinct_actor"], "unverified")
+
+    def test_shared_poc_requires_its_mode_and_producer_evidence(self):
+        expected = {case["id"]: case["expected"] for case in live_acceptance.GOLDEN_CASES}
+        result = deepcopy(expected["ORS-002"])
+        for producer in (
+            {},
+            {"approval_mode": "app_users_development_poc"},
+            {"approval_mode": "same_user_development_poc", "distinct_actors_verified": False},
+        ):
+            result["extensions"] = {"producer": producer}
+            assessed = live_acceptance._assess_cases(
+                {"ORS-002": result},
+                {"ORS-002"},
+                expected,
+                Mock(side_effect=AssertionError("must not assert without POC binding")),
+                approval_mode="app_users",
+            )
+            self.assertEqual(assessed["ORS-002"]["status"], "unverified")
+
+    def test_direct_harness_requires_live_opt_in_and_attribution(self):
+        with (
+            patch.dict("os.environ", {}, clear=True),
+            patch("tests.live_acceptance.create_results") as run,
+            redirect_stderr(io.StringIO()),
+        ):
+            for arguments in (
+                ["--verification-source-revision", "source"],
+                ["--run-live", "--verification-source-revision", "source"],
+            ):
+                with self.subTest(arguments=arguments), self.assertRaises(SystemExit):
+                    live_acceptance.main(arguments)
+        run.assert_not_called()
 
     def test_ors004_replays_before_completion_and_compares_terminal_outcome(self):
         created = {
@@ -1611,7 +1890,7 @@ class AcceptanceFaultTests(unittest.TestCase):
                     options = {
                         "base_url": "https://example.invalid",
                         "auth_file": "unused",
-                        "source_revision": REVISION,
+                        "source_revision": "b" * 40,
                         "deployment_revision": REVISION,
                         "case_ids": [
                             "ORS-001",
@@ -1876,8 +2155,8 @@ class AcceptanceFaultTests(unittest.TestCase):
                 }
             )
 
-    def test_invalid_or_blocked_subset_fails_before_constructing_live_client(self):
-        selections = ([], ["ORS-010"], ["ORS-001", "ORS-001"], ["ORS-001", "ORS-005"])
+    def test_invalid_subset_fails_before_constructing_live_client(self):
+        selections = ([], ["ORS-010"], ["ORS-001", "ORS-001"])
         for selected in selections:
             with (
                 self.subTest(selected=selected),
@@ -2195,6 +2474,72 @@ class AcceptanceFaultTests(unittest.TestCase):
         self.assertTrue(faults.consume_ack_fault(CASE_ID, "claim-decision"))
         self.assertFalse(faults.consume_ack_fault(CASE_ID, "claim-decision"))
         self.assertEqual(faults.observed(CASE_ID), ["decision-ack-lost"])
+
+    def test_control_sends_deployment_revision_and_does_not_retry_rejection(self):
+        client = object.__new__(LiveClient)
+        client.deployment_revision = REVISION
+        client.operator = {"object_id": "operator"}
+        client.request = Mock(return_value=(403, {}, {}))
+        with self.assertRaisesRegex(RuntimeError, "HTTP 403"):
+            client.control("GET", f"/acceptance/cases/{CASE_ID}")
+        client.request.assert_called_once_with(
+            "GET",
+            f"/api/internal/hosted/v1/acceptance/cases/{CASE_ID}?deployment_revision={REVISION}",
+            client.operator,
+            body=None,
+        )
+        client.request.reset_mock()
+        with self.assertRaisesRegex(RuntimeError, "HTTP 403"):
+            client.control("POST", "/acceptance/fault", enabled=True)
+        client.request.assert_called_once_with(
+            "POST",
+            "/api/internal/hosted/v1/acceptance/fault",
+            client.operator,
+            body={"deployment_revision": REVISION, "enabled": True},
+        )
+
+    def test_decision_event_evidence_is_case_bound_complete_and_paginated(self):
+        client = object.__new__(LiveClient)
+        client.owner = {"object_id": "owner"}
+        case_id = str(CASE_ID)
+        first = {
+            "case_id": case_id,
+            "history_coverage": "since_enabled",
+            "has_more": True,
+            "next_cursor": "next+cursor",
+            "items": [
+                {
+                    "case_id": case_id,
+                    "event_id": "event-1",
+                    "type": "decision.recorded",
+                    "data": {"decision": "approved"},
+                }
+            ],
+        }
+        second = {
+            "case_id": case_id,
+            "history_coverage": "since_enabled",
+            "has_more": False,
+            "items": [],
+        }
+        client.request = Mock(side_effect=[(200, first, {}), (200, second, {})])
+        self.assertEqual(client.decision_events(case_id), {"approved": 1, "rejected": 0})
+        self.assertIn("after=next%2Bcursor", client.request.call_args.args[1])
+
+        invalid_pages = [
+            {**first, "case_id": str(uuid4())},
+            {**first, "history_coverage": "legacy"},
+            {**first, "next_cursor": None},
+            {**first, "has_more": False, "items": [first["items"][0], first["items"][0]]},
+            {**first, "has_more": False, "items": [{**first["items"][0], "data": {}}]},
+        ]
+        for page in invalid_pages:
+            with self.subTest(page=page):
+                client.request = Mock(return_value=(200, page, {}))
+                self.assertIsNone(client.decision_events(case_id))
+        client.request = Mock(return_value=(403, {}, {}))
+        self.assertIsNone(client.decision_events(case_id))
+        client.request.assert_called_once()
 
     def test_disabled_controls_fail_closed(self):
         faults = AcceptanceFaults(enabled=False, deployment_revision=REVISION)

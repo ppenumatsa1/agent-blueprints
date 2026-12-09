@@ -26,7 +26,7 @@ firewall rules and grants. Neither is an existing-resource-only adapter.
   and applicable contracts; confirm only those required before the operation.
   A local fixture is not live evidence.
 - Record the state needed for the selected operation or its implementation
-  dependencies; keep credentials out of evidence and journals.
+  dependencies; keep credentials out of evidence.
 
 ## Approval modes and identities
 
@@ -69,11 +69,11 @@ compatibility checks when reusing an artifact.
 ### Publish a hosted agent
 
 When the [hosted publisher](../../../scripts/foundry/publish_order_resolution_hosted.py)
-is selected, use its documented arguments. Its publication command requires
-an operation ID and private journal: these are implementation dependencies,
-not a general journal gate. Keep archives and contexts free of credentials and
-private data. Registry pull and hosted runtime identities have separate
-permissions; do not change them without authorization.
+is selected, use its documented arguments. Its publication command uses an
+operation ID in Foundry metadata and requires one publication owner; it does
+not coordinate concurrent publishers. Keep archives and contexts free of
+credentials and private data. Registry pull and hosted runtime identities
+have separate permissions; do not change them without authorization.
 
 For its image publication mode, the publisher requires a digest-pinned image
 and an expected concrete version on a 100% fixed route, which it checks before
@@ -83,11 +83,12 @@ publication mode does not check the route; account for an `@latest` route
 potentially sending traffic to a newly created version within the operation's
 authorization.
 
-Reconcile an unknown create through the journal against an authoritative
-unique version and its publication identity. A missing or ambiguous match does
-not prove that creation did not occur. Do not replay an acknowledged or
-unresolved create; retry a known not-submitted operation only when safe and
-authorized.
+Reconcile an unknown create against Foundry's authoritative versions and
+publication metadata using the same operation ID and inputs. The publisher's
+`--reconcile-only` mode reads state without creating a version. A missing or
+ambiguous match does not prove that creation did not occur; stop for manual
+resolution. Do not replay an acknowledged or unresolved create; retry a known
+not-submitted operation only when safe and authorized.
 
 ## Update and recovery
 

@@ -943,7 +943,8 @@ class ApplicationTests(unittest.IsolatedAsyncioTestCase):
                     pass
             names = [span.name for span in exporter.get_finished_spans()]
             for expected in (
-                "workflow.run",
+                "order_resolution.workflow.start",
+                "order_resolution.workflow.resume",
                 "workflow.stage.authorization.succeeded",
                 "workflow.stage.policy.succeeded",
                 "workflow.stage.proposal.succeeded",

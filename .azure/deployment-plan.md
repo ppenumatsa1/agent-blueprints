@@ -1,6 +1,34 @@
 # POC 1: ORS observability correction
 
-PR #62 remains draft. Baseline `1acb85c` (hosted v21 and matching API/web)
+## Current combined simplification and observability batch
+
+The approved local batch simplifies the six-stage POC flow, uses the existing
+acceptance harness with separate verification and deployed revisions, removes
+the custom Foundry deployment journal from the POC path, and improves selected
+observability without changing application state or identity architecture.
+Local implementation is in progress. Preserve all security checks, the nine
+selected functional executions, isolated ORS-004, and the five unresolved
+historical operations. Historical plans below do not authorize the current
+batch or impose their superseded implementation choices. Independently
+generated default and Order Resolution API/web images and the generated
+hosted image built locally. API and hosted import checks passed. Local
+qualification is not a substitute for exact-head CI and security.
+
+The user approved deployment of this combined batch. This covers publishing
+and deploying affected components to the existing POC environment after
+qualification; record the exact candidate and components before rollout.
+It does not authorize live submissions, evaluation execution or ingestion
+configuration. Browser export, the authorized model/tool probe, and evaluation
+remain unverified. Azure Monitor MCP returned historical telemetry counts from
+the POC Application Insights component, but the exact historical operation ID
+returned no matches in requests, dependencies, or traces over 30 days.
+Its reported span timings and 404s remain unverified. Use fresh,
+revision-attributed selectors after rollout; do not treat the historical query
+as evidence for the candidate. Report functional, security, evaluation and
+telemetry outcomes separately; retain private evidence outside Git and keep
+#62 draft.
+
+The earlier Package 1 baseline `1acb85c` (hosted v21 and matching API/web)
 passed all nine selected executions. This correction does not change approval,
 rejection, authorization, idempotency, or recovery. The prior plans and
 revision-bound evidence are archived privately. The [POC policy](../factory/maturity/poc.yaml)

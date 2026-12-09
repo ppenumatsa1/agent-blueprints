@@ -167,6 +167,18 @@ class ObservationTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertTrue(any(s.name == "message.send" for s in spans))
         self.assertTrue(any(s.name.startswith("edge_group.process") for s in spans))
+        hitl = next(s for s in executors if s.name == "executor.process hitl")
+        phase = next(s for s in spans if s.name == "order_resolution.workflow.start")
+        effect = next(s for s in stages if s.name == "workflow.stage.effect.succeeded")
+        persistence = next(s for s in stages if s.name == "workflow.stage.persistence.succeeded")
+        self.assertEqual(phase.parent.span_id, hitl.context.span_id)
+        self.assertEqual(effect.parent.span_id, phase.context.span_id)
+        self.assertEqual(persistence.parent.span_id, effect.context.span_id)
+        self.assertLessEqual(hitl.start_time, phase.start_time)
+        self.assertLessEqual(phase.end_time, hitl.end_time)
+        self.assertLessEqual(effect.start_time, persistence.start_time)
+        self.assertLessEqual(persistence.end_time, effect.end_time)
+        self.assertFalse(any(s.name.startswith("workflow.hitl_") for s in spans))
 
     async def test_native_executor_callbacks_match_real_handlers_and_finish_before_delivery(self):
         await self.start()

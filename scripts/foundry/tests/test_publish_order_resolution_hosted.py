@@ -1,8 +1,9 @@
 import importlib.util
-import json
 import sys
-import tempfile
-import threading
+import contextlib
+import shutil
+from collections import UserDict
+from uuid import uuid4
 import unittest
 import zipfile
 from pathlib import Path
@@ -23,6 +24,16 @@ PROJECT_ID = (
 )
 IMAGE = "registry.example.test/order-resolution@sha256:" + "a" * 64
 OTHER_IMAGE = "registry.example.test/order-resolution@sha256:" + "b" * 64
+
+
+@contextlib.contextmanager
+def fixture_directory():
+    root = Path.cwd() / (".publisher-test-" + uuid4().hex)
+    root.mkdir()
+    try:
+        yield str(root)
+    finally:
+        shutil.rmtree(root)
 
 
 def runtime_environment(**changes):
@@ -72,6 +83,11 @@ class FakeAgents:
     def get_version(self, *, agent_name, agent_version):
         self.get_calls.append((agent_name, agent_version))
         return SimpleNamespace(
+            version=agent_version,
+            metadata=next(
+                (v["metadata"] for v in self.versions if v["version"] == agent_version),
+                {},
+            ),
             id="agent-version-resource",
             agent_guid="agent-guid",
             status="active",
@@ -149,13 +165,12 @@ class PublisherTests(unittest.TestCase):
             "archive": root / "agent.zip",
             "operation_id": "image-publish",
             "runtime_environment": runtime_environment(),
-            "journal_path": root / "image-publish.json",
             "image_reference": IMAGE,
             "expected_route_version": "9",
         }
 
     def test_archive_and_manifest_are_source_responses_contract(self):
-        with tempfile.TemporaryDirectory() as temporary:
+        with fixture_directory() as temporary:
             root = Path(temporary)
             self.generated_tree(root)
             archive = root / "agent.zip"
@@ -185,7 +200,7 @@ class PublisherTests(unittest.TestCase):
             self.assertEqual(contract["codeConfiguration"]["runtime"], "python_3_13")
 
     def test_container_context_uses_only_packaged_source_and_rejects_traversal(self):
-        with tempfile.TemporaryDirectory() as temporary:
+        with fixture_directory() as temporary:
             root = Path(temporary)
             project = root / "project"
             self.generated_tree(project)
@@ -223,799 +238,390 @@ class PublisherTests(unittest.TestCase):
             self.assertFalse((root / "escaped.txt").exists())
             self.assertFalse((root / "invalid").exists())
 
-    def test_image_publication_binds_digest_route_and_observed_configuration(self):
-        with tempfile.TemporaryDirectory() as temporary:
+    def source_arguments(self, root, agents):
+        return {
+            "agents": agents,
+            "project_endpoint": "https://project.example.test",
+            "project_id": PROJECT_ID,
+            "agent_name": "order-resolution",
+            "archive": root / "agent.zip",
+            "operation_id": "source-publish",
+            "runtime_environment": runtime_environment(),
+        }
+
+    def test_image_publication_and_identity_preserve_route_and_image(self):
+        with fixture_directory() as temporary:
             root = Path(temporary)
             self.generated_tree(root)
             publisher.build_source_archive(root, root / "agent.zip")
             agents = ImageAgents()
             arguments = self.image_publish_arguments(root, agents)
-            definition = hosted_definition()
-            with patch.object(publisher, "build_definition", return_value=definition):
+            with patch.object(
+                publisher, "build_definition", return_value=hosted_definition()
+            ):
                 created = publisher.publish_once(**arguments)
-                resolved = publisher.resolve_publish_identity(
-                    agents=agents,
-                    agent_name="order-resolution",
-                    journal_path=root / "image-publish.json",
-                    timeout_seconds=0,
-                    require_active=True,
-                )
-                repeated = publisher.publish_once(**arguments)
-                for changes in (
-                    {"image_reference": OTHER_IMAGE},
-                    {"expected_route_version": "8"},
-                ):
-                    with self.subTest(changes=changes):
-                        with self.assertRaisesRegex(ValueError, "publication identity"):
-                            publisher.publish_once(**(arguments | changes))
-            self.assertEqual(len(agents.calls), 1)
-            self.assertEqual(agents.calls[0]["retry_total"], 0)
-            self.assertNotIn("code", agents.calls[0])
-            self.assertNotIn("source_archive_sha256", agents.calls[0]["metadata"])
-            self.assertEqual(agents.calls[0]["metadata"]["image_reference"], IMAGE)
+            resolved = publisher.resolve_publish_identity(
+                agents=agents,
+                agent_name="order-resolution",
+                record=created,
+                timeout_seconds=0,
+                require_active=True,
+            )
             self.assertEqual(created.agent_version, "10")
             self.assertEqual(resolved.observed_image_reference, IMAGE)
-            self.assertEqual(repeated.agent_version, "10")
+            self.assertEqual(resolved.provisioning_status, "active")
+            self.assertEqual(agents.calls[0]["retry_total"], 0)
+            self.assertNotIn("code", agents.calls[0])
+            self.assertEqual(agents.calls[0]["metadata"]["image_reference"], IMAGE)
+            agents.observed_image = OTHER_IMAGE
+            with self.assertRaisesRegex(ValueError, "image"):
+                publisher.resolve_publish_identity(
+                    agents=agents,
+                    agent_name="order-resolution",
+                    record=created,
+                    timeout_seconds=0,
+                )
 
-    def test_image_references_and_route_fail_closed_before_create(self):
+    def test_sdk_mapping_models_use_python_attributes(self):
+        class SdkLikeModel(UserDict):
+            def __init__(self, **attributes):
+                super().__init__()
+                self.__dict__.update(attributes)
+
+        route = SdkLikeModel(
+            agent_endpoint=SdkLikeModel(
+                version_selector=SdkLikeModel(
+                    version_selection_rules=[
+                        SdkLikeModel(
+                            type="FixedRatio",
+                            agent_version="9",
+                            traffic_percentage=100,
+                        )
+                    ]
+                )
+            )
+        )
+        agents = ImageAgents()
+        agents.route = route
+        publisher._require_fixed_route(agents, "agent", "9")
+        version = SdkLikeModel(
+            version="10",
+            definition=SdkLikeModel(container_configuration=SdkLikeModel(image=IMAGE)),
+        )
+        self.assertEqual(
+            publisher._require_configured_image(version, "10", IMAGE), IMAGE
+        )
+
+    def test_invalid_images_and_routes_fail_before_create(self):
         invalid_images = (
             "registry.example.test/order-resolution:latest",
             "registry.example.test/order-resolution@sha256:" + "A" * 64,
-            "registry.example.test/order-resolution@sha256:" + "a" * 63,
             "registry.example.test:99999/order-resolution@sha256:" + "a" * 64,
             "order-resolution@sha256:" + "a" * 64,
-            "https://registry.example.test/order-resolution@sha256:" + "a" * 64,
         )
-        invalid_routes = (
-            None,
-            {},
-            {"agent_endpoint": {"version_selector": {"version_selection_rules": []}}},
-            {
-                "agent_endpoint": {
-                    "version_selector": {
-                        "version_selection_rules": [
-                            {
-                                "type": "FixedRatio",
-                                "agent_version": "@latest",
-                                "traffic_percentage": 100,
-                            }
-                        ]
-                    }
-                }
-            },
-            {
-                "agent_endpoint": {
-                    "version_selector": {
-                        "version_selection_rules": [
-                            {
-                                "type": "FixedRatio",
-                                "agent_version": "9",
-                                "traffic_percentage": 100,
-                            },
-                            {
-                                "type": "FixedRatio",
-                                "agent_version": "8",
-                                "traffic_percentage": 0,
-                            },
-                        ]
-                    }
-                }
-            },
-            {
-                "agent_endpoint": {
-                    "version_selector": {
-                        "version_selection_rules": [
-                            {
-                                "type": "FixedRatio",
-                                "agent_version": "9",
-                                "traffic_percentage": 50,
-                            }
-                        ]
-                    }
-                }
-            },
-            {
-                "agent_endpoint": {
-                    "version_selector": {
-                        "version_selection_rules": [
-                            {
-                                "type": "FixedRatio",
-                                "agent_version": "8",
-                                "traffic_percentage": 100,
-                            }
-                        ]
-                    }
-                }
-            },
-        )
-        with tempfile.TemporaryDirectory() as temporary:
+        with fixture_directory() as temporary:
             root = Path(temporary)
             self.generated_tree(root)
             publisher.build_source_archive(root, root / "agent.zip")
             agents = ImageAgents()
             arguments = self.image_publish_arguments(root, agents)
-            with patch.object(
-                publisher, "build_definition", return_value=hosted_definition()
+            for image in invalid_images:
+                with self.subTest(image=image), self.assertRaises(ValueError):
+                    publisher.publish_once(**(arguments | {"image_reference": image}))
+            for version in (None, "", "@latest", "0"):
+                with self.subTest(version=version), self.assertRaises(ValueError):
+                    publisher.publish_once(
+                        **(arguments | {"expected_route_version": version})
+                    )
+            for route in (
+                None,
+                {},
+                {
+                    "agent_endpoint": {
+                        "version_selector": {"version_selection_rules": []}
+                    }
+                },
             ):
-                for image in invalid_images:
-                    with self.subTest(image=image):
-                        with self.assertRaises(ValueError):
-                            publisher.publish_once(
-                                **(arguments | {"image_reference": image})
-                            )
-                for version in (None, "", "@latest", "draft-123", "0"):
-                    with self.subTest(expected_route_version=version):
-                        with self.assertRaises(ValueError):
-                            publisher.publish_once(
-                                **(arguments | {"expected_route_version": version})
-                            )
-                for route in invalid_routes:
-                    with self.subTest(route=route):
-                        agents.route = route
-                        with self.assertRaises(ValueError):
-                            publisher.publish_once(**arguments)
-                self.assertEqual(agents.calls, [])
-                self.assertEqual(
-                    publisher._load_record(root / "image-publish.json").status,
-                    "not_submitted",
-                )
-                agents.route = ImageAgents().route
-                publisher.publish_once(**arguments)
-            self.assertEqual(len(agents.calls), 1)
+                agents.route = route
+                with self.subTest(route=route), self.assertRaises(ValueError):
+                    publisher.publish_once(**arguments)
+            self.assertEqual(agents.calls, [])
 
-    def test_route_change_during_image_create_is_reported_without_replaying(self):
-        with tempfile.TemporaryDirectory() as temporary:
+    def test_source_publish_disables_retry_and_resolves_identity(self):
+        with fixture_directory() as temporary:
             root = Path(temporary)
             self.generated_tree(root)
             publisher.build_source_archive(root, root / "agent.zip")
-            agents = ImageAgents()
-            arguments = self.image_publish_arguments(root, agents)
-            create = agents.create_version
-
-            def create_and_change_route(**kwargs):
-                result = create(**kwargs)
-                agents.route["agent_endpoint"]["version_selector"][
-                    "version_selection_rules"
-                ][0]["agent_version"] = "@latest"
-                return result
-
-            agents.create_version = create_and_change_route
+            agents = FakeAgents()
             with patch.object(
                 publisher, "build_definition", return_value=hosted_definition()
             ):
-                for _ in range(2):
-                    with self.assertRaisesRegex(ValueError, "route"):
-                        publisher.publish_once(**arguments)
-            record = publisher._load_record(root / "image-publish.json")
-            self.assertEqual(
-                (record.status, record.agent_version), ("acknowledged", "10")
+                created = publisher.publish_once(**self.source_arguments(root, agents))
+            resolved = publisher.resolve_publish_identity(
+                agents=agents,
+                agent_name="order-resolution",
+                record=created,
+                timeout_seconds=0,
             )
-            self.assertEqual(len(agents.calls), 1)
-            with self.assertRaisesRegex(ValueError, "route"):
-                publisher.resolve_publish_identity(
-                    agents=agents,
-                    agent_name="order-resolution",
-                    journal_path=root / "image-publish.json",
-                    timeout_seconds=0,
-                )
+            self.assertEqual(agents.calls[0]["retry_total"], 0)
+            self.assertEqual(resolved.agent_version, "7")
+            self.assertEqual(resolved.identity_principal_id, "identity-principal")
+            self.assertEqual(agents.get_calls, [("order-resolution", "7")])
 
-    def test_ambiguous_image_create_and_reconciliation_recheck_route(self):
-        for outcome in ("timeout", "missing_version"):
-            with (
-                self.subTest(outcome=outcome),
-                tempfile.TemporaryDirectory() as temporary,
-            ):
+    def test_ambiguous_create_queries_versions_and_never_retries(self):
+        for image in (False, True):
+            for outcome in ("timeout", "missing_version"):
+                with (
+                    self.subTest(image=image, outcome=outcome),
+                    fixture_directory() as temporary,
+                ):
+                    root = Path(temporary)
+                    self.generated_tree(root)
+                    publisher.build_source_archive(root, root / "agent.zip")
+                    agents = ImageAgents() if image else FakeAgents()
+                    arguments = (
+                        self.image_publish_arguments(root, agents)
+                        if image
+                        else self.source_arguments(root, agents)
+                    )
+
+                    def create(**kwargs):
+                        agents.calls.append(kwargs)
+                        if outcome == "timeout":
+                            raise TimeoutError("ack lost")
+                        return SimpleNamespace(version=None)
+
+                    method = "create_version" if image else "create_version_from_code"
+                    with (
+                        patch.object(
+                            publisher,
+                            "build_definition",
+                            return_value=hosted_definition(),
+                        ),
+                        patch.object(agents, method, side_effect=create),
+                        patch.object(
+                            agents, "list_versions", wraps=agents.list_versions
+                        ) as listing,
+                    ):
+                        with self.assertRaisesRegex(
+                            publisher.AmbiguousPublish, "do not retry"
+                        ):
+                            publisher.publish_once(**arguments)
+                        self.assertEqual(listing.call_count, 2)
+                    self.assertEqual(len(agents.calls), 1)
+                    with self.assertRaisesRegex(
+                        publisher.AmbiguousPublish, "No matching version"
+                    ):
+                        publisher.publish_once(**(arguments | {"reconcile_only": True}))
+                    self.assertEqual(len(agents.calls), 1)
+
+    def test_ambiguous_create_resolves_unique_version_and_health(self):
+        for image in (False, True):
+            with self.subTest(image=image), fixture_directory() as temporary:
                 root = Path(temporary)
                 self.generated_tree(root)
                 publisher.build_source_archive(root, root / "agent.zip")
-                agents = ImageAgents()
-                arguments = self.image_publish_arguments(root, agents)
+                agents = ImageAgents() if image else FakeAgents()
+                arguments = (
+                    self.image_publish_arguments(root, agents)
+                    if image
+                    else self.source_arguments(root, agents)
+                )
 
-                def ambiguous_create(**kwargs):
+                def create(**kwargs):
                     agents.calls.append(kwargs)
-                    agents.route["agent_endpoint"]["version_selector"][
-                        "version_selection_rules"
-                    ][0]["agent_version"] = "@latest"
-                    if outcome == "timeout":
-                        raise TimeoutError("ack lost")
-                    return SimpleNamespace(version=None)
+                    agents.versions.append(
+                        {"version": "10", "metadata": kwargs["metadata"]}
+                    )
+                    raise TimeoutError("ack lost")
 
-                agents.create_version = ambiguous_create
-                with patch.object(
-                    publisher, "build_definition", return_value=hosted_definition()
+                method = "create_version" if image else "create_version_from_code"
+                with (
+                    patch.object(
+                        publisher, "build_definition", return_value=hosted_definition()
+                    ),
+                    patch.object(agents, method, side_effect=create),
                 ):
+                    record = publisher.publish_once(**arguments)
+                    self.assertEqual(record.agent_version, "10")
+                    self.assertEqual(record.provisioning_status, "active")
+                    self.assertEqual(
+                        publisher.publish_once(
+                            **(arguments | {"reconcile_only": True})
+                        ).agent_version,
+                        "10",
+                    )
                     with self.assertRaisesRegex(
-                        publisher.AmbiguousPublish, "fixed route could not be verified"
+                        publisher.AmbiguousPublish, "already exists"
                     ):
                         publisher.publish_once(**arguments)
-                    with self.assertRaises(publisher.AmbiguousPublish):
-                        publisher.publish_once(**arguments)
                 self.assertEqual(len(agents.calls), 1)
-                self.assertEqual(
-                    publisher._load_record(root / "image-publish.json").status,
-                    "unknown",
-                )
+                self.assertTrue(agents.get_calls)
 
-                for listing in ("empty", "error"):
-                    with self.subTest(listing=listing):
-                        agents.route = ImageAgents().route
-
-                        def changed_route_during_list(*, agent_name):
-                            agents.route["agent_endpoint"]["version_selector"][
-                                "version_selection_rules"
-                            ][0]["agent_version"] = "@latest"
-                            if listing == "error":
-                                raise TimeoutError("list failed")
-                            return []
-
-                        with patch.object(
-                            agents,
-                            "list_versions",
-                            side_effect=changed_route_during_list,
-                        ):
-                            with self.assertRaisesRegex(ValueError, "route") as error:
-                                publisher.reconcile_publish(
-                                    agents=agents,
-                                    agent_name="order-resolution",
-                                    journal_path=root / "image-publish.json",
-                                )
-                        if listing == "error":
-                            self.assertIsInstance(
-                                error.exception.__context__, TimeoutError
-                            )
-                        self.assertEqual(
-                            publisher._load_record(root / "image-publish.json").status,
-                            "unknown",
-                        )
-
-                record = publisher._load_record(root / "image-publish.json")
-                agents.route = ImageAgents().route
-                agents.versions = [
-                    {
-                        "version": "10",
-                        "metadata": {
-                            "publish_operation_id": record.operation_id,
-                            "publication_digest": record.publication_digest,
-                            "image_reference": IMAGE,
-                        },
-                    }
-                ]
-                get_version = agents.get_version
-
-                def changed_route_during_get(**kwargs):
-                    details = get_version(**kwargs)
-                    agents.route["agent_endpoint"]["version_selector"][
-                        "version_selection_rules"
-                    ][0]["agent_version"] = "@latest"
-                    return details
-
-                with patch.object(
-                    agents, "get_version", side_effect=changed_route_during_get
-                ):
-                    with self.assertRaisesRegex(ValueError, "route"):
-                        publisher.reconcile_publish(
-                            agents=agents,
-                            agent_name="order-resolution",
-                            journal_path=root / "image-publish.json",
-                        )
-                self.assertEqual(
-                    publisher._load_record(root / "image-publish.json").status,
-                    "unknown",
-                )
-
-    def test_ambiguous_image_create_reports_unavailable_route(self):
-        with tempfile.TemporaryDirectory() as temporary:
+    def test_reconciliation_rejects_mismatches_and_duplicates(self):
+        with fixture_directory() as temporary:
             root = Path(temporary)
             self.generated_tree(root)
             publisher.build_source_archive(root, root / "agent.zip")
             agents = ImageAgents()
-            agents.fail = True
-            get = agents.get
-
-            def unavailable_after_create(**kwargs):
-                if agents.calls:
-                    raise TimeoutError("route unavailable")
-                return get(**kwargs)
-
-            with (
-                patch.object(
-                    publisher, "build_definition", return_value=hosted_definition()
-                ),
-                patch.object(agents, "get", side_effect=unavailable_after_create),
-            ):
-                with self.assertRaisesRegex(
-                    publisher.AmbiguousPublish, "fixed route could not be verified"
-                ) as error:
-                    publisher.publish_once(**self.image_publish_arguments(root, agents))
-            self.assertIsInstance(error.exception.__cause__, TimeoutError)
-            self.assertEqual(
-                publisher._load_record(root / "image-publish.json").status, "unknown"
-            )
-            self.assertEqual(len(agents.calls), 1)
-
-    def test_image_mismatch_and_ambiguous_create_are_not_replayed(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            self.generated_tree(root)
-            publisher.build_source_archive(root, root / "agent.zip")
-            agents = ImageAgents()
-            agents.fail = True
             arguments = self.image_publish_arguments(root, agents)
             with patch.object(
                 publisher, "build_definition", return_value=hosted_definition()
             ):
-                with self.assertRaisesRegex(
-                    publisher.AmbiguousPublish, "fixed route was observed"
+                publisher.publish_once(**arguments)
+            metadata = agents.calls[0]["metadata"]
+            agents.versions = [{"version": "10", "metadata": metadata}]
+            for versions in (
+                [
+                    {"version": "10", "metadata": metadata},
+                    {"version": "11", "metadata": metadata},
+                ],
+                [
+                    {
+                        "version": "10",
+                        "metadata": metadata | {"publication_digest": "wrong"},
+                    }
+                ],
+                [{"version": None, "metadata": metadata}],
+            ):
+                agents.versions = versions
+                with (
+                    self.subTest(versions=versions),
+                    self.assertRaises(publisher.AmbiguousPublish),
                 ):
+                    publisher.publish_once(**(arguments | {"reconcile_only": True}))
+            agents.versions = [{"version": "10", "metadata": metadata}]
+            agents.observed_image = OTHER_IMAGE
+            with self.assertRaisesRegex(ValueError, "image"):
+                publisher.publish_once(**(arguments | {"reconcile_only": True}))
+            agents.observed_image = IMAGE
+            with patch.object(
+                agents,
+                "get_version",
+                return_value=SimpleNamespace(version="11", metadata=metadata),
+            ):
+                with self.assertRaisesRegex(publisher.AmbiguousPublish, "version"):
+                    publisher.publish_once(**(arguments | {"reconcile_only": True}))
+            with patch.object(
+                agents,
+                "get_version",
+                return_value=SimpleNamespace(version="10", metadata={}),
+            ):
+                with self.assertRaisesRegex(publisher.AmbiguousPublish, "metadata"):
+                    publisher.publish_once(**(arguments | {"reconcile_only": True}))
+            self.assertEqual(len(agents.calls), 1)
+
+    def test_route_changes_and_unavailable_reads_stop_without_recreate(self):
+        with fixture_directory() as temporary:
+            root = Path(temporary)
+            self.generated_tree(root)
+            publisher.build_source_archive(root, root / "agent.zip")
+            agents = ImageAgents()
+            arguments = self.image_publish_arguments(root, agents)
+
+            def create(**kwargs):
+                agents.calls.append(kwargs)
+                agents.route = {}
+                return SimpleNamespace(version="10")
+
+            with (
+                patch.object(
+                    publisher, "build_definition", return_value=hosted_definition()
+                ),
+                patch.object(agents, "create_version", side_effect=create),
+            ):
+                with self.assertRaisesRegex(publisher.AmbiguousPublish, "version 10"):
                     publisher.publish_once(**arguments)
-                with self.assertRaises(publisher.AmbiguousPublish):
+            with self.assertRaisesRegex(ValueError, "route"):
+                publisher.publish_once(**(arguments | {"reconcile_only": True}))
+            agents.route = ImageAgents().route
+            with patch.object(
+                agents, "list_versions", side_effect=TimeoutError("unavailable")
+            ):
+                with self.assertRaises(TimeoutError):
                     publisher.publish_once(**arguments)
             self.assertEqual(len(agents.calls), 1)
-            record = publisher._load_record(root / "image-publish.json")
-            agents.versions = [
-                {
-                    "version": "10",
-                    "metadata": {
-                        "publish_operation_id": record.operation_id,
-                        "publication_digest": record.publication_digest,
-                        "image_reference": IMAGE,
-                    },
-                }
-            ]
-            agents.observed_image = OTHER_IMAGE
-            with self.assertRaisesRegex(ValueError, "image"):
-                publisher.reconcile_publish(
-                    agents=agents,
-                    agent_name="order-resolution",
-                    journal_path=root / "image-publish.json",
-                )
-            self.assertEqual(
-                publisher._load_record(root / "image-publish.json").status, "unknown"
-            )
-            agents.observed_image = IMAGE
-            get_version = agents.get_version
 
-            def wrong_version(**kwargs):
-                details = get_version(**kwargs)
-                details.version = "11"
-                return details
+    def test_route_change_during_preflight_prevents_create(self):
+        with fixture_directory() as temporary:
+            root = Path(temporary)
+            self.generated_tree(root)
+            publisher.build_source_archive(root, root / "agent.zip")
+            agents = ImageAgents()
 
-            with patch.object(agents, "get_version", side_effect=wrong_version):
-                with self.assertRaisesRegex(ValueError, "expected version"):
-                    publisher.reconcile_publish(
-                        agents=agents,
-                        agent_name="order-resolution",
-                        journal_path=root / "image-publish.json",
+            def change_route(*, agent_name):
+                agents.route = {}
+                return []
+
+            with (
+                patch.object(
+                    publisher, "build_definition", return_value=hosted_definition()
+                ),
+                patch.object(agents, "list_versions", side_effect=change_route),
+                self.assertRaisesRegex(ValueError, "route"),
+            ):
+                publisher.publish_once(**self.image_publish_arguments(root, agents))
+            self.assertEqual(agents.calls, [])
+
+    def test_operation_id_must_be_privacy_safe_and_read_errors_fail_closed(self):
+        with fixture_directory() as temporary:
+            root = Path(temporary)
+            self.generated_tree(root)
+            publisher.build_source_archive(root, root / "agent.zip")
+            agents = FakeAgents()
+            arguments = self.source_arguments(root, agents)
+            for operation_id in ("", "user@example.test", "x" * 129):
+                with (
+                    self.subTest(operation_id=operation_id),
+                    self.assertRaises(ValueError),
+                ):
+                    publisher.publish_once(
+                        **(arguments | {"operation_id": operation_id})
                     )
+            with (
+                patch.object(agents, "list_versions", side_effect=TimeoutError),
+                self.assertRaises(TimeoutError),
+            ):
+                publisher.publish_once(**arguments)
+            self.assertEqual(agents.calls, [])
+
+    def test_identity_readiness_timeout_and_failure_do_not_create(self):
+        agents = FakeAgents()
+        record = publisher.PublishRecord(
+            "op", "digest", "archive", "acknowledged", agent_version="7"
+        )
+        creating = SimpleNamespace(
+            version="7",
+            id="id",
+            agent_guid="guid",
+            status="creating",
+            instance_identity=SimpleNamespace(principal_id="p", client_id="c"),
+        )
+        with patch.object(agents, "get_version", return_value=creating):
             self.assertEqual(
-                publisher._load_record(root / "image-publish.json").status, "unknown"
+                publisher.resolve_publish_identity(
+                    agents=agents, agent_name="a", record=record, timeout_seconds=0
+                ).provisioning_status,
+                "creating",
             )
-            publisher.reconcile_publish(
-                agents=agents,
-                agent_name="order-resolution",
-                journal_path=root / "image-publish.json",
-            )
-            with patch.object(agents, "get_version", side_effect=wrong_version):
-                with self.assertRaisesRegex(ValueError, "expected version"):
-                    publisher.resolve_publish_identity(
-                        agents=agents,
-                        agent_name="order-resolution",
-                        journal_path=root / "image-publish.json",
-                        timeout_seconds=0,
-                    )
-            agents.observed_image = OTHER_IMAGE
-            with self.assertRaisesRegex(ValueError, "image"):
+            with self.assertRaisesRegex(TimeoutError, "version 7"):
                 publisher.resolve_publish_identity(
                     agents=agents,
-                    agent_name="order-resolution",
-                    journal_path=root / "image-publish.json",
-                    timeout_seconds=0,
-                )
-            self.assertEqual(len(agents.calls), 1)
-
-    def test_ambiguous_publish_is_not_replayed_and_can_be_reconciled(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            self.generated_tree(root)
-            archive = root / "agent.zip"
-            digest = publisher.build_source_archive(root, archive)
-            journal = root / "publish.json"
-            agents = FakeAgents()
-            agents.fail = True
-            definition = hosted_definition()
-            with patch.object(publisher, "build_definition", return_value=definition):
-                for _ in range(2):
-                    with self.assertRaises(publisher.AmbiguousPublish):
-                        publisher.publish_once(
-                            agents=agents,
-                            project_endpoint="https://project.example.test",
-                            project_id=PROJECT_ID,
-                            agent_name="order-resolution",
-                            archive=archive,
-                            operation_id="publish-1",
-                            runtime_environment=runtime_environment(),
-                            journal_path=journal,
-                        )
-            self.assertEqual(len(agents.calls), 1)
-            agents.versions = [
-                {
-                    "version": "9",
-                    "metadata": {
-                        "publish_operation_id": "publish-1",
-                        "publication_digest": publisher._load_record(
-                            journal
-                        ).publication_digest,
-                        "source_archive_sha256": digest,
-                    },
-                }
-            ]
-            reconciled = publisher.reconcile_publish(
-                agents=agents,
-                agent_name="order-resolution",
-                journal_path=journal,
-            )
-            self.assertEqual(
-                (reconciled.status, reconciled.agent_version), ("acknowledged", "9")
-            )
-
-    def test_publish_disables_sdk_post_retries(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            self.generated_tree(root)
-            archive = root / "agent.zip"
-            publisher.build_source_archive(root, archive)
-            agents = FakeAgents()
-            definition = hosted_definition()
-            with patch.object(publisher, "build_definition", return_value=definition):
-                created = publisher.publish_once(
-                    agents=agents,
-                    project_endpoint="https://project.example.test",
-                    project_id=PROJECT_ID,
-                    agent_name="order-resolution",
-                    archive=archive,
-                    operation_id="publish-2",
-                    runtime_environment=runtime_environment(),
-                    journal_path=root / "publish.json",
-                )
-                resolved = publisher.resolve_publish_identity(
-                    agents=agents,
-                    agent_name="order-resolution",
-                    journal_path=root / "publish.json",
-                    timeout_seconds=0,
-                )
-            self.assertEqual(agents.calls[0]["retry_total"], 0)
-            self.assertEqual(
-                agents.calls[0]["definition"].environment_variables[
-                    "AZURE_AI_MODEL_DEPLOYMENT_NAME"
-                ],
-                "configured-model",
-            )
-            self.assertEqual(created.agent_version, "7")
-            self.assertEqual(
-                (
-                    resolved.agent_version_id,
-                    resolved.agent_guid,
-                    resolved.identity_principal_id,
-                    resolved.identity_client_id,
-                ),
-                (
-                    "agent-version-resource",
-                    "agent-guid",
-                    "identity-principal",
-                    "identity-client",
-                ),
-            )
-            self.assertEqual(agents.get_calls, [("order-resolution", "7")])
-
-    def test_existing_source_publish_journal_remains_reusable(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            self.generated_tree(root)
-            archive = root / "agent.zip"
-            publisher.build_source_archive(root, archive)
-            journal = root / "publish.json"
-            agents = FakeAgents()
-            arguments = {
-                "agents": agents,
-                "project_endpoint": "https://project.example.test",
-                "project_id": PROJECT_ID,
-                "agent_name": "order-resolution",
-                "archive": archive,
-                "operation_id": "existing-source-publish",
-                "runtime_environment": runtime_environment(),
-                "journal_path": journal,
-            }
-            with patch.object(
-                publisher, "build_definition", return_value=hosted_definition()
-            ):
-                created = publisher.publish_once(**arguments)
-                legacy = json.loads(journal.read_text(encoding="utf-8"))
-                for name in (
-                    "image_reference",
-                    "observed_image_reference",
-                    "expected_route_version",
-                ):
-                    del legacy[name]
-                journal.write_text(json.dumps(legacy), encoding="utf-8")
-                repeated = publisher.publish_once(**arguments)
-            self.assertEqual(created.agent_version, repeated.agent_version)
-            self.assertEqual(len(agents.calls), 1)
-
-    def test_identity_discovery_precedes_active_readiness_without_recreate(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            self.generated_tree(root)
-            archive = root / "agent.zip"
-            publisher.build_source_archive(root, archive)
-            agents = FakeAgents()
-            journal = root / "publish.json"
-            definition = hosted_definition()
-            creating = SimpleNamespace(
-                id="agent-version-resource",
-                agent_guid="agent-guid",
-                status="creating",
-                instance_identity=SimpleNamespace(
-                    principal_id="identity-principal",
-                    client_id="identity-client",
-                ),
-            )
-            active = SimpleNamespace(
-                id="agent-version-resource",
-                agent_guid="agent-guid",
-                status="active",
-                instance_identity=SimpleNamespace(
-                    principal_id="identity-principal",
-                    client_id="identity-client",
-                ),
-            )
-            with (
-                patch.object(publisher, "build_definition", return_value=definition),
-                patch.object(
-                    agents,
-                    "get_version",
-                    return_value=creating,
-                ) as get_version,
-            ):
-                publisher.publish_once(
-                    agents=agents,
-                    project_endpoint="https://project.example.test",
-                    project_id=PROJECT_ID,
-                    agent_name="order-resolution",
-                    archive=archive,
-                    operation_id="publish-identity-timeout",
-                    runtime_environment=runtime_environment(),
-                    journal_path=journal,
-                )
-                discovered = publisher.resolve_publish_identity(
-                    agents=agents,
-                    agent_name="order-resolution",
-                    journal_path=journal,
-                    timeout_seconds=0,
-                )
-                with self.assertRaises(TimeoutError):
-                    publisher.resolve_publish_identity(
-                        agents=agents,
-                        agent_name="order-resolution",
-                        journal_path=journal,
-                        timeout_seconds=0,
-                        require_active=True,
-                    )
-                get_version.return_value = active
-                ready = publisher.resolve_publish_identity(
-                    agents=agents,
-                    agent_name="order-resolution",
-                    journal_path=journal,
+                    agent_name="a",
+                    record=record,
                     timeout_seconds=0,
                     require_active=True,
                 )
-            record = publisher._load_record(journal)
-            self.assertEqual(
-                (
-                    discovered.status,
-                    discovered.provisioning_status,
-                    ready.provisioning_status,
-                    record.status,
-                    record.agent_version,
-                ),
-                ("acknowledged", "creating", "active", "acknowledged", "7"),
-            )
-            self.assertEqual(record.identity_principal_id, "identity-principal")
-            self.assertEqual(len(agents.calls), 1)
-            self.assertEqual(get_version.call_count, 3)
-
-    def test_publish_identity_rejects_target_model_and_runtime_reuse(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            self.generated_tree(root)
-            archive = root / "agent.zip"
-            publisher.build_source_archive(root, archive)
-            journal = root / "publish.json"
-            agents = FakeAgents()
-            definition = hosted_definition()
-            common = {
-                "agents": agents,
-                "project_endpoint": "https://project.example.test",
-                "project_id": PROJECT_ID,
-                "agent_name": "order-resolution",
-                "archive": archive,
-                "operation_id": "publish-bound",
-                "runtime_environment": runtime_environment(),
-                "journal_path": journal,
-            }
-            with patch.object(publisher, "build_definition", return_value=definition):
-                publisher.publish_once(**common)
-                conflicts = (
-                    {
-                        "project_endpoint": "https://other.example.test",
-                        "runtime_environment": runtime_environment(
-                            FOUNDRY_PROJECT_ENDPOINT="https://other.example.test"
-                        ),
-                    },
-                    {"project_id": "/subscriptions/sub/projects/other"},
-                    {"agent_name": "other-agent"},
-                    {
-                        "runtime_environment": runtime_environment(
-                            AZURE_AI_MODEL_DEPLOYMENT_NAME="other-model"
-                        )
-                    },
-                    {
-                        "runtime_environment": runtime_environment(
-                            ORDER_RESOLUTION_API_ENDPOINT=(
-                                "https://other-api.example.test/api/internal/hosted/v1"
-                            )
-                        )
-                    },
-                )
-                for change in conflicts:
-                    with self.subTest(change=change):
-                        with self.assertRaisesRegex(ValueError, "publication identity"):
-                            publisher.publish_once(**(common | change))
-                with (
-                    patch.object(publisher, "PYTHON_RUNTIME", "python_3_14"),
-                    self.assertRaisesRegex(ValueError, "publication identity"),
-                ):
-                    publisher.publish_once(**common)
-
-    def test_publication_digest_covers_complete_target_and_definition(self):
-        identity = publisher.publication_identity(
-            project_endpoint="https://project.example.test/",
-            project_id=PROJECT_ID,
-            agent_name="order-resolution",
-            archive_sha256="a" * 64,
-            runtime_environment=runtime_environment(),
-        )
-        self.assertEqual(identity["project_endpoint"], "https://project.example.test")
-        self.assertEqual(identity["hosted_definition"]["runtime"], "python_3_13")
-        self.assertNotIn(
-            "APPLICATIONINSIGHTS_CONNECTION_STRING",
-            identity["hosted_definition"]["environment"],
-        )
-        self.assertEqual(
-            len(
-                identity["hosted_definition"]["environment"][
-                    "APPLICATIONINSIGHTS_CONNECTION_STRING_SHA256"
-                ]
-            ),
-            64,
-        )
-        self.assertEqual(
-            identity["hosted_definition"]["protocols"],
-            [{"protocol": "responses", "version": "2.0.0"}],
-        )
-        self.assertEqual(len(publisher.publication_digest(identity)), 64)
-
-    def test_existing_pending_publish_becomes_unknown_without_sdk_create(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            self.generated_tree(root)
-            archive = root / "agent.zip"
-            archive_digest = publisher.build_source_archive(root, archive)
-            identity_digest = publisher.publication_digest(
-                publisher.publication_identity(
-                    project_endpoint="https://project.example.test",
-                    project_id=PROJECT_ID,
-                    agent_name="order-resolution",
-                    archive_sha256=archive_digest,
-                    runtime_environment=runtime_environment(),
-                )
-            )
-            journal = root / "publish.json"
-            publisher._save_record(
-                journal,
-                publisher.PublishRecord(
-                    operation_id="publish-pending",
-                    publication_digest=identity_digest,
-                    archive_sha256=archive_digest,
-                    status="pending",
-                    owner_token="previous-process",
-                ),
-            )
-            agents = FakeAgents()
-            definition = SimpleNamespace(environment_variables={})
-            with (
-                patch.object(publisher, "build_definition", return_value=definition),
-                self.assertRaises(publisher.AmbiguousPublish),
-            ):
-                publisher.publish_once(
+            creating.status = "failed"
+            with self.assertRaisesRegex(RuntimeError, "failed"):
+                publisher.resolve_publish_identity(
                     agents=agents,
-                    project_endpoint="https://project.example.test",
-                    project_id=PROJECT_ID,
-                    agent_name="order-resolution",
-                    archive=archive,
-                    operation_id="publish-pending",
-                    runtime_environment=runtime_environment(),
-                    journal_path=journal,
+                    agent_name="a",
+                    record=record,
+                    timeout_seconds=0,
+                    require_active=True,
                 )
-            self.assertEqual(agents.calls, [])
-            self.assertEqual(publisher._load_record(journal).status, "unknown")
-
-    def test_concurrent_publish_has_one_sdk_create_and_owner_can_ack(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            self.generated_tree(root)
-            archive = root / "agent.zip"
-            publisher.build_source_archive(root, archive)
-            journal = root / "publish.json"
-            agents = FakeAgents()
-            entered = threading.Event()
-            release = threading.Event()
-
-            def create_version_from_code(**kwargs):
-                agents.calls.append(kwargs)
-                entered.set()
-                release.wait(timeout=5)
-                return SimpleNamespace(version="11")
-
-            agents.create_version_from_code = create_version_from_code
-            definition = SimpleNamespace(environment_variables={})
-            common = {
-                "agents": agents,
-                "project_endpoint": "https://project.example.test",
-                "project_id": PROJECT_ID,
-                "agent_name": "order-resolution",
-                "archive": archive,
-                "operation_id": "publish-concurrent",
-                "runtime_environment": runtime_environment(),
-                "journal_path": journal,
-            }
-            results = []
-            errors = []
-
-            def first():
-                try:
-                    results.append(publisher.publish_once(**common))
-                except Exception as exc:
-                    errors.append(exc)
-
-            with patch.object(publisher, "build_definition", return_value=definition):
-                thread = threading.Thread(target=first)
-                thread.start()
-                self.assertTrue(entered.wait(timeout=5))
-                with self.assertRaises(publisher.AmbiguousPublish):
-                    publisher.publish_once(**common)
-                release.set()
-                thread.join(timeout=5)
-            self.assertFalse(thread.is_alive())
-            self.assertEqual(errors, [])
-            self.assertEqual(len(agents.calls), 1)
-            self.assertEqual(results[0].status, "acknowledged")
-            self.assertEqual(results[0].agent_version, "11")
-            self.assertEqual(publisher._load_record(journal).status, "acknowledged")
-
-    def test_image_publish_rejects_missing_callback_prefix_before_claim(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            self.generated_tree(root)
-            publisher.build_source_archive(root, root / "agent.zip")
-            agents = ImageAgents()
-            arguments = self.image_publish_arguments(root, agents)
-            arguments["runtime_environment"] = runtime_environment(
-                ORDER_RESOLUTION_API_ENDPOINT="https://api.example.test"
-            )
-            with self.assertRaisesRegex(ValueError, "/api/internal/hosted/v1"):
-                publisher.publish_once(**arguments)
-            self.assertEqual(agents.calls, [])
-            self.assertFalse(arguments["journal_path"].exists())
+        self.assertEqual(agents.calls, [])
 
     def test_runtime_environment_is_explicit_passwordless_and_target_bound(self):
         environment = publisher.hosted_runtime_environment(

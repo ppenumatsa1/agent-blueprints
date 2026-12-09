@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import argparse
 import asyncio
 import base64
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -12,6 +14,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from uuid import UUID, uuid4
@@ -546,6 +549,61 @@ class LiveClient:
     def snapshot(self, case_id: str) -> dict:
         return self.control("GET", f"/acceptance/cases/{case_id}")["snapshot"]
 
+    def decision_events(self, case_id: str) -> dict[str, int] | None:
+        try:
+            if str(UUID(case_id)) != case_id:
+                return None
+        except (ValueError, TypeError, AttributeError):
+            return None
+        counts = {"approved": 0, "rejected": 0}
+        cursor = None
+        seen_events = set()
+        seen_cursors = set()
+        for _ in range(10):
+            query = {"limit": 100}
+            if cursor is not None:
+                query["after"] = cursor
+            status, page, _ = self.request(
+                "GET",
+                f"/api/studio/cases/{case_id}/events?{urllib.parse.urlencode(query)}",
+                self.owner,
+            )
+            if (
+                status != 200
+                or not isinstance(page, dict)
+                or page.get("case_id") != case_id
+                or page.get("history_coverage") != "since_enabled"
+                or not isinstance(page.get("items"), list)
+                or type(page.get("has_more")) is not bool
+            ):
+                return None
+            for item in page["items"]:
+                if (
+                    not isinstance(item, dict)
+                    or item.get("case_id") != case_id
+                    or not isinstance(item.get("event_id"), str)
+                    or not item["event_id"]
+                    or item["event_id"] in seen_events
+                ):
+                    return None
+                seen_events.add(item["event_id"])
+                if item.get("type") == "decision.recorded":
+                    data = item.get("data")
+                    if (
+                        not isinstance(data, dict)
+                        or not isinstance(data.get("decision"), str)
+                        or data["decision"] not in counts
+                    ):
+                        return None
+                    counts[data["decision"]] += 1
+            if not page["has_more"]:
+                return counts
+            cursor = page.get("next_cursor")
+            if not isinstance(cursor, str) or not cursor or cursor in seen_cursors:
+                return None
+            seen_cursors.add(cursor)
+        return None
+
 
 class LiveHostedFailureAdapter:
     def __init__(self, base_url: str, *, target_kind: str, target_id: str):
@@ -1048,6 +1106,8 @@ def create_results(
 ) -> dict[str, dict]:
     """Run selected cases; opt-in parallel hooks must safely journal and reconcile writes.
 
+    Source and deployment revisions are separate caller-supplied attributions;
+    acceptance controls remain bound to the deployment revision.
     Independent clients do not make shared state in external client hooks thread-safe.
     Concurrent cases use fresh synthetic order IDs when canonical IDs are shared.
     The default global bound is the larger parallelism limit; an explicit bound
@@ -1079,8 +1139,6 @@ def _create_results(
     _independent_orders: bool = False,
     _prepared_payloads: list[dict] | None = None,
 ) -> dict[str, dict]:
-    if source_revision != deployment_revision:
-        raise ValueError("Live provider results require exact source/deployment parity.")
     if type(ors008_parallelism) is not int or not 1 <= ors008_parallelism <= 3:
         raise ValueError("ORS-008 parallelism must be an integer from 1 to 3.")
     if type(case_parallelism) is not int or not 1 <= case_parallelism <= 9:
@@ -1105,10 +1163,6 @@ def _create_results(
         raise ValueError("The live approval mode is invalid.")
     if approval_mode == "app_users" and poc_database_url:
         raise ValueError("Shared approval cannot use a protected self-decision grant.")
-    if "ORS-005" in selected and not poc_database_url and approval_mode != "app_users":
-        raise UnsupportedScenario(
-            "ORS-005 requires independently verified native continuation evidence."
-        )
 
     def new_client():
         if approval_mode == "app_users":
@@ -1524,5 +1578,194 @@ def _create_results(
             _mark_same_user_poc(result)
         elif approval_mode == "app_users" and case_id in {"ORS-002", "ORS-003"}:
             _mark_shared_user_poc(result)
+            decision_events = client.decision_events(record["id"])
+            if decision_events is not None:
+                result["technical_execution"]["decision_recorded_events"] = decision_events
         results[case_id] = result
     return results
+
+
+def _missing_expected(expected: object, actual: object) -> bool:
+    if isinstance(expected, dict) and isinstance(actual, dict):
+        return any(
+            key not in actual or _missing_expected(value, actual[key])
+            for key, value in expected.items()
+        )
+    if isinstance(expected, list) and isinstance(actual, list) and len(expected) == len(actual):
+        return any(_missing_expected(value, item) for value, item in zip(expected, actual))
+    return False
+
+
+def _present_expected(expected: object, actual: object) -> object:
+    if isinstance(expected, dict) and isinstance(actual, dict):
+        return {
+            key: _present_expected(value, actual[key])
+            for key, value in expected.items()
+            if key in actual
+        }
+    if isinstance(expected, list) and isinstance(actual, list) and len(expected) == len(actual):
+        return [_present_expected(value, item) for value, item in zip(expected, actual)]
+    return expected
+
+
+def _assess_cases(
+    results: dict, selected: set[str], expected: dict, assert_subset, *, approval_mode: str
+) -> dict:
+    assessed = {}
+    for case_id in sorted(selected):
+        actual = results.get(case_id)
+        if not isinstance(actual, dict):
+            assessed[case_id] = {"status": "unverified", "reason": "Observation is missing."}
+            continue
+        status = actual.get("status")
+        if status in {"failed", "blocked", "unverified"}:
+            assessed[case_id] = {"status": status, "reason": actual.get("reason", "")}
+            continue
+        if status is not None:
+            assessed[case_id] = {"status": "unverified", "reason": "Unexpected observation status."}
+            continue
+        extensions = actual.get("extensions", {})
+        producer = extensions.get("producer", {}) if isinstance(extensions, dict) else None
+        if not isinstance(producer, dict):
+            assessed[case_id] = {"status": "unverified", "reason": "Invalid producer evidence."}
+            continue
+        shared_poc = approval_mode == "app_users" and case_id in {"ORS-002", "ORS-003"}
+        if shared_poc and (
+            producer.get("approval_mode") != "app_users_development_poc"
+            or producer.get("distinct_actors_verified") is not False
+        ):
+            assessed[case_id] = {
+                "status": "unverified",
+                "reason": "Shared-user POC producer evidence is unavailable.",
+            }
+            continue
+        if (
+            not shared_poc
+            and case_id in {"ORS-002", "ORS-003", "ORS-005", "ORS-009"}
+            and (
+                producer.get("approval_mode")
+                in {"same_user_development_poc", "app_users_development_poc"}
+                or producer.get("distinct_actors_verified") is False
+            )
+        ):
+            assessed[case_id] = {
+                "status": "unverified",
+                "reason": "Canonical distinct-actor evidence is unavailable.",
+            }
+            continue
+        case_expected = expected[case_id]
+        if shared_poc:
+            case_expected = {
+                **case_expected,
+                "technical_execution": {
+                    **case_expected["technical_execution"],
+                    "decision_recorded_events": {
+                        "approved": int(case_id == "ORS-002"),
+                        "rejected": int(case_id == "ORS-003"),
+                    },
+                },
+            }
+        scope = (
+            {"scope": "shared-user-poc", "canonical_distinct_actor": "unverified"}
+            if shared_poc
+            else {}
+        )
+        try:
+            assert_subset(
+                unittest.TestCase(),
+                _present_expected(case_expected, actual),
+                actual,
+            )
+        except (AssertionError, TypeError, KeyError, IndexError):
+            assessed[case_id] = {
+                "status": "failed",
+                "reason": "Functional assertions did not match.",
+                **scope,
+            }
+        else:
+            if _missing_expected(case_expected, actual):
+                assessed[case_id] = {
+                    "status": "unverified",
+                    "reason": "Expected evidence is missing.",
+                    **scope,
+                }
+            else:
+                assessed[case_id] = {"status": "passed", **scope}
+    return assessed
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Run selected live scenarios and assess their canonical functional assertions."
+    )
+    parser.add_argument("--run-live", action="store_true", required=True)
+    parser.add_argument("--verification-source-revision", required=True)
+    parser.add_argument("--case-id", action="append", dest="case_ids", required=True)
+    parser.add_argument("--case-parallelism", type=int, default=1)
+    parser.add_argument("--ors008-parallelism", type=int, default=1)
+    parser.add_argument("--max-concurrency", type=int)
+    args = parser.parse_args(argv)
+    required = (
+        "MAF_REAL_BASE_URL",
+        "MAF_REAL_AUTH_FILE",
+        "MAF_LIVE_AUTHORIZED_ORIGIN",
+        "AGENT_VERSION",
+        "SOURCE_REVISION",
+        "DEPLOYMENT_REVISION",
+    )
+    missing = [name for name in required if not os.environ.get(name, "").strip()]
+    if not args.verification_source_revision.strip():
+        missing.append("--verification-source-revision")
+    if missing:
+        parser.error("Missing required values: " + ", ".join(missing))
+    from app.order_resolution.evaluation import load_golden_expected_outputs
+
+    golden_path = ROOT / "verification" / "scenarios" / "order-resolution" / "golden-cases.json"
+    expected = load_golden_expected_outputs(golden_path)
+    selected = set(args.case_ids)
+    if selected - expected.keys() or len(selected) != len(args.case_ids):
+        parser.error("Select distinct canonical scenario IDs.")
+    contract_path = ROOT / "verification" / "tests" / "test_order_resolution_contract.py"
+    spec = importlib.util.spec_from_file_location(
+        "order_resolution_contract_assertions", contract_path
+    )
+    if spec is None or spec.loader is None:
+        raise RuntimeError("Canonical scenario assertions are unavailable.")
+    contract_tests = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(contract_tests)
+    results = create_results(
+        base_url=os.environ["MAF_REAL_BASE_URL"],
+        auth_file=os.environ["MAF_REAL_AUTH_FILE"],
+        source_revision=os.environ["SOURCE_REVISION"],
+        deployment_revision=os.environ["DEPLOYMENT_REVISION"],
+        case_ids=args.case_ids,
+        case_parallelism=args.case_parallelism,
+        ors008_parallelism=args.ors008_parallelism,
+        max_concurrency=args.max_concurrency,
+    )
+    assessed = _assess_cases(
+        results,
+        selected,
+        expected,
+        contract_tests.assert_subset,
+        approval_mode=os.environ.get("MAF_LIVE_APPROVAL_MODE", "assigned_reviewer"),
+    )
+    print(
+        json.dumps(
+            {
+                "revision_attribution": "caller-supplied; not independently verified",
+                "verification_source_revision": args.verification_source_revision,
+                "runtime_source_revision": os.environ["SOURCE_REVISION"],
+                "deployment_revision": os.environ["DEPLOYMENT_REVISION"],
+                "scenarios": results,
+                "functional_assessment": assessed,
+            },
+            indent=2,
+            ensure_ascii=False,
+        )
+    )
+    return 0 if all(case["status"] == "passed" for case in assessed.values()) else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

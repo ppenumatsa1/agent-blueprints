@@ -34,30 +34,27 @@ conformance or independent human oversight. ORS-005, ORS-009, full-canonical
 acceptance, and formal readiness apply only when selected or otherwise required
 for their scope; their requirements remain unchanged.
 
-For an authorized live run, the generated `tests.live_acceptance.create_results`
-accepts opt-in `case_parallelism`, `ors008_parallelism`, and `max_concurrency`
-arguments. For example, setting each to `2` bounds concurrent work at two:
+For an authorized live run, use the generated `tests.live_acceptance` CLI
+directly. Select ORS-001, 002, 003, 004, 006, 007 and 008 explicitly with
+repeated `--case-id` arguments; ORS-008 covers its three variants. The CLI
+requires an explicit selection and does not implicitly run ORS-005 or ORS-009.
+Supply `--verification-source-revision` and the required runtime source and
+deployment revisions separately. These values are caller-supplied, not proof
+of deployment: independently check the live revision and health and compare
+runtime inputs before reusing a deployment.
+
+The CLI accepts `--case-parallelism`, `--ors008-parallelism` and
+`--max-concurrency`; setting each to `2` bounds concurrent work at two.
 ORS-004 runs alone, and ORS-008 runs alone while its variants run in parallel.
 The default remains serial. Use fresh synthetic order bindings and separate
-clients; any external client hooks or journals must themselves be thread-safe
-and preserve intent, acknowledgement, and ambiguous-outcome reconciliation
-before parallel execution is enabled. Separate invocations are not coordinated
-by this scheduler. This option is not a live acceptance result or authorization.
-
-The scheduler is reusable independently of the private POC deployment-owner
-adapter; the adapter is not part of generated applications. Before an
-authorized run, the deployment owner must verify that no other acceptance
-runner, including a legacy driver, is active; stop if sole-runner status
-cannot be established. The adapter's reservation coordinates only its own
-invocations and does not detect other drivers.
-
-The private adapter records flushed intent, response, correlation, and
-per-case outcome events outside Git. It retains its reservation after an
-incomplete run: reconcile every ambiguous operation against authoritative state
-before manual resolution, and never rerun the same journal. ORS-004 same-key
-checks are deliberate within-case assertions, not a recovery retry. An offline
-synthetic test does not verify deployment, live authorization, durability
-through a host or storage failure, or another driver's concurrency.
+clients. Before submitting, the deployment owner must verify that no other
+acceptance runner, including a legacy driver, is active; separate invocations
+are not coordinated. After interruption or an ambiguous write, inspect
+authoritative case and effect state; if the outcome cannot be resolved, stop
+rather than retry. ORS-004 same-key checks are deliberate within-case
+assertions, not recovery retries. The historical private adapter and evidence
+remain outside Git; the direct CLI does not provide its durable journal or
+reservation. Offline tests do not establish live acceptance or authorization.
 
 ## In-progress permissioned read tools
 
@@ -71,7 +68,7 @@ change history.
 The API requires both `ORDER_RESOLUTION_TOOL_MCP_ENABLED=true` and
 `ORDER_RESOLUTION_HOSTED_TOOLS_ENABLED=true`; the hosted runtime also requires
 the latter and its existing Foundry model/API configuration. Set the hosted
-flag explicitly in the journaled publisher's environment; the publisher
+flag explicitly in the publisher's environment; the publisher
 includes the enabled flag in its publication identity. When newly enabling
 the hosted path, leave these off until migration `0012` and runtime privileges
 are verified on the exact candidate. Existing enabled flags do not authorize
@@ -197,17 +194,17 @@ identity receives only the `Hosted.Workflow.Invoke` application role.
 The hosted requirements retain pinned `psycopg` only for the shared domain
 model's runtime type import; hosted execution receives no DSN and opens no
 database connection.
-Its journal identity binds the target, agent name, archive, runtime, protocol,
-entry point, model deployment, API target/scope/timeout, and hosted
-configuration; a different reuse fails before create. Responses journals must
-atomically distinguish a newly acquired claim from an existing pending record,
-which is never replayed after restart or concurrency. After create, the
-publisher uses the public version GET to return the hosted identity principal
-and client IDs plus agent version identity before active readiness. External
-authorization must grant that hosted identity only the protected API access it
-needs, then rerun the same operation with `--require-active` without creating
-another version. The API remains the sole PostgreSQL owner and performs the
-idempotent prepare/decision/action/completion operations.
+The publisher binds a nonsecret operation ID to its publication metadata in
+Foundry. One publication owner must prevent concurrent creates. For an
+ambiguous create, use the same inputs and `--reconcile-only` to inspect Foundry
+without creating another version; an absent or ambiguous match requires manual
+resolution. After create, the publisher uses the public version GET to return
+the hosted identity principal and client IDs plus agent version identity before
+active readiness. External authorization must grant that hosted identity only
+the protected API access it needs; use `--reconcile-only --require-active` to
+check readiness without creating another version. The API remains the sole
+PostgreSQL owner and performs the idempotent prepare/decision/action/completion
+operations.
 
 ## Workflow Studio and isolated Test Tools
 
