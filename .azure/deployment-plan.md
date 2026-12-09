@@ -59,6 +59,30 @@ collection passed 15 local tests. These are not exact-head CI or live results.
 The existing private rollout driver requires thread-safe journaling before it
 can enable the new parallel scheduler; no live case was submitted.
 
+Exact-head qualification of `85e358986e56de4387bdd83bbd3bb66fed32dc4d`
+passed [readiness](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/48192665491)
+in 5m23s and [security](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/48192665489)
+in 5m51s. Against the prior `c825b13` runs (8m07s and 8m18s), these are
+single-run reductions of 2m44s and 2m27s respectively, not a controlled
+benchmark. The profile shard ran for 5m09s, including 4m34s in generated
+profile tests, and was the readiness critical path; its initial runner queue
+was 2s. The 5-minute CI/security target was not met.
+
+The earlier `942cb81` readiness run failed its stale supply-chain test and
+security failed the dependent CI-evidence check; individual scanners passed.
+The corrected head verifies both generated-project mappings and requires the
+guard before the locked install. The full isolated root suite passed 134 tests
+with three skips. Hosted runners have no configured persistent dependency or
+image cache, so a matched warm/cold benchmark is not established.
+
+Parallel live execution remains blocked: the revision-bound private driver
+needs atomic reservation, thread-safe durable journaling, cross-invocation
+isolation and partial-failure reconciliation, tested offline against a matching
+candidate before use. Publication, deployment, actual live verification and
+Foundry-rendered telemetry remain unverified and require separate authorization.
+Approval waits, orchestration delays and telemetry ingestion for a future
+rollout are not yet measured; do not claim the 15-minute end-to-end target.
+
 ## Final rollout result
 
 The user approved the hosted/API rollout of `c825b13` and the selected
