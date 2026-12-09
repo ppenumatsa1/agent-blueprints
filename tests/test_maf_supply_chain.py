@@ -101,7 +101,8 @@ class MafSupplyChainTests(unittest.TestCase):
         self.assertIn("python scripts/verify_framework_supply_chain.py", source_step)
         self.assertIn("uv sync --locked", source_step)
         self.assertIn(
-            "if: matrix.kind == 'default' || matrix.kind == 'profile'", generated_step
+            "if: matrix.kind == 'default' || matrix.kind == 'profile' || matrix.kind == 'profile-hosted'",
+            generated_step,
         )
         self.assertIn(
             'if [ "${{ matrix.kind }}" = default ]; then\n'

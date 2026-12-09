@@ -15,11 +15,20 @@ index is not evidence of Foundry's rendered destination. Both outputs use new
 paths and preserve existing evidence. The active plan records release
 preparation and the separate deployment approval boundary.
 
-Local generated acceptance, CI contract, and telemetry tests are recorded in
-the [deployment plan](../.azure/deployment-plan.md). Exact-head CI/security,
-comparable benchmark runs, live concurrency, telemetry ingestion, and the
-15-minute end-to-end target are not yet established. External live-driver
-hooks require thread-safe journaling before concurrency is enabled.
+Readiness and security passed on `2a95bc6` in 5m08s and 5m22s; this is a
+fresh-run comparison, not a warm-cache benchmark. The profile shard was the
+remaining critical path. Its hosted tests now have their own isolated shard,
+retaining the same locked backend setup, hosted dependencies and test command.
+A pinned native GitHub Actions cache stores only dependency downloads, keyed
+by runner platform, shard and manifests. Locked installs and supply-chain
+verification still run on cache hits; no virtual environments or evidence
+are cached. The full isolated root suite and applicable local checks are
+recorded in the [deployment plan](../.azure/deployment-plan.md).
+
+Exact-head checks and matched cold/warm runs for this correction are pending.
+External live-driver hooks require thread-safe journaling before concurrency
+is enabled. Live concurrency, telemetry ingestion and the 15-minute end-to-end
+target require a separately approved rollout.
 
 ## 2026-12-08 — ORS hosted/API observability rollout
 

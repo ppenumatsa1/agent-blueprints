@@ -181,7 +181,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        kind: [default, profile, hosted, compose-default, compose-profile]
+        kind: [default, profile, profile-hosted, hosted, compose-default, compose-profile]
     env:
       ENTRA_TENANT_ID: 10000000-0000-4000-8000-000000000001
       ENTRA_API_CLIENT_ID: 20000000-0000-4000-8000-000000000002
@@ -208,13 +208,23 @@ jobs:
           order_resolution="$RUNNER_TEMP/maf-order-resolution-generated"
           case "${{ matrix.kind }}" in
             default|compose-default) python scripts/instantiate_maf.py "$destination" ;;
-            profile|hosted|compose-profile) python scripts/instantiate_maf.py "$order_resolution" --profile order-resolution ;;
+            profile|profile-hosted|hosted|compose-profile) python scripts/instantiate_maf.py "$order_resolution" --profile order-resolution ;;
             *) exit 1 ;;
           esac
           echo "GENERATED_DIR=$destination" >> "$GITHUB_ENV"
           echo "ORDER_RESOLUTION_DIR=$order_resolution" >> "$GITHUB_ENV"
+      - name: Restore generated dependency downloads
+        if: matrix.kind == 'default' || matrix.kind == 'profile' || matrix.kind == 'profile-hosted'
+        id: dependency_downloads
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.cache/uv
+            ~/.cache/pip
+            ~/.npm
+          key: ${{ runner.os }}-${{ runner.arch }}-maf-generated-downloads-v1-${{ matrix.kind }}-${{ hashFiles('blueprints/maf/workflow/backend/uv.lock', 'blueprints/maf/workflow/frontend/package-lock.json', 'profiles/order-resolution/backend/uv.lock', 'profiles/order-resolution/hosted-agent/requirements.txt') }}
       - name: Install generated project test dependencies
-        if: matrix.kind == 'default' || matrix.kind == 'profile'
+        if: matrix.kind == 'default' || matrix.kind == 'profile' || matrix.kind == 'profile-hosted'
         run: |
           if [ "${{ matrix.kind }}" = default ]; then
             project="$GENERATED_DIR"
@@ -226,8 +236,10 @@ jobs:
           python "$project/backend/scripts/verify_framework_supply_chain.py" --output-dir "$wheel_dir"
           python -m pip install uv==0.9.26
           uv sync --locked --project "$project/backend"
-          cd "$project/frontend"
-          npm ci --no-audit --no-fund
+          if [ "${{ matrix.kind }}" != profile-hosted ]; then
+            cd "$project/frontend"
+            npm ci --no-audit --no-fund
+          fi
       - name: Validate generated infrastructure without Azure credentials
         if: matrix.kind == 'default'
         run: |
@@ -237,7 +249,7 @@ jobs:
           python "$GENERATED_DIR/infra/validate.py"
           python -m unittest discover -s "$GENERATED_DIR/infra/tests" -v
       - name: Start isolated test PostgreSQL
-        if: matrix.kind == 'default' || matrix.kind == 'profile'
+        if: matrix.kind == 'default' || matrix.kind == 'profile' || matrix.kind == 'profile-hosted'
         run: |
           password="$(openssl rand -hex 24)"
           echo "::add-mask::$password"
@@ -284,12 +296,6 @@ jobs:
           test -f "$ORDER_RESOLUTION_DIR/hosted-agent/src/order_resolution_hosted/application.py"
           ORDER_RESOLUTION_AGENT_A_SOURCE="$ORDER_RESOLUTION_DIR/hosted-agent/src" \
             uv run --locked python -m unittest discover -s tests -v
-          cd ../hosted-agent
-          uv pip install --python "$ORDER_RESOLUTION_DIR/backend/.venv/bin/python" \
-            -r requirements.txt
-          PYTHONPATH="$PWD/src:$ORDER_RESOLUTION_DIR/backend" \
-            "$ORDER_RESOLUTION_DIR/backend/.venv/bin/python" \
-            -m unittest discover -s tests -v
           cd ../frontend
           npm test
           npm run build
@@ -302,6 +308,16 @@ jobs:
             echo "Order Resolution verification must not skip canonical scenarios." >&2
             exit 1
           fi
+      - name: Run generated Order Resolution hosted tests
+        if: matrix.kind == 'profile-hosted'
+        run: |
+          cd "$ORDER_RESOLUTION_DIR/hosted-agent"
+          export MAF_TEST_DATABASE_URL="$ORDER_RESOLUTION_TEST_DATABASE_URL"
+          uv pip install --python "$ORDER_RESOLUTION_DIR/backend/.venv/bin/python" \
+            -r requirements.txt
+          PYTHONPATH="$PWD/src:$ORDER_RESOLUTION_DIR/backend" \
+            "$ORDER_RESOLUTION_DIR/backend/.venv/bin/python" \
+            -m unittest discover -s tests -v
       - name: Build and verify the generated hosted image without Azure
         if: matrix.kind == 'hosted'
         run: |
@@ -540,7 +556,7 @@ jobs:
             echo "Independent shard completions could not be collected" >&2
             exit 1
           fi
-          for kind in default profile hosted compose-default compose-profile; do
+          for kind in default profile profile-hosted hosted compose-default compose-profile; do
             if ! test -f "$COMPLETION_DIR/$kind"; then
               echo "Missing successful shard completion: $kind" >&2
               exit 1

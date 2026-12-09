@@ -29,7 +29,7 @@ class VerificationWorkflowTests(unittest.TestCase):
         self.assertEqual(workflow.count("  maf-browser:\n"), 1)
         self.assertIn("npm run e2e:local", workflow)
         self.assertIn("python scripts/instantiate_maf.py", workflow)
-        self.assertIn("cd ../hosted-agent", workflow)
+        self.assertIn('cd "$ORDER_RESOLUTION_DIR/hosted-agent"', workflow)
         self.assertIn("uv pip install --python", workflow)
         self.assertIn("python -m unittest discover -s tests -v", workflow)
         self.assertIn(
@@ -81,7 +81,7 @@ class VerificationWorkflowTests(unittest.TestCase):
         )[0]
         self.assertIn("fail-fast: false", shards)
         self.assertIn(
-            "kind: [default, profile, hosted, compose-default, compose-profile]",
+            "kind: [default, profile, profile-hosted, hosted, compose-default, compose-profile]",
             shards,
         )
         assignments = {
@@ -90,6 +90,7 @@ class VerificationWorkflowTests(unittest.TestCase):
             "Run generated contracts and golden acceptance without skips": "default",
             "Run real evidence producer and independent validator": "default",
             "Run generated Order Resolution API, workflow, database, and UI tests": "profile",
+            "Run generated Order Resolution hosted tests": "profile-hosted",
             "Produce Order Resolution evaluation evidence and run independent validator": "profile",
             "Build and verify the generated hosted image without Azure": "hosted",
             "Build and verify generated Compose stack": "compose-default",
@@ -164,6 +165,7 @@ class VerificationWorkflowTests(unittest.TestCase):
                 for kind in (
                     "default",
                     "profile",
+                    "profile-hosted",
                     "hosted",
                     "compose-default",
                     "compose-profile",
@@ -189,6 +191,46 @@ class VerificationWorkflowTests(unittest.TestCase):
                     check=False,
                 )
                 self.assertEqual(result.returncode, expected, result.stderr.decode())
+
+    def test_dependency_cache_does_not_replace_locked_installs_or_share_environments(self):
+        workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(
+            encoding="utf-8"
+        )
+        shards = workflow.split("  maf-independent-shards:\n", 1)[1].split(
+            "\n  maf-independent:\n", 1
+        )[0]
+        cache = shards.split(
+            "      - name: Restore generated dependency downloads\n", 1
+        )[1].split("      - name:", 1)[0]
+        for path in ("~/.cache/uv", "~/.cache/pip", "~/.npm"):
+            self.assertIn(path, cache)
+        for manifest in (
+            "blueprints/maf/workflow/backend/uv.lock",
+            "blueprints/maf/workflow/frontend/package-lock.json",
+            "profiles/order-resolution/backend/uv.lock",
+            "profiles/order-resolution/hosted-agent/requirements.txt",
+        ):
+            self.assertIn(manifest, cache)
+        self.assertIn("${{ matrix.kind }}", cache)
+        self.assertNotIn("restore-keys", cache)
+        self.assertNotIn(".venv", cache)
+        install = shards.split(
+            "      - name: Install generated project test dependencies\n", 1
+        )[1].split("      - name:", 1)[0]
+        self.assertNotIn("cache-hit", install)
+        self.assertIn('uv sync --locked --project "$project/backend"', install)
+        self.assertIn("npm ci --no-audit --no-fund", install)
+        profile = shards.split(
+            "      - name: Run generated Order Resolution API, workflow, database, and UI tests\n",
+            1,
+        )[1].split("      - name:", 1)[0]
+        hosted = shards.split(
+            "      - name: Run generated Order Resolution hosted tests\n", 1
+        )[1].split("      - name:", 1)[0]
+        self.assertNotIn("uv pip install --python", profile)
+        self.assertIn("if: matrix.kind == 'profile-hosted'", hosted)
+        self.assertIn('PYTHONPATH="$PWD/src:$ORDER_RESOLUTION_DIR/backend"', hosted)
+        self.assertIn("-m unittest discover -s tests -v", hosted)
 
     def test_cloud_validation_is_manual_exact_revision_and_non_deploying(self):
         workflow = (ROOT / ".github" / "workflows" / "cloud-validation.yml").read_text(

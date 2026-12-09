@@ -17,6 +17,16 @@ collection where supported. Defer security polling redesign, affected-component
 CI narrowing, browser ingestion, remaining observability corrections, and
 API/MCP and identity redesign.
 
+Complete the measured profile critical-path correction by running hosted tests
+in a separate isolated shard rather than after backend tests. Preserve every
+command and completion/evidence requirement. Use a pinned native GitHub Actions
+download cache for the generated Python/npm dependencies, keyed by platform,
+shard and dependency manifests; never cache virtual environments, credentials
+or evidence. Qualify cache-miss and exact-key cache-hit runs at the same head
+to establish a real dependency-cold/warm CI comparison, including cache overhead.
+Implement the private parallel driver's journal and recovery integration offline
+before enabling the scheduler for any future separately approved live run.
+
 One integrator owns shared check contracts and the candidate; one deployment
 owner controls any later approved Azure actions. Acceptance requires equivalent
 default and profile generation, checks and evidence; failure and skip handling;
