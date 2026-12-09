@@ -101,10 +101,25 @@ class MafSupplyChainTests(unittest.TestCase):
         self.assertIn("python scripts/verify_framework_supply_chain.py", source_step)
         self.assertIn("uv sync --locked", source_step)
         self.assertIn(
-            "$GENERATED_DIR/backend/scripts/verify_framework_supply_chain.py",
+            "if: matrix.kind == 'default' || matrix.kind == 'profile'", generated_step
+        )
+        self.assertIn(
+            'if [ "${{ matrix.kind }}" = default ]; then\n'
+            '            project="$GENERATED_DIR"\n'
+            '            wheel_dir="$RUNNER_TEMP/maf-generated-framework-core"\n'
+            "          else\n"
+            '            project="$ORDER_RESOLUTION_DIR"\n'
+            '            wheel_dir="$RUNNER_TEMP/maf-order-resolution-framework-core"\n'
+            "          fi",
             generated_step,
         )
-        self.assertIn('uv sync --locked --project "$GENERATED_DIR/backend"', generated_step)
+        verifier = 'python "$project/backend/scripts/verify_framework_supply_chain.py"'
+        locked_install = 'uv sync --locked --project "$project/backend"'
+        self.assertIn(verifier, generated_step)
+        self.assertIn(locked_install, generated_step)
+        self.assertLess(
+            generated_step.index(verifier), generated_step.index(locked_install)
+        )
         self.assertNotIn("pip install -r", source_step + generated_step)
 
         dockerfile = (BACKEND / "Dockerfile").read_text(encoding="utf-8")
