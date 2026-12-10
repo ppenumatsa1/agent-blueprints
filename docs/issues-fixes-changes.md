@@ -4,7 +4,7 @@ This log records significant implementation and deployment corrections together
 with their evidence and remaining validation gaps. An entry does not change a
 plan or release status unless the corresponding validation is complete.
 
-## Combined POC simplification and observability — in progress
+## Combined POC simplification and observability
 
 The POC policy now describes the six-stage flow without requiring a custom
 publisher journal. The hosted publisher uses Foundry metadata for read-only
@@ -20,11 +20,43 @@ The historical private driver and evidence remain intact; the CLI does not
 replace its durable journal or reservation. A duplicate custom workflow span
 was removed while retaining native telemetry and the observation hook.
 
-Browser export, live span timing and hierarchy, the named operation's 404s,
-an authorized model/tool probe, and evaluation remain unverified. No cloud
-writes or live submissions were made for this batch. Exact-head CI/security
-and coordinated deployment require a qualified candidate and separate
-authorization where applicable; see the [active plan](../.azure/deployment-plan.md).
+Exact-head readiness/security passed at `a334b23`; the approved rollout
+activated hosted v23 and the matching API revision. Eight of nine fresh
+functional executions passed. Isolated ORS-004 stopped on an unverified
+initial nonterminal boundary before either replay. Fresh App Insights
+samples established the API-to-hosted hierarchy and HITL linking. Foundry
+Trajectories matched three fresh traces, but the v23 list label disagreed
+with the v22 detail root; App Insights recorded v23 on both invocation spans
+for each match. Two historical state item 404s remain unclassified. Browser
+export, actual model/tool/token visibility, and evaluation are blocked. See the
+[live verification](../.azure/deployment-plan.md#december-9-live-verification)
+for results and next actions. No additional deployment, configuration,
+permission changes, or historical replay occurred during verification;
+#62 remains draft.
+
+## 2026-12-10 — Correlated browser request preparation
+
+The frontend now measures token acquisition and request preparation for
+workflow writes. The API records one privacy-safe browser timing span on
+the existing trace after an authenticated, successful same-origin submit or
+decision. Its Azure Monitor exporters reuse the configured managed identity.
+No telemetry endpoint or permissions were added. This does not measure
+page views or network round-trip time, and it does not suppress managed
+identity dependencies. See the [browser timing follow-up](../.azure/deployment-plan.md#browser-timing-follow-up)
+for the remaining live check.
+
+## 2026-12-08 — Phase 4 live benchmark closeout
+
+Reused the exact-head `6e0aa13` checks (readiness 3m15s, security 3m47s).
+The candidate changes no runtime inputs, so no rollout was needed. Live
+readback confirmed the unchanged `c825b13` API/hosted v22 and prior web
+revision were healthy; public smoke passed. The acceptance driver rejected
+the candidate/deployment revision mismatch before submission. No new cases
+ran, baseline telemetry did not establish benchmark telemetry, and the
+1h28m53s approval wait alone exceeded the 15-minute end-to-end budget.
+See the [benchmark outcome](../.azure/deployment-plan.md#end-of-day-outcome)
+for timing, evidence limits and next-session backlog. The private adapter
+and recovery tests remain outside Git; draft #62 is unchanged.
 
 ## 2026-12-08 — Factory performance Phase 4
 

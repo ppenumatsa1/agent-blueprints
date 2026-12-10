@@ -5,8 +5,8 @@
 The approved local batch simplifies the six-stage POC flow, uses the existing
 acceptance harness with separate verification and deployed revisions, removes
 the custom Foundry deployment journal from the POC path, and improves selected
-observability without changing application state or identity architecture.
-Local implementation is in progress. Preserve all security checks, the nine
+observability without changing the state model or identity architecture.
+Implementation was qualified and deployed. Preserve all security checks, the nine
 selected functional executions, isolated ORS-004, and the five unresolved
 historical operations. Historical plans below do not authorize the current
 batch or impose their superseded implementation choices. Independently
@@ -14,19 +14,71 @@ generated default and Order Resolution API/web images and the generated
 hosted image built locally. API and hosted import checks passed. Local
 qualification is not a substitute for exact-head CI and security.
 
-The user approved deployment of this combined batch. This covers publishing
-and deploying affected components to the existing POC environment after
-qualification; record the exact candidate and components before rollout.
-It does not authorize live submissions, evaluation execution or ingestion
-configuration. Browser export, the authorized model/tool probe, and evaluation
-remain unverified. Azure Monitor MCP returned historical telemetry counts from
-the POC Application Insights component, but the exact historical operation ID
-returned no matches in requests, dependencies, or traces over 30 days.
-Its reported span timings and 404s remain unverified. Use fresh,
-revision-attributed selectors after rollout; do not treat the historical query
-as evidence for the candidate. Report functional, security, evaluation and
-telemetry outcomes separately; retain private evidence outside Git and keep
-#62 draft.
+The user approved deployment of this combined batch. On December 9 at
+15:24 CST, the user also authorized the nine fresh synthetic functional
+executions on `a334b23` and Foundry v23. The existing harness uses `app_users`
+approval mode, a single run owner, bounded parallelism, and isolated ORS-004.
+Fresh Foundry and App Insights reads, browser-ingestion assessment, and
+model/tool and evaluation preflight are in scope. No evaluation execution,
+ingestion or permission changes, or redeployment without the applicable
+separate approval. The five historical operations must not be replayed.
+Report functional, security, evaluation and telemetry outcomes separately;
+retain private evidence outside Git and keep #62 draft.
+
+Candidate `a334b23` passed exact-head
+[readiness](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/48370830951)
+and [security](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/48370831170).
+The hosted agent and API both package the observability change; the web
+image and database are unchanged. Reuse the existing web deployment.
+
+The approved rollout is live: Foundry version 23 is active on the fixed
+100% route, and the API revision `p1-a334b23-714134` is ready on 100% traffic.
+Readback confirmed the candidate source and pushed digests, unchanged hosted
+principal and endpoint settings, and unchanged unrelated API settings.
+Live API smoke returned 204 for health and 401 for a protected route without
+credentials. No app submissions were made during rollout. The subsequent
+verification below did not change the deployed components, configuration,
+permissions, or routing.
+
+### December 9 live verification
+
+The generated `a334b23` acceptance harness used the admitted `app_users`
+actor, concurrency capped at two, and isolated ORS-004. All nine initial
+submissions were attempted. Eight executions passed; ORS-004 was
+**unverified**, and the harness exited 1. Earlier baseline passes are not
+evidence for this run. #62 was read back open and draft at `a334b23`.
+
+| Execution | Expected | Observed |
+| --- | --- | --- |
+| ORS-001 | Automatic completion with one effect | **Passed:** one claim, effect, and terminal event. |
+| ORS-002 | Pause, authorized approval, then one effect | **Passed** in shared-user POC mode: one recorded decision, claim, effect, and terminal event. Distinct actors were not verified. |
+| ORS-003 | Pause, rejection, escalation with no effect | **Passed** in shared-user POC mode: audit confirmed rejection, no claim or effect, one terminal event. Distinct actors were not verified. |
+| ORS-004 | Observe same-case replay before and after completion, with one outcome and one effect | **Unverified:** the first HTTP 200 did not establish `created` and `execution_complete=false`. The harness stopped this case before either same-key replay. No idempotency pass or duplicate effect was established. Do not replay the submission. |
+| ORS-006 and ORS-007 | Fail closed for missing and conflicting policy evidence | **Passed:** both explicit failures; no pause, authorization, claim or effect. |
+| ORS-008 (three executions) | Fail closed for digest-invalid, expired and non-applicable evidence | **Passed:** all three failed explicitly with no decision, claim or effect. |
+
+| Verification | Result and remaining work |
+| --- | --- |
+| Application Insights | **Passed for sampled API-to-hosted propagation, native MAF workflow/executor hierarchy, and linked HITL resume.** Four fresh operations contained exact-revision API/v23 signals. No old `workflow.run` wrapper in the sample. Browser and actual model/tool/token visibility were not demonstrated. |
+| Foundry portal | **Fresh visibility verified; portal-only version confirmation unverified.** Trajectories matched three exact App Insights selectors, with two starts (21.92s and 22.22s) and a resume (10.12s). Spot checks showed `foundry.invoke`, authorization, and start/resume bindings. The list showed v23, but those detail roots showed `order-resolution:22`. A targeted App Insights check of the same traces found version 23 on all three platform requests and all three app hooks; the hooks also reported `a334b23`. None of the six queried records had `order-resolution:22` in its agent ID. This corroborates the v23 route readback without establishing the source of the portal label. The fourth selector was not inspected in Foundry. |
+| Span timing and duplication | The historical v22 platform, app hook, and native workflow spans lasted 9,188, 875, and 7,766 ms; all 233 span IDs were unique. Two v23 app hooks lasted 1,083 and 945 ms, and their native workflows lasted 8,784 and 8,408 ms. The workflows started about 0.94 and 0.91 seconds after the app spans ended. The pinned [Responses SDK create hook](https://github.com/Azure/azure-sdk-for-python/blob/azure-ai-agentserver-responses_2.4.0/sdk/agentserver/azure-ai-agentserver-responses/azure/ai/agentserver/responses/hosting/_orchestrator.py#L4013-L4129) closes at `response.created`, not asynchronous workflow completion. Treat the platform and app spans as separate scopes; do not extend the app duration to imply it encloses later work. |
+| HTTP 404s | **Partially classified.** In the historical trace, the task-item miss was followed by task creation and successful reads; two state-store metadata misses preceded store creation. Two state item misses remain unclassified because the redacted export does not establish which keys or caller expectations were involved. Effect and finish callbacks returned 200. The pattern recurred on three fresh starts (five GET 404s each); resume had one state GET 404. Retain all diagnostics, not a blanket initialization exception. |
+| Browser ingestion | **Blocked on the deployed build.** App Insights requires Entra ingestion, CSP blocks the direct origin, and no authenticated same-origin relay exists. A bounded, allowlisted Web/API relay using the existing `/api/` forwarding and API managed identity is the supported direction to verify; it requires code/security review and separate deployment approval. No CSP, local-auth, role, or resource changes. |
+| Model/tool and evaluation | **Blocked, not run.** Both tool opt-ins, the existing `gpt-4.1-mini` judge deployment and `builtin.relevance` v15 were verified. An admitted Alice session and the exact tenant/synthetic-order binding were not. Confirm both with existing access before one fresh summary-only probe, without a decision or effect. Verify the actual tool lifecycle and model/usage traces. The prepared inline evaluation requires sanitized real `tool.observed` data and separate approval to execute; require relevance of at least 3/5, not a fixture or replay. |
+
+Functional output and trace selectors are retained in the private session
+checkpoint, not in Git. No case, historical operation, or evaluation was
+replayed. The six-stage POC policy and the selected procedures are unchanged.
+
+| Timing | Measured result |
+| --- | --- |
+| Exact-head qualification | Readiness 4m17s, security 4m47s; overlapped. |
+| API rollout | 2.43s patch acknowledgement; 73.44s to verified readiness. |
+| Approval and preflight | Deployment checkpoint at 12:22 CST; fresh functional approval at 15:24 CST; harness started at 15:27:09 CST. Approximately 3h02m separated deployment checkpoint and live authorization, and about 3m from live authorization to harness start. These intervals are not execution time. |
+| Functional execution | 15:27:09.055-15:29:33.861 CST, 144.81s wall clock. |
+| Parallel investigation | Browser preflight 4m26s; historical trace investigation 7m32s; model/evaluation preflight about 8m32s elapsed; Foundry portal 8m11s. These intervals overlap; do not add them as a serial total. |
+| Sampled telemetry availability | App Insights event timestamp to approximate ingestion time was 4.77-17.90s for the six checked invocation records. This includes span time and is not a complete ingestion-delay measurement for the nine cases or for Foundry. |
+| End to end | More than 3h18m from the candidate commit to the harness ending, before remaining verification and reporting. The 15-minute target was exceeded and complete acceptance was not demonstrated. |
 
 The earlier Package 1 baseline `1acb85c` (hosted v21 and matching API/web)
 passed all nine selected executions. This correction does not change approval,
@@ -34,7 +86,101 @@ rejection, authorization, idempotency, or recovery. The prior plans and
 revision-bound evidence are archived privately. The [POC policy](../factory/maturity/poc.yaml)
 and selected [POC procedures](../.github/skills/azure-poc-deploy/SKILL.md) apply.
 
-## Phase 4: performance implementation and release hold
+### Browser timing follow-up
+
+A December 9 operation from the acceptance CLI contained 47 successful
+managed-identity dependencies, 98 storage and six task dependencies, and
+no browser rows. That invocation did not start in the browser. The deployed
+frontend also had no producer wired to its optional trace context hook.
+Preserve infrastructure diagnostics, including failed dependencies.
+
+The local candidate measures prepare-to-send time for actual browser submit
+and decision requests. The existing authenticated API emits one bounded
+`browser.request.prepare` span in the same trace after a successful
+same-origin write. It carries no URL, payload, user identifiers, or supplied
+trace identifiers of its own. The span is an API-relayed measurement, not a
+browser root, page view, or end-to-end network timing. Azure Monitor spans
+and metrics use the existing API identity when `AZURE_CLIENT_ID` is set.
+There is no collector endpoint, ingestion change, role grant, or new
+resource.
+
+Local validation passed in independently generated default and Order
+Resolution projects: 31 backend telemetry tests and 31 focused web tests
+per project, backend lint and formatting, web production builds, and both
+API and web container builds. Live export and portal placement remain
+unverified.
+
+On December 10 at 10:14 CST, the user authorized deployment of this
+correction. Change only the existing POC API and web images and normal
+revision/source metadata after exact-head readiness and security pass.
+Use one release owner. Update API first: the current web sends no timing
+header, so that mixed pair retains existing behavior. Keep the existing
+hosted v23 route, identities, App Insights settings, infrastructure and
+security configuration. Verify digest, health, routing and unauthenticated
+denial. Keep #62 draft. This deployment authorization does not authorize
+new live business submissions or evaluation. A fresh authorized browser
+action must show `browser.request.prepare` alongside API and hosted
+workflow spans; CLI traffic and denied requests must emit no browser span.
+Do not replay historical operations.
+
+## Phase 4: final live benchmark
+
+The user authorized a controlled benchmark of `6e0aa13` at 20:10 CST on
+December 8, 2026: reuse its passed exact-head checks, verify the existing POC
+environment and deployed revision, deploy only changed runtime components if
+necessary, and attempt the nine fresh synthetic executions using the private
+parallel driver with ORS-004 isolated. Keep the existing shared-user approval
+mode and verify the admitted actor and sole-runner condition before submissions.
+Collect independent Foundry and Application Insights evidence concurrently
+when selectors are available; report any missing telemetry or case evidence.
+If there is no runtime change, retain deployed components per `poc.yaml` and
+record both source revisions. Do not waive the driver's revision binding or
+manufacture candidate deployment/telemetry evidence.
+
+No Azure configuration, RBAC, database, or infrastructure changes; no new
+evaluation, replay of the five historical operations, or Golden Path
+promotion. Report qualification, approval wait, orchestration, deployment,
+functional verification, telemetry ingestion, and reporting separately.
+Retain evidence outside Git and leave PR #62 draft.
+
+### End-of-day outcome
+
+The controlled live benchmark is **blocked**, not passed. The diff from the
+live API/hosted source `c825b13` to benchmark candidate `6e0aa13` changes CI,
+verification tooling, and docs only. The API image and hosted publisher do not
+package the changed tests. No runtime was affected, so the POC policy calls
+for reuse, not republication or redeployment. The candidate's exact-head
+[readiness](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/48197735118)
+and [security](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/48197735152)
+passes were reused. PR #62 stays draft at `6e0aa13`.
+
+| Item | Result |
+| --- | --- |
+| Deployed source and health | Passed read-only. Foundry v22 reports `c825b13`, is active on its fixed 100% route, and matches the archived digest and identity. The digest-bound API reports `c825b13`, is healthy at 100%, and its template, identity and configuration match. Web remains on its previously verified `1acb85c` revision with unchanged configuration, template and identity; its active revision is healthy. Public smoke returned HTTP 200 with CSP/no-cache and HTTP 204 on `/healthz`. |
+| Publication and deployment | Not applicable: no affected runtime. Zero pushes, redeployments, or Azure configuration changes. No database or identity changes. |
+| Nine functional executions | Blocked before any reservation, credential read by the driver, or submission: both the private driver and generated harness require the exact candidate to be the deployed source. None of the nine ran, including ORS-004; no replay or revision override. Prior baseline results remain separate. |
+| Application Insights | Baseline only: five matches for the retained ORS-002 journal selectors, including source-marked rows. No fresh `6e0aa13` telemetry or measurable ingestion delay. |
+| Foundry | Existing Order Resolution Traces view and trace panel rendered. Exact baseline resume lookup did not complete because focus changed during search; no exact trace match was established. No Phase 4 functional trace selectors were generated. The claimed tab was released in place. |
+
+| Timing | Actual or disposition |
+| --- | --- |
+| Qualification | Readiness 3m15s and security 3m47s overlapped; 3m57s from candidate commit to gates complete, including 10s commit/push/event handoff. Security wall time improved 4m31s from the 8m18s baseline. |
+| Approval | 1h28m53s from qualification completion at 18:41:39 CST to live approval at 20:10:32 CST; included in the end-to-end clock. |
+| Live preflight and orchestration | 3m32s from approval to the first live read, including scope, diff, and tooling checks. Authoritative reads took 21.09s; the separate hosted-source read and public smoke took 7.08s concurrently. The App Insights baseline query took 10.27s, overlapping Foundry observation. |
+| Deployment, verification, reporting | Deployment did not run (0s; no runtime change), not a 4-minute deployment measurement. New E2E and ingestion are blocked, not zero-duration passes. Last live evidence arrived at 20:16:25 CST, already 1h38m43s since implementation completion; reporting started at 20:16:37 CST and its elapsed time is retained in the private timeline. The 15-minute target was exceeded on elapsed time and verified completion was not achieved. The prior 14m33s of measured qualification, deployment and functional work excluded unresolved telemetry and waits, so it was not a complete end-to-end benchmark either. |
+
+Preserve the adapter, offline recovery tests, and read-only observations in the
+private handoff's `phase4-acceptance` directory. No active run or new write
+journal was created. Do not promote the adapter to the Golden Path.
+
+**Next-session backlog:** review adapter maintainability and reusability,
+including how to prove and record a verification-only candidate against an
+unchanged runtime without weakening revision checks; Order/Customer/Payment
+API and FastMCP architecture; agent identity vs. delegated identity vs.
+Foundry Toolbox; remaining observability gaps; MAF Python Golden Path
+consolidation. No work on these items was started in this closeout.
+
+## Phase 4: implementation and CI qualification history
 
 The user approved implementation and CI verification, not publication, Azure
 deployment, or live submissions. Preserve draft #62 and the functional and
@@ -189,7 +335,7 @@ batch 164.97s plus isolated ORS-004 26.10s. The five unresolved historical
 operations were not replayed. Keep exact digests, case selectors and
 verification journals in the private rollout report.
 
-## Scope and approval
+## Historical Package 1 scope and approval
 
 - Correct the hosted Azure Core and HTTPX dependency names at export, using
   allowlisted path templates only. Never emit absolute URLs, sensitive
@@ -213,7 +359,7 @@ verification journals in the private rollout report.
   **Obtain separate scoped approval before publication, Azure writes or live
   submissions.** A passing check or earlier deployment does not authorize them.
 
-## Qualify, deploy and verify
+## Historical Package 1 qualification and rollout
 
 1. Run affected local build, lint and pinned real-exporter/privacy regressions
    outside the checkout where applicable; run exact-head CI/static analysis and

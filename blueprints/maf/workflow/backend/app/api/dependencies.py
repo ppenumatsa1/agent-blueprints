@@ -19,7 +19,9 @@ def current_identity(
     if credentials is None or credentials.scheme.lower() != "bearer":
         raise AuthenticationFailed("A bearer access token is required.")
     identity: IdentityProvider = request.app.state.identity
-    return identity.authenticate(credentials.credentials)
+    actor = identity.authenticate(credentials.credentials)
+    request.state.authenticated_user = True
+    return actor
 
 
 def current_service_identity(

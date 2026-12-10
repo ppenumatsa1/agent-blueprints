@@ -8,7 +8,21 @@ const record = {
   payload: {}, execution_complete: false, failure_code: null,
 };
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+it("reports only a bounded preparation duration on workflow writes", async () => {
+  const fetcher = vi.fn().mockImplementation(async () => Response.json(record));
+  vi.stubGlobal("fetch", fetcher);
+  vi.spyOn(performance, "now").mockReturnValueOnce(10).mockReturnValueOnce(52);
+  const client = new HttpWorkflowClient(async () => "synthetic-token");
+  await client.submit("reviewer", {}, "request-key");
+  await client.read("synthetic-case");
+  expect(fetcher.mock.calls[0][1].headers["X-Workflow-Browser-Prepare-Ms"]).toBe("42");
+  expect(fetcher.mock.calls[1][1].headers).not.toHaveProperty("X-Workflow-Browser-Prepare-Ms");
+});
 
 it("propagates only an active W3C parent and resolves it after authentication for each request", async () => {
   let current = parent;

@@ -51,6 +51,55 @@ def fake_metric_exporter():
 
 
 class TelemetryTests(unittest.TestCase):
+    def test_browser_preparation_is_bounded_and_correlated_only_for_authenticated_writes(self):
+        from fastapi import Depends
+
+        from app.api.dependencies import current_identity
+        from app.api.errors import install_exception_handlers
+        from app.domain.errors import AuthenticationFailed
+
+        telemetry = Telemetry()
+        self.addCleanup(telemetry.shutdown)
+        exporter = InMemorySpanExporter()
+        telemetry.provider.add_span_processor(SimpleSpanProcessor(exporter))
+        app = FastAPI()
+        app.state.identity = Mock()
+        install_request_middleware(app, telemetry)
+        install_exception_handlers(app)
+
+        @app.post("/api/cases", dependencies=[Depends(current_identity)])
+        def submit():
+            return {}
+
+        @app.get("/api/cases")
+        def read():
+            return {}
+
+        headers = {
+            "Authorization": "Bearer synthetic",
+            "Sec-Fetch-Site": "same-origin",
+            "X-Workflow-Browser-Prepare-Ms": "42",
+        }
+        with TestClient(app) as client:
+            response = client.post("/api/cases", headers=headers)
+            client.get("/api/cases", headers=headers)
+            for value in ("30001", "-1", CANARY):
+                client.post(
+                    "/api/cases", headers={**headers, "X-Workflow-Browser-Prepare-Ms": value}
+                )
+            client.post("/api/cases", headers={**headers, "Sec-Fetch-Site": "cross-site"})
+            app.state.identity.authenticate.side_effect = AuthenticationFailed("denied")
+            denied = client.post("/api/cases", headers=headers)
+
+        self.assertEqual(denied.status_code, 401)
+        spans = exporter.get_finished_spans()
+        (browser,) = [span for span in spans if span.name == "browser.request.prepare"]
+        traceparent = response.headers["traceparent"].split("-")
+        self.assertEqual(browser.context.trace_id, int(traceparent[1], 16))
+        self.assertEqual(browser.parent.span_id, int(traceparent[2], 16))
+        self.assertEqual(browser.end_time - browser.start_time, 42_000_000)
+        self.assertFalse(browser.attributes)
+
     def test_fast_polling_logs_are_suppressed_but_trace_and_metrics_remain(self):
         reader = InMemoryMetricReader()
         telemetry = Telemetry(metric_reader=reader)
@@ -1027,6 +1076,8 @@ class TelemetryTests(unittest.TestCase):
         trace_exporter.force_flush.return_value = True
         trace_exporter.export.return_value = SpanExportResult.SUCCESS
         with (
+            patch.dict("os.environ", {"AZURE_CLIENT_ID": "existing-identity"}),
+            patch("azure.identity.ManagedIdentityCredential") as credential_factory,
             patch(
                 "app.infrastructure.telemetry.trace.get_tracer_provider",
                 return_value=provider,
@@ -1038,7 +1089,7 @@ class TelemetryTests(unittest.TestCase):
             patch(
                 "azure.monitor.opentelemetry.exporter.AzureMonitorMetricExporter",
                 side_effect=lambda **_: fake_metric_exporter(),
-            ),
+            ) as metric_factory,
         ):
             first = Telemetry("azure-monitor", "configured")
             second = Telemetry("azure-monitor", "configured")
@@ -1046,6 +1097,11 @@ class TelemetryTests(unittest.TestCase):
             second.shutdown()
         provider.shutdown()
         trace_factory.assert_called_once()
+        self.assertEqual(credential_factory.call_args.kwargs["client_id"], "existing-identity")
+        self.assertIs(trace_factory.call_args.kwargs["credential"], credential_factory.return_value)
+        self.assertIs(
+            metric_factory.call_args.kwargs["credential"], credential_factory.return_value
+        )
 
     def test_dependency_exception_payload_is_not_recorded(self):
         telemetry = Telemetry()

@@ -522,20 +522,25 @@ export class HttpWorkflowClient implements WorkflowClient {
     scope: Scope,
     path: string,
     validate: (value: unknown) => value is T,
-    options: { body?: unknown; method?: "POST"; idempotencyKey?: string; signal?: AbortSignal; eventRoute?: boolean; noStore?: boolean; eventVersionProbe?: boolean; onValidResponse?: (response: Response) => void } = {},
+    options: { body?: unknown; method?: "POST"; idempotencyKey?: string; signal?: AbortSignal; eventRoute?: boolean; noStore?: boolean; eventVersionProbe?: boolean; onValidResponse?: (response: Response) => void; measurePreparation?: boolean } = {},
   ): Promise<T> {
+    const started = options.measurePreparation ? performance.now() : undefined;
     const token = await this.token(scope, options.signal);
     let response: Response;
     try {
+      const body = options.body === undefined ? undefined : JSON.stringify(options.body);
+      const preparation = started === undefined ? undefined : Math.round(performance.now() - started);
       response = await fetch(path, {
         method: options.method ?? (options.body === undefined ? "GET" : "POST"),
         headers: {
           Authorization: `Bearer ${token}`,
           ...this.traceHeaders(),
+          ...(preparation !== undefined && preparation >= 0 && preparation <= 30_000
+            ? { "X-Workflow-Browser-Prepare-Ms": String(preparation) } : {}),
           ...(options.body === undefined ? {} : { "Content-Type": "application/json" }),
           ...(options.idempotencyKey ? { "Idempotency-Key": options.idempotencyKey } : {}),
         },
-        body: options.body === undefined ? undefined : JSON.stringify(options.body),
+        body,
         credentials: "omit",
         redirect: "error",
         ...(options.eventRoute || options.noStore ? { cache: "no-store" } : {}),
@@ -597,6 +602,7 @@ export class HttpWorkflowClient implements WorkflowClient {
     return this.request("write", "/api/cases", isWorkflowCase, {
       body: { reviewer_id: reviewer, payload },
       idempotencyKey,
+      measurePreparation: true,
     });
   }
 
@@ -948,6 +954,7 @@ export class HttpWorkflowClient implements WorkflowClient {
   ): Promise<WorkflowCase> {
     return this.request("approve", `/api/cases/${encodeURIComponent(id)}/decision`, isWorkflowCase, {
       body: { decision, ...binding },
+      measurePreparation: true,
     });
   }
 }

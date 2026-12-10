@@ -528,9 +528,18 @@ class Telemetry:
                     AzureMonitorTraceExporter,
                 )
 
+                credential_options = {}
+                if client_id := os.environ.get("AZURE_CLIENT_ID"):
+                    from azure.identity import ManagedIdentityCredential
+
+                    credential_options["credential"] = ManagedIdentityCredential(
+                        client_id=client_id
+                    )
                 if metric_exporter is None:
                     metric_exporter = AzureMonitorMetricExporter(
-                        connection_string=connection_string, disable_offline_storage=True
+                        connection_string=connection_string,
+                        disable_offline_storage=True,
+                        **credential_options,
                     )
             current_provider = trace.get_tracer_provider()
             if isinstance(current_provider, TracerProvider):
@@ -561,7 +570,7 @@ class Telemetry:
             if mode == "azure-monitor":
                 if exporter is None:
                     trace_destination = hashlib.sha256(
-                        connection_string.encode("utf-8")
+                        f"{client_id or ''}\n{connection_string}".encode("utf-8")
                     ).hexdigest()
                     with _provider_lock:
                         destinations = _azure_trace_destinations.setdefault(provider, set())
@@ -569,6 +578,7 @@ class Telemetry:
                             exporter = AzureMonitorTraceExporter(
                                 connection_string=connection_string,
                                 disable_offline_storage=True,
+                                **credential_options,
                             )
                             processor = BatchSpanProcessor(SafeExporter(exporter))
                             provider.add_span_processor(processor)
@@ -797,6 +807,18 @@ class Telemetry:
                         span_context.__exit__(None, None, None)
                     except Exception:
                         _instrumentation_failure()
+
+    def record_browser_preparation(self, received_at: int, duration_ms: int):
+        # The duration is measured by the browser; its clock is not trusted.
+        try:
+            span = self.tracer.start_span(
+                "browser.request.prepare",
+                kind=SpanKind.CLIENT,
+                start_time=received_at - duration_ms * 1_000_000,
+            )
+            span.end(end_time=received_at)
+        except Exception:
+            _instrumentation_failure()
 
     def parent_from_headers(self, headers):
         # Only the W3C traceparent field is accepted: no baggage or tracestate.
