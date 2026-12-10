@@ -123,6 +123,44 @@ action must show `browser.request.prepare` alongside API and hosted
 workflow spans; CLI traffic and denied requests must emit no browser span.
 Do not replay historical operations.
 
+**Deployment result, December 10:** `ca7b6cd` passed exact-head
+[readiness](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/48590530277)
+in 3m50s and [security](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/48590530794)
+in 4m22s; the runs overlapped. Parallel image publication and registry
+digest readback took 11.87s.
+
+| Component | Live revision | Result |
+| --- | --- | --- |
+| API | `p1-ca7b6cd-7542b9` | Healthy at 100% traffic, digest verified; 64.02s from update to verified smoke. |
+| Web | `p1-ca7b6cd-fc60c7` | Healthy at 100% traffic, digest verified; 75.09s from update to verified smoke. |
+
+Both apps returned 204 on `/healthz` and 401 on unauthenticated case
+reads. The served web bundle contains the browser timing header; CSP and
+cache headers remain present. Readback matched the previous identities,
+configuration, and scale settings. App Insights returned telemetry tagged
+with the new API revision. Hosted v23 was not redeployed. Deployment smoke
+completed at 10:24:16 CST. Actual browser span export and portal placement
+were not verified by deployment smoke.
+The deployment result does not qualify as complete end-to-end verification.
+
+**Fresh web verification, December 10:** One authorized synthetic ORS-001
+submission at 14:51:43 CST completed without approval; the Web UI confirmed
+execution complete at 14:52:06 CST. The same operation appeared in App
+Insights and Foundry. App Insights recorded API `ca7b6cd` (HTTP 200;
+14.981s), hosted v23 and native workflow stages. Foundry rendered the
+matching trace and listed v23.
+
+The browser timing check **failed**: App Insights returned 232 spans for
+the operation but no `browser.request.prepare` after five minutes. The
+deployed API named the submit span `POST /cases`. Its middleware uses the
+same matched route to gate the timing span, but the allowlist requires
+`/api/cases`, so the route check excludes this submit. Live receipt of the
+timing header was not independently verified. Use the actual mounted router
+in a regression test when correcting the route check, preserving the
+authentication, same-origin, bounded-value, and success requirements.
+Keep the trace IDs and detailed evidence in the private session checkpoint.
+No replay, deployment, or configuration change was made during this check.
+
 ## Phase 4: final live benchmark
 
 The user authorized a controlled benchmark of `6e0aa13` at 20:10 CST on

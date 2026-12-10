@@ -45,6 +45,15 @@ page views or network round-trip time, and it does not suppress managed
 identity dependencies. See the [browser timing follow-up](../.azure/deployment-plan.md#browser-timing-follow-up)
 for the remaining live check.
 
+The approved `ca7b6cd` API/web rollout passed exact-head readiness and
+security. Both digest-pinned revisions are healthy at 100% traffic; the
+live web bundle contains the timing producer. Hosted v23 and existing
+configuration were preserved. One fresh authenticated ORS-001 completed
+without approval, and both trace destinations showed the same operation.
+The browser timing span did not appear: the API matched `/cases`, which
+the middleware excludes because it expects `/api/cases`. No replay or
+further deployment was performed.
+
 ## 2026-12-08 — Phase 4 live benchmark closeout
 
 Reused the exact-head `6e0aa13` checks (readiness 3m15s, security 3m47s).
