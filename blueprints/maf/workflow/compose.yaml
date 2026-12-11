@@ -29,6 +29,7 @@ services:
       ENTRA_API_CLIENT_ID: ${ENTRA_API_CLIENT_ID:?Set the Entra API client ID}
       OBO_ENABLED: ${OBO_ENABLED:-false}
       OBO_ALLOWED_SCOPES: ${OBO_ALLOWED_SCOPES:-}
+      OBO_MANAGED_IDENTITY_CLIENT_ID: ${OBO_MANAGED_IDENTITY_CLIENT_ID:-}
       ENTRA_API_CLIENT_SECRET: ${ENTRA_API_CLIENT_SECRET:-}
     volumes:
       - checkpoints:/var/lib/blueprint/checkpoints

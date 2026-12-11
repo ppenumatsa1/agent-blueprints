@@ -1,14 +1,26 @@
 from __future__ import annotations
 
-import importlib
+import asyncio
 import hashlib
 import hmac
+import importlib
 import json
 import os
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 from uuid import NAMESPACE_URL, UUID, uuid5
+
+from agent_framework import (
+    Executor,
+    InMemoryCheckpointStorage,
+    WorkflowBuilder,
+    WorkflowContext,
+    handler,
+)
+
+if TYPE_CHECKING:
+    from agent_framework import WorkflowCheckpoint
 
 
 FOUNDRY_RESPONSES_CHANNEL = "foundry-responses"
@@ -38,8 +50,7 @@ def _approval_request_id(
 class CallerContext:
     """Opaque platform identity supplied by AgentServer protocol 2.0.0.
 
-    The user ID identifies the authenticated API workload, not the human actor.
-    Human authority is resolved from the pre-established conversation binding.
+    These identifiers correlate an invocation; they do not establish human authority.
     """
 
     user_id: str
@@ -87,6 +98,8 @@ class HostedApplication(Protocol):
 
     def build_workflow(self, caller: CallerContext, conversation_id: str) -> Any: ...
 
+    def build_review_workflow(self, caller: CallerContext) -> Any: ...
+
     def authorize_start(
         self,
         caller: CallerContext,
@@ -101,6 +114,10 @@ class HostedApplication(Protocol):
         request_id: str,
         value: Any,
     ) -> Any: ...
+
+    def publish_checkpoint_approval(
+        self, caller: CallerContext, checkpoint: WorkflowCheckpoint
+    ) -> None: ...
 
     def prewarm(self) -> None: ...
 
@@ -119,6 +136,10 @@ class HostedBusinessStore(Protocol):
         *,
         channel: str,
     ) -> Any: ...
+
+    def prepare_checkpoint_approval(
+        self, case_id: UUID, request_id: str, checkpoint_id: str, payload: str
+    ) -> None: ...
 
     def get_current_proposal(self, case_id: str) -> Any: ...
 
@@ -150,10 +171,13 @@ class _HostedWorkflowStore:
         store: HostedBusinessStore,
         caller: CallerContext,
         conversation_id: str,
+        *,
+        native_resume_review_enabled: bool = False,
     ) -> None:
         self._store = store
         self._caller = caller
         self._conversation_id = conversation_id
+        self._native_resume_review_enabled = native_resume_review_enabled
 
     def _bound(self, binding_kind: str) -> HostedBusinessStore:
         return _bound_store(
@@ -178,6 +202,13 @@ class _HostedWorkflowStore:
         return self._bound("owner").commit_resolution(case_id, candidate)
 
     def prepare_workflow_approval(self, case_id: UUID, request_id: str) -> None:
+        from app.order_resolution.approval_policy import DELEGATED_APPROVAL_PREFIX
+
+        if request_id.startswith(DELEGATED_APPROVAL_PREFIX):
+            if not self._native_resume_review_enabled:
+                raise PermissionError("Hosted review checkpoints are disabled.")
+            # The scoped checkpoint provider publishes this request after request_info.
+            return
         store = self._bound("owner")
         case = store.get(case_id)
         _validate_case_identity(case, case_id)
@@ -343,6 +374,7 @@ class GeneratedOrderResolutionApplication:
         identity_bindings: HostedIdentityBindings,
         workflow_factory: Any,
         protected_self_decision_enabled: bool = False,
+        native_resume_review_enabled: bool = False,
     ) -> None:
         self._store = store
         self._action = action
@@ -350,6 +382,7 @@ class GeneratedOrderResolutionApplication:
         self._identity_bindings = identity_bindings
         self._workflow_factory = workflow_factory
         self._protected_self_decision_enabled = protected_self_decision_enabled
+        self._native_resume_review_enabled = native_resume_review_enabled
 
     @property
     def checkpoint_types(self) -> tuple[str, ...]:
@@ -363,17 +396,94 @@ class GeneratedOrderResolutionApplication:
     def build_workflow(self, caller: CallerContext, conversation_id: str) -> Any:
         if not conversation_id:
             raise PermissionError("A Foundry conversation binding is required.")
+        return self._build_resolution_workflow(
+            _HostedWorkflowStore(
+                self._store,
+                caller,
+                conversation_id,
+                native_resume_review_enabled=self._native_resume_review_enabled,
+            ),
+            caller,
+            conversation_id,
+        )
+
+    def _build_resolution_workflow(
+        self, store: Any, caller: CallerContext, conversation_id: str
+    ) -> Any:
         options = {}
-        if os.environ.get("ORDER_RESOLUTION_HOSTED_TOOLS_ENABLED") == "true":
+        if (
+            os.environ.get("ORDER_RESOLUTION_HOSTED_TOOLS_ENABLED") == "true"
+            or "TOOLBOX_ENDPOINT" in os.environ
+        ):
             from .tools import HostedToolStage
 
-            options["tool_stage"] = HostedToolStage(self._store, caller, conversation_id)
-        return self._workflow_factory(
-            _HostedWorkflowStore(self._store, caller, conversation_id),
-            self._action,
-            None,
-            **options,
-        )
+            options["tool_stage"] = HostedToolStage(
+                self._store,
+                caller,
+                conversation_id,
+                use_bound_order_read=self._native_resume_review_enabled,
+            )
+        return self._workflow_factory(store, self._action, None, **options)
+
+    def build_review_workflow(self, caller: CallerContext) -> Any:
+        if not self._native_resume_review_enabled:
+            raise PermissionError("Hosted review checkpoints are disabled.")
+        return WorkflowBuilder(
+            name="order-resolution-fresh-review",
+            start_executor=_ReviewExecutor(self, caller),
+        ).build()
+
+    async def execute_review(self, caller: CallerContext, command: dict[str, Any]) -> dict[str, str]:
+        from app.order_resolution.approval_policy import DELEGATED_APPROVAL_PREFIX
+        from app.order_resolution.observability import workflow_business_stage
+        from app.order_resolution.workflow import OrderResolutionDecision
+
+        from .business import HttpHostedBusinessStore
+        from .checkpoint_resume import resume_pending_checkpoint
+        from .observations import bind_invocation, finish_invocation
+        from .tools import verify_delegated_review
+
+        decision = OrderResolutionDecision.model_validate(command)
+        conversation_id = decision.conversation_id
+        if (
+            not self._native_resume_review_enabled
+            or not isinstance(self._store, HttpHostedBusinessStore)
+            or decision.channel != FOUNDRY_RESPONSES_CHANNEL
+            or not decision.handle.startswith(DELEGATED_APPROVAL_PREFIX)
+            or conversation_id is None
+            or not conversation_id.strip()
+            or decision.session_id is not None
+        ):
+            raise PermissionError("A bound fresh hosted review is required.")
+        bind_invocation(self._store, decision.case_id, conversation_id, "resume")
+        try:
+            with workflow_business_stage(
+                "authorization",
+                case_id=decision.case_id,
+                conversation_id=conversation_id,
+                outcome=decision.decision,
+                proposal_version=decision.proposal_version,
+            ):
+                await verify_delegated_review(caller, decision)
+            store = self._store.for_review(caller, decision)
+            checkpoint = await asyncio.to_thread(store.claim_checkpoint)
+            storage = InMemoryCheckpointStorage()
+            await storage.save(checkpoint)
+            workflow = self._build_resolution_workflow(store, caller, conversation_id)
+            outputs = [
+                event.data
+                async for event in resume_pending_checkpoint(
+                    workflow, storage, checkpoint_id=checkpoint.checkpoint_id, decision=decision
+                )
+                if event.type == "output"
+            ]
+            expected = {"case_id": str(decision.case_id), "decision": decision.decision}
+            if outputs != [expected]:
+                raise RuntimeError("The restored review did not yield the expected outcome.")
+            return expected
+        except BaseException as exc:
+            finish_invocation(exc)
+            raise
 
     def authorize_start(
         self,
@@ -381,6 +491,7 @@ class GeneratedOrderResolutionApplication:
         conversation_id: str,
         case_id: UUID,
     ) -> dict[str, Any]:
+        from app.order_resolution.approval_policy import DELEGATED_APPROVAL_PREFIX
         from app.order_resolution.observability import (
             capture_trace_link,
             workflow_business_stage,
@@ -409,6 +520,12 @@ class GeneratedOrderResolutionApplication:
             if case.status not in ("created", "pending"):
                 raise ValueError("The case is not eligible for a new hosted workflow run.")
             request_id = _approval_request_id(case_id, caller, conversation_id)
+            delegated_request_id = f"{DELEGATED_APPROVAL_PREFIX}{request_id}"
+            if self._native_resume_review_enabled and (
+                (case.status == "created" and case.payload.get("summary_intent") == "order_summary")
+                or (case.status == "pending" and case.request_id == delegated_request_id)
+            ):
+                request_id = delegated_request_id
             if case.status == "pending" and case.request_id != request_id:
                 raise ValueError("The pending approval belongs to a different workflow request.")
             workflow_input: dict[str, Any] = {
@@ -424,6 +541,31 @@ class GeneratedOrderResolutionApplication:
         except BaseException as exc:
             finish_invocation(exc)
             raise
+
+    def publish_checkpoint_approval(
+        self, caller: CallerContext, checkpoint: WorkflowCheckpoint
+    ) -> None:
+        from agent_framework import WorkflowCheckpointException
+
+        from app.order_resolution.approval_policy import DELEGATED_APPROVAL_PREFIX
+        from app.order_resolution.checkpoint_codec import (
+            MAX_CHECKPOINT_BYTES,
+            encode_checkpoint,
+            waiting_approval,
+        )
+
+        if not self._native_resume_review_enabled:
+            raise PermissionError("Hosted review checkpoints are disabled.")
+        case_id, conversation_id, request_id = waiting_approval(checkpoint)
+        expected = DELEGATED_APPROVAL_PREFIX + _approval_request_id(case_id, caller, conversation_id)
+        if request_id != expected:
+            raise PermissionError("The approval checkpoint belongs to a different hosted binding.")
+        payload = encode_checkpoint(checkpoint)
+        if len(payload.encode("utf-8")) > MAX_CHECKPOINT_BYTES:
+            raise WorkflowCheckpointException("The hosted checkpoint exceeds its size limit.")
+        _bound_store(self._store, caller, conversation_id, "owner").prepare_checkpoint_approval(
+            case_id, request_id, checkpoint.checkpoint_id, payload
+        )
 
     def authorize_resume(
         self,
@@ -535,6 +677,17 @@ class GeneratedOrderResolutionApplication:
             raise
 
 
+class _ReviewExecutor(Executor):
+    def __init__(self, application: GeneratedOrderResolutionApplication, caller: CallerContext):
+        super().__init__(id="fresh-review")
+        self._application = application
+        self._caller = caller
+
+    @handler
+    async def review(self, command: dict[str, Any], ctx: WorkflowContext[None, dict[str, str]]) -> None:
+        await ctx.yield_output(await self._application.execute_review(self._caller, command))
+
+
 def _load_factory(specification: str) -> Any:
     module_name, separator, factory_name = specification.partition(":")
     if not module_name or not separator or not factory_name:
@@ -559,6 +712,12 @@ def build_generated_application() -> GeneratedOrderResolutionApplication:
 
     from .business import HttpHostedBusinessStore
 
+    native_resume_review = os.environ.get("ORDER_RESOLUTION_NATIVE_RESUME_REVIEW_ENABLED") == "true"
+    if native_resume_review:
+        from .tools import _toolbox_endpoint
+
+        if os.environ.get("ORDER_RESOLUTION_HOSTED_TOOLS_ENABLED") != "true" or not _toolbox_endpoint():
+            raise ValueError("Hosted review requires the bound order read and native Toolbox.")
     store = HttpHostedBusinessStore.from_environment()
     return GeneratedOrderResolutionApplication(
         store=store,
@@ -567,6 +726,7 @@ def build_generated_application() -> GeneratedOrderResolutionApplication:
         identity_bindings=store,
         workflow_factory=build_order_resolution_workflow,
         protected_self_decision_enabled=poc_self_decision_enabled(),
+        native_resume_review_enabled=native_resume_review,
     )
 
 

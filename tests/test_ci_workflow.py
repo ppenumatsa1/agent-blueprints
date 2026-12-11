@@ -87,6 +87,7 @@ class VerificationWorkflowTests(unittest.TestCase):
         assignments = {
             "Validate generated infrastructure without Azure credentials": "default",
             "Run generated backend and frontend tests": "default",
+            "Run generated Business API and MCP checks": "profile",
             "Run generated contracts and golden acceptance without skips": "default",
             "Run real evidence producer and independent validator": "default",
             "Run generated Order Resolution API, workflow, database, and UI tests": "profile",
@@ -209,6 +210,7 @@ class VerificationWorkflowTests(unittest.TestCase):
             "blueprints/maf/workflow/frontend/package-lock.json",
             "profiles/order-resolution/backend/uv.lock",
             "profiles/order-resolution/hosted-agent/requirements.txt",
+            "profiles/order-resolution/business-service/uv.lock",
         ):
             self.assertIn(manifest, cache)
         self.assertIn("${{ matrix.kind }}", cache)
@@ -228,6 +230,14 @@ class VerificationWorkflowTests(unittest.TestCase):
             "      - name: Run generated Order Resolution hosted tests\n", 1
         )[1].split("      - name:", 1)[0]
         self.assertNotIn("uv pip install --python", profile)
+        business = shards.split(
+            "      - name: Run generated Business API and MCP checks\n", 1
+        )[1].split("      - name:", 1)[0]
+        self.assertIn(
+            'uv pip install --python "$ORDER_RESOLUTION_DIR/backend/.venv/bin/python" '
+            '--no-deps --reinstall "$RUNNER_TEMP/business-wheel/"*.whl',
+            business,
+        )
         self.assertIn("if: matrix.kind == 'profile-hosted'", hosted)
         self.assertIn('PYTHONPATH="$PWD/src:$ORDER_RESOLUTION_DIR/backend"', hosted)
         self.assertIn("-m unittest discover -s tests -v", hosted)

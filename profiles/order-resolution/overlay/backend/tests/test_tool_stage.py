@@ -697,14 +697,14 @@ class ToolStageTests(unittest.IsolatedAsyncioTestCase):
 
                 async def transport(name, who, policy, call_id):
                     self.assertEqual(call_id, tool_call_id)
-                    await asyncio.sleep(0.001)
+                    await asyncio.sleep(0.02)
                     return VerifiedToolResult({"result": "private-tool-result"}, "server-1")
 
                 stage, client = self.stage(actor, [first, second], transport=transport)
                 inner_get_response = client._inner_get_response
 
                 async def timed_get_response(*args, **kwargs):
-                    await asyncio.sleep(0.001)
+                    await asyncio.sleep(0.02)
                     return await inner_get_response(*args, **kwargs)
 
                 client._inner_get_response = timed_get_response

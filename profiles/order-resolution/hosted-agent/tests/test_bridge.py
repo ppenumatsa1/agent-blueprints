@@ -6,6 +6,8 @@ from uuid import uuid4
 
 from app.domain.errors import HostedWorkflowError
 from app.domain.models import Principal
+from app.infrastructure.identity import AuthenticatedRequest
+from app.order_resolution.approval_policy import DELEGATED_APPROVAL_PREFIX
 from app.order_resolution.durability import Decision, DecisionCommand
 from order_resolution_hosted.bridge import (
     HOSTED_CHANNEL,
@@ -156,6 +158,54 @@ class BridgeTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertNotIn("session_id", request["decision"])
         self.assertNotIn("agent_session_id", request)
+
+    async def test_fresh_review_uses_only_request_delegation_and_never_reposts(self):
+        for status in ("completed", "failed", "queued"):
+            with self.subTest(status=status):
+                events = []
+                posts = []
+                authority = FakeAuthority(events, ConversationBinding("conversation-server-selected"))
+                identity = AuthenticatedRequest(self.reviewer, "validated-user-token-fixture")
+                command = self.command(handle=f"{DELEGATED_APPROVAL_PREFIX}request")
+                delegate = Mock(return_value="blueprint-obo-token-fixture")
+
+                def post(_endpoint, *, json, headers, **_options):
+                    self.assertEqual(events[-1][0], "bind-resume")
+                    self.assertEqual(headers["Authorization"], "Bearer blueprint-obo-token-fixture")
+                    posts.append(json)
+                    return SimpleNamespace(
+                        status_code=200, json=lambda: {"id": "response-review", "status": status}
+                    )
+
+                workload = Mock()
+                client = ResponsesClient(
+                    "https://agent.example.test/responses",
+                    MemoryOperationJournal(),
+                    token_provider=workload,
+                    post=post,
+                    get=Mock(side_effect=AssertionError("Fresh review retrieved native lineage.")),
+                )
+                host = ResponsesWorkflowHost(client, authority, delegate_review=delegate)
+                with self.assertRaises(PermissionError):
+                    await host.resume(self.case_id, self.reviewer, command)
+                self.assertEqual(events, [])
+                for _ in range(2):
+                    if status == "completed":
+                        await host.resume_review(self.case_id, identity, command)
+                    else:
+                        with self.assertRaises(HostedWorkflowError):
+                            await host.resume_review(self.case_id, identity, command)
+                delegate.assert_called_once_with(identity)
+                workload.authorization_header.assert_not_called()
+                self.assertEqual(len(posts), 1)
+                request = posts[0]
+                self.assertFalse(request["store"])
+                self.assertFalse(request["background"])
+                self.assertNotIn("conversation", request)
+                self.assertNotIn("previous_response_id", request)
+                self.assertEqual(request["metadata"]["operation"], "fresh_review")
+                self.assertEqual(json.loads(request["input"])["handle"], command.handle)
+                self.assertNotIn(identity.access_token, str(request))
 
     async def test_terminal_resume_uses_acknowledged_journal_without_redispatch(self):
         requests = []

@@ -22,6 +22,7 @@ from .credentials import application_credential, application_credential_prewarm
 
 
 FOUNDRY_SCOPE = "https://ai.azure.com/.default"
+FRESH_REVIEW_OPERATION = "fresh_review"
 _CONVERSATION_LOCK_WAIT_SECONDS = 10.0
 _CONVERSATION_LOCK_INTERVAL_SECONDS = 0.5
 _CONTINUATION_WAIT_SECONDS = 10.0
@@ -121,6 +122,14 @@ class HostedContinuationUnavailable(RuntimeError):
         super().__init__(
             "The exact pending hosted workflow reply is unavailable; no continuation was submitted."
         )
+
+
+class AuthorizationProvider(Protocol):
+    """Supply transport authorization without changing the workflow's user scope."""
+
+    def authorization_header(self) -> str: ...
+
+    def prewarm(self) -> None: ...
 
 
 class TokenProvider:
@@ -243,7 +252,8 @@ class ResponsesClient:
         journal: OperationJournal,
         *,
         conversation_endpoint: str | None = None,
-        token_provider: TokenProvider | None = None,
+        token_provider: AuthorizationProvider | None = None,
+        conversation_token_provider: AuthorizationProvider | None = None,
         timeout_seconds: float = 60,
         post: Callable[..., Any] | None = None,
         get: Callable[..., Any] | None = None,
@@ -257,13 +267,20 @@ class ResponsesClient:
         if timeout_seconds <= 0:
             raise ValueError("The timeout must be positive.")
         self._journal = journal
-        self._token_provider = token_provider or TokenProvider()
+        self._token_provider = token_provider if token_provider is not None else TokenProvider()
+        self._conversation_token_provider = (
+            conversation_token_provider
+            if conversation_token_provider is not None
+            else self._token_provider
+        )
         self._timeout_seconds = timeout_seconds
         self._post = post or _post_json
         self._get = get or _get_json
 
     def prewarm(self) -> None:
         self._token_provider.prewarm()
+        if self._conversation_token_provider is not self._token_provider:
+            self._conversation_token_provider.prewarm()
 
     @staticmethod
     def _validated_endpoint(endpoint: str, label: str) -> str:
@@ -303,6 +320,8 @@ class ResponsesClient:
         response_create: bool,
         retry_conversation_lock: bool = False,
         identity_payload: dict[str, Any] | None = None,
+        authorization_header: Callable[[], str] | None = None,
+        require_completed: bool = False,
     ) -> str:
         if not isinstance(operation_id, str) or not operation_id.strip() or len(operation_id) > 256:
             raise ValueError("A bounded operation ID is required.")
@@ -311,7 +330,7 @@ class ResponsesClient:
         )
         authorization = None
         if self._journal.get(operation_id) is None:
-            authorization = self._token_provider.authorization_header()
+            authorization = (authorization_header or self._token_provider.authorization_header)()
         claim = self._journal.claim(operation_id, digest)
         record = claim.record
         if record.status is OperationStatus.ACKNOWLEDGED:
@@ -406,6 +425,9 @@ class ResponsesClient:
         if not isinstance(remote_id, str) or not remote_id:
             self._journal.update(replace(record, status=OperationStatus.UNKNOWN))
             raise AmbiguousCreate("The successful response did not contain an authoritative ID.")
+        if require_completed and (body.get("status") != "completed" or body.get("error") is not None):
+            self._journal.update(replace(record, status=OperationStatus.UNKNOWN))
+            raise AmbiguousCreate("The synchronous review outcome is unknown; do not replay.")
         if response_create and isinstance(body, dict) and body.get("status") == "failed":
             self._journal.update(
                 replace(record, status=OperationStatus.FAILED, remote_id=remote_id)
@@ -432,6 +454,7 @@ class ResponsesClient:
             operation_id,
             {"metadata": {"operation_id": operation_id}},
             response_create=False,
+            authorization_header=self._conversation_token_provider.authorization_header,
         )
         return ConversationBinding(conversation_id)
 
@@ -675,6 +698,27 @@ class ResponsesClient:
             response_create=True,
             retry_conversation_lock=True,
             identity_payload=payload,
+        )
+
+    def review(
+        self,
+        *,
+        operation_id: str,
+        decision: dict[str, Any],
+        authorization_header: Callable[[], str],
+    ) -> str:
+        return self._post_once(
+            self._endpoint,
+            operation_id,
+            {
+                "background": False,
+                "input": json_module.dumps(decision, separators=(",", ":"), allow_nan=False),
+                "metadata": {"operation": FRESH_REVIEW_OPERATION, "operation_id": operation_id},
+                "store": False,
+            },
+            response_create=True,
+            authorization_header=authorization_header,
+            require_completed=True,
         )
 
     def reconcile_acknowledgment(

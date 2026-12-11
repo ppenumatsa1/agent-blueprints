@@ -6,8 +6,10 @@ from datetime import datetime, timezone
 from typing import Any
 from uuid import UUID
 
-from app.domain.errors import AccessDenied, Conflict, InvalidInput, ToolReadUnavailable
+from app.domain.errors import AccessDenied, Conflict, HostedWorkflowError, InvalidInput, ToolReadUnavailable
 from app.domain.models import AccessPolicy, BusinessRules, Case, Principal, WorkflowHost
+from app.infrastructure.identity import AuthenticatedRequest
+from app.order_resolution.approval_policy import DELEGATED_APPROVAL_PREFIX
 from app.order_resolution.durability import (
     Actor,
     AuthorizationDenied,
@@ -241,6 +243,7 @@ class OrderResolutionService(WorkflowService):
         destination_id: str | None,
         handle: str | None,
         channel: str | None,
+        authenticated_request: AuthenticatedRequest | None = None,
     ) -> Case:
         if (
             proposal_version is None
@@ -263,6 +266,19 @@ class OrderResolutionService(WorkflowService):
         )
         if self.hosted_mode:
             try:
+                if handle.startswith(DELEGATED_APPROVAL_PREFIX):
+                    resume_review = getattr(self.host, "resume_review", None)
+                    if (
+                        not callable(resume_review)
+                        or authenticated_request is None
+                        or authenticated_request.principal != actor
+                    ):
+                        raise AccessDenied("A fresh authenticated reviewer request is required.")
+                    await resume_review(case_id, authenticated_request, decision_command)
+                    case = self.store.get(case_id)
+                    if not case.execution_complete or case.decision != decision:
+                        raise HostedWorkflowError("The delegated review outcome is unverified.")
+                    return case
                 await self.host.resume(case_id, actor, decision_command)
             except (AccessDenied, PermissionError) as exc:
                 self.store.audit_authorization_denial(case_id, actor.subject)

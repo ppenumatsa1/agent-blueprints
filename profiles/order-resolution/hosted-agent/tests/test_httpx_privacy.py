@@ -246,6 +246,13 @@ finally:
         case_uuid = "052fd45d-d4bd-4f59-9cd5-e22650f1a982"
         query_canary = "synthetic-query-canary"
         unknown_canary = "synthetic-unknown-segment"
+        review_callbacks = {
+            "checkpoints/prepare": "hosted.checkpoints.prepare",
+            "review/claim": "hosted.review.claim",
+            "review/read": "hosted.review.read",
+            "review/effect": "hosted.review.effect",
+            "review/finish": "hosted.review.finish",
+        }
 
         with httpx.Client(trust_env=False) as client:
             self.assertEqual(
@@ -270,10 +277,17 @@ finally:
                 client.get(f"{base}/api/internal/hosted/v1/cases/{case_uuid}/finish").status_code,
                 200,
             )
+            for path in review_callbacks:
+                self.assertEqual(
+                    client.post(
+                        f"{base}/api/internal/hosted/v1/cases/{case_uuid}/{path}?q={query_canary}"
+                    ).status_code,
+                    200,
+                )
 
         spans = exporter.get_finished_spans()
-        self.assertEqual(len(spans), 4)
-        finish_span, obs_span, unknown_span, get_span = spans
+        self.assertEqual(len(spans), 4 + len(review_callbacks))
+        finish_span, obs_span, unknown_span, get_span, *review_spans = spans
 
         self.assertEqual(finish_span.name, "POST /api/internal/hosted/v1/cases/{case_id}/finish")
         self.assertEqual(
@@ -293,6 +307,15 @@ finally:
 
         self.assertNotIn("http.route", get_span.attributes)
         self.assertNotIn("blueprint.callback.operation", get_span.attributes)
+
+        for (path, operation), span in zip(review_callbacks.items(), review_spans, strict=True):
+            template = f"/api/internal/hosted/v1/cases/{{case_id}}/{path}"
+            envelope = _convert_span_to_envelope(span)
+            self.assertEqual(span.name, f"POST {template}")
+            self.assertEqual(envelope.data.base_data.data, template)
+            self.assertEqual(
+                envelope.data.base_data.properties["blueprint.callback.operation"], operation
+            )
 
         for span in spans:
             envelope = _convert_span_to_envelope(span)

@@ -116,6 +116,7 @@ async def decide(
             destination_id=body.destination_id,
             handle=body.handle,
             channel=body.channel,
+            authenticated_request=actor,
         )
     else:
         case = await service.decide(actor.principal, case_id, body.decision)

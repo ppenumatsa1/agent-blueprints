@@ -414,7 +414,7 @@ try {
             --subscription $SubscriptionId `
             --registry $acrName `
             --image "order-resolution-api:$imageTag" `
-            --file Dockerfile `
+            --file backend/Dockerfile `
             . `
             --no-logs `
             --only-show-errors

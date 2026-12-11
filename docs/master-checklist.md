@@ -9,8 +9,45 @@ formal readiness assessments.
 
 ## Current work
 
+- **Order Resolution PostgreSQL continuation (PR #62): in progress.** The
+  hosted graph's approval and rejection checkpoints round-tripped through a
+  versioned JSON codec in the isolated application tests. A disposable
+  PostgreSQL test verified case scoping, concurrent checkpoint writes, and
+  exact pending-approval restore in a fresh workflow instance. Opt-in
+  migration `0013` passed disposable PostgreSQL inspection, privilege,
+  rollback, idempotency, and schema-drift checks; it was not applied live.
+  Local resume rejects mismatched case, approval handle, or conversation
+  before submitting a decision to the graph.
+  The opt-in delegated-review MCP check passed with signed synthetic tokens
+  and both assigned and shared approval policies on disposable PostgreSQL.
+  It returns no payment data, and the pinned Toolbox client rejected malformed
+  results and a mismatched request context. The check cannot advance a decision.
+  The generated API now saves the exact waiting checkpoint and publishes
+  approval atomically. Seven isolated API/migration checks and the full
+  193-test hosted suite passed against disposable PostgreSQL; legacy
+  callbacks cannot claim a checkpoint-backed approval.
+  The scoped hosted writer now fails closed in pinned-SDK tests when the
+  checkpoint is rejected or its acknowledgment is lost. Existing native
+  approvals retain their original path. All 196 generated hosted tests passed
+  with disposable PostgreSQL. A separate seven-test generated API/migration
+  run verified one concurrent winner, no claim on expired/crossed/corrupt
+  inputs, and no effect at claim time.
+  The fresh stateless review now uses request-scoped OBO, requires delegated
+  Toolbox success before claim, and fences checkpoint access, effect and
+  completion to the same invocation. The latest independently generated
+  hosted run passed 199 tests with disposable PostgreSQL; six generated
+  API/migration checks also passed. Default API, profile API and hosted image
+  smoke, publisher tests and callback telemetry redaction passed offline.
+  Exact-head CI, the live schema, both Entra delegation hops, signed-in
+  candidate E2E, evaluation and correlated telemetry remain open. Next:
+  qualify the pinned candidate, verify the required live schema and identity
+  setup, then route the POC to the new version for fresh synthetic cases.
+  Leave prior cases untouched. Single-user E2E does not replace the deferred
+  two-user case.
+
 | Work | Status and acceptance | Evidence and next action |
 | --- | --- | --- |
+| Native delegated business reads | **Partial implementation; native cutover blocked.** Same-resource REST/MCP read authorization, default-off cohosting, profile packaging and split credential providers are implemented. Acceptance still requires actual user-scoped OBO/Toolbox reads and unchanged cross-user HITL/recovery without persisted credentials or weaker controls. | Current package: 26 passed plus Ruff/format/strict mypy. Generated cohost/legacy regressions: 26 passed; generator/CI: 23 passed; source client: 29 passed; exact-SDK workflow probes: 13 passed; hosted read-stage tests: 15 passed. Client/read-stage results overlap the complete hosted run: 188/188 passed. Current root: 133/135 passed, two explicit skips. Latest canonical profile: 574 run, 572 passed, one loopback MCP ReadTimeout error, one real-provider evaluation skip; timing fixture and independent hosted-source integration passed. Independent default/profile/hosted images built; offline nonroot checks passed. See [current evidence and blockers](issues-fixes-changes.md#continued-native-integration-local-results-and-concrete-blocker). Diagnose the local MCP timeout without attributing it to Azure or native isolation. Preserve existing reviewer-authorized HITL; distinguish the documented cross-user continuation restriction from unfinished OBO/Toolbox integration. Graph readback is nonblocking; no new deployment or live acceptance is claimed. |
 | Browser timing follow-up | **Partial.** One authenticated ORS-001 completed on `ca7b6cd` and hosted v23; the same operation rendered in App Insights and Foundry. The expected `browser.request.prepare` span was absent. | [Browser timing follow-up](../.azure/deployment-plan.md#browser-timing-follow-up). Correct the matched-route check using the production router structure; preserve all authentication, origin, timing and success guards. #62 remains draft. |
 | Combined POC simplification and observability | **Partial.** Exact-head readiness/security and rollout passed at `a334b23`/v23. Eight of nine live executions passed; isolated ORS-004 did not establish its pre-completion boundary. Fresh App Insights hierarchy and HITL linking passed for sampled operations; three exact Foundry traces rendered with conflicting version labels. | See [live verification](../.azure/deployment-plan.md#december-9-live-verification) and draft [#62](https://github.com/ppenumatsa1/agent-blueprints/pull/62). Preserve ORS-004's outcome without replay. Reconcile Foundry labels and retain two unclassified historical state 404s; review secure browser forwarding; establish Alice's exact probe binding before requesting evaluation approval. |
 | Factory performance Phase 4 | Implementation and exact-head CI/security passed at `6e0aa13`; matched cold/warm runs at `04b5040` took 4m16s/3m53s combined. The unchanged deployed runtime remained healthy. The final live benchmark was blocked by the exact source check; no new cases ran, no telemetry pass was claimed, and the 15-minute target was not met. | [Draft #62](https://github.com/ppenumatsa1/agent-blueprints/pull/62) and [benchmark outcome](../.azure/deployment-plan.md#end-of-day-outcome). Preserve the private driver and evidence; review evidence-backed handling of unchanged runtimes before attempting a new benchmark. |

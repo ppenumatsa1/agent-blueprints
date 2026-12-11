@@ -1,6 +1,7 @@
 from collections.abc import Callable, Sequence
 
 import msal
+from azure.identity import ManagedIdentityCredential
 
 from app.config import Settings
 from app.domain.errors import DelegationError
@@ -16,12 +17,22 @@ class OnBehalfOf:
         settings: Settings,
         client_factory: Callable = msal.ConfidentialClientApplication,
         *,
+        managed_identity_factory: Callable[
+            ..., ManagedIdentityCredential
+        ] = ManagedIdentityCredential,
         telemetry=None,
     ):
         self.settings = settings
         self._client_factory = client_factory
+        self._managed_identity_factory = managed_identity_factory
         self._client = None
         self.telemetry = telemetry
+
+    def _client_assertion(self) -> str:
+        with self._managed_identity_factory(
+            client_id=self.settings.obo_managed_identity_client_id
+        ) as credential:
+            return credential.get_token("api://AzureADTokenExchange/.default").token
 
     @instrumented("identity.obo")
     def exchange(self, identity: AuthenticatedRequest, scopes: Sequence[str]) -> str:
@@ -38,7 +49,11 @@ class OnBehalfOf:
             if self._client is None:
                 self._client = self._client_factory(
                     client_id=self.settings.api_client_id,
-                    client_credential=self.settings.obo_client_secret,
+                    client_credential=(
+                        {"client_assertion": self._client_assertion}
+                        if self.settings.obo_managed_identity_client_id
+                        else self.settings.obo_client_secret
+                    ),
                     authority=f"https://login.microsoftonline.com/{self.settings.tenant_id}",
                     enable_pii_log=False,
                 )

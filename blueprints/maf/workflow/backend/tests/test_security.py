@@ -14,7 +14,7 @@ from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 from threading import BoundedSemaphore, Event, Lock
-from unittest.mock import AsyncMock, Mock, patch
+from unittest.mock import AsyncMock, MagicMock, Mock, patch
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from uuid import UUID, uuid4
 
@@ -728,6 +728,99 @@ class IdentityTests(unittest.TestCase):
         client.acquire_token_on_behalf_of.return_value = {"error": "invalid_grant"}
         with self.assertRaises(DelegationError):
             obo.exchange(validated, [scope])
+
+    def test_obo_federated_credential_configuration_is_explicit_and_unambiguous(self):
+        configured = replace(
+            self.settings,
+            obo_enabled=True,
+            obo_managed_identity_client_id=API,
+            obo_allowed_scopes=("api://business/Orders.Read",),
+        )
+        self.assertEqual(configured.obo_managed_identity_client_id, API)
+        for changes in (
+            {"obo_client_secret": "synthetic-secret"},
+            {"obo_managed_identity_client_id": "not-a-uuid"},
+            {"obo_managed_identity_client_id": None},
+            {"obo_allowed_scopes": ()},
+        ):
+            with self.subTest(changes=changes):
+                with self.assertRaises(ValueError):
+                    replace(configured, **changes)
+        with patch.dict(
+            os.environ,
+            {
+                "ENTRA_TENANT_ID": TENANT,
+                "ENTRA_API_CLIENT_ID": API,
+                "DATABASE_URL": self.settings.database_url,
+                "WORKFLOW_HOST": "local",
+                "CHECKPOINT_ROOT": str(self.settings.checkpoint_root),
+                "OBO_ENABLED": "true",
+                "OBO_MANAGED_IDENTITY_CLIENT_ID": API,
+                "OBO_ALLOWED_SCOPES": "api://business/Orders.Read",
+            },
+            clear=True,
+        ):
+            self.assertEqual(Settings.from_environment().obo_managed_identity_client_id, API)
+
+    def test_obo_uses_lazy_native_managed_identity_client_assertions(self):
+        scope = "api://business/Orders.Read"
+        configured = replace(
+            self.settings,
+            obo_enabled=True,
+            obo_managed_identity_client_id=API,
+            obo_allowed_scopes=(scope,),
+        )
+        validated = self.identity.authenticate(self.tokens.token())
+        credential = MagicMock()
+        credential.__enter__.return_value = credential
+        credential.get_token.return_value = Mock(token="synthetic-federated-assertion")
+        managed_identity_factory = Mock(return_value=credential)
+        client = Mock()
+        factory = Mock(return_value=client)
+
+        def acquire(**kwargs):
+            assertion = factory.call_args.kwargs["client_credential"]["client_assertion"]
+            self.assertEqual(assertion(), "synthetic-federated-assertion")
+            return {"access_token": "synthetic-downstream-token"}
+
+        client.acquire_token_on_behalf_of.side_effect = acquire
+        obo = OnBehalfOf(configured, factory, managed_identity_factory=managed_identity_factory)
+        managed_identity_factory.assert_not_called()
+        with self.assertRaises(DelegationError):
+            obo.exchange(validated, ["api://business/Payments.Read"])
+        factory.assert_not_called()
+        self.assertEqual(obo.exchange(validated, [scope]), "synthetic-downstream-token")
+        managed_identity_factory.assert_called_once_with(client_id=API)
+        credential.get_token.assert_called_once_with("api://AzureADTokenExchange/.default")
+        credential.__exit__.assert_called_once_with(None, None, None)
+        client.acquire_token_on_behalf_of.assert_called_once_with(
+            user_assertion=validated.access_token, scopes=[scope]
+        )
+
+    def test_obo_managed_identity_failure_never_falls_back_to_another_credential(self):
+        scope = "api://business/Orders.Read"
+        configured = replace(
+            self.settings,
+            obo_enabled=True,
+            obo_managed_identity_client_id=API,
+            obo_allowed_scopes=(scope,),
+        )
+        validated = self.identity.authenticate(self.tokens.token())
+        credential = MagicMock()
+        credential.__enter__.return_value = credential
+        credential.get_token.side_effect = RuntimeError("synthetic-private-credential-error")
+        client = Mock()
+        factory = Mock(return_value=client)
+        client.acquire_token_on_behalf_of.side_effect = lambda **kwargs: factory.call_args.kwargs[
+            "client_credential"
+        ]["client_assertion"]()
+        obo = OnBehalfOf(
+            configured, factory, managed_identity_factory=Mock(return_value=credential)
+        )
+        with self.assertRaisesRegex(DelegationError, "^Delegated access failed\\.$"):
+            obo.exchange(validated, [scope])
+        factory.assert_called_once()
+        credential.__exit__.assert_called_once()
 
 
 class ApiSecurityTests(unittest.TestCase):

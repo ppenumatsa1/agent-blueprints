@@ -68,6 +68,26 @@ _HOSTED_CALLBACK_ROUTES: dict[str, tuple[str, str]] = {
         "/api/internal/hosted/v1/cases/{case_id}/decisions/claim",
         "hosted.decisions.claim",
     ),
+    "checkpoints/prepare": (
+        "/api/internal/hosted/v1/cases/{case_id}/checkpoints/prepare",
+        "hosted.checkpoints.prepare",
+    ),
+    "review/claim": (
+        "/api/internal/hosted/v1/cases/{case_id}/review/claim",
+        "hosted.review.claim",
+    ),
+    "review/read": (
+        "/api/internal/hosted/v1/cases/{case_id}/review/read",
+        "hosted.review.read",
+    ),
+    "review/effect": (
+        "/api/internal/hosted/v1/cases/{case_id}/review/effect",
+        "hosted.review.effect",
+    ),
+    "review/finish": (
+        "/api/internal/hosted/v1/cases/{case_id}/review/finish",
+        "hosted.review.finish",
+    ),
     "effects/apply": (
         "/api/internal/hosted/v1/cases/{case_id}/effects/apply",
         "hosted.effects.apply",
@@ -85,7 +105,8 @@ _HOSTED_CALLBACK_PATH_RE = re.compile(
     r"^/api/internal/hosted/v1/cases/"
     r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/"
     r"(?P<operation>bindings/start|bindings/resume|read|proposal/read|"
-    r"approvals/prepare|decisions/claim|effects/apply|finish|observations)$"
+    r"approvals/prepare|decisions/claim|checkpoints/prepare|review/(?:claim|read|effect|finish)|"
+    r"effects/apply|finish|observations)$"
 )
 
 

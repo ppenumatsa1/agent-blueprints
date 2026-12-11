@@ -781,6 +781,48 @@ class PublisherTests(unittest.TestCase):
             "true",
         )
 
+    def test_delegated_review_publication_binds_only_the_selected_toolbox(self):
+        endpoint = "https://project.example.test/toolboxes/review/versions/2/mcp?api-version=v1"
+        flags = {
+            "ORDER_RESOLUTION_NATIVE_RESUME_REVIEW_ENABLED": "true",
+            "ORDER_RESOLUTION_HOSTED_TOOLS_ENABLED": "true",
+            "TOOLBOX_ENDPOINT": endpoint,
+            "TOOLBOX_BUSINESS_SERVER_LABEL": "review-business",
+        }
+        args = {
+            "project_endpoint": "https://project.example.test",
+            "project_id": PROJECT_ID,
+            "agent_name": "order-resolution",
+            "archive_sha256": "a" * 64,
+            "image_reference": IMAGE,
+            "expected_route_version": "23",
+        }
+        enabled = runtime_environment(**flags)
+        disabled = {**enabled, "ORDER_RESOLUTION_NATIVE_RESUME_REVIEW_ENABLED": "false"}
+        image_env = publisher.image_runtime_environment(enabled)
+        self.assertEqual({key: image_env[key] for key in flags}, flags)
+        self.assertNotIn(
+            "TOOLBOX_ENDPOINT", publisher.image_runtime_environment(disabled)
+        )
+        self.assertNotEqual(
+            publisher.publication_digest(
+                publisher.publication_identity(**args, runtime_environment=enabled)
+            ),
+            publisher.publication_digest(
+                publisher.publication_identity(**args, runtime_environment=disabled)
+            ),
+        )
+        for changes in (
+            {"ORDER_RESOLUTION_HOSTED_TOOLS_ENABLED": "false"},
+            {"TOOLBOX_ENDPOINT": ""},
+            {"TOOLBOX_ENDPOINT": endpoint.replace("project.example", "other.example")},
+            {"TOOLBOX_ENDPOINT": endpoint + "&token=synthetic-secret"},
+            {"TOOLBOX_ENDPOINT": endpoint.replace("/review/", "/../")},
+            {"TOOLBOX_BUSINESS_SERVER_LABEL": "review/business"},
+        ):
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                publisher.image_runtime_environment({**enabled, **changes})
+
     def test_poc_self_decision_requires_explicit_scope_and_changes_publication_identity(
         self,
     ):

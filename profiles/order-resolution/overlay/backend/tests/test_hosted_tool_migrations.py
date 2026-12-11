@@ -108,6 +108,24 @@ class HostedToolMigrationTests(unittest.TestCase):
         with self.assertRaisesRegex(migrations.OrderResolutionSchemaError, "drifted"):
             migrations.inspect_hosted_tools(self.dsn)
 
+    def test_checkpoint_upgrade_is_opt_in_and_rejects_privilege_and_schema_drift(self):
+        role = f"synthetic_checkpoint_role_{uuid4().hex}"
+        with psycopg.connect(self.dsn) as connection:
+            connection.execute(sql.SQL("CREATE ROLE {} NOLOGIN").format(sql.Identifier(role)))
+            self.roles.append(role)
+            owner = connection.execute("SELECT current_user").fetchone()[0]
+        self.assertEqual(migrations.inspect_checkpoints(self.dsn), {"0013": "needed"})
+        with self.assertRaisesRegex(migrations.OrderResolutionSchemaError, "checkpoint privileges"):
+            migrations.upgrade_checkpoints(self.dsn, runtime_role=role)
+        self.assertEqual(migrations.inspect_checkpoints(self.dsn), {"0013": "needed"})
+        self.assertTrue(migrations.upgrade_checkpoints(self.dsn, runtime_role=owner))
+        self.assertFalse(migrations.upgrade_checkpoints(self.dsn, runtime_role=owner))
+        self.assertEqual(migrations.inspect_checkpoints(self.dsn), {"0013": "already_present"})
+        with psycopg.connect(self.dsn) as connection:
+            connection.execute("ALTER TABLE order_resolution_checkpoints ADD COLUMN drift TEXT")
+        with self.assertRaisesRegex(migrations.OrderResolutionSchemaError, "drifted"):
+            migrations.inspect_checkpoints(self.dsn)
+
     def test_existing_role_without_new_table_privileges_rolls_back_without_granting(self):
         role = f"synthetic_tool_role_{uuid4().hex}"
         with psycopg.connect(self.dsn) as connection:

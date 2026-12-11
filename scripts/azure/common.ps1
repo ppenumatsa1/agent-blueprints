@@ -147,7 +147,10 @@ function Assert-GeneratedApiImageContext {
         -Raw
     if (
         $dockerfile -notmatch [regex]::Escape(
-            'COPY --chown=blueprint:blueprint order_resolution_hosted/'
+            'COPY --chown=blueprint:blueprint backend/order_resolution_hosted/'
+        ) -or
+        $dockerfile -notmatch [regex]::Escape(
+            'COPY --chown=blueprint:blueprint business-service/src/business_service/ business_service/'
         ) -or
         $dockerfile -notmatch [regex]::Escape(
             'SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt'
@@ -159,7 +162,42 @@ function Assert-GeneratedApiImageContext {
     ) {
         throw 'Generated backend Dockerfile does not contain the canonical bridge contract.'
     }
-    return $backend
+    $ignore = Get-Content -LiteralPath (Join-Path $resolved '.dockerignore')
+    $allowed = @(
+        '!.dockerignore', '!backend/', '!backend/Dockerfile',
+        '!backend/pyproject.toml', '!backend/uv.lock', '!backend/.python-version',
+        '!backend/agent-framework-core.sha256', '!backend/scripts/',
+        '!backend/scripts/verify_framework_supply_chain.py',
+        '!backend/app/', '!backend/app/**', '!backend/examples/', '!backend/examples/**',
+        '!backend/migrations/', '!backend/migrations/**',
+        '!backend/order_resolution_hosted/',
+        '!backend/order_resolution_hosted/__init__.py',
+        '!backend/order_resolution_hosted/bridge.py',
+        '!backend/order_resolution_hosted/client.py',
+        '!backend/order_resolution_hosted/credentials.py',
+        '!business-service/', '!business-service/src/',
+        '!business-service/src/business_service/',
+        '!business-service/src/business_service/*.py'
+    )
+    $parentExclusions = @{
+        '!backend/' = 'backend/**'
+        '!backend/scripts/' = 'backend/scripts/**'
+        '!backend/order_resolution_hosted/' = 'backend/order_resolution_hosted/**'
+        '!business-service/' = 'business-service/**'
+        '!business-service/src/' = 'business-service/src/**'
+        '!business-service/src/business_service/' = 'business-service/src/business_service/**'
+    }
+    $expectedIgnore = @('**') + @($allowed | ForEach-Object {
+        $_
+        if ($parentExclusions.ContainsKey($_)) { $parentExclusions[$_] }
+    }) + @(
+        '**/.env*', '**/.azure/**', '**/.venv/**', '**/__pycache__/**', '**/*.pyc',
+        '**/*.pem', '**/*.key', '**/*.pfx', '**/*.p12', '**/secrets/**'
+    )
+    if (($ignore -join "`n") -cne ($expectedIgnore -join "`n")) {
+        throw 'Generated API root build context must use the minimal source-only allowlist.'
+    }
+    return $resolved
 }
 
 function Get-RequiredValue {

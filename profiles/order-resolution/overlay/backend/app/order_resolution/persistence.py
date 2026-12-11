@@ -1,6 +1,8 @@
 import hashlib
+import hmac
 import json
 import re
+from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from uuid import UUID, uuid4
@@ -19,11 +21,15 @@ from app.domain.models import Case, Principal, TransactionalAction
 from app.infrastructure.store import PostgresStore, _case
 from app.infrastructure.telemetry import instrumented
 from app.order_resolution.durability import (
+    Actor,
+    AuthorizationDenied,
+    Conflict as DecisionConflict,
     Decision,
     DecisionCommand,
     DecisionRecord,
     Proposal,
     RequestClaim,
+    record_decision,
 )
 from app.order_resolution.demo_data import bind_case_order
 from app.order_resolution.effects import (
@@ -41,7 +47,7 @@ from app.order_resolution.events import (
     append_effect,
 )
 from app.order_resolution.poc import decision_allowed, operator_allowed
-from app.order_resolution.approval_policy import admitted
+from app.order_resolution.approval_policy import DELEGATED_APPROVAL_PREFIX, admitted
 from app.order_resolution.studio_store import StudioStore
 
 
@@ -81,6 +87,22 @@ class HostedOperationClaim:
 @dataclass(frozen=True)
 class HostedConversationBinding:
     conversation_id: str
+
+
+@dataclass(frozen=True)
+class HostedPendingCheckpoint:
+    checkpoint_id: str
+    workflow_name: str
+    payload: str
+    conversation_id: str
+    caller_id: str
+    session_id: str
+
+
+@dataclass(frozen=True, repr=False)
+class ClaimedReviewCheckpoint:
+    checkpoint_id: str
+    payload: str
 
 
 def _proposal(row) -> Proposal:
@@ -975,8 +997,19 @@ class OrderResolutionStore(StudioStore, PostgresStore):
         return _decision(row) if row is not None else None
 
     def claim_decision(self, decision: DecisionRecord, *, hosted: bool = False) -> DecisionRecord:
+        return self._claim_decision(decision, hosted=hosted)
+
+    def _claim_decision(
+        self,
+        decision: DecisionRecord,
+        *,
+        hosted: bool,
+        review_transaction: psycopg.Connection | None = None,
+    ) -> DecisionRecord:
         case_id = UUID(decision.case_id)
-        with self.connect() as connection:
+        with (
+            self.connect() if review_transaction is None else nullcontext(review_transaction)
+        ) as connection:
             case = connection.execute(_CASE_FOR_UPDATE, (case_id,)).fetchone()
             proposal = connection.execute(
                 """
@@ -999,6 +1032,10 @@ class OrderResolutionStore(StudioStore, PostgresStore):
                 or proposal_record.approval_policy_version != case_record.approval_policy_version
             ):
                 raise Conflict("The proposal approval policy conflicts with the case.")
+            if (case_record.request_id or "").startswith(DELEGATED_APPROVAL_PREFIX) and (
+                review_transaction is None or not hosted
+            ):
+                raise AccessDenied("The case requires a fresh delegated approval.")
             bound_shared_authority = False
             if hosted:
                 binding = connection.execute(
@@ -1787,7 +1824,10 @@ class OrderResolutionStore(StudioStore, PostgresStore):
                 case_row = connection.execute(_CASE_FOR_UPDATE, (case_id,)).fetchone()
                 if case_row is None:
                     raise NotFound("The case was not found.")
-                principal_kind = self.hosted_decision_kind(_case(case_row))
+                case = _case(case_row)
+                if (case.request_id or "").startswith(DELEGATED_APPROVAL_PREFIX):
+                    raise AccessDenied("The case requires a fresh delegated approval.")
+                principal_kind = self.hosted_decision_kind(case)
             row = connection.execute(
                 """
                 SELECT conversation_id, channel, principal_kind,
@@ -1841,20 +1881,57 @@ class OrderResolutionStore(StudioStore, PostgresStore):
             binding_kind="decision",
         )
 
+    @staticmethod
+    def _save_hosted_pending_checkpoint(
+        connection: psycopg.Connection,
+        case_id: UUID,
+        request_id: str,
+        checkpoint: HostedPendingCheckpoint,
+        *,
+        replay: bool,
+    ) -> None:
+        values = (checkpoint.checkpoint_id, checkpoint.workflow_name, checkpoint.payload)
+        if not replay:
+            inserted = connection.execute(
+                """
+                INSERT INTO order_resolution_checkpoints
+                    (case_id, hosted_request_id, checkpoint_id, workflow_name, payload)
+                VALUES (%s, %s, %s, %s, %s)
+                ON CONFLICT DO NOTHING
+                """,
+                (case_id, request_id, *values),
+            )
+            if inserted.rowcount == 1:
+                return
+        else:
+            saved = connection.execute(
+                """
+                SELECT checkpoint_id, workflow_name, payload
+                FROM order_resolution_checkpoints WHERE case_id = %s AND hosted_request_id = %s
+                """,
+                (case_id, request_id),
+            ).fetchone()
+            if saved is not None and tuple(saved.values()) == values:
+                return
+        raise Conflict("The hosted approval checkpoint conflicts with the stored request.")
+
     def prepare_hosted_approval(
         self,
         case_id: UUID,
         candidate_request_id: str,
         *,
         channel: str,
+        checkpoint: HostedPendingCheckpoint | None = None,
     ) -> Proposal:
         request_id = self._hosted_value(candidate_request_id, "Hosted request identity")
         if channel != HOSTED_CHANNEL:
             raise Conflict("The hosted request channel is not authorized.")
+        if request_id.startswith(DELEGATED_APPROVAL_PREFIX) != (checkpoint is not None):
+            raise Conflict("The hosted approval request and checkpoint mode do not match.")
         with self.connect() as connection:
             case = connection.execute(
                 """
-                SELECT status, checkpoint_id, request_id
+                SELECT status, checkpoint_id, request_id, tenant_id, owner_id
                 FROM wf_cases WHERE id = %s FOR UPDATE
                 """,
                 (case_id,),
@@ -1862,7 +1939,7 @@ class OrderResolutionStore(StudioStore, PostgresStore):
             binding = connection.execute(
                 """
                 SELECT caller_id, session_id, conversation_id, channel,
-                    hosted_status, pending_request_id
+                    hosted_status, pending_request_id, tenant_id, subject_id, principal_kind, scopes
                 FROM order_resolution_hosted_bindings
                 WHERE case_id = %s FOR UPDATE
                 """,
@@ -1870,6 +1947,17 @@ class OrderResolutionStore(StudioStore, PostgresStore):
             ).fetchone()
             if binding is None or binding["channel"] != channel:
                 raise Conflict("The hosted pending request binding is not authorized.")
+            if checkpoint is not None and (
+                case is None
+                or binding["tenant_id"] != case["tenant_id"]
+                or binding["subject_id"] != case["owner_id"]
+                or binding["principal_kind"] != "owner"
+                or "workflow.read" not in binding["scopes"]
+                or binding["conversation_id"] != checkpoint.conversation_id
+                or binding["caller_id"] != checkpoint.caller_id
+                or binding["session_id"] != checkpoint.session_id
+            ):
+                raise AccessDenied("The hosted checkpoint owner binding is not authorized.")
             if (
                 case is not None
                 and case["status"] == "pending"
@@ -1878,6 +1966,10 @@ class OrderResolutionStore(StudioStore, PostgresStore):
                 and binding["hosted_status"] == "pending"
                 and binding["pending_request_id"] == request_id
             ):
+                if checkpoint is not None:
+                    self._save_hosted_pending_checkpoint(
+                        connection, case_id, request_id, checkpoint, replay=True
+                    )
                 return self._bind_decision_handle(
                     connection,
                     case_id,
@@ -1902,6 +1994,10 @@ class OrderResolutionStore(StudioStore, PostgresStore):
             ).fetchone()
             if proposal is None or not proposal["approval_required"]:
                 raise Conflict("The hosted workflow does not require approval.")
+            if checkpoint is not None:
+                self._save_hosted_pending_checkpoint(
+                    connection, case_id, request_id, checkpoint, replay=False
+                )
             connection.execute(
                 """
                 UPDATE wf_cases SET status = 'pending', request_id = %s,
@@ -1947,6 +2043,236 @@ class OrderResolutionStore(StudioStore, PostgresStore):
             append_case_status(connection, case_id, f"audit:{audit['id']}")
             return proposal
 
+    def claim_hosted_review_checkpoint(
+        self,
+        case_id: UUID,
+        command: DecisionCommand,
+        *,
+        conversation_id: str,
+        caller_id: str,
+        session_id: str,
+        call_id: str,
+    ) -> ClaimedReviewCheckpoint:
+        """Called only by the hosted review path after current-call Toolbox authorization."""
+        from agent_framework import WorkflowCheckpointException
+
+        from app.order_resolution.checkpoint_codec import (
+            MAX_CHECKPOINT_BYTES,
+            decode_checkpoint,
+            waiting_approval,
+        )
+
+        if (
+            command.case_id != str(case_id)
+            or not command.handle.startswith(DELEGATED_APPROVAL_PREFIX)
+            or command.channel != HOSTED_CHANNEL
+            or command.scope != "workflow.approve"
+        ):
+            raise AccessDenied("The hosted review command is not authorized.")
+        conversation_id = self._hosted_value(conversation_id, "Hosted conversation identity")
+        digest = self._review_invocation_digest(caller_id, session_id, call_id)
+        with self.connect() as connection:
+            case_row = connection.execute(_CASE_FOR_UPDATE, (case_id,)).fetchone()
+            if (
+                case_row is None
+                or case_row["status"] != "pending"
+                or case_row["checkpoint_id"] is not None
+                or case_row["request_id"] != command.handle
+                or case_row["execution_complete"]
+                or case_row["failure_code"] is not None
+            ):
+                raise AccessDenied("The case is not ready for the hosted review.")
+            binding = connection.execute(
+                """
+                SELECT tenant_id, subject_id, scopes, roles, principal_kind,
+                    conversation_id, channel, hosted_status, pending_request_id
+                FROM order_resolution_hosted_bindings WHERE case_id = %s FOR UPDATE
+                """,
+                (case_id,),
+            ).fetchone()
+            intent = connection.execute(
+                """
+                SELECT proposal_version, action, destination_id, handle_digest, decision,
+                    actor_id, tenant_id, decision_scope, decision_channel
+                FROM order_resolution_hosted_decision_intents WHERE case_id = %s FOR UPDATE
+                """,
+                (case_id,),
+            ).fetchone()
+            if (
+                binding is None
+                or binding["hosted_status"] != "pending"
+                or binding["pending_request_id"] != command.handle
+                or binding["conversation_id"] != conversation_id
+                or binding["channel"] != command.channel
+                or binding["principal_kind"] != self.hosted_decision_kind(_case(case_row))
+                or binding["tenant_id"] != case_row["tenant_id"]
+                or intent is None
+                or tuple(intent.values()) != (
+                    command.proposal_version,
+                    command.action,
+                    command.destination_id,
+                    hashlib.sha256(command.handle.encode("utf-8")).hexdigest(),
+                    command.decision.value,
+                    binding["subject_id"],
+                    binding["tenant_id"],
+                    command.scope,
+                    command.channel,
+                )
+            ):
+                raise AccessDenied("The hosted review does not match the bound approval.")
+            proposal_row = connection.execute(
+                "SELECT * FROM order_resolution_proposals WHERE case_id = %s AND is_current FOR UPDATE",
+                (case_id,),
+            ).fetchone()
+            saved = connection.execute(
+                """
+                SELECT checkpoint_id, workflow_name, payload, review_invocation_digest
+                FROM order_resolution_checkpoints
+                WHERE case_id = %s AND hosted_request_id = %s FOR UPDATE
+                """,
+                (case_id, command.handle),
+            ).fetchone()
+            if proposal_row is None or saved is None or saved["review_invocation_digest"] is not None:
+                raise Conflict("The exact hosted review checkpoint is unavailable.")
+            payload = saved["payload"]
+            try:
+                if len(payload.encode("utf-8")) > MAX_CHECKPOINT_BYTES:
+                    raise WorkflowCheckpointException("The hosted checkpoint exceeds its size limit.")
+                checkpoint = decode_checkpoint(payload)
+                if (
+                    checkpoint.checkpoint_id != saved["checkpoint_id"]
+                    or checkpoint.workflow_name != saved["workflow_name"]
+                    or waiting_approval(checkpoint) != (case_id, conversation_id, command.handle)
+                ):
+                    raise WorkflowCheckpointException("The hosted checkpoint binding changed.")
+            except WorkflowCheckpointException as exc:
+                raise Conflict("The exact hosted review checkpoint is invalid.") from exc
+            proposal = _proposal(proposal_row)
+            store = self
+
+            class ReviewDecisionStore:
+                def get_current_proposal(self, _case_id: str) -> Proposal:
+                    return proposal
+
+                def claim_decision(self, decision: DecisionRecord) -> DecisionRecord:
+                    return store._claim_decision(decision, hosted=True, review_transaction=connection)
+
+            try:
+                now = connection.execute("SELECT clock_timestamp() AS now").fetchone()["now"]
+                recorded = record_decision(
+                    ReviewDecisionStore(),
+                    proposal,
+                    Actor(
+                        binding["tenant_id"],
+                        binding["subject_id"],
+                        frozenset(binding["scopes"]),
+                        frozenset(binding["roles"]),
+                    ),
+                    command,
+                    now=now,
+                )
+            except AuthorizationDenied as exc:
+                raise AccessDenied("The hosted review decision is not authorized.") from exc
+            except DecisionConflict as exc:
+                raise Conflict(str(exc)) from exc
+            if recorded.decided_at != now:
+                raise Conflict("The hosted review decision has already been claimed.")
+            updated = connection.execute(
+                """
+                UPDATE order_resolution_checkpoints SET review_invocation_digest = %s
+                WHERE case_id = %s AND hosted_request_id = %s AND review_invocation_digest IS NULL
+                """,
+                (digest, case_id, command.handle),
+            )
+            if updated.rowcount != 1:
+                raise Conflict("The hosted review invocation claim could not be recorded.")
+            return ClaimedReviewCheckpoint(saved["checkpoint_id"], payload)
+
+    def _review_invocation_digest(self, caller_id: str, session_id: str, call_id: str) -> str:
+        invocation = [
+            self._hosted_value(value, label)
+            for value, label in (
+                (caller_id, "Hosted caller identity"),
+                (session_id, "Hosted session identity"),
+                (call_id, "Hosted call identity"),
+            )
+        ]
+        return hashlib.sha256(
+            json.dumps(invocation, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        ).hexdigest()
+
+    def authorize_hosted_review_execution(
+        self,
+        case_id: UUID,
+        command: DecisionCommand,
+        *,
+        conversation_id: str,
+        caller_id: str,
+        session_id: str,
+        call_id: str,
+    ) -> tuple[Case, Proposal]:
+        if (
+            command.case_id != str(case_id)
+            or not command.handle.startswith(DELEGATED_APPROVAL_PREFIX)
+            or command.channel != HOSTED_CHANNEL
+            or command.scope != "workflow.approve"
+        ):
+            raise AccessDenied("The hosted review command is not authorized.")
+        digest = self._review_invocation_digest(caller_id, session_id, call_id)
+        with self.connect() as connection:
+            case_row = connection.execute(_CASE_FOR_UPDATE, (case_id,)).fetchone()
+            if (
+                case_row is None
+                or case_row["checkpoint_id"] is not None
+                or case_row["request_id"] != command.handle
+                or case_row["decision"] != command.decision.value
+                or case_row["status"] not in ("approved", "rejected", "completed")
+            ):
+                raise AccessDenied("The case has no matching hosted review decision.")
+            row = connection.execute(
+                """
+                SELECT c.review_invocation_digest, d.*, b.conversation_id, b.hosted_status,
+                    b.pending_request_id
+                FROM order_resolution_checkpoints AS c
+                JOIN order_resolution_decisions AS d ON d.case_id = c.case_id
+                JOIN order_resolution_hosted_bindings AS b ON b.case_id = c.case_id
+                WHERE c.case_id = %s AND c.hosted_request_id = %s AND d.proposal_version = %s
+                """,
+                (case_id, command.handle, command.proposal_version),
+            ).fetchone()
+            if (
+                row is None
+                or not hmac.compare_digest(row["review_invocation_digest"] or "", digest)
+                or row["conversation_id"] != conversation_id
+                or row["hosted_status"] not in ("decision-recorded", "completed")
+                or row["pending_request_id"] != command.handle
+            ):
+                raise AccessDenied("The hosted review execution is bound to another invocation.")
+            proposal_row = connection.execute(
+                "SELECT * FROM order_resolution_proposals WHERE case_id = %s AND is_current FOR UPDATE",
+                (case_id,),
+            ).fetchone()
+            case = _case(case_row)
+            recorded = _decision(row)
+            if proposal_row is None:
+                raise Conflict("The hosted review has no current proposal.")
+            proposal = _proposal(proposal_row)
+            if (
+                proposal.action_identity != recorded.action_identity
+                or proposal.tenant_id != case.tenant_id
+                or proposal.owner_id != case.owner_id
+                or proposal.reviewer_id != case.reviewer_id
+                or proposal.approval_mode != case.approval_mode
+                or proposal.approval_policy_version != case.approval_policy_version
+                or proposal.decision_handle_digest
+                != hashlib.sha256(command.handle.encode("utf-8")).hexdigest()
+                or (recorded.action, recorded.destination_id, recorded.decision)
+                != (command.action, command.destination_id, command.decision)
+            ):
+                raise AccessDenied("The hosted review does not match the current decision.")
+            self._verify_hosted_decision_authority(connection, case, recorded)
+            return case, proposal
+
     def claim_hosted_decision(self, decision: DecisionRecord) -> DecisionRecord:
         case_id = UUID(decision.case_id)
         with self.connect() as connection:
@@ -1967,6 +2293,7 @@ class OrderResolutionStore(StudioStore, PostgresStore):
             row is None
             or row["checkpoint_id"] is not None
             or not row["request_id"]
+            or row["request_id"].startswith(DELEGATED_APPROVAL_PREFIX)
             or row["request_id"] != row["pending_request_id"]
             or row["channel"] != decision.channel
             or row["proposal_version"] != decision.proposal_version

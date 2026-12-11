@@ -48,6 +48,8 @@ HOSTED_TOOLS_MIGRATION = ROOT / "0012_order_resolution_hosted_tools.sql"
 HOSTED_TOOLS_MIGRATION_SHA256 = "24f4d02cac06a5bbc49002d759e228e6f5e51e9981f599a8879790d3d753a1ee"
 HOSTED_TOOLS_MANIFEST = ROOT / "manifests" / "0012_hosted_tools.json"
 HOSTED_TOOLS_MANIFEST_SHA256 = "f873b2b6b3da33c6712ca9286267fbc7f12e14f942dbe36dd3b8a29e011f7790"
+CHECKPOINT_MIGRATION = ROOT / "0013_order_resolution_checkpoints.sql"
+CHECKPOINT_MIGRATION_SHA256 = "ba8d6954b81b7b73b3e2f23a674ec85dc30bb69263fd78f89c09664b9bc01a72"
 HOSTED_TOOLS_TABLES = (
     "order_resolution_hosted_tool_runs",
     "order_resolution_tool_executions",
@@ -84,6 +86,13 @@ TABLES = (
 
 class OrderResolutionSchemaError(RuntimeError):
     pass
+
+
+def _checkpoint_sql() -> str:
+    value = CHECKPOINT_MIGRATION.read_text(encoding="utf-8")
+    if hashlib.sha256(value.encode("utf-8")).hexdigest() != CHECKPOINT_MIGRATION_SHA256:
+        raise OrderResolutionSchemaError("The Order Resolution checkpoint migration has changed.")
+    return value
 
 
 def _sql() -> str:
@@ -1180,6 +1189,77 @@ def upgrade_hosted_tools(dsn: str, *, runtime_role: str, connect=None) -> bool:
     return not present
 
 
+def _checkpoint_operation(dsn: str, *, runtime_role: str | None, connect) -> bool:
+    migration = _checkpoint_sql()
+    bounded_connect = _bounded_factory(dsn, connect)
+    with bounded_connect() as guard:
+        schema = _lock_base_guard(guard)
+        validate_base(dsn, connect=bounded_connect)
+        with bounded_connect() as connection:
+            if _lock_existing(connection, read_only=runtime_role is None) != schema:
+                raise OrderResolutionSchemaError("The database schema changed during validation.")
+            validate_connection(connection)
+            table = "order_resolution_checkpoints"
+            snapshot = _snapshot(_SnapshotConnection(connection), schema, (table,))
+            present = bool(snapshot[0])
+            if not present and runtime_role is not None:
+                connection.execute(migration)
+                snapshot = _snapshot(_SnapshotConnection(connection), schema, (table,))
+            if present or runtime_role is not None:
+                expected = [
+                    [[table, "r", "p", False, False, False, "d", None]],
+                    [
+                        [table, 1, "case_id", "uuid", True, "", "", None, "-"],
+                        [table, 2, "checkpoint_id", "text", True, "", "", None, '"default"'],
+                        [table, 3, "workflow_name", "text", True, "", "", None, '"default"'],
+                        [table, 4, "payload", "text", True, "", "", None, '"default"'],
+                        [table, 5, "hosted_request_id", "text", False, "", "", None, '"default"'],
+                        [table, 6, "review_invocation_digest", "text", False, "", "", None, '"default"'],
+                    ],
+                    [
+                        [table, f"{table}_case_id_fkey", "f", True,
+                         "FOREIGN KEY (case_id) REFERENCES wf_cases(id)"],
+                        [table, f"{table}_case_id_hosted_request_id_key", "u", True,
+                         "UNIQUE (case_id, hosted_request_id)"],
+                        [table, f"{table}_pkey", "p", True, "PRIMARY KEY (case_id, checkpoint_id)"],
+                    ],
+                    [
+                        [table, f"{table}_case_id_hosted_request_id_key", True, True,
+                         f"CREATE UNIQUE INDEX {table}_case_id_hosted_request_id_key "
+                         f"ON {table} USING btree (case_id, hosted_request_id)"],
+                        [table, f"{table}_pkey", True, True,
+                         f"CREATE UNIQUE INDEX {table}_pkey ON {table} USING btree (case_id, checkpoint_id)"],
+                        [table, f"{table}_workflow", True, True,
+                         f"CREATE INDEX {table}_workflow ON {table} USING btree (case_id, workflow_name, checkpoint_id)"],
+                    ],
+                    [], [], [], [], [], [],
+                ]
+                if snapshot != expected:
+                    raise OrderResolutionSchemaError("The Order Resolution checkpoint schema has drifted.")
+            if runtime_role is not None:
+                for privilege in ("SELECT", "INSERT", "UPDATE", "DELETE"):
+                    row = connection.execute(
+                        "SELECT has_table_privilege(%s, to_regclass(%s), %s) AS permitted",
+                        (runtime_role, table, privilege),
+                    ).fetchone()
+                    if not _scalar(row, "permitted"):
+                        raise OrderResolutionSchemaError(
+                            "The runtime database role lacks checkpoint privileges."
+                        )
+            return present
+
+
+def inspect_checkpoints(dsn: str, *, connect=None) -> dict[str, str]:
+    present = _checkpoint_operation(dsn, runtime_role=None, connect=connect)
+    return {"0013": "already_present" if present else "needed"}
+
+
+def upgrade_checkpoints(dsn: str, *, runtime_role: str, connect=None) -> bool:
+    if not isinstance(runtime_role, str) or not runtime_role.strip():
+        raise OrderResolutionSchemaError("The existing runtime database role is required.")
+    return not _checkpoint_operation(dsn, runtime_role=runtime_role, connect=connect)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument(
@@ -1194,6 +1274,8 @@ def main() -> None:
             "upgrade-tool-events",
             "inspect-hosted-tools",
             "upgrade-hosted-tools",
+            "inspect-checkpoints",
+            "upgrade-checkpoints",
         ),
     )
     parser.add_argument("--confirm-authorized", action="store_true")
@@ -1216,6 +1298,16 @@ def main() -> None:
         print(json.dumps(inspect_tooling(dsn, connect=connect)))
     elif args.action == "inspect-hosted-tools":
         print(json.dumps(inspect_hosted_tools(dsn, connect=connect)))
+    elif args.action == "inspect-checkpoints":
+        print(json.dumps(inspect_checkpoints(dsn, connect=connect)))
+    elif args.action == "upgrade-checkpoints":
+        if not args.confirm_authorized:
+            parser.error("upgrade-checkpoints requires --confirm-authorized.")
+        role = os.environ.get("ORDER_RESOLUTION_RUNTIME_DATABASE_ROLE")
+        if not role or not role.strip():
+            parser.error("ORDER_RESOLUTION_RUNTIME_DATABASE_ROLE is required.")
+        applied = upgrade_checkpoints(dsn, runtime_role=role, connect=connect)
+        print(json.dumps({"0013": "applied" if applied else "already_present"}))
     elif args.action == "upgrade-demo":
         if not args.confirm_authorized:
             parser.error("upgrade-demo requires --confirm-authorized.")

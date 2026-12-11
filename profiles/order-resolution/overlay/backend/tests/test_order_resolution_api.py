@@ -13,23 +13,28 @@ import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
+from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
 from uuid import UUID, uuid4
 
 import psycopg
-from agent_framework import FileCheckpointStorage
+from agent_framework import FileCheckpointStorage, WorkflowCheckpoint, WorkflowEvent
 from fastapi.testclient import TestClient
 from psycopg import sql
+from psycopg.rows import dict_row
 
 from app.composition import create_app
 from app.config import Settings
 from app.infrastructure.identity import EntraIdentity
 from app.domain.errors import AccessDenied, ActionError, CheckpointError, Conflict, NotFound
 from app.domain.models import Principal
+from app.order_resolution import demo_data, seed_demo_data
 from app.order_resolution.action import RecordOrderResolutionAction
 from app.order_resolution.application import build_application
+from app.order_resolution.approval_policy import DELEGATED_APPROVAL_PREFIX
+from app.order_resolution.checkpoint_codec import encode_checkpoint
 from app.order_resolution.durability import (
     Actor,
     Decision,
@@ -42,6 +47,7 @@ from app.order_resolution.hosted_authority import PostgresHostedAuthorityBinding
 from app.order_resolution.migrations import (
     OrderResolutionSchemaError,
     upgrade,
+    upgrade_checkpoints,
     validate_connection,
 )
 from app.order_resolution.persistence import (
@@ -53,8 +59,10 @@ from app.order_resolution.rules import OrderResolutionRules
 from app.order_resolution.service import OrderResolutionService
 from app.order_resolution.workflow import (
     POLICY_FAILURE_OUTPUT_STATE,
+    OrderResolutionDecision,
     build_order_resolution_workflow,
 )
+from app.workflows.workflow import WORKFLOW_NAME
 from tests.test_security import API, OWNER, REVIEWER, TENANT, TokenFixture, scoped_url
 
 HOSTED_SERVICE = "60000000-0000-4000-8000-000000000006"
@@ -2871,6 +2879,314 @@ class OrderResolutionApiTests(unittest.TestCase):
         self.assertEqual(self.database_counts(case_id)["actions"], 1)
         self.assertEqual(self.durability_counts(case_id)["synthetic_effects"], 1)
 
+    def test_hosted_checkpoint_prepare_is_atomic_scoped_and_immutable(self):
+        owner, case, _ = self.hosted_case("ORDER-CHECKPOINT", "185.00")
+        case_id = case.id
+        base = f"/api/internal/hosted/v1/cases/{case_id}"
+        client = self.client()
+        self.addCleanup(client.close)
+        headers = self.headers(self.service_token)
+        binding = {
+            "platform_user_id": "start-user",
+            "platform_session_id": "start-session",
+            "platform_call_id": "start-call",
+            "conversation_id": "checkpoint-conversation",
+        }
+        PostgresHostedAuthorityBindings(self.store).bind_start(
+            case_id, owner, conversation_id=binding["conversation_id"], channel=HOSTED_CHANNEL
+        )
+        self.assertEqual(
+            client.post(f"{base}/bindings/start", headers=headers, json=binding).status_code,
+            200,
+        )
+        request_id = f"{DELEGATED_APPROVAL_PREFIX}{uuid4().hex}"
+        checkpoint = WorkflowCheckpoint(
+            WORKFLOW_NAME,
+            "synthetic-graph",
+            pending_request_info_events={
+                request_id: WorkflowEvent.request_info(
+                    request_id,
+                    "approval",
+                    {"case_id": str(case_id), "conversation_id": binding["conversation_id"]},
+                    OrderResolutionDecision,
+                ),
+            },
+        )
+        body = {
+            **binding,
+            "request_id": request_id,
+            "checkpoint": encode_checkpoint(checkpoint),
+        }
+        path = f"{base}/checkpoints/prepare"
+        with patch.dict(os.environ, {"ORDER_RESOLUTION_NATIVE_RESUME_REVIEW_ENABLED": "false"}):
+            self.assertEqual(client.post(path, headers=headers, json=body).status_code, 403)
+        with self.store.connect() as connection:
+            role = connection.execute("SELECT current_user AS role").fetchone()["role"]
+        self.assertTrue(upgrade_checkpoints(self.settings.database_url, runtime_role=role))
+
+        with patch.dict(os.environ, {"ORDER_RESOLUTION_NATIVE_RESUME_REVIEW_ENABLED": "true"}):
+            self.assertEqual(
+                client.post(path, headers=self.headers(self.owner_token), json=body).status_code,
+                401,
+            )
+            for override in (
+                {"platform_user_id": "other-user"},
+                {"platform_session_id": "other-session"},
+                {"conversation_id": "other-conversation"},
+                {"request_id": "other-request"},
+            ):
+                with self.subTest(override=override):
+                    denial = client.post(path, headers=headers, json={**body, **override})
+                    self.assertEqual(denial.status_code, 403)
+            self.assertEqual(
+                client.post(path, headers=headers, json={**body, "checkpoint": "{}"}).status_code,
+                422,
+            )
+            with patch.object(self.store, "_bind_decision_handle", side_effect=Conflict("test")):
+                self.assertEqual(client.post(path, headers=headers, json=body).status_code, 409)
+            with self.store.connect() as connection:
+                self.assertIsNone(
+                    connection.execute(
+                        "SELECT 1 FROM order_resolution_checkpoints WHERE case_id = %s", (case_id,)
+                    ).fetchone()
+                )
+            self.assertEqual(self.store.get(case_id).status, "created")
+            self.assertIsNone(self.store.get_current_proposal(str(case_id)).decision_handle_digest)
+
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                first, replay = list(
+                    pool.map(
+                        lambda call: client.post(
+                            path, headers=headers, json={**body, "platform_call_id": call}
+                        ),
+                        ("first-save", "repeated-save"),
+                    )
+                )
+            self.assertEqual(first.status_code, 200, first.text)
+            self.assertEqual(first.json(), {"checkpoint_id": checkpoint.checkpoint_id})
+            self.assertEqual(replay.json(), first.json())
+            for conflicting in (
+                replace(checkpoint, checkpoint_id=str(uuid4())),
+                replace(checkpoint, state={"modified": True}),
+            ):
+                duplicate = client.post(
+                    path, headers=headers, json={**body, "checkpoint": encode_checkpoint(conflicting)}
+                )
+                self.assertEqual(duplicate.status_code, 409, duplicate.text)
+
+        pending = self.store.get(case_id)
+        self.assertEqual(
+            (pending.status, pending.request_id, pending.checkpoint_id), ("pending", request_id, None)
+        )
+        proposal = self.store.get_current_proposal(str(case_id))
+        self.assertEqual(
+            proposal.decision_handle_digest, hashlib.sha256(request_id.encode()).hexdigest()
+        )
+        with self.store.connect() as connection:
+            self.assertEqual(
+                connection.execute(
+                    """
+                    SELECT checkpoint_id, hosted_request_id FROM order_resolution_checkpoints
+                    WHERE case_id = %s
+                    """,
+                    (case_id,),
+                ).fetchall(),
+                [{"checkpoint_id": checkpoint.checkpoint_id, "hosted_request_id": request_id}],
+            )
+
+        reviewer = Principal(
+            TENANT,
+            REVIEWER,
+            frozenset({"workflow.read", "workflow.approve"}),
+            frozenset({"Workflow.Approver"}),
+        )
+        command = DecisionCommand(
+            case_id=str(case_id),
+            proposal_version=proposal.proposal_version,
+            action=proposal.action,
+            destination_id=proposal.destination_id,
+            handle=request_id,
+            decision=Decision.APPROVED,
+            scope="workflow.approve",
+            channel=HOSTED_CHANNEL,
+        )
+        self.store.bind_hosted_resume_authority(
+            case_id,
+            reviewer,
+            conversation_id=binding["conversation_id"],
+            channel=HOSTED_CHANNEL,
+            decision_command=command,
+        )
+        self.assertEqual(
+            client.post(f"{base}/bindings/resume", headers=headers, json=binding).status_code, 403
+        )
+        legacy = client.post(
+            f"{base}/decisions/claim",
+            headers=self.headers(self.service_token, f"case:{case_id}:legacy-claim"),
+            json={
+                **binding,
+                "proposal_version": command.proposal_version,
+                "action": command.action,
+                "destination_id": command.destination_id,
+                "handle": request_id,
+                "decision": "approved",
+            },
+        )
+        self.assertEqual(legacy.status_code, 403, legacy.text)
+        self.assertIsNone(self.store.get(case_id).decision)
+
+        fresh = {
+            "conversation_id": binding["conversation_id"],
+            "caller_id": "review-user",
+            "session_id": "review-session",
+            "call_id": "review-call",
+        }
+        claim = self.store.claim_hosted_review_checkpoint
+        for other in (
+            replace(command, case_id=str(uuid4())),
+            replace(command, handle=f"{DELEGATED_APPROVAL_PREFIX}other"),
+            replace(command, proposal_version=command.proposal_version + 1),
+            replace(command, decision=Decision.REJECTED),
+        ):
+            with self.assertRaises(AccessDenied):
+                claim(case_id, other, **fresh)
+        with self.assertRaises(AccessDenied):
+            claim(case_id, command, **{**fresh, "conversation_id": "crossed-conversation"})
+
+        with self.store.connect() as connection:
+            connection.execute(
+                """
+                UPDATE order_resolution_proposals SET decision_expires_at = now() - interval '1 s'
+                WHERE case_id = %s AND is_current
+                """,
+                (case_id,),
+            )
+        with self.assertRaisesRegex(AccessDenied, "decision is not authorized"):
+            claim(case_id, command, **fresh)
+        with self.store.connect() as connection:
+            connection.execute(
+                """
+                UPDATE order_resolution_proposals SET decision_expires_at = %s
+                WHERE case_id = %s AND is_current
+                """,
+                (proposal.decision_expires_at, case_id),
+            )
+            connection.execute(
+                "UPDATE order_resolution_checkpoints SET payload = '{}' WHERE case_id = %s",
+                (case_id,),
+            )
+        with self.assertRaisesRegex(Conflict, "checkpoint is invalid"):
+            claim(case_id, command, **fresh)
+        self.assertIsNone(self.store.get_decision(case_id))
+        self.assertEqual(self.store.get(case_id).status, "pending")
+        with self.store.connect() as connection:
+            connection.execute(
+                "UPDATE order_resolution_checkpoints SET payload = %s WHERE case_id = %s",
+                (body["checkpoint"], case_id),
+            )
+
+        review = {
+            "conversation_id": fresh["conversation_id"],
+            "platform_user_id": fresh["caller_id"],
+            "platform_session_id": fresh["session_id"],
+            "platform_call_id": fresh["call_id"],
+            "proposal_version": command.proposal_version,
+            "action": command.action,
+            "destination_id": command.destination_id,
+            "handle": command.handle,
+            "decision": command.decision.value,
+        }
+        claim_path = f"{base}/review/claim"
+        with patch.dict(os.environ, {"ORDER_RESOLUTION_NATIVE_RESUME_REVIEW_ENABLED": "false"}):
+            self.assertEqual(client.post(claim_path, headers=headers, json=review).status_code, 403)
+        with patch.dict(os.environ, {"ORDER_RESOLUTION_NATIVE_RESUME_REVIEW_ENABLED": "true"}):
+            self.assertEqual(
+                client.post(
+                    claim_path, headers=self.headers(self.reviewer_token), json=review
+                ).status_code,
+                401,
+            )
+            self.assertEqual(
+                client.post(f"{base}/review/read", headers=headers, json=review).status_code, 403
+            )
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                calls = [review, {**review, "platform_call_id": "concurrent-call"}]
+                attempts = list(
+                    pool.map(lambda payload: client.post(claim_path, headers=headers, json=payload),
+                             calls)
+                )
+            self.assertEqual(sorted(result.status_code for result in attempts), [200, 403])
+            winner = next(i for i, result in enumerate(attempts) if result.status_code == 200)
+            receipt = attempts[winner]
+            self.assertEqual(receipt.headers["Cache-Control"], "no-store")
+            self.assertEqual(
+                receipt.json(),
+                {"checkpoint_id": checkpoint.checkpoint_id, "checkpoint": body["checkpoint"]},
+            )
+            review = calls[winner]
+            fresh["call_id"] = review["platform_call_id"]
+        self.assertEqual(self.store.get_decision(case_id).actor_id, REVIEWER)
+        self.assertEqual(self.store.get(case_id).status, "approved")
+        self.assertEqual(self.durability_counts(case_id)["synthetic_effects"], 0)
+
+        authorize_execution = self.store.authorize_hosted_review_execution
+        for different in (
+            {"caller_id": "different-platform-user"},
+            {"session_id": "different-platform-session"},
+            {"call_id": "different-platform-call"},
+            {"conversation_id": "different-conversation"},
+        ):
+            with self.assertRaises(AccessDenied):
+                authorize_execution(case_id, command, **{**fresh, **different})
+        with self.assertRaises(AccessDenied):
+            authorize_execution(case_id, replace(command, decision=Decision.REJECTED), **fresh)
+        authorized_case, authorized_proposal = authorize_execution(case_id, command, **fresh)
+        self.assertEqual(authorized_case.decision, "approved")
+        self.assertEqual(authorized_proposal, proposal)
+
+        with patch.dict(os.environ, {"ORDER_RESOLUTION_NATIVE_RESUME_REVIEW_ENABLED": "true"}):
+            for step in ("claim", "read", "effect", "finish"):
+                step_headers = self.headers(self.service_token, f"case:{case_id}:review:{step}")
+                for override in (
+                    {"platform_user_id": "different-user"},
+                    {"platform_session_id": "different-session"},
+                    {"platform_call_id": "different-call"},
+                    {"conversation_id": "different-conversation"},
+                    {"decision": "rejected"},
+                ):
+                    with self.subTest(step=step, override=override):
+                        denied = client.post(
+                            f"{base}/review/{step}",
+                            headers=step_headers,
+                            json={**review, **override},
+                        )
+                        self.assertEqual(denied.status_code, 403, denied.text)
+            repeat = client.post(claim_path, headers=headers, json=review)
+            self.assertEqual(repeat.status_code, 403, repeat.text)
+            read = client.post(f"{base}/review/read", headers=headers, json=review)
+            self.assertEqual(read.status_code, 200, read.text)
+            self.assertEqual(read.json()["proposal"]["proposal_version"], proposal.proposal_version)
+            effect_headers = self.headers(self.service_token, f"case:{case_id}:review:effect")
+            finish_headers = self.headers(self.service_token, f"case:{case_id}:review:finish")
+            for step, step_headers in (("effects/apply", effect_headers), ("finish", finish_headers)):
+                legacy_effect = client.post(
+                    f"{base}/{step}", headers=step_headers, json={**binding, "mode": "approved"}
+                )
+                self.assertEqual(legacy_effect.status_code, 403, legacy_effect.text)
+            early_finish = client.post(f"{base}/review/finish", headers=finish_headers, json=review)
+            self.assertEqual(early_finish.status_code, 409, early_finish.text)
+            self.assertEqual(self.durability_counts(case_id)["synthetic_effects"], 0)
+
+            for _ in range(2):
+                effect = client.post(f"{base}/review/effect", headers=effect_headers, json=review)
+                self.assertEqual(effect.status_code, 200, effect.text)
+                self.assertFalse(effect.json()["execution_complete"])
+            self.assertEqual(self.durability_counts(case_id)["synthetic_effects"], 1)
+            finish = client.post(f"{base}/review/finish", headers=finish_headers, json=review)
+            self.assertEqual(finish.status_code, 200, finish.text)
+            self.assertTrue(finish.json()["execution_complete"])
+            self.assertEqual(self.durability_counts(case_id)["synthetic_effects"], 1)
+
     def test_hosted_service_endpoints_are_authorized_durable_and_idempotent(self):
         owner, case, proposal = self.hosted_case("ORDER-HOSTED-SERVICE", "185.00")
         case_id = case.id
@@ -3570,6 +3886,111 @@ class OrderResolutionApiTests(unittest.TestCase):
             channel=HOSTED_CHANNEL,
         )
         self.assertEqual(verified.subject, REVIEWER)
+
+    def test_delegated_review_requires_the_exact_pending_case_and_payment(self):
+        self._verify_exact_delegated_review(shared=False)
+
+    def test_delegated_review_shared_mode_requires_the_exact_actor(self):
+        self._verify_exact_delegated_review(shared=True)
+
+    def _verify_exact_delegated_review(self, *, shared):
+        from business_service.auth import AccessDenied as BusinessAccessDenied
+        from business_service.auth import Principal as BusinessPrincipal
+        from business_service.business_api import BusinessAPI
+        from business_service.contracts import ResumeReviewRequest
+        from business_service.database import Database
+
+        self.addCleanup(self.store.close)
+        order_id = "ORDER-HIGH"
+        create_case = self.hosted_shared_case if shared else self.hosted_case
+        owner, case, proposal = create_case(order_id, "185.00")
+        handle = f"case:{case.id}:approval:v1"
+        conversation_id = "synthetic-review-conversation"
+        authority = PostgresHostedAuthorityBindings(self.store)
+        authority.bind_start(
+            case.id, owner, conversation_id=conversation_id, channel=HOSTED_CHANNEL
+        )
+        self.store.prepare_hosted_approval(case.id, handle, channel=HOSTED_CHANNEL)
+        scopes = frozenset({"workflow.approve", "Payments.Read"})
+        role = "Workflow.User" if shared else "Workflow.Approver"
+        roles = frozenset({role, "Order.Supervisor"})
+        subject = OWNER if shared else REVIEWER
+
+        @contextmanager
+        def open_fixture_read():
+            with psycopg.connect(self.settings.database_url, row_factory=dict_row) as connection:
+                connection.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+                yield connection
+
+        database = object.__new__(Database)
+        api = BusinessAPI(database)
+        request = {
+            "case_id": case.id,
+            "handle": handle,
+            "proposal_version": proposal.proposal_version,
+            "decision": "approved",
+        }
+
+        def verify(actor=subject, **overrides):
+            return api.verify_resume_review(
+                BusinessPrincipal(TENANT, actor, API, scopes, roles, int(time.time()) + 60),
+                ResumeReviewRequest.model_validate({**request, **overrides}),
+            )
+
+        with patch.object(database, "open_read", side_effect=open_fixture_read):
+            with self.assertRaises(BusinessAccessDenied):
+                verify()
+            authority.bind_resume(
+                case.id,
+                Principal(TENANT, subject, scopes | {"workflow.read", "workflow.write"}, roles),
+                conversation_id=conversation_id,
+                channel=HOSTED_CHANNEL,
+                decision_command=DecisionCommand(
+                    case_id=str(case.id),
+                    proposal_version=proposal.proposal_version,
+                    action=proposal.action,
+                    destination_id=proposal.destination_id,
+                    handle=handle,
+                    decision=Decision.APPROVED,
+                    scope="workflow.approve",
+                    channel=HOSTED_CHANNEL,
+                ),
+            )
+            with self.store.connect() as connection:
+                seed_demo_data.seed(connection, tenant_id=TENANT)
+            with self.assertRaises(BusinessAccessDenied):
+                verify()
+            with self.store.connect() as connection:
+                self.assertTrue(
+                    demo_data.bind_case_order(
+                        connection, tenant_id=TENANT, case_id=case.id, order_id=order_id
+                    )
+                )
+            self.assertEqual(verify().model_dump(), {"authorized": True})
+            for override in (
+                {"actor": REVIEWER if shared else OWNER},
+                {"case_id": uuid4()},
+                {"handle": "different-approval"},
+                {"proposal_version": proposal.proposal_version + 1},
+                {"decision": "rejected"},
+            ):
+                with (
+                    self.subTest(override=override),
+                    self.assertRaises(BusinessAccessDenied),
+                ):
+                    verify(**override)
+            with self.store.connect() as connection:
+                connection.execute(
+                    "UPDATE order_resolution_proposals "
+                    "SET decision_expires_at = clock_timestamp() - interval '1 second' "
+                    "WHERE case_id = %s AND is_current",
+                    (case.id,),
+                )
+            with self.assertRaises(BusinessAccessDenied):
+                verify()
+        self.assertEqual(self.store.get(case.id).status, "pending")
+        self.assertIsNone(self.store.get_decision(case.id))
+        self.assertEqual(self.database_counts(case.id)["actions"], 0)
 
     def test_agent_a_http_business_store_composes_over_loopback_and_postgres(self):
         agent_a_source = os.environ.get("ORDER_RESOLUTION_AGENT_A_SOURCE")

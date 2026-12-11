@@ -358,6 +358,15 @@ class InstantiationTests(unittest.TestCase):
                     with self.subTest(contract=source.name):
                         self.assertEqual(source.read_bytes(), copied.read_bytes())
             self.assertTrue((target / "compose.yaml").is_file())
+            self.assertIn(
+                "      context: ./backend\n",
+                (target / "compose.yaml").read_text(encoding="utf-8"),
+            )
+            self.assertEqual(
+                (ROOT / "blueprints/maf/workflow/.dockerignore").read_bytes(),
+                (target / ".dockerignore").read_bytes(),
+            )
+            self.assertFalse((target / "business-service").exists())
             self.assertFalse(
                 (target / "scripts" / "identity" / "reviewer.json").exists()
             )
@@ -665,6 +674,15 @@ class InstantiationTests(unittest.TestCase):
                 "hosted-agent/tests/test_bridge.py",
                 "hosted-agent/tests/test_business.py",
                 "hosted-agent/tests/test_protocol.py",
+                "business-service/pyproject.toml",
+                "business-service/uv.lock",
+                "business-service/src/business_service/app.py",
+                "business-service/src/business_service/auth.py",
+                "business-service/src/business_service/rest_api.py",
+                "business-service/src/business_service/mcp_server.py",
+                "business-service/src/business_service/business_api.py",
+                "business-service/src/business_service/database.py",
+                "business-service/src/business_service/contracts.py",
                 "scripts/foundry/publish_order_resolution_hosted.py",
                 "backend/tests/test_order_resolution_real_provider.py",
                 "frontend/src/order-resolution.tsx",
@@ -676,6 +694,12 @@ class InstantiationTests(unittest.TestCase):
                 "docs/order-resolution.md",
             ):
                 self.assertTrue((target / relative).is_file(), relative)
+            business_source = instantiator.ORDER_RESOLUTION_BUSINESS_SERVICE
+            for name in ("pyproject.toml", "uv.lock"):
+                self.assertEqual(
+                    (business_source / name).read_bytes(),
+                    (target / "business-service" / name).read_bytes(),
+                )
             self.assertEqual(
                 (ROOT / "profiles" / "order-resolution" / "backend" / "app" / "api" / "routes" / "cases.py").read_bytes(),
                 (target / "backend" / "app" / "api" / "routes" / "cases.py").read_bytes(),
@@ -720,9 +744,21 @@ class InstantiationTests(unittest.TestCase):
             self.assertNotIn("from .", hosted_init)
             dockerfile = (target / "backend" / "Dockerfile").read_text(encoding="utf-8")
             self.assertIn(
-                "COPY --chown=blueprint:blueprint order_resolution_hosted/ "
+                "COPY --chown=blueprint:blueprint backend/order_resolution_hosted/ "
                 "order_resolution_hosted/",
                 dockerfile,
+            )
+            self.assertIn(
+                "COPY --chown=blueprint:blueprint business-service/src/business_service/ business_service/",
+                dockerfile,
+            )
+            self.assertEqual(
+                (ROOT / "profiles/order-resolution/.dockerignore").read_bytes(),
+                (target / ".dockerignore").read_bytes(),
+            )
+            self.assertEqual(
+                (ROOT / "profiles/order-resolution/backend/Dockerfile").read_bytes(),
+                (target / "backend/Dockerfile").read_bytes(),
             )
             self.assertIn(
                 "verification/scenarios/order-resolution/verification-contract.json -text",
@@ -744,6 +780,12 @@ class InstantiationTests(unittest.TestCase):
                             path.read_text(encoding="utf-8", errors="ignore"),
                         )
             compose = (target / "compose.yaml").read_text(encoding="utf-8")
+            self.assertIn("      context: .\n      dockerfile: backend/Dockerfile\n", compose)
+            self.assertIn(
+                "ORDER_RESOLUTION_NATIVE_BUSINESS_ENABLED: "
+                "${ORDER_RESOLUTION_NATIVE_BUSINESS_ENABLED:-false}",
+                compose,
+            )
             self.assertIn(
                 "BLUEPRINT_APPLICATION: ${BLUEPRINT_APPLICATION:-app.order_resolution.application:build_application}",
                 compose,
@@ -871,6 +913,9 @@ class InstantiationTests(unittest.TestCase):
             profile = root / "profile"
             reserved_backend = profile / "backend" / "app" / "order_resolution"
             reserved_backend.mkdir(parents=True)
+            shutil.copy2(
+                ROOT / "profiles/order-resolution/.dockerignore", profile / ".dockerignore"
+            )
             (reserved_backend / "durability.py").write_text(
                 'SOURCE = "temporary-agent-c"\n', encoding="utf-8"
             )

@@ -222,7 +222,7 @@ jobs:
             ~/.cache/uv
             ~/.cache/pip
             ~/.npm
-          key: ${{ runner.os }}-${{ runner.arch }}-maf-generated-downloads-v1-${{ matrix.kind }}-${{ hashFiles('blueprints/maf/workflow/backend/uv.lock', 'blueprints/maf/workflow/frontend/package-lock.json', 'profiles/order-resolution/backend/uv.lock', 'profiles/order-resolution/hosted-agent/requirements.txt') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-maf-generated-downloads-v1-${{ matrix.kind }}-${{ hashFiles('blueprints/maf/workflow/backend/uv.lock', 'blueprints/maf/workflow/frontend/package-lock.json', 'profiles/order-resolution/backend/uv.lock', 'profiles/order-resolution/hosted-agent/requirements.txt', 'profiles/order-resolution/business-service/uv.lock') }}
       - name: Install generated project test dependencies
         if: matrix.kind == 'default' || matrix.kind == 'profile' || matrix.kind == 'profile-hosted'
         run: |
@@ -284,6 +284,18 @@ jobs:
           npm test
           npm run build
           npm run check-csp
+      - name: Run generated Business API and MCP checks
+        if: matrix.kind == 'profile'
+        run: |
+          cd "$ORDER_RESOLUTION_DIR/business-service"
+          uv sync --locked --extra dev
+          uv run --no-sync ruff check .
+          uv run --no-sync ruff format --check .
+          uv run --no-sync mypy
+          uv build --wheel --out-dir "$RUNNER_TEMP/business-wheel"
+          uv pip install --python .venv/bin/python --no-deps --reinstall "$RUNNER_TEMP/business-wheel/"*.whl
+          .venv/bin/python -m unittest discover -s tests -v
+          uv pip install --python "$ORDER_RESOLUTION_DIR/backend/.venv/bin/python" --no-deps --reinstall "$RUNNER_TEMP/business-wheel/"*.whl
       - name: Run generated Order Resolution API, workflow, database, and UI tests
         if: matrix.kind == 'profile'
         run: |
@@ -313,6 +325,7 @@ jobs:
         run: |
           cd "$ORDER_RESOLUTION_DIR/hosted-agent"
           export MAF_TEST_DATABASE_URL="$ORDER_RESOLUTION_TEST_DATABASE_URL"
+          export ORS_CHECKPOINT_TEST_DSN="$ORDER_RESOLUTION_TEST_DATABASE_URL"
           uv pip install --python "$ORDER_RESOLUTION_DIR/backend/.venv/bin/python" \
             -r requirements.txt
           PYTHONPATH="$PWD/src:$ORDER_RESOLUTION_DIR/backend" \

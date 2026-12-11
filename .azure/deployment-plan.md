@@ -1,6 +1,40 @@
-# POC 1: ORS observability correction
+# POC 1: Order Resolution implementation and verification
 
-## Current combined simplification and observability batch
+## Current MCP and native identity batch
+
+On December 10 at 16:46 CST, the user authorized deployment of the current
+MCP/native identity changes to the existing Order Resolution POC and Smoke,
+E2E, evaluations, Foundry and Application Insights telemetry checks, and
+reports. Continue the approved implementation in the existing six-stage
+POC lifecycle; native OBO, Toolbox and HITL checks are implementation and
+testing dependencies, not another lifecycle or approval stage.
+
+Use the existing environment, PostgreSQL and synthetic business data.
+Preserve the deployed approval mode, case bindings, native durability,
+idempotency and authorization while implementing the delegated path. Retain
+existing controls. The selected POC may route to the qualified new version
+for fresh synthetic cases without qualifying older pending cases. Do not
+deploy an incomplete identity cutover, replay or modify historical cases,
+weaken controls, create unrelated resources, or merge #62. Use the
+authorized single-user test path; distinct submitter/reviewer acceptance is
+deferred.
+
+Qualify independently generated default and applicable profile candidates,
+run selected CI/static checks, and publish only affected, qualified artifacts.
+Then run fresh, authorized synthetic smoke/E2E cases, the selected evaluation
+with its predeclared rubric and threshold, and privacy-safe telemetry checks.
+Keep functional, security, evaluation and telemetry results separate.
+Record exact working-tree/candidate provenance, deployment revisions,
+digests and outcomes without claiming earlier checks cover newer changes.
+Keep environment identifiers and private evidence outside Git.
+
+Azure CLI and existing project access do not establish delegated frontend,
+Alice/Bob, downstream resource, or admin-consent access. Identify concrete
+identity/consent prerequisites when needed; user credentials, MFA and consent
+remain user-controlled. A denied browser operation blocks that operation,
+not independent authorized local or CLI work.
+
+## Previous simplification and observability batch (reference only)
 
 The approved local batch simplifies the six-stage POC flow, uses the existing
 acceptance harness with separate verification and deployed revisions, removes

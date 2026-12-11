@@ -72,6 +72,207 @@ class ClientTests(unittest.TestCase):
         client._pending_wire_call_id = Mock(return_value="call-native-projection")
         return client
 
+    def test_request_scoped_oauth_provider_is_fresh_and_not_persisted(self):
+        requests = []
+
+        def post(_endpoint, **kwargs):
+            requests.append(kwargs)
+            return FakeResponse(body={"id": f"resp-{len(requests)}"})
+
+        endpoint = "https://example.test/agents/order/endpoint/responses?api-version=v1"
+        owner_auth = SimpleNamespace(
+            authorization_header=Mock(return_value="Bearer offline-owner-marker"),
+            prewarm=Mock(),
+        )
+        reviewer_auth = SimpleNamespace(
+            authorization_header=Mock(return_value="Bearer offline-reviewer-marker"),
+            prewarm=Mock(),
+        )
+        owner = ResponsesClient(
+            endpoint,
+            self.journal,
+            token_provider=owner_auth,
+            post=post,
+        )
+        reviewer = ResponsesClient(
+            endpoint,
+            self.journal,
+            token_provider=reviewer_auth,
+            post=post,
+        )
+        reviewer._pending_wire_call_id = Mock(return_value="call-native-projection")
+        owner.start(operation_id="start", binding=self.binding, case_id="case")
+        reviewer.resume(
+            operation_id="resume",
+            binding=self.binding,
+            request_id="business-handle",
+            decision={
+                "case_id": "case",
+                "conversation_id": "conversation",
+                "channel": "foundry-responses",
+                "handle": "business-handle",
+                "decision": "approved",
+            },
+        )
+        owner_auth.authorization_header.assert_called_once_with()
+        reviewer_auth.authorization_header.assert_called_once_with()
+        self.assertEqual(
+            [request["headers"]["Authorization"] for request in requests],
+            ["Bearer offline-owner-marker", "Bearer offline-reviewer-marker"],
+        )
+        for request in requests:
+            self.assertTrue(request["json"]["background"])
+            self.assertTrue(request["json"]["store"])
+            self.assertNotIn("-marker", json.dumps(request["json"]))
+            self.assertFalse(any(key.lower().startswith("x-client-") for key in request["headers"]))
+        self.assertNotIn("-marker", repr(self.journal._records))
+
+    def test_request_oauth_failure_does_not_claim_or_fall_back_to_workload_identity(self):
+        post = Mock(return_value=FakeResponse())
+        authorization = Mock(side_effect=PermissionError("offline authentication expired"))
+
+        class RequestAuthorization:
+            authorization_header = authorization
+            prewarm = Mock()
+
+            def __bool__(self):
+                return False
+
+        with patch(
+            "order_resolution_hosted.client.DefaultAzureCredential",
+            side_effect=AssertionError("Workload fallback is not permitted."),
+        ):
+            client = ResponsesClient(
+                "https://example.test/responses",
+                self.journal,
+                token_provider=RequestAuthorization(),
+                post=post,
+            )
+            with self.assertRaises(PermissionError):
+                client.start(operation_id="start", binding=self.binding, case_id="case")
+            post.assert_not_called()
+            self.assertIsNone(self.journal.get("start"))
+            authorization.side_effect = None
+            authorization.return_value = "Bearer offline-fresh-auth-marker"
+            self.assertEqual(
+                client.start(operation_id="start", binding=self.binding, case_id="case"),
+                "resp-1",
+            )
+        self.assertEqual(
+            post.call_args.kwargs["headers"]["Authorization"], "Bearer offline-fresh-auth-marker"
+        )
+
+    def test_project_conversations_and_runtime_use_explicit_separate_token_providers(self):
+        requests = []
+        retrievals = []
+        runtime = SimpleNamespace(
+            authorization_header=Mock(return_value="Bearer offline-blueprint-marker"),
+            prewarm=Mock(),
+        )
+        conversations = SimpleNamespace(
+            authorization_header=Mock(return_value="Bearer offline-foundry-marker"),
+            prewarm=Mock(),
+        )
+
+        def post(endpoint, **kwargs):
+            requests.append((endpoint, kwargs))
+            return FakeResponse(
+                body={"id": "conversation" if endpoint.endswith("/conversations") else "resp-1"}
+            )
+
+        def get(_endpoint, **kwargs):
+            retrievals.append(kwargs)
+            return FakeResponse(
+                body={
+                    "id": "resp-1",
+                    "status": "completed",
+                    "error": None,
+                    "conversation": {"id": "conversation"},
+                    "metadata": {"operation_id": "case:case:start"},
+                    "output": [
+                        {
+                            "type": "function_call",
+                            "name": "request_info",
+                            "call_id": "wire-call",
+                            "arguments": json.dumps(
+                                {
+                                    "request_id": "wire-call",
+                                    "request": {
+                                        "case_id": "case",
+                                        "conversation_id": "conversation",
+                                    },
+                                }
+                            ),
+                        }
+                    ],
+                }
+            )
+
+        client = ResponsesClient(
+            "https://example.test/agents/order/endpoint/protocols/openai/responses",
+            self.journal,
+            conversation_endpoint="https://example.test/openai/v1/conversations",
+            token_provider=runtime,
+            conversation_token_provider=conversations,
+            post=post,
+            get=get,
+        )
+        client.prewarm()
+        runtime.prewarm.assert_called_once_with()
+        conversations.prewarm.assert_called_once_with()
+        binding = client.create_conversation(operation_id="conversation-create")
+        client.start(operation_id="case:case:start", binding=binding, case_id="case")
+        client.resume(
+            operation_id="resume",
+            binding=binding,
+            request_id="business-handle",
+            decision={
+                "case_id": "case",
+                "conversation_id": "conversation",
+                "channel": "foundry-responses",
+                "handle": "business-handle",
+                "decision": "approved",
+            },
+        )
+        self.assertEqual(
+            [request["headers"]["Authorization"] for _, request in requests],
+            [
+                "Bearer offline-foundry-marker",
+                "Bearer offline-blueprint-marker",
+                "Bearer offline-blueprint-marker",
+            ],
+        )
+        self.assertEqual(
+            retrievals[0]["headers"]["Authorization"], "Bearer offline-blueprint-marker"
+        )
+        self.assertEqual(runtime.authorization_header.call_count, 3)
+        conversations.authorization_header.assert_called_once_with()
+        self.assertEqual(binding, self.binding)
+        for _, request in requests:
+            self.assertNotIn("-marker", json.dumps(request["json"]))
+        self.assertNotIn("-marker", repr(self.journal._records))
+
+    def test_conversation_provider_failure_never_uses_runtime_credentials(self):
+        runtime = SimpleNamespace(authorization_header=Mock(), prewarm=Mock())
+        conversations = SimpleNamespace(
+            authorization_header=Mock(side_effect=PermissionError("offline denied")),
+            prewarm=Mock(),
+        )
+        post = Mock()
+        client = ResponsesClient(
+            "https://example.test/responses",
+            self.journal,
+            conversation_endpoint="https://example.test/conversations",
+            token_provider=runtime,
+            conversation_token_provider=conversations,
+            post=post,
+        )
+        with self.assertRaises(PermissionError):
+            client.create_conversation(operation_id="conversation-create")
+        runtime.authorization_header.assert_not_called()
+        post.assert_not_called()
+        self.assertIsNone(self.journal.get("conversation-create"))
+
     def test_redirect_never_forwards_bearer_and_create_remains_unknown(self):
         observed = []
         code = 302
@@ -789,19 +990,28 @@ class ClientTests(unittest.TestCase):
             "request": {"case_id": case_id, "conversation_id": "conversation"},
         }
         expected = {
-            "id": "resp-start", "status": "completed", "error": None,
+            "id": "resp-start",
+            "status": "completed",
+            "error": None,
             "conversation": {"id": "conversation"},
             "metadata": {"operation_id": operation_id},
-            "output": [{
-                "type": "function_call", "name": "request_info", "call_id": "call-wire",
-                "arguments": json.dumps(arguments),
-            }],
+            "output": [
+                {
+                    "type": "function_call",
+                    "name": "request_info",
+                    "call_id": "call-wire",
+                    "arguments": json.dumps(arguments),
+                }
+            ],
         }
         variants = [expected]
         for field, value in (
-            ("id", "resp-other"), ("status", "incomplete"),
-            ("conversation", {"id": "other"}), ("metadata", {"operation_id": "other"}),
-            ("error", {"message": "synthetic"}), ("output", []),
+            ("id", "resp-other"),
+            ("status", "incomplete"),
+            ("conversation", {"id": "other"}),
+            ("metadata", {"operation_id": "other"}),
+            ("error", {"message": "synthetic"}),
+            ("output", []),
             ("output", expected["output"] * 2),
         ):
             variants.append({**expected, field: value})
@@ -812,10 +1022,12 @@ class ClientTests(unittest.TestCase):
             {**arguments, "request": {**arguments["request"], "case_id": "other"}},
             {**arguments, "request": {**arguments["request"], "conversation_id": "other"}},
         ):
-            variants.append({
-                **expected,
-                "output": [{**expected["output"][0], "arguments": json.dumps(value)}],
-            })
+            variants.append(
+                {
+                    **expected,
+                    "output": [{**expected["output"][0], "arguments": json.dumps(value)}],
+                }
+            )
         for index, body in enumerate(variants):
             with self.subTest(index=index):
                 journal = MemoryOperationJournal()
@@ -826,26 +1038,34 @@ class ClientTests(unittest.TestCase):
                     return FakeResponse(body={"id": "resp-start"})
 
                 client = ResponsesClient(
-                    "https://example.test/responses?api-version=v1", journal,
+                    "https://example.test/responses?api-version=v1",
+                    journal,
                     token_provider=TokenProvider(self.credential),
-                    post=post, get=lambda *_args, **_kwargs: FakeResponse(body=copy.deepcopy(body)),
+                    post=post,
+                    get=lambda *_args, **_kwargs: FakeResponse(body=copy.deepcopy(body)),
                 )
                 client.start(operation_id=operation_id, binding=self.binding, case_id=case_id)
                 decision = {
-                    "case_id": case_id, "handle": "native-handle",
-                    "channel": "foundry-responses", "conversation_id": "conversation",
+                    "case_id": case_id,
+                    "handle": "native-handle",
+                    "channel": "foundry-responses",
+                    "conversation_id": "conversation",
                 }
                 if index == 0:
                     client.resume(
-                        operation_id="resume", binding=self.binding,
-                        request_id="native-handle", decision=decision,
+                        operation_id="resume",
+                        binding=self.binding,
+                        request_id="native-handle",
+                        decision=decision,
                     )
                     self.assertEqual(posted[1]["input"][0]["call_id"], "call-wire")
                 else:
                     with self.assertRaises(HostedContinuationUnavailable):
                         client.resume(
-                            operation_id="resume", binding=self.binding,
-                            request_id="native-handle", decision=decision,
+                            operation_id="resume",
+                            binding=self.binding,
+                            request_id="native-handle",
+                            decision=decision,
                         )
                     self.assertEqual(len(posted), 1)
                     self.assertIsNone(journal.get("resume"))
@@ -858,12 +1078,15 @@ class ClientTests(unittest.TestCase):
         ):
             with self.subTest(states=states):
                 client = ResponsesClient(
-                    "https://example.test/responses?api-version=v1", self.journal,
+                    "https://example.test/responses?api-version=v1",
+                    self.journal,
                     token_provider=TokenProvider(self.credential),
                     post=lambda *_args, **_kwargs: FakeResponse(body={"id": "resp-start"}),
-                    get=Mock(side_effect=[
-                        FakeResponse(body={**expected, "status": state}) for state in states
-                    ]),
+                    get=Mock(
+                        side_effect=[
+                            FakeResponse(body={**expected, "status": state}) for state in states
+                        ]
+                    ),
                 )
                 client.start(operation_id=operation_id, binding=self.binding, case_id=case_id)
                 with (
@@ -897,8 +1120,11 @@ class ClientTests(unittest.TestCase):
                 journal = MemoryOperationJournal()
                 post = Mock()
                 client = ResponsesClient(
-                    "https://example.test/responses?api-version=v1", journal,
-                    token_provider=TokenProvider(self.credential), post=post, get=Mock(),
+                    "https://example.test/responses?api-version=v1",
+                    journal,
+                    token_provider=TokenProvider(self.credential),
+                    post=post,
+                    get=Mock(),
                 )
                 if status is not None:
                     digest = client._digest(
@@ -911,10 +1137,14 @@ class ClientTests(unittest.TestCase):
                     journal.update(replace(record, status=status))
                 with self.assertRaises(HostedContinuationUnavailable):
                     client.resume(
-                        operation_id="resume", binding=self.binding, request_id="native-handle",
+                        operation_id="resume",
+                        binding=self.binding,
+                        request_id="native-handle",
                         decision={
-                            "case_id": "synthetic", "handle": "native-handle",
-                            "conversation_id": "conversation", "channel": "foundry-responses",
+                            "case_id": "synthetic",
+                            "handle": "native-handle",
+                            "conversation_id": "conversation",
+                            "channel": "foundry-responses",
                         },
                     )
                 post.assert_not_called()

@@ -1,10 +1,12 @@
 import hashlib
 import json
+import os
 from datetime import datetime
 from typing import Annotated, Any, Callable, Literal, TypeVar
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header
+from agent_framework import WorkflowCheckpointException
+from fastapi import APIRouter, Depends, Header, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.dependencies import current_service_identity, workflow_service
@@ -13,13 +15,20 @@ from app.api.studio_schemas import (
     ObservationBatchV2,
     ObservationReceipt,
 )
-from app.domain.errors import HostedWorkflowError, InvalidInput
+from app.domain.errors import AccessDenied, HostedWorkflowError, InvalidInput
 from app.domain.models import Principal
 from app.infrastructure.identity import AuthenticatedRequest
 from app.order_resolution.action import RecordOrderResolutionAction
-from app.order_resolution.durability import DecisionRecord, Proposal
+from app.order_resolution.checkpoint_codec import (
+    MAX_CHECKPOINT_BYTES,
+    decode_checkpoint,
+    encode_checkpoint,
+    waiting_approval,
+)
+from app.order_resolution.durability import Decision, DecisionCommand, DecisionRecord, Proposal
 from app.order_resolution.persistence import (
     HOSTED_CHANNEL,
+    HostedPendingCheckpoint,
     OrderResolutionStore,
 )
 from app.order_resolution.service import OrderResolutionService
@@ -69,6 +78,18 @@ class CommitResolutionInput(BindingInput):
 
 class PrepareApprovalInput(BindingInput):
     request_id: str = Field(min_length=1, max_length=512)
+
+
+class PrepareCheckpointApprovalInput(PrepareApprovalInput):
+    checkpoint: str = Field(min_length=1, max_length=MAX_CHECKPOINT_BYTES)
+
+
+class CheckpointReference(BaseModel):
+    checkpoint_id: str
+
+
+class ReviewCheckpointOutput(CheckpointReference):
+    checkpoint: str
 
 
 class ClaimDecisionInput(BindingInput):
@@ -142,6 +163,11 @@ class DecisionOutput(BaseModel):
     decided_at: datetime
 
 
+class ReviewExecutionOutput(BaseModel):
+    case: HostedCaseOutput
+    proposal: ProposalOutput
+
+
 def _service(value: WorkflowService) -> OrderResolutionService:
     if not isinstance(value, OrderResolutionService):
         raise HostedWorkflowError("The Order Resolution hosted service is unavailable.")
@@ -207,6 +233,8 @@ def _idempotent(
     operation_label: str,
     body: BaseModel,
     operation: Callable[[], ResultT],
+    *,
+    invocation_bound: bool = False,
 ) -> ResultT:
     if (
         not operation_id
@@ -215,7 +243,8 @@ def _idempotent(
     ):
         raise InvalidInput("The Idempotency-Key must be bounded and case-bound.")
     logical_body = body.model_dump(mode="json")
-    logical_body.pop("platform_call_id", None)
+    if not invocation_bound:
+        logical_body.pop("platform_call_id", None)
     request_digest = hashlib.sha256(
         json.dumps(
             {
@@ -281,6 +310,43 @@ def _finish_hosted(
     return _case(store.get(case_id))
 
 
+def _require_review_checkpoints() -> None:
+    if os.environ.get("ORDER_RESOLUTION_NATIVE_RESUME_REVIEW_ENABLED") != "true":
+        raise AccessDenied("Hosted review checkpoints are disabled.")
+
+
+def _review_command(case_id: UUID, body: ClaimDecisionInput) -> DecisionCommand:
+    _require_review_checkpoints()
+    return DecisionCommand(
+        case_id=str(case_id),
+        proposal_version=body.proposal_version,
+        action=body.action,
+        destination_id=body.destination_id,
+        handle=body.handle,
+        decision=Decision(body.decision),
+        scope="workflow.approve",
+        channel=body.channel,
+    )
+
+
+def _review_invocation(body: BindingInput) -> dict[str, str]:
+    return {
+        "conversation_id": body.conversation_id,
+        "caller_id": body.platform_user_id,
+        "session_id": body.platform_session_id,
+        "call_id": body.platform_call_id,
+    }
+
+
+def _authorize_review_execution(
+    store: OrderResolutionStore, case_id: UUID, body: ClaimDecisionInput
+) -> ReviewExecutionOutput:
+    case, proposal = store.authorize_hosted_review_execution(
+        case_id, _review_command(case_id, body), **_review_invocation(body)
+    )
+    return ReviewExecutionOutput(case=_case(case), proposal=_proposal(proposal))
+
+
 @router.post("/cases/{case_id}/bindings/start", response_model=PrincipalOutput)
 def bind_start(
     case_id: UUID,
@@ -314,7 +380,6 @@ def tool_authority(
     _: Annotated[AuthenticatedRequest, Depends(current_service_identity)],
     service: Annotated[WorkflowService, Depends(workflow_service)],
 ) -> dict:
-    from app.domain.errors import AccessDenied
     from app.order_resolution.hosted_tools import HostedToolRepository, enabled
 
     if not enabled():
@@ -329,7 +394,6 @@ def tool_receipt(
     _: Annotated[AuthenticatedRequest, Depends(current_service_identity)],
     service: Annotated[WorkflowService, Depends(workflow_service)],
 ) -> dict:
-    from app.domain.errors import AccessDenied
     from app.order_resolution.hosted_tools import HostedToolRepository, enabled
 
     if not enabled():
@@ -348,7 +412,6 @@ def tool_observation(
     service: Annotated[WorkflowService, Depends(workflow_service)],
 ) -> dict:
     from app.api.studio_schemas import ToolObservedEventData
-    from app.domain.errors import AccessDenied
     from app.order_resolution.events import append_tool_observation
     from app.order_resolution.hosted_tools import HostedToolRepository, enabled
 
@@ -462,6 +525,118 @@ def prepare_approval(
                 channel=body.channel,
             )
         ),
+    )
+
+
+@router.post("/cases/{case_id}/checkpoints/prepare", response_model=CheckpointReference)
+def prepare_checkpoint_approval(
+    case_id: UUID,
+    body: PrepareCheckpointApprovalInput,
+    _: Annotated[AuthenticatedRequest, Depends(current_service_identity)],
+    service: Annotated[WorkflowService, Depends(workflow_service)],
+) -> CheckpointReference:
+    _require_review_checkpoints()
+    try:
+        if len(body.checkpoint.encode("utf-8")) > MAX_CHECKPOINT_BYTES:
+            raise InvalidInput("The hosted checkpoint exceeds its size limit.")
+        checkpoint = decode_checkpoint(body.checkpoint)
+        identity = waiting_approval(checkpoint)
+        if (
+            not isinstance(checkpoint.checkpoint_id, str)
+            or not 1 <= len(checkpoint.checkpoint_id) <= 256
+            or not checkpoint.checkpoint_id.strip()
+            or any(ord(character) < 32 for character in checkpoint.checkpoint_id)
+        ):
+            raise InvalidInput("The hosted checkpoint identity is invalid.")
+        payload = encode_checkpoint(checkpoint)
+        if len(payload.encode("utf-8")) > MAX_CHECKPOINT_BYTES:
+            raise InvalidInput("The hosted checkpoint exceeds its size limit.")
+    except (WorkflowCheckpointException, UnicodeError) as exc:
+        raise InvalidInput("The hosted checkpoint is invalid.") from exc
+    if identity != (case_id, body.conversation_id, body.request_id):
+        raise AccessDenied("The hosted checkpoint belongs to a different approval.")
+    _store(service).prepare_hosted_approval(
+        case_id,
+        body.request_id,
+        channel=body.channel,
+        checkpoint=HostedPendingCheckpoint(
+            checkpoint_id=checkpoint.checkpoint_id,
+            workflow_name=checkpoint.workflow_name,
+            payload=payload,
+            conversation_id=body.conversation_id,
+            caller_id=body.platform_user_id,
+            session_id=body.platform_session_id,
+        ),
+    )
+    return CheckpointReference(checkpoint_id=checkpoint.checkpoint_id)
+
+
+@router.post("/cases/{case_id}/review/claim", response_model=ReviewCheckpointOutput)
+def claim_review_checkpoint(
+    case_id: UUID,
+    body: ClaimDecisionInput,
+    response: Response,
+    _: Annotated[AuthenticatedRequest, Depends(current_service_identity)],
+    service: Annotated[WorkflowService, Depends(workflow_service)],
+) -> ReviewCheckpointOutput:
+    claim = _store(service).claim_hosted_review_checkpoint(
+        case_id, _review_command(case_id, body), **_review_invocation(body)
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return ReviewCheckpointOutput(checkpoint_id=claim.checkpoint_id, checkpoint=claim.payload)
+
+
+@router.post("/cases/{case_id}/review/read", response_model=ReviewExecutionOutput)
+def read_review_execution(
+    case_id: UUID,
+    body: ClaimDecisionInput,
+    _: Annotated[AuthenticatedRequest, Depends(current_service_identity)],
+    service: Annotated[WorkflowService, Depends(workflow_service)],
+) -> ReviewExecutionOutput:
+    return _authorize_review_execution(_store(service), case_id, body)
+
+
+@router.post("/cases/{case_id}/review/effect", response_model=HostedCaseOutput)
+def apply_review_effect(
+    case_id: UUID,
+    body: ClaimDecisionInput,
+    idempotency_key: Annotated[str, Header(alias="Idempotency-Key")],
+    _: Annotated[AuthenticatedRequest, Depends(current_service_identity)],
+    service: Annotated[WorkflowService, Depends(workflow_service)],
+) -> HostedCaseOutput:
+    store = _store(service)
+    _authorize_review_execution(store, case_id, body)
+    return _idempotent(
+        store,
+        case_id,
+        idempotency_key,
+        "resume",
+        "apply-review-effect",
+        body,
+        lambda: _apply_effect(store, case_id, body.decision),
+        invocation_bound=True,
+    )
+
+
+@router.post("/cases/{case_id}/review/finish", response_model=HostedCaseOutput)
+def finish_review_execution(
+    case_id: UUID,
+    body: ClaimDecisionInput,
+    idempotency_key: Annotated[str, Header(alias="Idempotency-Key")],
+    _: Annotated[AuthenticatedRequest, Depends(current_service_identity)],
+    service: Annotated[WorkflowService, Depends(workflow_service)],
+) -> HostedCaseOutput:
+    store = _store(service)
+    _authorize_review_execution(store, case_id, body)
+    return _idempotent(
+        store,
+        case_id,
+        idempotency_key,
+        "resume",
+        "finish-review",
+        body,
+        lambda: _finish_hosted(store, case_id),
+        invocation_bound=True,
     )
 
 

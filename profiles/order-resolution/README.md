@@ -56,7 +56,128 @@ assertions, not recovery retries. The historical private adapter and evidence
 remain outside Git; the direct CLI does not provide its durable journal or
 reservation. Offline tests do not establish live acceptance or authorization.
 
-## In-progress permissioned read tools
+## Candidate permissioned reads and checkpoint-backed review
+
+The hosted checkpoint JSON codec supports the opt-in application-managed
+continuation path. Existing approvals still use Foundry's native provider.
+The application checkpoint does not transfer a Foundry user/session binding
+or grant delegated tool access. In a generated backend,
+`python -m app.order_resolution.migrations inspect-checkpoints` reports
+whether migration `0013` is needed. The separately authorized
+`upgrade-checkpoints --confirm-authorized` operation validates the existing
+database, table shape, and runtime role's `SELECT`, `INSERT`, `UPDATE`, and `DELETE`
+privileges without granting any access. Do not apply it for the unchanged
+Foundry provider.
+The candidate resume helper requires an already-authorized decision and a
+case-scoped store. It rejects a checkpoint with a different workflow, case,
+approval handle, or original conversation before submitting a reply to MAF.
+It does not authenticate the caller or establish reviewer delegation.
+
+The candidate API can prepare a checkpoint-backed approval only with
+`ORDER_RESOLUTION_NATIVE_RESUME_REVIEW_ENABLED=true` and migration `0013` in
+place. The service-authenticated callback verifies the original hosted owner
+binding and publishes pending state in the same transaction as the immutable
+checkpoint. These cases cannot use the existing native decision callback.
+The hosted writer uses the scoped MAF checkpoint provider for new
+`order_summary` cases that reach approval. For these starts the host explicitly
+selects the existing service-authenticated order summary and records its
+case-to-order binding. It does not send the app-only start through delegated
+Toolbox or use the existing service path as a fallback after a denial.
+Other intents and existing native approvals retain their current path.
+The native Responses host publishes approval output
+only after the writer acknowledges the exact checkpoint. A missing receipt
+does not trigger an automatic retry; reconcile the application state rather
+than treating the outer Responses failure as proof the write did not occur.
+The authenticated review request is sent without a native conversation or
+previous response. The API exchanges the reviewer's API token for the exact
+`ORDER_RESOLUTION_REVIEW_BLUEPRINT_SCOPE` (`api://<blueprint-client-id>/access_agent`)
+using federated OBO. This requires `OBO_ENABLED=true`, the configured
+`OBO_MANAGED_IDENTITY_CLIENT_ID`, that exact scope in `OBO_ALLOWED_SCOPES`, and
+separate Entra federation and consent. The Foundry endpoint must accept
+`AgentBlueprint` for the authorized API client without removing `Entra`.
+Toolbox separately delegates to the custom MCP connection as the agent identity;
+the two token exchanges are not interchangeable.
+
+Only a successful Toolbox authorization from the current invocation proceeds
+to the claim. The application atomically rechecks the exact reviewer intent,
+proposal and expiry and releases the saved checkpoint once. The restored graph
+uses service-authenticated callbacks bound to that same invocation for reads,
+effects and completion. Never retry an ambiguous review or fall back to legacy.
+Inspect the case decision, effect ledger and completion separately; if an
+interrupted invocation cannot be reconciled, leave it for authorized manual
+resolution. A committed effect is not permission to apply it again.
+
+### Sibling business-service implementation
+
+Order Resolution generation includes a separate `business-service` Python
+project alongside `frontend`, `backend` and `hosted-agent`. Its REST and MCP
+adapters call one Business API that enforces delegated identity, operation
+scopes, business roles and case/order access before reading PostgreSQL. MCP
+does not access the database directly. The package has no backend import or
+runtime dependency on this repository.
+
+The existing API process can mount the sibling at `/api/business` only with
+`ORDER_RESOLUTION_NATIVE_BUSINESS_ENABLED=true` (default `false`). This does not
+select it in the hosted runtime or remove the legacy `/api/order-tools` mount,
+grant controls, workflow route policy or HITL behavior. Native OBO, Toolbox
+and durable reviewer continuation remain implementation dependencies; local
+synthetic tests do not prove live Entra/Foundry behavior.
+
+The cohost fixes the business token audience to `Settings.api_client_id` and
+tenant/database to the API's existing configuration. Business read tokens need
+their operation scopes and actual resource roles; workflow write/approve scopes
+are not inferred or required by ordinary business reads. Existing workflow endpoints
+retain their own scope/role policy. Set `BUSINESS_ALLOWED_CLIENT_IDS` to exact
+authorized client/agent UUIDs, `BUSINESS_ALLOWED_HOSTS` to exact hostnames including
+the public API host, and `BUSINESS_RESOURCE_URL=https://<api-host>/api/business`.
+Origins inherit the API CORS allowlist. Conflicting explicit audience, tenant,
+database or origin configuration is rejected. MI authentication and
+`verify-full`/`system` PostgreSQL TLS are required; the password-based Compose
+fixture leaves native business reads off. No identity/consent change is made by
+enabling this configuration.
+
+Native MCP is `/api/business/mcp`; REST summaries are below `/api/business/cases/`.
+Its RFC 9728 metadata is served by the same native provider at the origin-root
+`/.well-known/oauth-protected-resource/api/business/mcp`. Both legacy and native
+MCP lifespans start/close inside the existing API lifespan.
+
+`ORDER_RESOLUTION_NATIVE_RESUME_REVIEW_ENABLED=true` additionally exposes
+`verify_resume_review` for delegated-review qualification; the default is
+`false`. It matches the trusted token subject to the exact pending decision
+intent, case, proposal, and hosted binding. In `assigned_reviewer` mode it
+requires the assigned `Workflow.Approver`; in isolated `app_users` mode it
+requires the `Workflow.User` who submitted that decision. Both modes require
+`workflow.approve`. Approval also requires `Payments.Read` and
+`Order.Supervisor` and reads only the case-associated synthetic payment on the
+same read-only snapshot. Rejection does not read payment data. The tool returns
+only `{"authorized": true}` on success. The hosted consumer uses the current
+Toolbox call's SDK context and rejects any other result. The read-only tool
+does not claim a decision, release checkpoint bytes, or authorize effects by
+itself.
+
+The hosted qualification consumer can select native `FoundryToolbox` with
+`TOOLBOX_ENDPOINT`, restricted to a toolbox MCP URL in the configured Foundry
+project with an explicit `api-version` query. An optional
+`TOOLBOX_BUSINESS_SERVER_LABEL` selects the native `server_label___tool_name`
+prefix. It uses the SDK's current hosted request context, bounds the authoritative
+case/order target and validates structured results; it never falls back to the
+legacy transport after consent or authorization failure. For the delegated-review
+candidate, enable the hosted tools and explicitly include the Toolbox URL and
+optional label in the hosted publisher's environment. The publisher binds
+those settings and the review flag to the publication digest. The API also
+needs the native business mount and opt-in checkpoint schema. Leave the flags
+off on the live route until the exact candidate and both delegated authorization
+hops are verified. Local tests do not establish live delegation, model/tool
+parity, or cross-user acceptance.
+
+Only the selected profile builds the API from the generated project root with
+`docker build -f backend/Dockerfile .`. Its root `.dockerignore` allowlists backend
+runtime inputs and `business-service/src/business_service`; environment files,
+private evidence, frontend, hosted runtime, tests, caches and credentials stay
+out. The profile image copies the sibling's canonical source directly into the
+same Python process, using the existing locked backend dependencies; it performs
+no runtime dependency installation. The default profile retains its unchanged
+backend-only image/context. The sibling still builds independently as a wheel.
 
 The [active plan](../../.azure/deployment-plan.md) selects current operations.
 The [profile design and acceptance matrix](overlay/docs/order-resolution.md#permissioned-read-tool-increment)

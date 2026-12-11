@@ -214,6 +214,37 @@ class BusinessStoreTests(unittest.TestCase):
             reviewer.commit_resolution(self.case_id, candidate)
         self.assertEqual(len(self.calls), 1)
 
+    def test_checkpoint_publish_requires_exact_receipt_and_never_replays_unknown_write(self):
+        def request(_method, url, **kwargs):
+            self.calls.append((url, kwargs))
+            return Response(200, {"checkpoint_id": "different-checkpoint"})
+
+        store = self.store(request=request)
+        owner = store.for_binding(self.caller, "conversation", "owner")
+        reviewer = store.for_binding(self.caller, "conversation", "reviewer")
+        values = (self.case_id, "ordr-delegated-test", "expected-checkpoint", "synthetic-checkpoint")
+        with self.assertRaises(PermissionError):
+            reviewer.prepare_checkpoint_approval(*values)
+        with self.assertRaisesRegex(AmbiguousBusinessOperation, "acknowledgment is invalid"):
+            owner.prepare_checkpoint_approval(*values)
+        with self.assertRaisesRegex(AmbiguousBusinessOperation, "cannot be replayed"):
+            owner.prepare_checkpoint_approval(*values)
+        [(url, args)] = self.calls
+        self.assertTrue(url.endswith(f"/cases/{self.case_id}/checkpoints/prepare"))
+        self.assertEqual(args["headers"]["Authorization"], "Bearer hosted-mi-token")
+        self.assertEqual(
+            args["json"],
+            {
+                "platform_user_id": self.caller.user_id,
+                "platform_session_id": self.caller.session_id,
+                "platform_call_id": self.caller.call_id,
+                "conversation_id": "conversation",
+                "channel": "foundry-responses",
+                "request_id": "ordr-delegated-test",
+                "checkpoint": "synthetic-checkpoint",
+            },
+        )
+
     def test_write_submission_span_is_stable_and_payload_free(self):
         provider = TracerProvider()
         exporter = InMemorySpanExporter()

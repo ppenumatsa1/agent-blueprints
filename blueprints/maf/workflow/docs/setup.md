@@ -41,7 +41,8 @@ root. Values must be application-owned; never commit secrets.
 | `NPM_REGISTRY`, `PYTHON_PACKAGE_INDEX` | Public default registries; optional approved build-time alternatives | No credentials in URLs |
 | `OBO_ENABLED` | `false`; optional server-side delegation | Configuration |
 | `OBO_ALLOWED_SCOPES` | Empty by default; comma-separated resource-qualified scopes required when OBO is enabled | Configuration |
-| `ENTRA_API_CLIENT_SECRET` | Required only when OBO enabled | Secret; never send to browser |
+| `OBO_MANAGED_IDENTITY_CLIENT_ID` | Preferred OBO credential: attached user-assigned identity federated to the API app; requires an Azure MI endpoint | Server configuration |
+| `ENTRA_API_CLIENT_SECRET` | Existing OBO credential alternative; configure exactly one credential when enabled | Secret; never send to browser |
 
 After setting these values, run:
 

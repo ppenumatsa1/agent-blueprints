@@ -359,6 +359,41 @@ def hosted_runtime_environment(source: Mapping[str, str]) -> dict[str, str]:
         raise ValueError("ORDER_RESOLUTION_HOSTED_TOOLS_ENABLED must be true or false.")
     if hosted_tools_enabled == "true":
         environment["ORDER_RESOLUTION_HOSTED_TOOLS_ENABLED"] = "true"
+    review_enabled = source.get(
+        "ORDER_RESOLUTION_NATIVE_RESUME_REVIEW_ENABLED", "false"
+    )
+    if review_enabled not in ("true", "false"):
+        raise ValueError(
+            "ORDER_RESOLUTION_NATIVE_RESUME_REVIEW_ENABLED must be true or false."
+        )
+    if review_enabled == "true":
+        if hosted_tools_enabled != "true":
+            raise ValueError("Delegated review requires hosted tools.")
+        toolbox_url = source.get("TOOLBOX_ENDPOINT", "").strip()
+        prefix = re.escape(environment["FOUNDRY_PROJECT_ENDPOINT"].rstrip("/"))
+        if (
+            len(toolbox_url) > 2048
+            or project.query
+            or project.fragment
+            or re.fullmatch(
+                prefix
+                + r"/toolboxes/(?!\.{1,2}/)[A-Za-z0-9._-]+/"
+                + r"(?:versions/(?!\.{1,2}/)[A-Za-z0-9._-]+/)?mcp"
+                + r"\?api-version=[A-Za-z0-9.-]{1,40}",
+                toolbox_url,
+            )
+            is None
+        ):
+            raise ValueError(
+                "Delegated review requires a Toolbox endpoint in the publication project."
+            )
+        environment["ORDER_RESOLUTION_NATIVE_RESUME_REVIEW_ENABLED"] = "true"
+        environment["TOOLBOX_ENDPOINT"] = toolbox_url
+        label = source.get("TOOLBOX_BUSINESS_SERVER_LABEL", "")
+        if label:
+            if re.fullmatch(r"[A-Za-z0-9_-]{1,128}", label) is None:
+                raise ValueError("TOOLBOX_BUSINESS_SERVER_LABEL is invalid.")
+            environment["TOOLBOX_BUSINESS_SERVER_LABEL"] = label
     environment["PYTHONNOUSERSITE"] = PYTHON_NO_USER_SITE
     environment.update(PRIVACY_RUNTIME_ENVIRONMENT)
     environment.update(OBSERVABILITY_RUNTIME_ENVIRONMENT)

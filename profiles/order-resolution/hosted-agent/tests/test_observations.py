@@ -2,7 +2,7 @@ import asyncio
 import json
 import unittest
 from dataclasses import replace
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -137,18 +137,29 @@ class ObservationTests(unittest.IsolatedAsyncioTestCase):
             {e["stage"] for e in events},
             {"authorization", "policy", "proposal", "approval", "effect", "persistence"},
         )
+        epoch = datetime(1970, 1, 1, tzinfo=timezone.utc)
         for span in stages:
             pair = [e for e in events if e["span_id"] == f"{span.context.span_id:016x}"]
             self.assertEqual([e["state"] for e in pair], ["started", "succeeded"])
             self.assertEqual(pair[0]["stage_instance_id"], pair[1]["stage_instance_id"])
             self.assertEqual(pair[0]["trace_id"], f"{span.context.trace_id:032x}")
-            self.assertLessEqual(
-                span.start_time,
-                int(datetime.fromisoformat(pair[0]["created_at"]).timestamp() * 1_000_000_000)
-                + 1000,
+            # Keep microsecond precision without float timestamp rounding.
+            started_ns = (
+                (datetime.fromisoformat(pair[0]["created_at"]) - epoch)
+                // timedelta(microseconds=1)
+                * 1000
+            )
+            finished_ns = (
+                (datetime.fromisoformat(pair[1]["created_at"]) - epoch)
+                // timedelta(microseconds=1)
+                * 1000
             )
             self.assertLessEqual(
-                int(datetime.fromisoformat(pair[1]["created_at"]).timestamp() * 1_000_000_000),
+                span.start_time,
+                started_ns + 1000,
+            )
+            self.assertLessEqual(
+                finished_ns,
                 span.end_time + 1000,
             )
         self.assertEqual(self.store.finished, 1)

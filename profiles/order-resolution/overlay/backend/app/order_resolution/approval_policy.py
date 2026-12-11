@@ -6,6 +6,7 @@ from app.domain.models import Case, Principal
 from app.domain.policy import CaseAccessPolicy
 
 SHARED_SCOPES = frozenset({"workflow.read", "workflow.write", "workflow.approve"})
+DELEGATED_APPROVAL_PREFIX = "ordr-delegated-"
 
 
 def approval_mode(environ: Mapping[str, str] | None = None) -> str:

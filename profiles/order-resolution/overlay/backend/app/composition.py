@@ -1,5 +1,6 @@
 from importlib import import_module
 import os
+from contextlib import asynccontextmanager
 from dataclasses import replace
 from typing import cast
 from urllib.parse import parse_qs, urlsplit
@@ -37,9 +38,56 @@ from app.usecases.service import WorkflowService
 from app.workflows.host import LocalWorkflowHost
 
 
+def _native_business_app(settings: Settings):
+    """Compose the sibling against this API resource and existing MI database only."""
+    from business_service.app import create_app as create_business_app
+
+    if (
+        settings.database_auth_mode != "managed-identity"
+        or settings.database_tls_mode != "verify-full"
+        or settings.database_tls_root_cert != "system"
+        or settings.database_password
+    ):
+        raise ValueError(
+            "Native business reads require the existing MI verify-full/system database."
+        )
+    configured = os.environ.copy()
+    bound = {
+        "BUSINESS_TENANT_ID": settings.tenant_id,
+        "BUSINESS_AUDIENCE": settings.api_client_id,
+        "BUSINESS_DATABASE_DSN": settings.database_url,
+        "BUSINESS_DATABASE_MI_CLIENT_ID": settings.database_managed_identity_client_id or "",
+        "BUSINESS_ALLOWED_ORIGINS": ",".join(settings.cors_origins),
+    }
+    if any(key in configured and configured[key] != value for key, value in bound.items()):
+        raise ValueError(
+            "Native business configuration must match the cohosted API resource/database."
+        )
+    configured.update(bound)
+    resource = urlsplit(configured.get("BUSINESS_RESOURCE_URL", ""))
+    hosts = configured.get("BUSINESS_ALLOWED_HOSTS", "").split(",")
+    clients = configured.get("BUSINESS_ALLOWED_CLIENT_IDS", "").split(",")
+    if (
+        resource.scheme != "https"
+        or resource.path != "/api/business"
+        or resource.query
+        or resource.fragment
+        or resource.username
+        or not resource.hostname
+        or resource.hostname not in hosts
+        or any(not host or host != host.strip() or "*" in host for host in hosts)
+        or any(not client or client != client.strip() for client in clients)
+    ):
+        raise ValueError(
+            "Native business reads require an HTTPS /api/business URL and exact client/host lists."
+        )
+    return create_business_app(environ=configured)
+
+
 def _build_hosted_workflow_host(
     settings: Settings,
     repository: OrderResolutionStore,
+    delegation: OnBehalfOf,
 ) -> WorkflowHost:
     try:
         module = import_module("order_resolution_hosted.bridge")
@@ -54,6 +102,7 @@ def _build_hosted_workflow_host(
         repository,
         PostgresHostedAuthorityBindings(repository),
         PostgresOperationJournal(repository),
+        delegation=delegation,
     )
     return cast(WorkflowHost, host)
 
@@ -106,6 +155,7 @@ def create_app(
         agent_version=settings.agent_version,
         deployment_revision=settings.deployment_revision,
     )
+    delegation = OnBehalfOf(settings, telemetry=telemetry)
     try:
         if isinstance(repository, OrderResolutionStore):
             repository.approval_mode = mode
@@ -134,7 +184,9 @@ def create_app(
                     "Hosted mode requires the integrated Agent A Responses workflow adapter "
                     "and Order Resolution PostgreSQL persistence."
                 )
-            workflow_host = hosted_host or _build_hosted_workflow_host(settings, repository)
+            workflow_host = hosted_host or _build_hosted_workflow_host(
+                settings, repository, delegation
+            )
         if isinstance(repository, PostgresStore):
             repository.telemetry = telemetry
         if order_resolution:
@@ -153,7 +205,13 @@ def create_app(
             )
         mcp_app = None
         mcp_lifespan = None
+        business_app = None
         if order_resolution:
+            native_enabled = os.environ.get("ORDER_RESOLUTION_NATIVE_BUSINESS_ENABLED", "false")
+            if native_enabled not in ("true", "false"):
+                raise ValueError("Invalid native business configuration.")
+            if native_enabled == "true":
+                business_app = _native_business_app(settings)
             mcp_enabled = os.environ.get("ORDER_RESOLUTION_TOOL_MCP_ENABLED", "false")
             if mcp_enabled not in ("true", "false"):
                 raise ValueError("Invalid Order Resolution MCP configuration.")
@@ -197,11 +255,21 @@ def create_app(
             from app.order_resolution.order_mcp import with_mcp_lifespan
 
             lifespan = with_mcp_lifespan(lifespan, mcp_lifespan)
+        if business_app is not None:
+            parent_lifespan = lifespan
+
+            @asynccontextmanager
+            async def native_business_lifespan(app):
+                async with parent_lifespan(app):
+                    async with business_app.router.lifespan_context(business_app):
+                        yield
+
+            lifespan = native_business_lifespan
         api = create_api_app(
             settings,
             service,
             identity_provider,
-            OnBehalfOf(settings, telemetry=telemetry),
+            delegation,
             lifespan,
             telemetry,
             additional_routers=(hosted_service_router, acceptance_router),
@@ -213,6 +281,19 @@ def create_app(
         )
         if mcp_app is not None:
             api.mount("/api/order-tools", mcp_app)
+        if business_app is not None:
+            from starlette.routing import Route
+
+            # RFC 9728 metadata is rooted at the origin, not under the business mount.
+            # Dispatch to the same native app/provider so metadata is not reimplemented.
+            api.router.routes.append(
+                Route(
+                    "/.well-known/oauth-protected-resource/api/business/mcp",
+                    endpoint=business_app,
+                    methods=["GET"],
+                )
+            )
+            api.mount("/api/business", business_app)
         return api
     except BaseException:
         telemetry.shutdown()

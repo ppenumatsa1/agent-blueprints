@@ -3,7 +3,8 @@ from __future__ import annotations
 import json
 import os
 import threading
-from typing import Any
+from collections.abc import Mapping
+from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 from uuid import UUID
 
@@ -26,6 +27,7 @@ from .azure_core_tracing import (
     install_azure_core_tracing_privacy,
     install_foundry_storage_log_privacy,
 )
+from .client import FRESH_REVIEW_OPERATION
 from .httpx_logging import (
     assert_httpx_logging_privacy_installed,
     install_httpx_logging_privacy,
@@ -36,6 +38,9 @@ from .identity_logging import (
     install_identity_logging_privacy,
 )
 from .observability import InvokeAgentSpanHook
+
+if TYPE_CHECKING:
+    from agent_framework import WorkflowCheckpoint
 
 
 _PRIVACY_ENVIRONMENT = {
@@ -179,10 +184,32 @@ def _item_type(item: Any) -> str | None:
     return item.get("type") if isinstance(item, dict) else getattr(item, "type", None)
 
 
+def _fresh_review(request: Any) -> bool:
+    payload = getattr(request, "request", None)
+    metadata = payload.get("metadata") if isinstance(payload, Mapping) else None
+    return isinstance(metadata, Mapping) and metadata.get("operation") == FRESH_REVIEW_OPERATION
+
+
 async def parse_turn(
     application: HostedApplication,
     request: Any,
 ) -> WorkflowTurn[Any]:
+    if _fresh_review(request):
+        payload = request.request
+        if (
+            payload.get("store") is not False
+            or payload.get("background") is not False
+            or payload.get("conversation") is not None
+            or request.conversation_id is not None
+            or payload.get("previous_response_id") is not None
+            or not isinstance(payload.get("input"), str)
+        ):
+            raise PermissionError("A fresh review must be a stateless synchronous command.")
+        command = json.loads(payload["input"])
+        if not isinstance(command, dict):
+            raise ValueError("A JSON review command is required.")
+        return WorkflowTurn(input=command)
+
     caller = _caller(request)
     conversation_id = _conversation(request)
     items = await request.get_input_items()
@@ -261,19 +288,32 @@ def create_responses_server(
         return await parse_turn(resolve_application(), request)
 
     def build_workflow(request: Any) -> Any:
+        if _fresh_review(request):
+            return resolve_application().build_review_workflow(_caller(request))
         return resolve_application().build_workflow(
             _caller(request),
             _conversation(request),
         )
 
+    checkpoint_types = list(
+        application.checkpoint_types if application is not None else _CHECKPOINT_TYPES
+    )
+    if os.environ.get("ORDER_RESOLUTION_NATIVE_RESUME_REVIEW_ENABLED") == "true":
+        from .checkpoint_store import HostedApprovalCheckpointProvider
+
+        def publish_checkpoint(caller: CallerContext, checkpoint: WorkflowCheckpoint) -> None:
+            resolve_application().publish_checkpoint_approval(caller, checkpoint)
+
+        checkpoint_provider = HostedApprovalCheckpointProvider(
+            publish_checkpoint, allowed_checkpoint_types=checkpoint_types
+        )
+    else:
+        checkpoint_provider = CheckpointStoreProvider(allowed_checkpoint_types=checkpoint_types)
+
     server = ResponsesHostServer(
         workflow=build_workflow,
         parse_response=parse_response,
-        checkpoint_store_provider=CheckpointStoreProvider(
-            allowed_checkpoint_types=list(
-                application.checkpoint_types if application is not None else _CHECKPOINT_TYPES
-            ),
-        ),
+        checkpoint_store_provider=checkpoint_provider,
         options=ResponsesServerOptions(
             create_span_hook=InvokeAgentSpanHook(),
             resilient_background=True,

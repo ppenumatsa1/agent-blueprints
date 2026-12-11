@@ -1,7 +1,9 @@
 """Verify hosted API composition without opening Azure or PostgreSQL connections."""
 
+import os
 from pathlib import Path
 
+from business_service.app import create_app as create_business_app
 from order_resolution_hosted import bridge, client, credentials
 
 from app.composition import create_app
@@ -55,3 +57,21 @@ if type(host).__module__ != "order_resolution_hosted.bridge":
     raise RuntimeError("Hosted API composition did not select the generated Responses bridge.")
 
 print(f"{type(host).__module__}:{type(host).__name__}")
+
+os.environ.update(
+    ORDER_RESOLUTION_NATIVE_BUSINESS_ENABLED="true",
+    BUSINESS_RESOURCE_URL="https://synthetic.example.invalid/api/business",
+    BUSINESS_ALLOWED_HOSTS="synthetic.example.invalid",
+    BUSINESS_ALLOWED_CLIENT_IDS="70000000-0000-4000-8000-000000000007",
+)
+native = create_app(
+    settings,
+    build_application(),
+    store=store,
+    identity=object(),
+)
+paths = {getattr(route, "path", "") for route in native.routes}
+assert "/api/business" in paths
+assert "/.well-known/oauth-protected-resource/api/business/mcp" in paths
+assert callable(create_business_app)
+print("business_service.app:create_app mounted in existing API process; no live I/O")

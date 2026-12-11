@@ -1,5 +1,6 @@
 import asyncio
 import hashlib
+import json
 import os
 import shutil
 import tempfile
@@ -8,7 +9,7 @@ from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import AsyncMock, Mock, patch
 from uuid import uuid4
 
 from agent_framework import (
@@ -16,6 +17,7 @@ from agent_framework import (
     InMemoryCheckpointStorage,
     WorkflowCheckpointException,
 )
+from agent_framework_foundry_hosting import CheckpointStoreProvider
 from agent_framework_foundry_hosting._workflow_responses import NativeResponsesWorkflow
 from azure.ai.agentserver.core import AgentConfig, FoundryAgentRequestContext
 from azure.ai.agentserver.responses import ResponseContext
@@ -27,7 +29,15 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 from app.domain.errors import AccessDenied
 from app.domain.models import Case, Principal
 from app.domain.policy import CaseAccessPolicy
-from app.order_resolution.approval_policy import OrderResolutionAccessPolicy
+from app.order_resolution.approval_policy import (
+    DELEGATED_APPROVAL_PREFIX,
+    OrderResolutionAccessPolicy,
+)
+from app.order_resolution.checkpoint_codec import (
+    decode_checkpoint,
+    encode_checkpoint,
+    waiting_approval,
+)
 from app.order_resolution.durability import DecisionRecord, Proposal
 from app.order_resolution.rules import OrderResolutionRules
 from app.order_resolution.workflow import (
@@ -41,9 +51,16 @@ from order_resolution_hosted.application import (
     _HostedWorkflowStore,
     build_generated_application,
 )
-from order_resolution_hosted.business import _BoundBusinessStore
 from order_resolution_hosted.bridge import ResponsesWorkflowHost
+from order_resolution_hosted.business import (
+    AmbiguousBusinessOperation,
+    HttpHostedBusinessStore,
+    _BoundBusinessStore,
+    _encoded,
+)
+from order_resolution_hosted.checkpoint_store import HostedApprovalCheckpointProvider
 from order_resolution_hosted.client import (
+    FRESH_REVIEW_OPERATION,
     ConversationBinding,
     MemoryOperationJournal,
     ResponsesClient,
@@ -266,7 +283,297 @@ class ApplicationTests(unittest.IsolatedAsyncioTestCase):
         value.update(changes)
         return OrderResolutionDecision.model_validate(value)
 
+    def test_checkpoint_codec_rejects_unknown_schema_and_request_type(self):
+        with self.assertRaises(WorkflowCheckpointException):
+            decode_checkpoint('{"version":2,"checkpoint":{}}')
+        with self.assertRaises(WorkflowCheckpointException):
+            decode_checkpoint(
+                '{"version":1,"checkpoint":{"pending_request_info_events":{"approval":'
+                '{"$order_resolution_type":"request","value":{"request_type":"builtins.dict",'
+                '"response_type":"builtins.str","data":{},"request_id":"approval",'
+                '"source_executor_id":"hitl"}}}}}'
+            )
+
+    async def test_native_start_pairs_approval_only_after_exact_checkpoint_receipt(self):
+        config = AgentConfig(
+            agent_name="synthetic", agent_version="1", agent_id="synthetic",
+            is_hosted=False, project_endpoint="", project_id="", session_id="session-1",
+            port=0, appinsights_connection_string="", otlp_endpoint="", sse_keepalive_interval=0,
+        )
+        platform = FoundryAgentRequestContext(
+            user_id=self.caller.user_id,
+            session_id=self.caller.session_id,
+            call_id=self.caller.call_id,
+        )
+        for outcome in ("acknowledged", "rejected", "ack_lost"):
+            with self.subTest(outcome=outcome):
+                store = FakeStore(
+                    replace(self.case, payload={**self.case.payload, "summary_intent": "order_summary"}),
+                    self.proposal,
+                )
+                prepared = []
+                callback_bindings = []
+
+                def prepare(case_id, request_id, checkpoint_id, payload):
+                    self.assertEqual(store.case.status, "created")
+                    checkpoint = decode_checkpoint(payload)
+                    self.assertEqual(checkpoint.checkpoint_id, checkpoint_id)
+                    self.assertEqual(waiting_approval(checkpoint), (case_id, "conversation-1", request_id))
+                    self.assertTrue(request_id.startswith(DELEGATED_APPROVAL_PREFIX))
+                    prepared.append(checkpoint)
+                    if outcome == "rejected":
+                        raise PermissionError("Synthetic API denial.")
+                    store.case = replace(store.case, status="pending", request_id=request_id)
+                    if outcome == "ack_lost":
+                        raise AmbiguousBusinessOperation("Synthetic lost acknowledgement.")
+
+                def for_binding(caller, conversation_id, binding_kind):
+                    callback_bindings.append((caller, conversation_id, binding_kind))
+                    return store
+
+                store.prepare_checkpoint_approval = prepare
+                store.for_binding = for_binding
+                stage = SimpleNamespace(run=AsyncMock(return_value=SimpleNamespace(status="success")))
+                application = GeneratedOrderResolutionApplication(
+                    store=store,
+                    action=object(),
+                    policy=CaseAccessPolicy(),
+                    identity_bindings=self.bindings,
+                    workflow_factory=lambda store, action, storage, **_options: (
+                        build_order_resolution_workflow(store, action, storage, tool_stage=stage)
+                    ),
+                    native_resume_review_enabled=True,
+                )
+                storage = InMemoryCheckpointStorage()
+
+                async def parse(request):
+                    return await parse_turn(application, request)
+
+                native = NativeResponsesWorkflow(
+                    lambda request: application.build_workflow(self.caller, request.conversation_id),
+                    parse,
+                    config=config,
+                    checkpoint_store_provider=HostedApprovalCheckpointProvider(
+                        application.publish_checkpoint_approval,
+                        allowed_checkpoint_types=list(application.checkpoint_types),
+                    ),
+                    prepare_options=None,
+                    resilient_background=True,
+                    allowed_oauth_consent_origins=None,
+                )
+                response_id = f"resp_{uuid4().hex}"
+                payload = {
+                    "input": json.dumps({"case_id": str(self.case_id)}),
+                    "store": True,
+                    "background": True,
+                    "conversation": {"id": "conversation-1"},
+                }
+                context = ResponseContext(
+                    response_id=response_id,
+                    mode_flags=ResponseModeFlags(stream=False, store=True, background=True),
+                    request=payload,
+                    conversation_id="conversation-1",
+                )
+                with (
+                    tempfile.TemporaryDirectory(dir=Path.cwd()) as directory,
+                    patch.dict(os.environ, {"AGENTSERVER_STATE_ROOT": directory}),
+                    patch.object(CheckpointStoreProvider, "get_store_for_scope", return_value=storage),
+                    patch(
+                        "agent_framework_foundry_hosting._workflow_responses.get_request_context",
+                        return_value=platform,
+                    ),
+                ):
+                    events = [
+                        event async for event in native.response_events(payload, context, asyncio.Event())
+                    ]
+                self.assertEqual(len(prepared), 1)
+                self.assertEqual(callback_bindings[-1], (self.caller, "conversation-1", "owner"))
+                self.assertEqual(store.prepared, [])
+                self.assertEqual(store.applied, [])
+                self.assertEqual(store.case.status, "created" if outcome == "rejected" else "pending")
+                wire_approvals = [
+                    event for event in events
+                    if isinstance(event, dict)
+                    and event.get("type") == "response.output_item.added"
+                    and event["item"].get("type") == "function_call"
+                ]
+                terminal = [
+                    event["response"] for event in events
+                    if isinstance(event, dict)
+                    and event.get("type") in {"response.completed", "response.failed"}
+                ]
+                self.assertEqual(len(terminal), 1)
+                if outcome == "acknowledged":
+                    self.assertEqual(terminal[0]["status"], "completed", terminal[0].get("error"))
+                    self.assertEqual(len(wire_approvals), 1)
+                    self.assertEqual(
+                        waiting_approval(await storage.load(prepared[0].checkpoint_id)),
+                        (self.case_id, "conversation-1", store.case.request_id),
+                    )
+                else:
+                    self.assertEqual(terminal[0]["status"], "failed")
+                    self.assertEqual(wire_approvals, [])
+                    with self.assertRaises(WorkflowCheckpointException):
+                        await storage.load(prepared[0].checkpoint_id)
+
+    async def test_stateless_native_review_restores_the_graph_only_after_toolbox(self):
+        config = AgentConfig(
+            agent_name="synthetic", agent_version="1", agent_id="synthetic",
+            is_hosted=False, project_endpoint="", project_id="", session_id="session-fresh",
+            port=0, appinsights_connection_string="", otlp_endpoint="", sse_keepalive_interval=0,
+        )
+        fresh = CallerContext("reviewer-platform-user", "fresh-session", "fresh-call")
+        platform = FoundryAgentRequestContext(
+            user_id=fresh.user_id, session_id=fresh.session_id, call_id=fresh.call_id
+        )
+        conversation = "conversation-1"
+        for outcome in ("approved", "rejected", "denied", "effect-ack-lost"):
+            with self.subTest(outcome=outcome):
+                original = FakeStore(self.case, self.proposal)
+                graph = build_order_resolution_workflow(
+                    _HostedWorkflowStore(
+                        original, self.caller, conversation, native_resume_review_enabled=True
+                    ),
+                    object(),
+                )
+                storage = InMemoryCheckpointStorage()
+                handle = f"{DELEGATED_APPROVAL_PREFIX}{uuid4().hex}"
+                start = {
+                    "case_id": str(self.case_id),
+                    "conversation_id": conversation,
+                    "request_id": handle,
+                }
+                await graph.run(start, checkpoint_storage=storage)
+                checkpoint = await storage.load(graph.get_last_checkpoint_id())
+                original.prepare_hosted_approval(self.case_id, handle, channel="foundry-responses")
+                decision = "rejected" if outcome == "rejected" else "approved"
+                command = self.decision(handle=handle, decision=decision, session_id=None)
+                sequence = []
+
+                async def verify(caller, request):
+                    self.assertEqual(caller, fresh)
+                    self.assertEqual(request, command)
+                    sequence.append("toolbox")
+                    if outcome == "denied":
+                        raise PermissionError("Synthetic Toolbox denial.")
+
+                def post(method, endpoint, *, json, headers, **_options):
+                    step = endpoint.rsplit("/", 1)[-1]
+                    if step == "observations":
+                        return SimpleNamespace(
+                            status_code=200, json=lambda: {
+                                "schema_version": "workflow-step-receipt/1",
+                                "batch_id": json["batch_id"],
+                                "accepted": len(json["events"]),
+                            }
+                        )
+                    self.assertEqual(method, "POST")
+                    self.assertEqual(headers["Authorization"], "Bearer internal-service-fixture")
+                    self.assertEqual(json["platform_user_id"], fresh.user_id)
+                    self.assertEqual(json["platform_session_id"], fresh.session_id)
+                    self.assertEqual(json["platform_call_id"], fresh.call_id)
+                    self.assertEqual(json["conversation_id"], conversation)
+                    self.assertEqual(json["handle"], handle)
+                    self.assertEqual(json["decision"], decision)
+                    sequence.append(step)
+                    if step == "claim":
+                        original.case = replace(original.case, status=decision, decision=decision)
+                        result = {
+                            "checkpoint_id": checkpoint.checkpoint_id,
+                            "checkpoint": encode_checkpoint(checkpoint),
+                        }
+                    else:
+                        if step == "effect":
+                            original.apply_once(self.case_id, decision == "approved", object())
+                            if outcome == "effect-ack-lost":
+                                raise TimeoutError("Synthetic acknowledgment loss.")
+                        elif step == "finish":
+                            original.finish_hosted(self.case_id)
+                        case = {key: getattr(original.case, key) for key in api._CASE_KEYS}
+                        result = (
+                            {"case": case, "proposal": vars(original.proposal)}
+                            if step == "read" else case
+                        )
+                    return SimpleNamespace(status_code=200, json=lambda: _encoded(result))
+
+                api = HttpHostedBusinessStore(
+                    "https://api.example.test",
+                    SimpleNamespace(authorization_header=lambda: "Bearer internal-service-fixture"),
+                    request=post,
+                )
+                app = GeneratedOrderResolutionApplication(
+                    store=api, action=object(), policy=CaseAccessPolicy(),
+                    identity_bindings=RejectingBindings(), workflow_factory=build_order_resolution_workflow,
+                    native_resume_review_enabled=True,
+                )
+                native = NativeResponsesWorkflow(
+                    lambda _request: app.build_review_workflow(fresh),
+                    lambda request: parse_turn(app, request),
+                    config=config,
+                    checkpoint_store_provider=SimpleNamespace(get_store=lambda **_: InMemoryCheckpointStorage()),
+                    prepare_options=None, resilient_background=True, allowed_oauth_consent_origins=None,
+                )
+                payload = {
+                    "input": command.model_dump_json(exclude_none=True),
+                    "metadata": {"operation": FRESH_REVIEW_OPERATION},
+                    "store": False,
+                    "background": False,
+                }
+                context = ResponseContext(
+                    response_id=f"resp_{uuid4().hex}",
+                    mode_flags=ResponseModeFlags(stream=False, store=False, background=False),
+                    request=payload,
+                )
+                with (
+                    patch.dict(os.environ, {"ORDER_RESOLUTION_HOSTED_TOOLS_ENABLED": "false"}),
+                    patch("order_resolution_hosted.tools.verify_delegated_review", side_effect=verify),
+                    patch(
+                        "agent_framework_foundry_hosting._workflow_responses.get_request_context",
+                        return_value=platform,
+                    ),
+                ):
+                    events = [event async for event in native.response_events(payload, context, asyncio.Event())]
+                terminal = next(
+                    event["response"] for event in reversed(events)
+                    if isinstance(event, dict)
+                    and event.get("type") in ("response.completed", "response.failed")
+                )
+                if outcome == "denied":
+                    self.assertEqual(sequence, ["toolbox"])
+                    self.assertEqual(original.applied, [])
+                    self.assertEqual(terminal["status"], "failed")
+                elif outcome == "effect-ack-lost":
+                    self.assertEqual(sequence, ["toolbox", "claim", "read", "read", "effect"])
+                    self.assertEqual(original.applied, [True])
+                    self.assertFalse(original.case.execution_complete)
+                    self.assertEqual(terminal["status"], "failed")
+                else:
+                    self.assertEqual(terminal["status"], "completed", terminal.get("error"))
+                    self.assertEqual(sequence, ["toolbox", "claim", "read", "read", "effect", "finish"])
+                    self.assertEqual(original.applied, [decision == "approved"])
+                    self.assertTrue(original.case.execution_complete)
+
+    def test_enabled_writer_preserves_existing_legacy_approval(self):
+        case = replace(self.case, payload={**self.case.payload, "summary_intent": "order_summary"})
+        self.store.case = case
+        legacy = self.application.authorize_start(self.caller, "conversation-1", self.case_id)
+        self.store.case = replace(case, status="pending", request_id=legacy["request_id"])
+        candidate = GeneratedOrderResolutionApplication(
+            store=self.store,
+            action=object(),
+            policy=CaseAccessPolicy(),
+            identity_bindings=self.bindings,
+            workflow_factory=build_order_resolution_workflow,
+            native_resume_review_enabled=True,
+        )
+        retry = candidate.authorize_start(self.caller, "conversation-1", self.case_id)
+        self.assertEqual(retry["request_id"], legacy["request_id"])
+
     async def test_native_responses_bridge_resumes_exact_checkpoint_for_both_decisions(self):
+        class JsonCheckpointStorage(InMemoryCheckpointStorage):
+            async def save(self, checkpoint):
+                return await super().save(decode_checkpoint(encode_checkpoint(checkpoint)))
+
         config = AgentConfig(
             agent_name="synthetic", agent_version="1", agent_id="synthetic",
             is_hosted=False, project_endpoint="", project_id="", session_id="session-1",
@@ -286,7 +593,7 @@ class ApplicationTests(unittest.IsolatedAsyncioTestCase):
                     identity_bindings=self.bindings,
                     workflow_factory=build_order_resolution_workflow,
                 )
-                storage = InMemoryCheckpointStorage()
+                storage = JsonCheckpointStorage()
                 provider = SimpleNamespace(get_store=lambda **_kwargs: storage)
 
                 async def parse(request):

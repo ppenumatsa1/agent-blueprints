@@ -73,6 +73,7 @@ class Settings:
     database_connection_max_lifetime_seconds: float = 2700.0
     obo_enabled: bool = False
     obo_client_secret: str | None = field(default=None, repr=False)
+    obo_managed_identity_client_id: str | None = None
     obo_allowed_scopes: tuple[str, ...] = ()
     telemetry_mode: str = "local"
     applicationinsights_connection_string: str | None = field(default=None, repr=False)
@@ -216,8 +217,23 @@ class Settings:
             raise ValueError("Acceptance controls may be enabled only in hosted mode.")
         for value in self.cors_origins:
             _origin(value)
-        if self.obo_enabled and (not self.obo_client_secret or not self.obo_allowed_scopes):
-            raise ValueError("Enabled OBO requires a client secret and allowed downstream scopes.")
+        if self.obo_managed_identity_client_id is not None:
+            try:
+                object.__setattr__(
+                    self,
+                    "obo_managed_identity_client_id",
+                    str(UUID(self.obo_managed_identity_client_id)),
+                )
+            except (ValueError, TypeError, AttributeError) as exc:
+                raise ValueError("The OBO managed identity client ID must be a UUID.") from exc
+        if self.obo_enabled and (
+            not self.obo_allowed_scopes
+            or bool(self.obo_client_secret) == bool(self.obo_managed_identity_client_id)
+        ):
+            raise ValueError(
+                "Enabled OBO requires exactly one confidential credential "
+                "and allowed downstream scopes."
+            )
         for scope in self.obo_allowed_scopes:
             parsed = urlsplit(scope)
             if (
@@ -302,6 +318,7 @@ class Settings:
             ),
             obo_enabled=enabled == "true",
             obo_client_secret=os.environ.get("ENTRA_API_CLIENT_SECRET") or None,
+            obo_managed_identity_client_id=os.environ.get("OBO_MANAGED_IDENTITY_CLIENT_ID") or None,
             obo_allowed_scopes=values("OBO_ALLOWED_SCOPES"),
             telemetry_mode=os.environ.get("TELEMETRY_MODE", "local"),
             applicationinsights_connection_string=os.environ.get(

@@ -4,6 +4,246 @@ This log records significant implementation and deployment corrections together
 with their evidence and remaining validation gaps. An entry does not change a
 plan or release status unless the corresponding validation is complete.
 
+## 2026-12-11 - Order Resolution checkpoint serialization
+
+Added a versioned JSON codec for the hosted graph's observed checkpoint
+types using public MAF APIs, without pickle or staging files. The isolated
+hosted application suite covers approval/rejection round trips and refusal
+of an unsupported schema version or request type. A case-scoped storage
+implementation passed isolated PostgreSQL checks for concurrent identical
+writes, conflicting writes, cross-case access, and exact pending approval
+restore in a fresh workflow instance. Opt-in migration `0013` enforces the
+case foreign key; disposable PostgreSQL checks cover denied runtime
+privileges, rollback, idempotency, and schema drift. The adapter is not
+wired to a hosted handler and the migration was not applied live. Fresh
+delegated continuation and candidate deployment are not qualified; the live
+provider is unchanged.
+
+The candidate resume helper fences the saved workflow, case, approval handle,
+and conversation before dispatching a reply. The PostgreSQL regression verifies
+that a mismatch performs no effect; the API must still authorize the reviewer.
+
+The opt-in native MCP review check now validates the fresh token subject
+against the recorded decision intent, current proposal, and pending hosted
+binding. Both assigned-reviewer and isolated shared-approval checks passed on
+generated schemas in disposable PostgreSQL. A successful approval reads the
+associated payment without returning it; rejection skips the payment read.
+The business service passed 28 offline tests, and the pinned SDK Toolbox
+consumer passed 10 targeted tests for current call context, strict structured
+results, and fail-closed behavior. This is not a live delegated token exchange
+or a claim/replay guarantee. No hosted version or route changed.
+
+The opt-in internal API validates the original hosted owner binding and
+atomically stores one immutable checkpoint for the exact waiting request
+before publishing approval. A separate handle prefix keeps these cases off
+legacy decision callbacks. Seven generated API/migration checks passed
+against disposable PostgreSQL, including rollback, concurrent replay and
+fail-closed routing. The full hosted suite passed 193 tests with its
+PostgreSQL fixture enabled. The hosted writer and fresh delegated restore
+were not connected at that checkpoint.
+
+The opt-in hosted writer now sends a selected, order-bound approval's exact
+waiting checkpoint to the API before recording the native pause. The pinned
+native Responses path emitted no approval when the API rejected the write or
+its acknowledgment was lost, even though MAF continued after the save error.
+An invalid acknowledgment is not retried, and an existing legacy approval
+continues to use its original request. Application pending state remains
+authoritative; a lost acknowledgment requires reconciliation before any
+retry. Fresh delegated claim/restore is still unwired and no live state
+changed.
+
+The isolated application store now claims the exact decision and checkpoint
+atomically under row locks, rechecking durable reviewer intent, current
+proposal and expiry and recording an invocation digest. Crossed and expired
+commands and corrupt checkpoints did not release bytes; only one of two
+concurrent claims succeeded and no effect ran. Seven generated PostgreSQL
+tests and the legacy hosted callback checks passed together, and the
+independently generated hosted suite passed all 196 tests. The fresh claim
+is not remotely callable. The store-side execution guard already rejects
+crossed user, session, call, conversation, or decision values; the effect
+and restore callbacks must use it before enabling the path. No deployment
+is implied by these local results.
+
+The opt-in hosted review now dispatches a fresh stateless request, verifies
+the current Toolbox call before accessing the checkpoint, and uses
+invocation-bound read, effect and finish callbacks. The API exchanges the
+authenticated reviewer's token for the exact blueprint scope using federated
+OBO; start and legacy calls still use the existing workload identity. The
+selected initial order summary uses its existing case-bound nonpayment read.
+The publisher now checks and binds the review flag and same-project Toolbox
+configuration to the publication identity. The hosted CI job supplies its
+disposable database to the checkpoint tests rather than skipping them.
+
+The generated hosted and API/migration suites passed 199 and six tests,
+respectively, on disposable PostgreSQL 17. Separate regressions verified
+redacted callback telemetry envelopes and initial-read selection; publisher
+tests and offline default/profile API and hosted image smoke also passed.
+The business-service CI lock now uses public PyPI. Its distribution
+filenames, sizes, and SHA-256 hashes were independently matched against
+the public release metadata without changing the selected versions.
+Local fixtures do not exercise live token issuance or delivery. Migration
+`0013`, exact-head CI, qualified publication, signed-in candidate E2E,
+evaluations and candidate telemetry are not verified live. Existing
+incomplete cases and the live route were not changed or replayed.
+
+## 2026-12-10 - Native delegated business-read implementation
+
+The Order Resolution generator now includes a sibling `business-service`
+project without adding it to default generation. REST and MCP share one
+business authorization/read implementation; native identity and durable HITL
+validation are implementation dependencies within the existing six-stage POC
+lifecycle, not additional lifecycle stages or approval gates. The package has a default-off
+cohosted mount; neither it nor the native Toolbox candidate has been enabled in
+the deployed runtime. Existing authorization controls remain in place.
+
+### Continued native integration: local results and concrete blocker
+
+The cohost uses the existing Application API Entra resource. Native
+`Orders.Read`/`Payments.Read`, resource roles, human `oid`, exact client/agent
+`azp` and current case policy authorize business reads without a second workflow
+JWT, a role-copying callback or workflow write/approve scopes. Documented native
+agent actor facets are accepted; agent subjects/accounts and unsupported actor
+representations are rejected. The package's 26 tests, Ruff/format and strict
+mypy pass with Starlette 1.10.0 aligned to the shared backend runtime.
+
+Generated cohosting and existing MCP/policy regressions passed 26 tests,
+including five new cohost tests. Business-only scoped tokens cannot submit or
+approve workflows. Generator/CI tests passed 23 tests. Profile-only root-context
+packaging excludes frontend, hosted source, tests, environment files and
+credentials; an actual Docker context audit verified the exclusions.
+The profile image's eight business modules match current canonical source
+byte-for-byte. Independent default, profile API and current hosted images built;
+the profile and hosted network-disabled nonroot smoke checks passed.
+
+Split conversation/runtime authorization passed 29 source-client tests and
+13 exact-SDK probes. Native Toolbox and existing read-stage tests passed 15
+tests after preserving SDK exception wrapping, sanitizing malformed DTO errors
+and rejecting malformed/duplicate endpoint queries. The timing fixture now
+performs asynchronous provider work across the Windows clock resolution;
+the existing positive-duration assertions remain unchanged. Hosted lint/format
+checks passed.
+
+The final complete hosted suite passed all 188 tests. Earlier full-run failures
+are retained. Exact integer datetime conversion removes floating-point
+nanosecond error without widening the existing timestamp tolerance; async model
+fixtures keep spans measurable across Windows clock ticks without weakening
+positive-duration assertions or changing production telemetry.
+
+A fresh full root run passed 133 of 135 tests with two explicitly unselected
+adapter skips. A freshly generated canonical profile ran against an owned
+temporary PostgreSQL instance: 574 run, 571 passed, one zero-duration fixture
+span failure and two explicit skips for unselected Agent A source integration
+and real-provider evaluation. This profile run remains failed; it is not
+reclassified using focused checks or the earlier foundation pass. An earlier
+attempt using a tiny cohosting fixture without a database is retained as an
+unsuitable test setup, not product qualification. Next action is to correct
+the instantaneous provider fixture and rerun without weakening its assertions.
+
+The subsequent full profile run passed that timing assertion and the explicitly
+selected independent hosted-source integration: 574 run, 572 passed, one error,
+one real-provider evaluation skip. The remaining error is a loopback MCP
+`httpx2.ReadTimeout` before the model stage in the workload/MCP/PostgreSQL receipt
+roundtrip. Its cause is unclassified; this run remains failed and does not
+establish an Azure permission problem or a cross-user platform limitation.
+The timing fix changes only fake provider latency, not production behavior or
+the duration/privacy assertions.
+
+Native migration remains blocked by a real continuation boundary: documented
+per-user isolation and exact-pin tests reject Bob continuing Alice's response/
+checkpoint chain. Shared session pooling does not establish a shared checkpoint
+namespace. A supported cross-user mechanism, MI-created conversation access,
+request-scoped API OBO wiring, model/observation/recovery parity and live delegated
+issuance remain unverified or unfinished. No owner impersonation, checkpoint
+rekeying, weakened isolation or grant removal was introduced.
+
+The bounded follow-up distinguishes that restriction from unfinished
+implementation: Microsoft documents that a different user cannot continue
+another user's `previous_response_id`; the pinned adapter additionally scopes
+named-conversation workflow state by platform user/session. Our actual resume
+uses a named conversation, so the former prohibition alone was not sufficient
+evidence for the latter. The SDK probes are local, not a live service
+reproduction. This does not establish a blanket limitation on cross-user
+business approvals. The existing managed-identity runtime and separately
+authorized reviewer binding remain selected; no custom sharing workaround or
+whole-workflow per-human cutover is introduced. Request-scoped OBO, conversation
+access and Toolbox parity remain implementation/unverified-integration gaps,
+not confirmed platform limitations. See Microsoft's
+[session multiplexing contract](https://learn.microsoft.com/azure/foundry/agents/how-to/multiplex-session-users).
+
+The explicit scoped Azure CLI Graph request returned `AADSTS65002`, a client
+preauthorization error, not evidence that the signed-in user lacks tenant
+administrator privileges. Optional Graph metadata readback is not a prerequisite
+for independent implementation; no additional user permissions or module
+installation are requested. Existing rollout authorization remains recorded.
+No new Azure mutation, deployment, live authorization acceptance, evaluation
+execution or telemetry export pass is claimed.
+
+### Earlier foundation qualification
+
+The following results describe the earlier foundation candidate and do not
+qualify subsequent cohosting, policy, client or Toolbox edits.
+
+Renewed plan, instruction and source reads succeeded. The earlier failures
+were runtime approval denials; successful reads and the inspected access
+control list do not indicate a filesystem ACL problem. Public PyPI wheel
+downloads failed with TLS HandshakeFailure. Exporting the unchanged uv lock
+and installing its exact hashes through the configured package proxy restored
+the independent default environment without changing package pins.
+
+Independent current default-backend lint/format and all 193 regressions passed.
+The current profile suite ran 569 tests: 568 passed and one real-provider
+evaluation was explicitly skipped. Its first run had seven failures and three
+errors caused by Psycopg rejecting Windows' ProactorEventLoop. All 43 focused
+studio/event tests and the complete rerun passed with the supported selector
+loop in the isolated test process; no production source or assertion was
+changed to accommodate the host.
+
+The generated business package passed 26 tests, Ruff and strict mypy.
+Seventeen independent installed-wheel boundary checks and dependency
+compatibility passed against the current Pydantic pin. Exact-pin native
+identity probes passed 17 checks; workflow probes passed 10 checks, including
+separate-process local checkpoint recovery. Generator tests passed 14 checks
+and CI workflow contracts passed nine. Independent default/profile API and
+hosted images built. The existing network-isolated hosted image check passed
+native server construction, checkpoint registration, prewarming and non-root
+writable-home assertions. Exporter DNS warnings in that deliberately
+network-disabled check do not establish an App Insights failure or an export
+pass.
+
+The complete root suite ran in the existing isolated environment with the
+exact `requirements-dev.txt` versions: 135 run, 133 passed and two explicitly
+unselected application adapters skipped. The generator and CI contract counts
+above are subsets of this total. An initial assertion compared Windows' short
+temporary-directory spelling with its resolved long spelling; expressing the
+same existing temporary directory canonically in test-process `TEMP`/`TMP`
+resolved it without changing source or assertions. Synthetic security-gate
+test output is not an actual candidate vulnerability scan.
+
+These are local results for an uncommitted candidate, not exact-head remote CI,
+live OBO/Toolbox/HITL acceptance, evaluation execution or telemetry export
+verification. Current official Foundry documentation explicitly supports a
+custom MCP server through the preview `AgentOnBehalfOfUser` connection with
+`AgentBlueprint` endpoint authorization and fully qualified downstream scopes.
+`UserEntraToken` is not the custom-server substitute. Saving a connection is
+not proof that delegated discovery or a tool call works.
+
+The documented Foundry managed-blueprint PATCH can configure permission
+declarations and inheritance without a direct Graph administrative write.
+Its GET does not return those fields; the documented Graph readback uses
+`AgentIdentityBlueprint.Read.All`. Do not request Graph write permissions
+merely to perform that readback or assume CLI login proves Agent ID access.
+See [configure user delegation](https://learn.microsoft.com/azure/foundry/agents/how-to/configure-user-delegation)
+and [custom MCP authentication](https://learn.microsoft.com/azure/foundry/agents/how-to/tools/toolbox#configure-tools).
+
+| Blocker | Impact | Owner | Required action | Status |
+| --- | --- | --- | --- | --- |
+| Scoped Agent ID readback is not established on this host. The official Graph authentication module download fails after a Gallery redirect with TLS HandshakeFailure in both .NET and Windows Schannel; the approved NuGet mirror lacks that package. | Graph verification cannot use an ordinary Azure CLI Graph token as a substitute. This does not establish that the supported Foundry configuration API is unavailable. | Copilot / environment owner | Make the official authentication module or another approved scoped Graph client available. Request read-only permission for readback, not unnecessary Graph write permissions. Preserve certificate checks and repository trust settings; no missing Entra permission is inferred from this download error. | Blocked readback dependency |
+| Production workflow-resource and native actor validation, plus live cross-user durable continuation, remain unproven. | The package must remain unmounted; switching hosted tools or removing existing grants would weaken unverified boundaries. | Copilot | Establish security-equivalent native authorization and validate actual delegated reads, expiry and HITL without persisting bearer tokens or broadening agent decision permissions. | Open implementation dependency |
+
+Azure rollout and Smoke/E2E/Evals/Foundry and App Insights telemetry/reporting
+authorization are recorded in the active plan. No Azure configuration,
+consent, RBAC, deployment or business submissions occurred in this batch.
+
 ## Combined POC simplification and observability
 
 The POC policy now describes the six-stage flow without requiring a custom

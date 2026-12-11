@@ -178,12 +178,18 @@ drift, recovery, privilege and rollback behavior. The test-only second
 revision under `backend/tests/migration_fixtures` demonstrates the contract.
 Alembic versions business tables, not MAF checkpoints or human authorization.
 
-Optional server-side OBO requires `OBO_ENABLED=true`, an existing
-`ENTRA_API_CLIENT_SECRET`, and comma-separated `OBO_ALLOWED_SCOPES`.
-Never put that secret in a frontend build argument or browser configuration.
-Only explicitly allowlisted downstream scopes may be requested; the supplied
-example does not call a downstream service. Use an appropriate secret manager
-and deployment identity in a real environment.
+Optional server-side OBO requires `OBO_ENABLED=true`, comma-separated
+`OBO_ALLOWED_SCOPES`, and exactly one confidential-client credential.
+Prefer `OBO_MANAGED_IDENTITY_CLIENT_ID` for a user-assigned managed identity
+configured as a federated credential on the API app registration. MSAL obtains
+its client assertion through the native managed identity credential; this
+authenticates the API client, not the user. Local Compose does not provide an
+Azure managed identity endpoint. The existing server-only
+`ENTRA_API_CLIENT_SECRET` option remains supported, but must not be combined
+with the managed identity option or sent to the browser. Only explicitly
+allowlisted downstream scopes may be requested. The supplied example makes
+no downstream OBO call; actual resource consent and token issuance must be
+verified in the intended environment.
 
 ## Hosted application configuration
 

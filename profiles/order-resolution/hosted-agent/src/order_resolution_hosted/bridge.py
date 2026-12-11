@@ -2,13 +2,16 @@ from __future__ import annotations
 
 import asyncio
 import os
-from typing import Any, Callable, Protocol
+from typing import TYPE_CHECKING, Any, Callable, Protocol
 from uuid import UUID
 
 from app.domain.errors import HostedWorkflowError
+from app.infrastructure.identity import AuthenticatedRequest
+from app.order_resolution.approval_policy import DELEGATED_APPROVAL_PREFIX
 
 from .client import (
     FOUNDRY_SCOPE,
+    AmbiguousCreate,
     ConversationBinding,
     HostedContinuationUnavailable,
     HostedResponseFailed,
@@ -16,6 +19,9 @@ from .client import (
     ResponsesClient,
     TokenProvider,
 )
+
+if TYPE_CHECKING:
+    from app.infrastructure.delegation import OnBehalfOf
 
 
 HOSTED_CHANNEL = "foundry-responses"
@@ -114,9 +120,12 @@ class ResponsesWorkflowHost:
         self,
         responses: ResponsesClient,
         authority_bindings: HostedAuthorityBindings,
+        *,
+        delegate_review: Callable[[AuthenticatedRequest], str] | None = None,
     ) -> None:
         self._responses = responses
         self._authority_bindings = authority_bindings
+        self._delegate_review = delegate_review
 
     def initialize(self) -> None:
         self._responses.prewarm()
@@ -160,7 +169,9 @@ class ResponsesWorkflowHost:
             case_id=str(case_id),
         )
 
-    async def resume(self, case_id: UUID, actor: Any, decision_command: Any) -> None:
+    async def _bind_resume(
+        self, case_id: UUID, actor: Any, decision_command: Any
+    ) -> tuple[ConversationBinding, dict[str, Any]]:
         _require_authenticated_actor(actor)
         existing = await asyncio.to_thread(self._authority_bindings.load_binding, case_id)
         if not isinstance(existing, ConversationBinding):
@@ -175,6 +186,13 @@ class ResponsesWorkflowHost:
             channel=HOSTED_CHANNEL,
             decision_command=decision_command,
         )
+        return binding, payload
+
+    async def resume(self, case_id: UUID, actor: Any, decision_command: Any) -> None:
+        handle = getattr(decision_command, "handle", None)
+        if isinstance(handle, str) and handle.startswith(DELEGATED_APPROVAL_PREFIX):
+            raise PermissionError("The approval requires a freshly authenticated reviewer.")
+        binding, payload = await self._bind_resume(case_id, actor, decision_command)
         await self._dispatch(
             self._responses.resume,
             operation_id=f"case:{case_id}:decision:{payload['proposal_version']}",
@@ -183,12 +201,39 @@ class ResponsesWorkflowHost:
             decision=payload,
         )
 
+    async def resume_review(
+        self, case_id: UUID, identity: AuthenticatedRequest, decision_command: Any
+    ) -> None:
+        delegate = self._delegate_review
+        handle = getattr(decision_command, "handle", None)
+        if (
+            delegate is None
+            or not isinstance(identity, AuthenticatedRequest)
+            or not identity.access_token
+            or "workflow.approve" not in identity.principal.scopes
+            or not isinstance(handle, str)
+            or not handle.startswith(DELEGATED_APPROVAL_PREFIX)
+        ):
+            raise PermissionError("A delegated review request is required.")
+        _, payload = await self._bind_resume(case_id, identity.principal, decision_command)
+        try:
+            await self._dispatch(
+                self._responses.review,
+                operation_id=f"case:{case_id}:decision:{payload['proposal_version']}",
+                decision=payload,
+                authorization_header=lambda: f"Bearer {delegate(identity)}",
+            )
+        except AmbiguousCreate as exc:
+            raise HostedWorkflowError(str(exc)) from exc
+
 
 def build_workflow_host(
     settings: Any,
     store: Any,
     authority_bindings: HostedAuthorityBindings,
     operation_journal: OperationJournal,
+    *,
+    delegation: OnBehalfOf | None = None,
 ) -> ResponsesWorkflowHost:
     """Build the explicit generated API-to-Responses adapter."""
 
@@ -200,6 +245,26 @@ def build_workflow_host(
         raise ValueError(f"The hosted workflow scope must be {FOUNDRY_SCOPE}.")
     if not isinstance(client_id, str) or not client_id.strip():
         raise ValueError("The API managed identity client ID is required.")
+    delegate_review = None
+    if os.environ.get("ORDER_RESOLUTION_NATIVE_RESUME_REVIEW_ENABLED") == "true":
+        scope = os.environ.get("ORDER_RESOLUTION_REVIEW_BLUEPRINT_SCOPE", "")
+        try:
+            blueprint_client_id = UUID(scope.removeprefix("api://").removesuffix("/access_agent"))
+        except ValueError:
+            raise ValueError("Hosted review requires the exact blueprint access_agent scope.") from None
+        if (
+            scope != f"api://{blueprint_client_id}/access_agent"
+            or not getattr(settings, "obo_enabled", False)
+            or not getattr(settings, "obo_managed_identity_client_id", None)
+            or scope not in getattr(settings, "obo_allowed_scopes", ())
+            or delegation is None
+        ):
+            raise ValueError("Hosted review requires federated OBO to the configured blueprint.")
+        exchange = delegation.exchange
+
+        def delegate_review(identity: AuthenticatedRequest) -> str:
+            return exchange(identity, (scope,))
+
     credential = ManagedIdentityCredential(client_id=client_id)
     responses = ResponsesClient(
         getattr(settings, "hosted_workflow_endpoint", ""),
@@ -207,4 +272,4 @@ def build_workflow_host(
         conversation_endpoint=getattr(settings, "hosted_conversation_endpoint", ""),
         token_provider=TokenProvider(credential),
     )
-    return ResponsesWorkflowHost(responses, authority_bindings)
+    return ResponsesWorkflowHost(responses, authority_bindings, delegate_review=delegate_review)

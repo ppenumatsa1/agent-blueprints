@@ -36,7 +36,7 @@ $buildContext = Assert-GeneratedApiImageContext `
 try {
     Push-Location $buildContext
     docker build `
-        --file Dockerfile `
+        --file backend/Dockerfile `
         --tag $ImageTag `
         --build-arg "PYTHON_PACKAGE_INDEX=$PythonPackageIndex" `
         .
@@ -50,7 +50,9 @@ try {
         $ImageTag `
         -c (
             'from order_resolution_hosted.bridge import build_workflow_host; ' +
-            'assert callable(build_workflow_host); print(build_workflow_host.__module__)'
+            'from business_service.app import create_app; ' +
+            'assert callable(build_workflow_host) and callable(create_app); ' +
+            'print(build_workflow_host.__module__, create_app.__module__)'
         )
     if ($LASTEXITCODE -ne 0) {
         throw 'Generated API image cannot import the hosted bridge factory.'

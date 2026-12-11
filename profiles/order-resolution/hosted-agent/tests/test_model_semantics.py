@@ -1,3 +1,4 @@
+import asyncio
 import os
 import unittest
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -18,9 +19,7 @@ class NativeModelSemanticsTests(unittest.IsolatedAsyncioTestCase):
         self.exporter = InMemorySpanExporter()
         self.provider.add_span_processor(SimpleSpanProcessor(self.exporter))
         self.tracer = self.provider.get_tracer("test-native-foundry")
-        enable_instrumentation(
-            enable_sensitive_data=False, enable_message_events=False, force=True
-        )
+        enable_instrumentation(enable_sensitive_data=False, enable_message_events=False, force=True)
 
     def tearDown(self):
         self.provider.shutdown()
@@ -31,12 +30,23 @@ class NativeModelSemanticsTests(unittest.IsolatedAsyncioTestCase):
             model="synthetic-model",
             usage_details={"input_token_count": 11, "output_token_count": 5},
         )
-        transport = AsyncMock(return_value=response, side_effect=error)
+
+        async def respond(*args, **kwargs):
+            # Keep the real SDK span measurable on Windows' coarse clock.
+            await asyncio.sleep(0.02)
+            if error is not None:
+                raise error
+            return response
+
+        transport = AsyncMock(side_effect=respond)
         with (
-            patch.dict(os.environ, {
-                "FOUNDRY_PROJECT_ENDPOINT": "https://synthetic.example.test/api/projects/example",
-                "AZURE_AI_MODEL_DEPLOYMENT_NAME": "synthetic-model",
-            }),
+            patch.dict(
+                os.environ,
+                {
+                    "FOUNDRY_PROJECT_ENDPOINT": "https://synthetic.example.test/api/projects/example",
+                    "AZURE_AI_MODEL_DEPLOYMENT_NAME": "synthetic-model",
+                },
+            ),
             patch("order_resolution_hosted.model.DefaultAzureCredential", return_value=MagicMock()),
             patch("agent_framework.observability.get_tracer", return_value=self.tracer),
             patch(
@@ -56,7 +66,9 @@ class NativeModelSemanticsTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(transport.await_count, 1)
         spans = self.exporter.get_finished_spans()
         self.assertEqual(len(spans), 2)
-        chat = next(span for span in spans if span.attributes.get("gen_ai.operation.name") == "chat")
+        chat = next(
+            span for span in spans if span.attributes.get("gen_ai.operation.name") == "chat"
+        )
         agent = next(span for span in spans if span.name == "test.parent")
         self.assertEqual(chat.parent.span_id, agent.context.span_id)
         self.assertEqual(chat.context.trace_id, agent.context.trace_id)
@@ -71,7 +83,8 @@ class NativeModelSemanticsTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(RuntimeError):
             await self.invoke(error=RuntimeError("privacy-canary-model-error"))
         chat = next(
-            span for span in self.exporter.get_finished_spans()
+            span
+            for span in self.exporter.get_finished_spans()
             if span.attributes.get("gen_ai.operation.name") == "chat"
         )
         self.assertEqual(chat.status.status_code, StatusCode.ERROR)

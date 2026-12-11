@@ -15,6 +15,7 @@ BLUEPRINT = ROOT / "blueprints" / "maf" / "workflow"
 ORDER_RESOLUTION_PROFILE = ROOT / "profiles" / "order-resolution"
 ORDER_RESOLUTION_OVERLAY = ORDER_RESOLUTION_PROFILE / "overlay"
 ORDER_RESOLUTION_HOSTED_AGENT = ORDER_RESOLUTION_PROFILE / "hosted-agent"
+ORDER_RESOLUTION_BUSINESS_SERVICE = ORDER_RESOLUTION_PROFILE / "business-service"
 ORDER_RESOLUTION_FOUNDRY_SCRIPT = (
     ROOT / "scripts" / "foundry" / "publish_order_resolution_hosted.py"
 )
@@ -374,7 +375,21 @@ def _configure_order_resolution(destination: Path) -> None:
     )
     if text.count(required) != 1:
         raise ValueError("The base Compose application selection is not recognized.")
-    compose.write_text(text.replace(required, selected), encoding="utf-8")
+    text = text.replace(
+        required,
+        selected
+        + "\n      ORDER_RESOLUTION_NATIVE_BUSINESS_ENABLED: "
+        "${ORDER_RESOLUTION_NATIVE_BUSINESS_ENABLED:-false}"
+        + "\n      BUSINESS_RESOURCE_URL: ${BUSINESS_RESOURCE_URL:-}"
+        + "\n      BUSINESS_ALLOWED_CLIENT_IDS: ${BUSINESS_ALLOWED_CLIENT_IDS:-}"
+        + "\n      BUSINESS_ALLOWED_HOSTS: ${BUSINESS_ALLOWED_HOSTS:-}",
+    )
+    context = "      context: ./backend\n"
+    if text.count(context) != 1:
+        raise ValueError("The base Compose API build context is not recognized.")
+    text = text.replace(context, "      context: .\n      dockerfile: backend/Dockerfile\n")
+    compose.write_text(text, encoding="utf-8")
+    shutil.copy2(ORDER_RESOLUTION_PROFILE / ".dockerignore", destination / ".dockerignore")
 
 
 def _merge_order_resolution_backend(destination: Path) -> None:
@@ -410,6 +425,16 @@ def _merge_order_resolution_hosted_agent(destination: Path) -> None:
     )
 
 
+def _merge_order_resolution_business_service(destination: Path) -> None:
+    if not ORDER_RESOLUTION_BUSINESS_SERVICE.is_dir():
+        raise ValueError("The Order Resolution business-service package is missing.")
+    shutil.copytree(
+        ORDER_RESOLUTION_BUSINESS_SERVICE,
+        destination / "business-service",
+        ignore=IGNORE,
+    )
+
+
 def _merge_order_resolution_api_bridge(destination: Path) -> None:
     source = ORDER_RESOLUTION_HOSTED_AGENT / "src" / "order_resolution_hosted"
     target = destination / "backend" / "order_resolution_hosted"
@@ -421,20 +446,6 @@ def _merge_order_resolution_api_bridge(destination: Path) -> None:
         '"""API-only Responses bridge; the full hosted runtime is packaged separately."""\n',
         encoding="utf-8",
     )
-
-    dockerfile = destination / "backend" / "Dockerfile"
-    text = dockerfile.read_text(encoding="utf-8")
-    app_copy = "COPY --chown=blueprint:blueprint app/ app/"
-    bridge_copy = (
-        f"{app_copy}\n"
-        "COPY --chown=blueprint:blueprint order_resolution_hosted/ order_resolution_hosted/"
-    )
-    if text.count(app_copy) != 1 or "order_resolution_hosted/" in text:
-        raise ValueError(
-            "The generated backend Docker copy contract is not recognized."
-        )
-    dockerfile.write_text(text.replace(app_copy, bridge_copy), encoding="utf-8")
-
 
 def instantiate(
     destination: Path,
@@ -496,6 +507,7 @@ def instantiate(
         )
         _merge_order_resolution_backend(destination)
         _merge_order_resolution_hosted_agent(destination)
+        _merge_order_resolution_business_service(destination)
         _merge_order_resolution_api_bridge(destination)
         _configure_order_resolution(destination)
     verification = destination / "verification"

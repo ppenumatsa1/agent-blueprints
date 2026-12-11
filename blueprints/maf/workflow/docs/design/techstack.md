@@ -102,7 +102,7 @@ Compose reads values from the process environment; there is no checked-in
 | `WORKFLOW_HOST` | Settings host selection | Defaults to `local`; any other value is rejected |
 | `BLUEPRINT_APPLICATION` | `app.main` loads an `ApplicationComponents` factory | Required `module:function`; Compose example selects `examples.synthetic_application:build_application` |
 | `CORS_ORIGINS` | Optional FastAPI CORS middleware | Explicit comma-separated origins only; no wildcard; plain HTTP allowed only for loopback |
-| `OBO_ENABLED`, `OBO_ALLOWED_SCOPES`, `ENTRA_API_CLIENT_SECRET` | Optional server-side MSAL OBO exchange | Off by default; enabling requires secret and explicitly allowlisted resource scopes; never a Vite variable |
+| `OBO_ENABLED`, `OBO_ALLOWED_SCOPES`, `OBO_MANAGED_IDENTITY_CLIENT_ID`, `ENTRA_API_CLIENT_SECRET` | Optional server-side MSAL OBO exchange | Off by default; enabling requires explicitly allowlisted resource scopes and exactly one credential: preferably a federated UAMI, or the existing server secret; never a Vite variable |
 | `BLUEPRINT_PORT` | Host loopback port for web container | Optional; defaults to `8080` |
 | `NPM_REGISTRY`, `PYTHON_PACKAGE_INDEX` | Frontend/backend image build only | Optional approved package mirror; do not put credentials in registry URLs |
 
