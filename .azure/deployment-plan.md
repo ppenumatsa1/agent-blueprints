@@ -15,7 +15,8 @@ idempotency and authorization while implementing the delegated path. Retain
 existing controls. The selected POC may route to the qualified new version
 for fresh synthetic cases without qualifying older pending cases. Do not
 deploy an incomplete identity cutover, replay or modify historical cases,
-weaken controls, create unrelated resources, or merge #62. Use the
+weaken controls, or create unrelated resources. The rollout does not
+authorize merging the source PR. Use the
 authorized single-user test path; distinct submitter/reviewer acceptance is
 deferred.
 
@@ -33,6 +34,40 @@ Alice/Bob, downstream resource, or admin-consent access. Identify concrete
 identity/consent prerequisites when needed; user credentials, MFA and consent
 remain user-controlled. A denied browser operation blocks that operation,
 not independent authorized local or CLI work.
+
+### December 11 checkpoint-backed review rollout
+
+The existing isolated development POC runs source `e5e9583b8bd5ebbcb18986e6e6c58739d4a682de`.
+Exact-source [readiness](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/48885303761)
+and [security](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/48885303695)
+passed. Migration `0013` and required runtime table privileges were verified.
+The API revision suffix `poc-e5e9583-review` and Foundry `order-resolution:24`
+each receive 100% of their traffic. The API image digest is
+`sha256:2960cf687c7bcda686557ce1e78b2d050d36507e0f1d7c5b119a1ab2046a29dc`;
+the hosted version pins the linux/amd64 manifest
+`sha256:f0d8bc503ecec47d8f6cbcb331dc31d8c67634d58bba6bc88bfb0f08d41bad62`.
+The web deployment and prior cases were left unchanged. The deployed source
+was qualified on [#62](https://github.com/ppenumatsa1/agent-blueprints/pull/62);
+later documentation changes do not alter the running images.
+
+| Check | Result and evidence |
+| --- | --- |
+| Deployment smoke | **Passed.** Health returned `204`; the exact public OAuth discovery endpoint returned `200` with the intended resource. Unauthenticated MCP transport, business REST and case requests returned `401`. Container Apps exempted only that discovery path in addition to `/healthz`; the protected routes remained authenticated. |
+| ORS-002 approval | **Passed.** In existing `app_users` mode, the same authorized user submitted and approved from a fresh request. The live trace shows delegated Toolbox and Business MCP authorization before the PostgreSQL checkpoint claim. The approval completed with one recorded decision, one action and one verified synthetic effect. |
+| ORS-003 rejection | **Passed.** The fresh delegated check authorized the rejection without a payment read. The execution claimed one checkpoint and reached the rejection branch of the effect handler and then finish. PostgreSQL recorded one decision and zero actions or effects. |
+| ORS-002 exact approval replay | **Passed.** One authorized replay returned `200` for the existing terminal outcome. Before/after PostgreSQL snapshots retained exactly one intent, claim, decision, action and verified synthetic effect, with no new operation or event rows. The correlated API trace showed only the decision request and database read. |
+| Authorization scope | **Passed for selected single-user access and unauthenticated smoke.** The approved path exercised both Entra delegation hops and the case-bound synthetic payment read; its Toolbox result contained only authorization. An unauthenticated `401` is not a live wrong-reviewer or case-crossing denial. Those distinct-identity cases and the workload-identity fallback were deferred, not passed. |
+| Foundry evaluation | **Passed.** `builtin.relevance` v15 scored both cases `5/5` against `3/5`, using sanitized observed order-summary events. That rubric did not score authorization, payment contents, or complete agent answers. |
+| Telemetry | **Correlation passed.** App Insights correlated both reviews to the API revision, hosted v24 and exact source and showed Toolbox authorization before either claim. The browser preparation span was absent and portal rendering was not reverified. |
+| Telemetry data handling | **Synthetic payload capture observed; deferred to production readiness.** The sampled spans contained model input/output fields and two tool arguments with synthetic case IDs. No JWT/bearer pattern or tested payment-field marker matched the scoped checks; this does not establish absence in unsampled telemetry. |
+
+The POC owner accepted this synthetic payload finding as nonblocking.
+Credentials and access tokens must not be exposed in any environment; the
+existing safeguards, telemetry and trace correlation remain unchanged.
+Track payload suppression and export verification under production readiness,
+not as another POC gate. Keep trace selectors and private evidence outside Git.
+The selected smoke, approval, rejection and replay checks are complete; do not
+repeat live mutations or reopen historical cases for this disposition.
 
 ## Previous simplification and observability batch (reference only)
 

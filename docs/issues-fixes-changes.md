@@ -4,6 +4,31 @@ This log records significant implementation and deployment corrections together
 with their evidence and remaining validation gaps. An entry does not change a
 plan or release status unless the corresponding validation is complete.
 
+## 2026-12-11 - Checkpoint-backed review POC rollout
+
+Exact source `e5e9583` passed readiness and security, and the qualified API
+and Foundry v24 were routed live after migration `0013`. The first smoke
+exposed a Container Apps auth interception of the public OAuth discovery
+document. Excluding only its exact path restored OAuth discovery without
+exempting the transport or case APIs. The web and older cases did not change.
+
+The authorized single-user ORS-002 and ORS-003 restored the exact PostgreSQL
+checkpoint after fresh delegated Toolbox authorization. Approval ended with
+one verified synthetic effect; rejection reached the effect handler's
+rejected-state check without an action or effect. One exact approval replay
+returned the existing outcome and added no claim, decision, action or effect.
+The selected Foundry order-summary relevance evaluation scored both `5/5`.
+
+App Insights correlated the review and replay outcomes. The sampled export
+also contained model input/output fields and synthetic case IDs in review
+tool arguments. No JWT/bearer pattern or tested payment-field marker matched
+in the scoped checks. The POC owner recorded synthetic payload capture as
+production-readiness backlog, not a POC blocker. Credential and access
+token protection is unchanged; no runtime, observability or gate changes
+were made. Do not extend these results to distinct reviewers, historical
+cases, or real data. See the
+[rollout evidence and disposition](../.azure/deployment-plan.md#december-11-checkpoint-backed-review-rollout).
+
 ## 2026-12-11 - Order Resolution checkpoint serialization
 
 Added a versioned JSON codec for the hosted graph's observed checkpoint

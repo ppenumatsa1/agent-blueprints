@@ -56,7 +56,7 @@ assertions, not recovery retries. The historical private adapter and evidence
 remain outside Git; the direct CLI does not provide its durable journal or
 reservation. Offline tests do not establish live acceptance or authorization.
 
-## Candidate permissioned reads and checkpoint-backed review
+## Permissioned reads and checkpoint-backed review
 
 The hosted checkpoint JSON codec supports the opt-in application-managed
 continuation path. Existing approvals still use Foundry's native provider.
@@ -107,6 +107,12 @@ Inspect the case decision, effect ledger and completion separately; if an
 interrupted invocation cannot be reconciled, leave it for authorized manual
 resolution. A committed effect is not permission to apply it again.
 
+The [single-user synthetic POC rollout](../../.azure/deployment-plan.md#december-11-checkpoint-backed-review-rollout)
+verified live approval, rejection and same-case approval replay. Synthetic
+telemetry payload capture is tracked for production readiness; existing
+credential protection and trace correlation are unchanged. The POC did not
+qualify distinct reviewers, legacy cases or use of real data.
+
 ### Sibling business-service implementation
 
 Order Resolution generation includes a separate `business-service` Python
@@ -138,8 +144,11 @@ enabling this configuration.
 
 Native MCP is `/api/business/mcp`; REST summaries are below `/api/business/cases/`.
 Its RFC 9728 metadata is served by the same native provider at the origin-root
-`/.well-known/oauth-protected-resource/api/business/mcp`. Both legacy and native
-MCP lifespans start/close inside the existing API lifespan.
+`/.well-known/oauth-protected-resource/api/business/mcp`. If upstream
+Container Apps authentication intercepts this public document for the
+selected profile, exempt only that exact discovery path. Keep
+`/api/business/mcp`, business REST and case routes protected. Both legacy and
+native MCP lifespans start/close inside the existing API lifespan.
 
 `ORDER_RESOLUTION_NATIVE_RESUME_REVIEW_ENABLED=true` additionally exposes
 `verify_resume_review` for delegated-review qualification; the default is
