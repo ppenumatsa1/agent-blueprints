@@ -2107,7 +2107,8 @@ class OrderResolutionStore(StudioStore, PostgresStore):
                 or binding["principal_kind"] != self.hosted_decision_kind(_case(case_row))
                 or binding["tenant_id"] != case_row["tenant_id"]
                 or intent is None
-                or tuple(intent.values()) != (
+                or tuple(intent.values())
+                != (
                     command.proposal_version,
                     command.action,
                     command.destination_id,
@@ -2132,12 +2133,18 @@ class OrderResolutionStore(StudioStore, PostgresStore):
                 """,
                 (case_id, command.handle),
             ).fetchone()
-            if proposal_row is None or saved is None or saved["review_invocation_digest"] is not None:
+            if (
+                proposal_row is None
+                or saved is None
+                or saved["review_invocation_digest"] is not None
+            ):
                 raise Conflict("The exact hosted review checkpoint is unavailable.")
             payload = saved["payload"]
             try:
                 if len(payload.encode("utf-8")) > MAX_CHECKPOINT_BYTES:
-                    raise WorkflowCheckpointException("The hosted checkpoint exceeds its size limit.")
+                    raise WorkflowCheckpointException(
+                        "The hosted checkpoint exceeds its size limit."
+                    )
                 checkpoint = decode_checkpoint(payload)
                 if (
                     checkpoint.checkpoint_id != saved["checkpoint_id"]
@@ -2155,7 +2162,9 @@ class OrderResolutionStore(StudioStore, PostgresStore):
                     return proposal
 
                 def claim_decision(self, decision: DecisionRecord) -> DecisionRecord:
-                    return store._claim_decision(decision, hosted=True, review_transaction=connection)
+                    return store._claim_decision(
+                        decision, hosted=True, review_transaction=connection
+                    )
 
             try:
                 now = connection.execute("SELECT clock_timestamp() AS now").fetchone()["now"]

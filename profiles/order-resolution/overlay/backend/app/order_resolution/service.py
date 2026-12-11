@@ -6,7 +6,13 @@ from datetime import datetime, timezone
 from typing import Any
 from uuid import UUID
 
-from app.domain.errors import AccessDenied, Conflict, HostedWorkflowError, InvalidInput, ToolReadUnavailable
+from app.domain.errors import (
+    AccessDenied,
+    Conflict,
+    HostedWorkflowError,
+    InvalidInput,
+    ToolReadUnavailable,
+)
 from app.domain.models import AccessPolicy, BusinessRules, Case, Principal, WorkflowHost
 from app.infrastructure.identity import AuthenticatedRequest
 from app.order_resolution.approval_policy import DELEGATED_APPROVAL_PREFIX

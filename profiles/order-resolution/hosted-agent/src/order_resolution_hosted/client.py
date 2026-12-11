@@ -425,7 +425,9 @@ class ResponsesClient:
         if not isinstance(remote_id, str) or not remote_id:
             self._journal.update(replace(record, status=OperationStatus.UNKNOWN))
             raise AmbiguousCreate("The successful response did not contain an authoritative ID.")
-        if require_completed and (body.get("status") != "completed" or body.get("error") is not None):
+        if require_completed and (
+            body.get("status") != "completed" or body.get("error") is not None
+        ):
             self._journal.update(replace(record, status=OperationStatus.UNKNOWN))
             raise AmbiguousCreate("The synchronous review outcome is unknown; do not replay.")
         if response_create and isinstance(body, dict) and body.get("status") == "failed":

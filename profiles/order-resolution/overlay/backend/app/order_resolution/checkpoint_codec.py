@@ -44,8 +44,10 @@ def waiting_approval(checkpoint: WorkflowCheckpoint) -> tuple[UUID, str, str]:
         raise WorkflowCheckpointException("The checkpoint lacks a valid Order Resolution approval.")
     case_id = event.data.get("case_id")
     conversation_id = event.data.get("conversation_id")
-    if not isinstance(case_id, str) or not isinstance(conversation_id, str) or not (
-        1 <= len(conversation_id) <= 256
+    if (
+        not isinstance(case_id, str)
+        or not isinstance(conversation_id, str)
+        or not (1 <= len(conversation_id) <= 256)
     ):
         raise WorkflowCheckpointException("The checkpoint lacks an Order Resolution binding.")
     try:
@@ -77,10 +79,13 @@ def _pack(value: Any) -> Any:
     elif type(value) is WorkflowMessage:
         tag, payload = "message", value.to_dict()
     elif type(value) is WorkflowInvocationKwargs:
-        tag, payload = "invocation", {
-            "global_kwargs": dict(value.global_kwargs),
-            "executor_kwargs": dict(value.executor_kwargs),
-        }
+        tag, payload = (
+            "invocation",
+            {
+                "global_kwargs": dict(value.global_kwargs),
+                "executor_kwargs": dict(value.executor_kwargs),
+            },
+        )
     elif type(value) is OrderResolutionDecision:
         tag, payload = "decision", value.model_dump(mode="json")
     else:

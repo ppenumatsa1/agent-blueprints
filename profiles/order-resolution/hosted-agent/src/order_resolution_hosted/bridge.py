@@ -251,7 +251,9 @@ def build_workflow_host(
         try:
             blueprint_client_id = UUID(scope.removeprefix("api://").removesuffix("/access_agent"))
         except ValueError:
-            raise ValueError("Hosted review requires the exact blueprint access_agent scope.") from None
+            raise ValueError(
+                "Hosted review requires the exact blueprint access_agent scope."
+            ) from None
         if (
             scope != f"api://{blueprint_client_id}/access_agent"
             or not getattr(settings, "obo_enabled", False)

@@ -2970,13 +2970,16 @@ class OrderResolutionApiTests(unittest.TestCase):
                 replace(checkpoint, state={"modified": True}),
             ):
                 duplicate = client.post(
-                    path, headers=headers, json={**body, "checkpoint": encode_checkpoint(conflicting)}
+                    path,
+                    headers=headers,
+                    json={**body, "checkpoint": encode_checkpoint(conflicting)},
                 )
                 self.assertEqual(duplicate.status_code, 409, duplicate.text)
 
         pending = self.store.get(case_id)
         self.assertEqual(
-            (pending.status, pending.request_id, pending.checkpoint_id), ("pending", request_id, None)
+            (pending.status, pending.request_id, pending.checkpoint_id),
+            ("pending", request_id, None),
         )
         proposal = self.store.get_current_proposal(str(case_id))
         self.assertEqual(
@@ -3112,8 +3115,10 @@ class OrderResolutionApiTests(unittest.TestCase):
             with ThreadPoolExecutor(max_workers=2) as pool:
                 calls = [review, {**review, "platform_call_id": "concurrent-call"}]
                 attempts = list(
-                    pool.map(lambda payload: client.post(claim_path, headers=headers, json=payload),
-                             calls)
+                    pool.map(
+                        lambda payload: client.post(claim_path, headers=headers, json=payload),
+                        calls,
+                    )
                 )
             self.assertEqual(sorted(result.status_code for result in attempts), [200, 403])
             winner = next(i for i, result in enumerate(attempts) if result.status_code == 200)
@@ -3168,7 +3173,10 @@ class OrderResolutionApiTests(unittest.TestCase):
             self.assertEqual(read.json()["proposal"]["proposal_version"], proposal.proposal_version)
             effect_headers = self.headers(self.service_token, f"case:{case_id}:review:effect")
             finish_headers = self.headers(self.service_token, f"case:{case_id}:review:finish")
-            for step, step_headers in (("effects/apply", effect_headers), ("finish", finish_headers)):
+            for step, step_headers in (
+                ("effects/apply", effect_headers),
+                ("finish", finish_headers),
+            ):
                 legacy_effect = client.post(
                     f"{base}/{step}", headers=step_headers, json={**binding, "mode": "approved"}
                 )

@@ -1214,28 +1214,70 @@ def _checkpoint_operation(dsn: str, *, runtime_role: str | None, connect) -> boo
                         [table, 3, "workflow_name", "text", True, "", "", None, '"default"'],
                         [table, 4, "payload", "text", True, "", "", None, '"default"'],
                         [table, 5, "hosted_request_id", "text", False, "", "", None, '"default"'],
-                        [table, 6, "review_invocation_digest", "text", False, "", "", None, '"default"'],
+                        [
+                            table,
+                            6,
+                            "review_invocation_digest",
+                            "text",
+                            False,
+                            "",
+                            "",
+                            None,
+                            '"default"',
+                        ],
                     ],
                     [
-                        [table, f"{table}_case_id_fkey", "f", True,
-                         "FOREIGN KEY (case_id) REFERENCES wf_cases(id)"],
-                        [table, f"{table}_case_id_hosted_request_id_key", "u", True,
-                         "UNIQUE (case_id, hosted_request_id)"],
+                        [
+                            table,
+                            f"{table}_case_id_fkey",
+                            "f",
+                            True,
+                            "FOREIGN KEY (case_id) REFERENCES wf_cases(id)",
+                        ],
+                        [
+                            table,
+                            f"{table}_case_id_hosted_request_id_key",
+                            "u",
+                            True,
+                            "UNIQUE (case_id, hosted_request_id)",
+                        ],
                         [table, f"{table}_pkey", "p", True, "PRIMARY KEY (case_id, checkpoint_id)"],
                     ],
                     [
-                        [table, f"{table}_case_id_hosted_request_id_key", True, True,
-                         f"CREATE UNIQUE INDEX {table}_case_id_hosted_request_id_key "
-                         f"ON {table} USING btree (case_id, hosted_request_id)"],
-                        [table, f"{table}_pkey", True, True,
-                         f"CREATE UNIQUE INDEX {table}_pkey ON {table} USING btree (case_id, checkpoint_id)"],
-                        [table, f"{table}_workflow", True, True,
-                         f"CREATE INDEX {table}_workflow ON {table} USING btree (case_id, workflow_name, checkpoint_id)"],
+                        [
+                            table,
+                            f"{table}_case_id_hosted_request_id_key",
+                            True,
+                            True,
+                            f"CREATE UNIQUE INDEX {table}_case_id_hosted_request_id_key "
+                            f"ON {table} USING btree (case_id, hosted_request_id)",
+                        ],
+                        [
+                            table,
+                            f"{table}_pkey",
+                            True,
+                            True,
+                            f"CREATE UNIQUE INDEX {table}_pkey ON {table} USING btree (case_id, checkpoint_id)",
+                        ],
+                        [
+                            table,
+                            f"{table}_workflow",
+                            True,
+                            True,
+                            f"CREATE INDEX {table}_workflow ON {table} USING btree (case_id, workflow_name, checkpoint_id)",
+                        ],
                     ],
-                    [], [], [], [], [], [],
+                    [],
+                    [],
+                    [],
+                    [],
+                    [],
+                    [],
                 ]
                 if snapshot != expected:
-                    raise OrderResolutionSchemaError("The Order Resolution checkpoint schema has drifted.")
+                    raise OrderResolutionSchemaError(
+                        "The Order Resolution checkpoint schema has drifted."
+                    )
             if runtime_role is not None:
                 for privilege in ("SELECT", "INSERT", "UPDATE", "DELETE"):
                     row = connection.execute(
