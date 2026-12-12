@@ -1,4 +1,7 @@
+import hashlib
+import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -12,11 +15,14 @@ from uuid import uuid4
 import psycopg
 from alembic import command
 from alembic.config import Config
+from alembic.script import ScriptDirectory
 from alembic.util.exc import CommandError
 from psycopg import sql
-from sqlalchemy import create_engine
+from psycopg.rows import dict_row
+from sqlalchemy import create_engine, event
+from sqlalchemy.pool import NullPool
 
-from app.infrastructure.migrations import ROOT, SchemaDriftError, upgrade, validate
+from app.infrastructure.migrations import ROOT, SchemaDriftError, _snapshot, upgrade, validate
 from app.infrastructure.store import PostgresStore
 from examples.synthetic_application import initialize as initialize_example
 from tests.test_security import scoped_url
@@ -48,6 +54,26 @@ class MigrationTests(unittest.TestCase):
                 tuple(connection.execute(f"SELECT * FROM {table} ORDER BY 1").fetchall())
                 for table in ("wf_cases", "wf_decisions", "wf_action_ledger", "wf_audit")
             )
+
+    @staticmethod
+    def preserved_rows(rows):
+        return (
+            tuple(
+                {
+                    key: value
+                    for key, value in row.items()
+                    if key not in {"approval_mode", "approval_policy_version"}
+                }
+                for row in rows[0]
+            ),
+            *rows[1:],
+        )
+
+    @staticmethod
+    def migration_head(root=ROOT):
+        config = Config()
+        config.set_main_option("script_location", str(root).replace("%", "%%"))
+        return ScriptDirectory.from_config(config).get_current_head()
 
     def seed_legacy(self):
         case_id = uuid4()
@@ -83,11 +109,40 @@ class MigrationTests(unittest.TestCase):
         with self.store.connect() as connection:
             self.assertEqual(
                 connection.execute("SELECT version_num FROM alembic_version").fetchall(),
-                [{"version_num": "0001"}],
+                [{"version_num": self.migration_head()}],
             )
             self.assertEqual(
                 connection.execute("SELECT count(*) AS n FROM wf_cases").fetchone()["n"], 0
             )
+
+    def test_migration_lock_has_bounded_timeouts(self):
+        statements = []
+        original_create_engine = create_engine
+
+        def recording_engine(*args, **kwargs):
+            engine = original_create_engine(*args, **kwargs)
+            event.listen(
+                engine,
+                "before_cursor_execute",
+                lambda connection, cursor, statement, parameters, context, many: statements.append(
+                    statement
+                ),
+            )
+            return engine
+
+        with patch(
+            "app.infrastructure.migrations.create_engine",
+            side_effect=recording_engine,
+        ):
+            upgrade(self.url)
+
+        lock_index = next(
+            index
+            for index, statement in enumerate(statements)
+            if statement.startswith("SELECT pg_advisory_xact_lock(")
+        )
+        self.assertLess(statements.index("SET LOCAL lock_timeout = '10s'"), lock_index)
+        self.assertLess(statements.index("SET LOCAL statement_timeout = '60s'"), lock_index)
 
     def test_legacy_adoption_preserves_all_business_rows_and_restarts(self):
         self.seed_legacy()
@@ -100,13 +155,17 @@ class MigrationTests(unittest.TestCase):
         stamp.assert_called_once()
         self.assertEqual(stamp.call_args.args[1], "0001")
         self.store.initialize()
-        self.assertEqual(self.rows(), before)
+        after = self.rows()
+        self.assertEqual(self.preserved_rows(after), self.preserved_rows(before))
+        if "approval_mode" in after[0][0]:
+            self.assertEqual(after[0][0]["approval_mode"], "assigned_reviewer")
+            self.assertEqual(after[0][0]["approval_policy_version"], 1)
         with self.store.connect() as connection:
             self.assertEqual(
                 connection.execute("SELECT version_num FROM alembic_version").fetchone()[
                     "version_num"
                 ],
-                "0001",
+                self.migration_head(),
             )
 
     def test_drift_fails_without_stamping_and_repair_recovers(self):
@@ -126,7 +185,7 @@ class MigrationTests(unittest.TestCase):
                 "ALTER TABLE wf_decisions ADD CONSTRAINT wf_decisions_decision_check CHECK (decision IN ('approved','rejected'))"
             )
         upgrade(self.url)
-        self.assertEqual(self.rows(), before)
+        self.assertEqual(self.preserved_rows(self.rows()), self.preserved_rows(before))
 
     def test_drift_after_versioning_and_partial_baseline_are_rejected(self):
         upgrade(self.url)
@@ -165,8 +224,44 @@ class MigrationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary) / "migrations"
             shutil.copytree(ROOT, root)
-            shutil.copy2(fixture_dir / "0002_add_marker.py", root / "versions")
-            shutil.copy2(fixture_dir / "0002.json", root / "manifests")
+            base_head = self.migration_head(root)
+            revision = f"{int(base_head) + 1:04d}"
+            base_manifest = json.loads(
+                (root / "manifests" / f"{base_head}.json").read_text(encoding="utf-8")
+            )
+            tables = sorted(set(base_manifest["tables"]) | {"wf_future_fixture"})
+            engine = create_engine(
+                "postgresql+psycopg://",
+                creator=lambda: psycopg.connect(self.url),
+                poolclass=NullPool,
+            )
+            try:
+                with engine.connect() as connection:
+                    transaction = connection.begin()
+                    try:
+                        connection.exec_driver_sql(
+                            "ALTER TABLE wf_cases ADD COLUMN migration_marker text"
+                        )
+                        connection.exec_driver_sql(
+                            "CREATE TABLE wf_future_fixture (id integer PRIMARY KEY)"
+                        )
+                        snapshot = _snapshot(connection, self.schema, tables)
+                    finally:
+                        transaction.rollback()
+            finally:
+                engine.dispose()
+            manifest_text = json.dumps({"tables": tables, "snapshot": snapshot}, indent=2) + "\n"
+            manifest_digest = hashlib.sha256(manifest_text.encode("utf-8")).hexdigest()
+            fixture = (fixture_dir / "0002_add_marker.py").read_text(encoding="utf-8")
+            fixture = fixture.replace('revision = "0002"', f'revision = "{revision}"')
+            fixture = fixture.replace('down_revision = "0001"', f'down_revision = "{base_head}"')
+            fixture = re.sub(
+                r'schema_manifest_sha256 = "[0-9a-f]{64}"',
+                f'schema_manifest_sha256 = "{manifest_digest}"',
+                fixture,
+            )
+            (root / "versions" / f"{revision}_add_marker.py").write_text(fixture, encoding="utf-8")
+            (root / "manifests" / f"{revision}.json").write_text(manifest_text, encoding="utf-8")
             with self.assertRaises(SchemaDriftError):
                 validate(self.url, root=root)
             with self.store.connect() as connection:
@@ -206,7 +301,7 @@ class MigrationTests(unittest.TestCase):
                     connection.execute("SELECT version_num FROM alembic_version").fetchone()[
                         "version_num"
                     ],
-                    "0002",
+                    revision,
                 )
                 connection.execute("ALTER TABLE wf_cases ADD COLUMN drift text")
             with self.assertRaises(SchemaDriftError):
@@ -222,7 +317,7 @@ class MigrationTests(unittest.TestCase):
                 with psycopg.connect(fresh) as connection:
                     self.assertEqual(
                         connection.execute("SELECT version_num FROM alembic_version").fetchone()[0],
-                        "0002",
+                        revision,
                     )
                     self.assertIsNone(
                         connection.execute("SELECT migration_marker FROM wf_cases").fetchone()
@@ -260,14 +355,27 @@ class MigrationTests(unittest.TestCase):
         self.addCleanup(cleanup_role)
         original_connect = psycopg.connect
 
-        def read_only_connect(dsn):
-            connection = original_connect(dsn, autocommit=True)
+        def read_only_connect(dsn, *, row_factory=None):
+            if row_factory is None:
+                connection = original_connect(dsn, autocommit=True)
+                expected_privileges = (False, False)
+            else:
+                self.assertIs(row_factory, dict_row)
+                connection = original_connect(
+                    dsn,
+                    autocommit=True,
+                    row_factory=row_factory,
+                )
+                expected_privileges = {
+                    "has_database_privilege": False,
+                    "has_schema_privilege": False,
+                }
             connection.execute(sql.SQL("SET ROLE {}").format(sql.Identifier(role)))
             privileges = connection.execute(
                 "SELECT has_database_privilege(current_user, current_database(), 'CREATE'), "
                 "has_schema_privilege(current_user, current_schema(), 'CREATE')"
             ).fetchone()
-            self.assertEqual(privileges, (False, False))
+            self.assertEqual(privileges, expected_privileges)
             connection.autocommit = False
             return connection
 

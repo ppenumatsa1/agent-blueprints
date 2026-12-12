@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Readiness report",
-  "description": "Proposed evidence-bearing results for one contract and maturity target.",
+  "description": "Results for an explicitly selected prototype, production_candidate, or customer_validated assessment, not POC acceptance. Schema validation alone does not verify evidence or authorize release.",
   "type": "object",
   "additionalProperties": false,
   "required": [

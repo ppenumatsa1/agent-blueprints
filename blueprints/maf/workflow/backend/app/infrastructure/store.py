@@ -1,14 +1,28 @@
 from contextlib import contextmanager
+from threading import BoundedSemaphore
 from typing import Iterator
 from uuid import UUID, uuid4
 
-import psycopg
-from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
+from app.config import Settings
 from app.domain.errors import ActionError, Conflict, NotFound
-from app.domain.models import Case, Decision, Principal, TransactionalAction
+from app.domain.models import (
+    Case,
+    Decision,
+    DurableActivity,
+    HistoryCandidate,
+    Principal,
+    TransactionalAction,
+)
+from app.infrastructure.database import (
+    BoundedConnectionPool,
+    DatabaseConnectionOptions,
+    DatabaseConnector,
+    TokenProvider,
+)
 from app.infrastructure.telemetry import instrumented
+from app.usecases.history import CursorPosition
 
 
 _CASE_QUERY = """
@@ -17,6 +31,23 @@ _CASE_QUERY = """
     LEFT JOIN wf_decisions AS d ON d.case_id = c.id
     WHERE c.id = %s
 """
+_AUDIT_ACTIVITY_TYPES = {
+    "created": "created",
+    "checkpoint_saved": "review_requested",
+    "hosted_request_saved": "request_recorded",
+    "decision_recorded": "decision_recorded",
+    "action_applied": "action_applied",
+    "automatic_action_applied": "action_applied",
+    "action_failed": "action_failed",
+    "workflow_finished": "workflow_finished",
+    "hosted_workflow_finished": "workflow_finished",
+    "recovery_failed": "recovery_failed",
+    "resolution_failed": "workflow_failed",
+    "hosted_response_failed": "workflow_failed",
+}
+MAX_CONCURRENT_POLL_READS = 4
+# Local workflow execution holds an advisory-lock connection while borrowing another.
+BUSINESS_POOL_RESERVATION = 2
 
 
 def _case(row: dict) -> Case:
@@ -33,26 +64,131 @@ def _case(row: dict) -> Case:
         terminal_checkpoint_id=row["terminal_checkpoint_id"],
         execution_complete=row["execution_complete"],
         failure_code=row["failure_code"],
+        approval_mode=row.get("approval_mode", "assigned_reviewer"),
+        approval_policy_version=row.get("approval_policy_version", 1),
     )
 
 
 class PostgresStore:
     """Application records and transactional effects, not MAF checkpoints."""
 
-    def __init__(self, dsn: str):
+    def __init__(
+        self,
+        dsn: str,
+        *,
+        auth_mode: str = "password",
+        password: str | None = None,
+        managed_identity_client_id: str | None = None,
+        tls_mode: str | None = None,
+        tls_root_cert: str | None = None,
+        pool_min_size: int = 1,
+        pool_max_size: int = 8,
+        pool_timeout_seconds: float = 5.0,
+        connection_max_lifetime_seconds: float = 2700.0,
+        token_provider: TokenProvider | None = None,
+    ):
         if not dsn:
             raise ValueError("A PostgreSQL connection string is required.")
         self._dsn = dsn
+        self._connector = DatabaseConnector(
+            DatabaseConnectionOptions(
+                dsn,
+                auth_mode,
+                password,
+                managed_identity_client_id,
+                tls_mode,
+                tls_root_cert,
+            ),
+            token_provider,
+        )
+        self._custom_connection = bool(
+            auth_mode != "password"
+            or password
+            or managed_identity_client_id
+            or tls_mode
+            or tls_root_cert
+        )
+        self._pool = BoundedConnectionPool(
+            self._connector.connect,
+            min_size=pool_min_size,
+            max_size=pool_max_size,
+            timeout_seconds=pool_timeout_seconds,
+            max_lifetime_seconds=connection_max_lifetime_seconds,
+            open_connection=self._open_connection,
+            checkout_failure=self._record_checkout_failure,
+        )
+        # Preserve reads at the supported minimum, without a two-connection reservation.
+        poll_limit = (
+            1
+            if pool_max_size == 2
+            else min(MAX_CONCURRENT_POLL_READS, max(0, pool_max_size - BUSINESS_POOL_RESERVATION))
+        )
+        self._poll_read_slots = BoundedSemaphore(poll_limit)
         self.telemetry = None
 
-    @instrumented("database.connect")
+    @classmethod
+    def from_settings(
+        cls,
+        settings: Settings,
+        *,
+        token_provider: TokenProvider | None = None,
+    ):
+        return cls(
+            settings.database_url,
+            auth_mode=settings.database_auth_mode,
+            password=settings.database_password,
+            managed_identity_client_id=(
+                settings.database_managed_identity_client_id
+                or settings.api_managed_identity_client_id
+            ),
+            tls_mode=settings.database_tls_mode,
+            tls_root_cert=settings.database_tls_root_cert,
+            pool_min_size=settings.database_pool_min_size,
+            pool_max_size=settings.database_pool_max_size,
+            pool_timeout_seconds=settings.database_pool_timeout_seconds,
+            connection_max_lifetime_seconds=(settings.database_connection_max_lifetime_seconds),
+            token_provider=token_provider,
+        )
+
     def connect(self):
-        return psycopg.connect(self._dsn, row_factory=dict_row)
+        return self._pool.connection()
+
+    @contextmanager
+    def poll_read(self) -> Iterator[bool]:
+        admitted = self._poll_read_slots.acquire(blocking=False)
+        try:
+            yield admitted
+        finally:
+            if admitted:
+                self._poll_read_slots.release()
+
+    def _open_connection(self, reason: str):
+        if self.telemetry is None:
+            return self._connector.connect()
+        with self.telemetry.operation("database.connection.open") as operation:
+            operation.set_attribute("blueprint.database.connection.reason", reason)
+            return self._connector.connect()
+
+    def _record_checkout_failure(self, error: BaseException) -> None:
+        if self.telemetry is None:
+            return
+        with self.telemetry.operation("database.pool.checkout") as operation:
+            operation.fail(error)
 
     def initialize(self) -> None:
         from app.infrastructure.migrations import validate
 
-        validate(self._dsn)
+        if self._custom_connection:
+            validate(
+                self._dsn,
+                connect=lambda: self._connector.connect(dict_rows=False),
+            )
+        else:
+            validate(self._dsn)
+        self._pool.open()
+
+    def close(self) -> None:
+        self._pool.close()
 
     @instrumented("database.read")
     def get(self, case_id: UUID) -> Case:
@@ -61,6 +197,103 @@ class PostgresStore:
         if row is None:
             raise NotFound("Record not found.")
         return _case(row)
+
+    async def get_for_activity_stream(self, case_id: UUID) -> Case:
+        # A separate cancellable connection cannot exhaust the synchronous API pool.
+        async with await self._connector.connect_for_activity_stream() as connection:
+            cursor = await connection.execute(_CASE_QUERY, (case_id,))
+            row = await cursor.fetchone()
+        if row is None:
+            raise NotFound("Record not found.")
+        return _case(row)
+
+    @instrumented("database.history")
+    def list_history(
+        self,
+        actor: Principal,
+        status: str | None,
+        cursor: CursorPosition | None,
+        limit: int,
+    ) -> tuple[list[HistoryCandidate], bool]:
+        access, parameters = self._read_filter(actor)
+        conditions = ["c.tenant_id = %s", access]
+        parameters = [actor.tenant_id, *parameters]
+        if status is not None:
+            conditions.append("c.status = %s")
+            parameters.append(status)
+        if cursor is not None:
+            conditions.append("(c.created_at, c.id) < (%s, %s)")
+            parameters.extend((cursor.created_at, cursor.row_id))
+        query = f"""
+            SELECT c.*, d.decision
+            FROM wf_cases AS c
+            LEFT JOIN wf_decisions AS d ON d.case_id = c.id
+            WHERE {" AND ".join(conditions)}
+            ORDER BY c.created_at DESC, c.id DESC
+            LIMIT %s
+        """
+        parameters.append(limit + 1)
+        with self.connect() as connection:
+            rows = connection.execute(query, parameters).fetchall()
+        has_more = len(rows) > limit
+        entries = [
+            HistoryCandidate(
+                case=_case(row),
+                created_at=row["created_at"],
+                updated_at=row["updated_at"],
+            )
+            for row in rows[:limit]
+        ]
+        return entries, has_more
+
+    @instrumented("database.activity")
+    def list_activity(
+        self,
+        actor: Principal,
+        case_id: UUID,
+        cursor: CursorPosition | None,
+        limit: int,
+    ) -> tuple[list[DurableActivity], bool]:
+        access, access_parameters = self._read_filter(actor)
+        conditions = [
+            "c.id = %s",
+            "c.tenant_id = %s",
+            access,
+            "a.event = ANY(%s)",
+        ]
+        parameters: list[object] = [
+            case_id,
+            actor.tenant_id,
+            *access_parameters,
+            list(_AUDIT_ACTIVITY_TYPES),
+        ]
+        if cursor is not None:
+            conditions.append("(a.created_at, a.id) < (%s, %s)")
+            parameters.extend((cursor.created_at, cursor.row_id))
+        query = f"""
+            SELECT a.id, a.event, a.created_at
+            FROM wf_audit AS a
+            JOIN wf_cases AS c ON c.id = a.case_id
+            WHERE {" AND ".join(conditions)}
+            ORDER BY a.created_at DESC, a.id DESC
+            LIMIT %s
+        """
+        parameters.append(limit + 1)
+        with self.connect() as connection:
+            rows = connection.execute(query, parameters).fetchall()
+        has_more = len(rows) > limit
+        entries = [
+            DurableActivity(
+                cursor_id=row["id"],
+                event_type=_AUDIT_ACTIVITY_TYPES[row["event"]],
+                created_at=row["created_at"],
+            )
+            for row in rows[:limit]
+        ]
+        return entries, has_more
+
+    def _read_filter(self, actor: Principal) -> tuple[str, list[object]]:
+        return "(c.owner_id = %s OR c.reviewer_id = %s)", [actor.subject, actor.subject]
 
     @instrumented("database.create")
     def create(
@@ -115,10 +348,10 @@ class PostgresStore:
         # database transactions, and PostgreSQL releases it if the worker dies.
         first = int.from_bytes(case_id.bytes[:4], "big", signed=True)
         second = int.from_bytes(case_id.bytes[4:8], "big", signed=True)
-        with psycopg.connect(self._dsn, autocommit=True) as connection:
+        with self.connect() as connection:
             acquired = connection.execute(
-                "SELECT pg_try_advisory_lock(%s, %s)", (first, second)
-            ).fetchone()[0]
+                "SELECT pg_try_advisory_lock(%s, %s) AS acquired", (first, second)
+            ).fetchone()["acquired"]
             if not acquired:
                 raise Conflict("The workflow is already being processed.")
             try:
@@ -256,7 +489,10 @@ class PostgresStore:
             rows = connection.execute(
                 """
                 SELECT id, status FROM wf_cases
-                WHERE NOT execution_complete AND status IN ('created', 'approved', 'rejected', 'completed')
+                WHERE NOT execution_complete AND (
+                    status IN ('created', 'approved', 'rejected', 'completed')
+                    OR (status = 'pending' AND failure_code = 'hosted_outcome_unknown')
+                )
                 ORDER BY created_at, id
                 """
             ).fetchall()

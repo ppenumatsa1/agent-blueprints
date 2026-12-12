@@ -1,0 +1,280 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from scripts import security_gate
+
+
+def report(score=None, results=None):
+    properties = {} if score is None else {"security-severity": score}
+    return {
+        "version": "2.1.0",
+        "runs": [
+            {
+                "tool": {
+                    "driver": {"rules": [{"id": "test/rule", "properties": properties}]}
+                },
+                "results": results
+                if results is not None
+                else [{"ruleId": "test/rule"}],
+            }
+        ],
+    }
+
+
+def osv_report(results):
+    return {"results": results}
+
+
+def osv_lock_result(path, vulnerabilities=None):
+    package = {
+        "package": {"name": "example", "version": "1.0.0", "ecosystem": "PyPI"}
+    }
+    if vulnerabilities is not None:
+        package["vulnerabilities"] = vulnerabilities
+    return {
+        "source": {"path": path, "type": "lockfile"},
+        "packages": [package],
+    }
+
+
+class SecurityGateTests(unittest.TestCase):
+    def test_dependency_inventory_ignores_installed_node_modules(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            generated = root / "security-generated"
+            files = (
+                root / "pyproject.toml",
+                root / "uv.lock",
+                generated / "pyproject.toml",
+                generated / "uv.lock",
+                generated / "frontend/package.json",
+                generated / "frontend/package-lock.json",
+                generated / "frontend/node_modules/example/package.json",
+            )
+            for path in files:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.touch()
+            with patch(
+                "scripts.security_gate.subprocess.run",
+                return_value=SimpleNamespace(stdout=b"pyproject.toml\0uv.lock\0"),
+            ):
+                discovered = security_gate._dependency_files(root)
+            self.assertEqual(
+                discovered,
+                {
+                    root / "uv.lock",
+                    generated / "uv.lock",
+                    generated / "frontend/package-lock.json",
+                },
+            )
+
+    def test_scan_report_thresholds_and_invalid_evidence(self):
+        for score, expected in (("9.0", 1), ("9.9", 1), ("8.9", 0)):
+            with (
+                self.subTest(score=score),
+                patch("pathlib.Path.read_text", return_value=json.dumps(report(score))),
+            ):
+                self.assertEqual(security_gate.sarif("unused")["critical"], expected)
+        extension_report = report("7.8")
+        extension_run = extension_report["runs"][0]
+        extension_rule = extension_run["tool"]["driver"]["rules"].pop()
+        extension_run["tool"]["extensions"] = [{"rules": [extension_rule]}]
+        with patch("pathlib.Path.read_text", return_value=json.dumps(extension_report)):
+            counts = security_gate.sarif("unused")
+        self.assertEqual(counts, {"critical": 0, "other": 1, "unknown": 0})
+
+        for value in (
+            report("not-a-score"),
+            report("11"),
+            report(),
+            {"runs": []},
+            report(results=[{}]),
+        ):
+            with (
+                self.subTest(value=value),
+                patch("pathlib.Path.read_text", return_value=json.dumps(value)),
+                self.assertRaises(security_gate.EvidenceError),
+            ):
+                security_gate.sarif("unused")
+
+        with patch("pathlib.Path.read_text", return_value="[]"):
+            security_gate.secret_report("unused")
+        for value in ({"findings": []}, [{"Secret": "sensitive-value"}]):
+            with (
+                self.subTest(secret_report=value),
+                patch("pathlib.Path.read_text", return_value=json.dumps(value)),
+                self.assertRaises(security_gate.EvidenceError),
+            ):
+                security_gate.secret_report("unused")
+
+        expected = {
+            Path("/repo/uv.lock"),
+            Path("/repo/security-generated/backend/uv.lock"),
+        }
+        clean_osv = osv_report([osv_lock_result(str(path)) for path in expected])
+        with patch("pathlib.Path.read_text", return_value=json.dumps(clean_osv)):
+            security_gate.osv_report("unused", "/repo", 0, expected)
+        requirements_path = Path("/repo/requirements.txt")
+        requirements_expected = expected | {requirements_path}
+        requirements_result = {
+            "source": {"path": str(requirements_path), "type": "unknown"},
+            "packages": [],
+        }
+        requirements_osv = osv_report(
+            [*(osv_lock_result(str(path)) for path in expected), requirements_result]
+        )
+        with patch("pathlib.Path.read_text", return_value=json.dumps(requirements_osv)):
+            security_gate.osv_report("unused", "/repo", 0, requirements_expected)
+        unexpected_source = osv_report(
+            [
+                *[osv_lock_result(str(path)) for path in expected],
+                {
+                    "source": {"path": "/repo/README.txt", "type": "unknown"},
+                    "packages": [],
+                },
+            ]
+        )
+        with (
+            patch("pathlib.Path.read_text", return_value=json.dumps(unexpected_source)),
+            self.assertRaises(security_gate.EvidenceError),
+        ):
+            security_gate.osv_report("unused", "/repo", 0, expected)
+        high_osv = osv_report(
+            [
+                osv_lock_result(
+                    str(path),
+                    [
+                        {
+                            "id": "OSV-HIGH",
+                            "severity": [
+                                {
+                                    "type": "CVSS_V3",
+                                    "score": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H",
+                                }
+                            ],
+                        }
+                    ],
+                )
+                if path.name == "uv.lock" and "security-generated" in str(path)
+                else osv_lock_result(str(path))
+                for path in expected
+            ]
+        )
+        with patch("pathlib.Path.read_text", return_value=json.dumps(high_osv)):
+            security_gate.osv_report("unused", "/repo", 1, expected)
+        critical_osv = osv_report(
+            [
+                osv_lock_result(
+                    str(path),
+                    [
+                        {
+                            "id": "OSV-TEST",
+                            "severity": [
+                                {
+                                    "type": "CVSS_V3",
+                                    "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+                                }
+                            ],
+                        }
+                    ],
+                )
+                if path.name == "uv.lock" and "security-generated" in str(path)
+                else osv_lock_result(str(path))
+                for path in expected
+            ]
+        )
+        with (
+            patch("pathlib.Path.read_text", return_value=json.dumps(critical_osv)),
+            self.assertRaises(security_gate.EvidenceError),
+        ):
+            security_gate.osv_report("unused", "/repo", 1, expected)
+        unknown_osv = osv_report(
+            [
+                osv_lock_result(
+                    str(path),
+                    [{"id": "OSV-UNKNOWN", "severity": []}]
+                    if "security-generated" in str(path)
+                    else [],
+                )
+                for path in expected
+            ]
+        )
+        with (
+            patch("pathlib.Path.read_text", return_value=json.dumps(unknown_osv)),
+            self.assertRaises(security_gate.EvidenceError),
+        ):
+            security_gate.osv_report("unused", "/repo", 1, expected)
+        incomplete_osv = osv_report([osv_lock_result("/repo/uv.lock")])
+        with (
+            patch("pathlib.Path.read_text", return_value=json.dumps(incomplete_osv)),
+            self.assertRaises(security_gate.EvidenceError),
+        ):
+            security_gate.osv_report("unused", "/repo", 0, expected)
+
+        sha = "a" * 40
+        with patch("scripts.security_gate.subprocess.run") as git:
+            git.return_value.stdout = f"{sha}\n".encode()
+            with patch("pathlib.Path.read_text", return_value=sha):
+                security_gate.revision(sha, "security-generated")
+            with self.assertRaises(security_gate.EvidenceError):
+                security_gate.revision("b" * 40)
+
+    def test_ci_requires_same_pr_exact_head_and_every_named_job(self):
+        sha = "a" * 40
+        run = {
+            "id": 42,
+            "head_sha": sha,
+            "path": ".github/workflows/ci.yml",
+            "pull_requests": [{"number": 62}],
+            "status": "completed",
+            "conclusion": "success",
+        }
+        names = (
+            "contracts",
+            "maf-infrastructure",
+            "maf-core",
+            "maf-offline-synthetic",
+            "maf-frontend",
+            "maf-compose",
+            "maf-independent",
+            "maf-browser",
+        )
+        jobs = [
+            {"name": name, "status": "completed", "conclusion": "success"}
+            for name in names
+        ]
+        with patch.object(
+            security_gate,
+            "api",
+            side_effect=[
+                {"workflow_runs": [run]},
+                {"jobs": jobs},
+            ],
+        ):
+            security_gate.ci("owner/repo", sha, 62, attempts=1)
+        jobs[-1]["conclusion"] = "skipped"
+        with (
+            patch.object(
+                security_gate,
+                "api",
+                side_effect=[
+                    {"workflow_runs": [run]},
+                    {"jobs": jobs},
+                ],
+            ),
+            self.assertRaises(security_gate.EvidenceError),
+        ):
+            security_gate.ci("owner/repo", sha, 62, attempts=1)
+        with (
+            patch.object(security_gate, "api", return_value={"workflow_runs": [run]}),
+            self.assertRaises(security_gate.EvidenceError),
+        ):
+            security_gate.ci("owner/repo", sha, 63, attempts=1)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,40 @@
+{
+  "capture": {
+    "dataset_file": "foundry-summary-cases-0.1.0.jsonl",
+    "path": "/api/studio/cases/{runtime_case_id}/events?schema_version=3",
+    "event_type": "tool.observed",
+    "event_data_fields": ["tool", "state", "reason"]
+  },
+  "evaluation": {
+    "name": "ors-summary-tool-observation-relevance-0.1.0",
+    "data_source_config": {
+      "type": "custom",
+      "include_sample_schema": false,
+      "item_schema": {
+        "type": "object",
+        "properties": {
+          "case_id": {"type": "string"},
+          "query": {"type": "string"},
+          "response": {"type": "string"}
+        },
+        "required": ["case_id", "query", "response"]
+      }
+    },
+    "testing_criteria": [
+      {
+        "type": "azure_ai_evaluator",
+        "name": "relevance",
+        "evaluator_name": "builtin.relevance",
+        "initialization_parameters": {"deployment_name": "${AZURE_AI_MODEL_DEPLOYMENT_NAME}"},
+        "data_mapping": {"query": "{{item.query}}", "response": "{{item.response}}"}
+      }
+    ]
+  },
+  "run": {
+    "name": "ors-summary-tool-observation-inline",
+    "data_source": {
+      "type": "jsonl",
+      "source": {"type": "file_content", "content": []}
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "schema_version": "1",
+  "kind": "order-resolution-demo-users",
+  "scope": "isolated-development",
+  "users": [
+    {"alias": "alice", "account_enabled": true, "roles": ["Workflow.User", "Order.Support"]},
+    {"alias": "bob", "account_enabled": true, "roles": ["Workflow.User", "Order.Supervisor"]},
+    {"alias": "charlie", "account_enabled": true, "roles": ["Workflow.User"]},
+    {"alias": "dana", "account_enabled": false, "roles": []}
+  ]
+}

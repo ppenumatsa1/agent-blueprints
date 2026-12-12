@@ -1,6 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Independently administered readiness trust store",
+  "description": "Trust configuration for the formal readiness validator, not a universal POC evidence requirement. The schema checks shape; independent administration and reviewer authority require external controls.",
   "type": "object",
   "additionalProperties": false,
   "required": ["baseline_sha256", "keys"],

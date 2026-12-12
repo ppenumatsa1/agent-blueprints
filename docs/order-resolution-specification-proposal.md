@@ -169,6 +169,11 @@ shared fixture. PostgreSQL application records MAY correlate the case,
 proposal, decision, and action, but MUST NOT impersonate a framework's native
 checkpoint contract.
 
+### Isolated development POC selection
+
+The [active plan](../.azure/deployment-plan.md) selects the current cases and
+approval mode. It does not change the canonical cases above.
+
 ## Stage requirements
 
 ### 1. Authorized intake

@@ -1,0 +1,350 @@
+name: GitHub security gate
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    name: Generate ${{ matrix.scope }} sources
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        scope: [merge, head]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ matrix.scope == 'head' && github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Verify source revision
+        env:
+          EXPECTED_SHA: ${{ matrix.scope == 'head' && github.event.pull_request.head.sha || github.sha }}
+        run: python scripts/security_gate.py revision --expected "$EXPECTED_SHA"
+      - name: Assemble effective profile without privileged credentials
+        run: |
+          python scripts/instantiate_maf.py "$RUNNER_TEMP/security-profile" --profile order-resolution
+          cp -a "$RUNNER_TEMP/security-profile" security-generated
+          printf '%s\n' "$EXPECTED_SHA" > security-generated/source-sha.txt
+        env:
+          EXPECTED_SHA: ${{ matrix.scope == 'head' && github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: security-generated-${{ matrix.scope }}
+          path: security-generated/
+          if-no-files-found: error
+          retention-days: 1
+
+  codeql:
+    name: CodeQL ${{ matrix.language }} ${{ matrix.scope }}
+    needs: generate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [python, javascript-typescript, actions]
+        scope: [merge, head]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ matrix.scope == 'head' && github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: security-generated-${{ matrix.scope }}
+          path: security-generated
+      - name: Verify source and generated profile revision
+        env:
+          EXPECTED_SHA: ${{ matrix.scope == 'head' && github.event.pull_request.head.sha || github.sha }}
+        run: python scripts/security_gate.py revision --expected "$EXPECTED_SHA" --generated security-generated
+      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          queries: security-extended
+      - name: Analyze merge reference and publish GitHub code-scanning results
+        if: matrix.scope == 'merge'
+        id: merge
+        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          category: /language:${{ matrix.language }}/scope:merge
+          output: ${{ runner.temp }}/sarif
+          wait-for-processing: true
+      - name: Analyze exact PR head without mislabeling its results as merge-ref
+        if: matrix.scope == 'head'
+        id: head
+        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          category: /language:${{ matrix.language }}/scope:head
+          output: ${{ runner.temp }}/sarif
+          upload: never
+          upload-database: false
+      - name: Verify generated profile was extracted
+        if: matrix.language != 'actions'
+        env:
+          DB_LOCATIONS: ${{ matrix.scope == 'merge' && steps.merge.outputs.db-locations || steps.head.outputs.db-locations }}
+          LANGUAGE: ${{ matrix.language }}
+        run: |
+          python - <<'PY'
+          import json, os, pathlib, zipfile
+          databases = json.loads(os.environ["DB_LOCATIONS"])
+          key = "javascript" if os.environ["LANGUAGE"] == "javascript-typescript" else os.environ["LANGUAGE"]
+          database = pathlib.Path(databases[key])
+          with zipfile.ZipFile(database / "src.zip") as archive:
+              names = archive.namelist()
+          required = {
+              "python": (
+                  "security-generated/backend/app/order_resolution/application.py",
+                  "security-generated/backend/order_resolution_hosted/bridge.py",
+                  "security-generated/hosted-agent/src/order_resolution_hosted/application.py",
+              ),
+              "javascript-typescript": (
+                  "security-generated/frontend/src/main.tsx",
+              ),
+          }[os.environ["LANGUAGE"]]
+          for suffix in required:
+              if not any(name.endswith(suffix) for name in names):
+                  raise SystemExit(f"CodeQL extraction missing {suffix}")
+          PY
+      - name: Retain SARIF for threshold evaluation
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: security-sarif-${{ matrix.language }}-${{ matrix.scope }}
+          path: ${{ runner.temp }}/sarif/*.sarif
+          if-no-files-found: error
+          retention-days: 7
+
+  findings:
+    name: Evaluate CodeQL findings
+    needs: codeql
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: security-sarif-*
+          path: security-sarif
+      - name: Fail on critical or unclassified findings in every analysis
+        run: |
+          set -euo pipefail
+          for language in python javascript-typescript actions; do
+            for scope in merge head; do
+              directory="security-sarif/security-sarif-$language-$scope"
+              shopt -s nullglob
+              files=("$directory"/*.sarif)
+              test "${#files[@]}" -eq 1
+              echo "Evaluating $language $scope"
+              python scripts/security_gate.py sarif "${files[0]}"
+            done
+          done
+
+  secret-scan:
+    name: Gitleaks source and generated profile ${{ matrix.scope }}
+    needs: generate
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        scope: [merge, head]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ matrix.scope == 'head' && github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: security-generated-${{ matrix.scope }}
+          path: security-generated
+      - name: Verify source and generated profile revision
+        env:
+          EXPECTED_SHA: ${{ matrix.scope == 'head' && github.event.pull_request.head.sha || github.sha }}
+        run: python scripts/security_gate.py revision --expected "$EXPECTED_SHA" --generated security-generated
+      - name: Install checksum-pinned Gitleaks CLI
+        env:
+          TOOL_DIR: ${{ runner.temp }}/gitleaks
+          CONFIG: ${{ runner.temp }}/gitleaks-default.toml
+        run: |
+          set -euo pipefail
+          mkdir -p "$TOOL_DIR"
+          curl --fail --silent --show-error --location \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz \
+            --output "$RUNNER_TEMP/gitleaks.tar.gz"
+          echo '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  '"$RUNNER_TEMP/gitleaks.tar.gz" \
+            | sha256sum --check --status
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$TOOL_DIR" gitleaks
+          curl --fail --silent --show-error --location \
+            https://raw.githubusercontent.com/gitleaks/gitleaks/v8.30.1/config/gitleaks.toml \
+            --output "$CONFIG"
+          echo 'e163e53b9e7e8a8511e77271e2b323ed057759542a6d988258afe3a1fa329caf  '"$CONFIG" \
+            | sha256sum --check --status
+          "$TOOL_DIR/gitleaks" version
+      - name: Scan checked-out source and generated profile
+        working-directory: ${{ runner.temp }}
+        env:
+          TOOL_DIR: ${{ runner.temp }}/gitleaks
+          CONFIG: ${{ runner.temp }}/gitleaks-default.toml
+          REPORT: ${{ runner.temp }}/gitleaks-report.json
+          WORKSPACE: ${{ github.workspace }}
+          SOURCE_DIR: ${{ runner.temp }}/gitleaks-source
+          EXPECTED_SHA: ${{ matrix.scope == 'head' && github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$SOURCE_DIR"
+          tar -C "$WORKSPACE" --exclude=.git -cf - . | tar -C "$SOURCE_DIR" -xf -
+          test -f "$SOURCE_DIR/scripts/security_gate.py"
+          test -f "$SOURCE_DIR/security-generated/backend/app/order_resolution/application.py"
+          test "$(cat "$SOURCE_DIR/security-generated/source-sha.txt")" = "$EXPECTED_SHA"
+          : > "$RUNNER_TEMP/no-gitleaks-ignore"
+          while IFS= read -r -d '' config_file; do
+            mv "$config_file" "$config_file.candidate"
+          done < <(find "$SOURCE_DIR" -type f \( -name .gitleaks.toml -o -name .gitleaksignore \) -print0)
+          printf '[]\n' > "$REPORT"
+          "$TOOL_DIR/gitleaks" dir \
+            --config "$CONFIG" \
+            --gitleaks-ignore-path "$RUNNER_TEMP/no-gitleaks-ignore" \
+            --ignore-gitleaks-allow \
+            --report-format json \
+            --report-path "$REPORT" \
+            --redact \
+            --exit-code 0 \
+            "$SOURCE_DIR"
+          test -s "$REPORT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: security-secrets-${{ matrix.scope }}
+          path: ${{ runner.temp }}/gitleaks-report.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Fail on any secret finding or invalid report
+        env:
+          REPORT: ${{ runner.temp }}/gitleaks-report.json
+        run: python scripts/security_gate.py secrets "$REPORT"
+
+  dependency-scan:
+    name: OSV exact-source dependencies ${{ matrix.scope }}
+    needs: generate
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        scope: [merge, head]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ matrix.scope == 'head' && github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: security-generated-${{ matrix.scope }}
+          path: security-generated
+      - name: Verify source and generated profile revision
+        env:
+          EXPECTED_SHA: ${{ matrix.scope == 'head' && github.event.pull_request.head.sha || github.sha }}
+        run: python scripts/security_gate.py revision --expected "$EXPECTED_SHA" --generated security-generated
+      - name: Install checksum-pinned OSV-Scanner
+        env:
+          TOOL_DIR: ${{ runner.temp }}/osv-scanner
+        run: |
+          set -euo pipefail
+          mkdir -p "$TOOL_DIR"
+          curl --fail --silent --show-error --location \
+            https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64 \
+            --output "$TOOL_DIR/osv-scanner"
+          echo 'fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8  '"$TOOL_DIR/osv-scanner" \
+            | sha256sum --check --status
+          chmod +x "$TOOL_DIR/osv-scanner"
+          "$TOOL_DIR/osv-scanner" --version
+      - name: Scan every discovered supported lockfile without candidate suppression rules
+        id: scan
+        env:
+          TOOL_DIR: ${{ runner.temp }}/osv-scanner
+          REPORT: ${{ runner.temp }}/osv-report.json
+          CONFIG: ${{ runner.temp }}/osv-scanner.toml
+          SOURCE_DIR: ${{ github.workspace }}
+        run: |
+          set -euo pipefail
+          : > "$CONFIG"
+          set +e
+          "$TOOL_DIR/osv-scanner" scan source \
+            --recursive \
+            --no-ignore \
+            --all-packages \
+            --format json \
+            --output-file "$REPORT" \
+            --config "$CONFIG" \
+            "$SOURCE_DIR"
+          scan_status=$?
+          set -e
+          printf 'exit_code=%s\n' "$scan_status" >> "$GITHUB_OUTPUT"
+          test -s "$REPORT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: security-osv-${{ matrix.scope }}
+          path: ${{ runner.temp }}/osv-report.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Require complete dependency coverage and block critical findings
+        env:
+          REPORT: ${{ runner.temp }}/osv-report.json
+          SCANNER_EXIT_CODE: ${{ steps.scan.outputs.exit_code }}
+        run: python scripts/security_gate.py osv "$REPORT" --root . --scanner-exit-code "$SCANNER_EXIT_CODE"
+
+  dependency-review:
+    name: Dependency review PR delta
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: critical
+          fail-on-scopes: runtime, development, unknown
+          warn-only: false
+          retry-on-snapshot-warnings: true
+
+  application-security:
+    name: Application security CI evidence
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Require CI for this PR and exact head
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: python scripts/security_gate.py ci
+
+  security-gate:
+    name: Security gate
+    if: always()
+    needs: [generate, codeql, findings, secret-scan, dependency-scan, dependency-review, application-security]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every evidence job to succeed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          python - <<'PY'
+          import json, os
+          jobs = json.loads(os.environ["NEEDS"])
+          failed = [name for name, result in jobs.items() if result["result"] != "success"]
+          if failed:
+              raise SystemExit("Failed, skipped, or unavailable security evidence: " + ", ".join(sorted(failed)))
+          print("All required security evidence succeeded.")
+          PY

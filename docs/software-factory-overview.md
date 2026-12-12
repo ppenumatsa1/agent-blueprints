@@ -21,8 +21,7 @@ Customer requirements
 The [interactive architecture](software-factory.html) is the original supplied
 design source, preserved unchanged. It predates the repository and may
 describe proposed work or historical status; use the
-[master checklist](master-checklist.md) and [implementation plan](implementation-plan.md)
-for current progress.
+[master checklist](master-checklist.md) for current progress.
 
 Inputs can contain sensitive or untrusted content. Future intake must establish
 permission, storage, retention, and redaction before using real customer data;
@@ -71,6 +70,5 @@ order-adjustment scenario remains only a synthetic test fixture. The integrated
 review is not a completed or deployment-ready product. It
 targets authenticated
 public-network endpoints and GitHub-hosted CI. Private networking and
-self-hosted runners are later work. The [implementation plan](implementation-plan.md) records the remaining
-phases, while the [master checklist](master-checklist.md) tracks acceptance
-criteria, evidence, and next actions.
+self-hosted runners are later work. The [master checklist](master-checklist.md)
+tracks work, acceptance, evidence, and next actions.

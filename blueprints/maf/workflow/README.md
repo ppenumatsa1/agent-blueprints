@@ -15,7 +15,8 @@ local prototype, not a production deployment:
 - [Setup and configuration](docs/setup.md)
 - [Development and debugging](docs/development.md)
 - [Testing and evidence](docs/testing.md)
-- [Deployment design](docs/deployment.md)
+- [Operator-only offline synthetic manual tests](docs/offline-synthetic-tests.md)
+- [Build-attestation preflight](docs/build-attestations.md)
 - [Observability design and troubleshooting](docs/operations.md)
 
 The design baseline is in [docs/design](docs/design/architecture.md):
@@ -42,9 +43,12 @@ external effect after a lost acknowledgment. These controls remain blocked under
 [#32](https://github.com/ppenumatsa1/agent-blueprints/issues/32).
 
 The Foundry Responses adapter and Foundry-managed checkpoint storage and
-recovery are deferred to P1-12. The local store is not a shared-store or
-hosted-recovery solution. Do not mount a local checkpoint provider into a
-future host that supplies its own provider.
+recovery are exposed through a narrow hosted HTTP client without importing a
+Foundry SDK into application code. `WORKFLOW_HOST` must explicitly select
+`local` or `hosted`; hosted failures never fall back to local execution. The
+hosted service owns checkpoint/session bytes while PostgreSQL stores business
+state and opaque operation/execution/request correlation only. Do not mount a
+local checkpoint provider into a host that supplies its own provider.
 
 The [Foundry-first infrastructure](infra/README.md) is staged for
 credential-free Bicep compilation and security checks only. Its hosted-agent
@@ -174,12 +178,52 @@ drift, recovery, privilege and rollback behavior. The test-only second
 revision under `backend/tests/migration_fixtures` demonstrates the contract.
 Alembic versions business tables, not MAF checkpoints or human authorization.
 
-Optional server-side OBO requires `OBO_ENABLED=true`, an existing
-`ENTRA_API_CLIENT_SECRET`, and comma-separated `OBO_ALLOWED_SCOPES`.
-Never put that secret in a frontend build argument or browser configuration.
-Only explicitly allowlisted downstream scopes may be requested; the supplied
-example does not call a downstream service. Use an appropriate secret manager
-and deployment identity in a real environment.
+Optional server-side OBO requires `OBO_ENABLED=true`, comma-separated
+`OBO_ALLOWED_SCOPES`, and exactly one confidential-client credential.
+Prefer `OBO_MANAGED_IDENTITY_CLIENT_ID` for a user-assigned managed identity
+configured as a federated credential on the API app registration. MSAL obtains
+its client assertion through the native managed identity credential; this
+authenticates the API client, not the user. Local Compose does not provide an
+Azure managed identity endpoint. The existing server-only
+`ENTRA_API_CLIENT_SECRET` option remains supported, but must not be combined
+with the managed identity option or sent to the browser. Only explicitly
+allowlisted downstream scopes may be requested. The supplied example makes
+no downstream OBO call; actual resource consent and token issuance must be
+verified in the intended environment.
+
+## Hosted application configuration
+
+Hosted mode requires Foundry `HOSTED_WORKFLOW_ENDPOINT` and
+`HOSTED_CONVERSATION_ENDPOINT` values with explicit `api-version` queries,
+`HOSTED_WORKFLOW_SCOPE=https://ai.azure.com/.default`, and the API UAMI client
+UUID in `API_MANAGED_IDENTITY_CLIENT_ID`. These values are consumed by the
+integrated Agent A Responses adapter; this standalone project deliberately
+provides no generic `/runs` transport and fails closed when that adapter is
+absent. The adapter obtains its caller token on demand and never forwards the
+end-user bearer token. End-user authorization remains in FastAPI; the hosted
+execution identity is independently owned by the hosted runtime.
+
+Order Resolution also requires `ENTRA_API_APP_ID_URI`,
+`HOSTED_SERVICE_PRINCIPAL_ID`, and the fixed
+`HOSTED_SERVICE_APP_ROLE=Hosted.Workflow.Invoke`. Its hosted runtime receives
+only the internal FastAPI base URL and
+`ORDER_RESOLUTION_API_SCOPE=api://<API-client-id>/.default`; it does not
+receive database configuration. FastAPI binds opaque hosted
+caller/session/conversation values to authoritative owner/reviewer state and
+requires case-bound `Idempotency-Key` values for every hosted-state mutation.
+
+Azure PostgreSQL is owned by the API runtime and supports
+`DATABASE_AUTH_MODE=managed-identity` with an
+optional `DATABASE_MANAGED_IDENTITY_CLIENT_ID`, or `password` with
+`DATABASE_PASSWORD` supplied by a secret manager. Hosted mode requires
+`DATABASE_TLS_MODE=verify-full` and `DATABASE_TLS_ROOT_CERT=system` (or the
+generated container CA bundle). Managed-identity credentials and database
+tokens are created only when a connection is opened. Pool min/max, wait
+timeout, and maximum connection lifetime are explicit environment settings. Use
+`MIGRATION_DATABASE_URL` for the schema-owner migration command and
+`DATABASE_URL` for the restricted runtime. Local Compose intentionally uses
+one password identity and `DATABASE_TLS_MODE=disable` only for the isolated
+local container.
 
 ## Operational telemetry
 
@@ -337,6 +381,14 @@ For interactive development, configure a local PostgreSQL connection,
 actual local redirect URI separately with Entra. These interactive paths
 require real registrations and authorized identities; automated synthetic
 tests do not. No test identity is enabled in the application.
+
+On Windows, add `--loop asyncio:SelectorEventLoop` to the Uvicorn command for
+Psycopg's asynchronous activity-stream connections. The Windows debugger
+configuration includes this option; other platforms retain their default
+loops. The ordinary backend test command selects compatible Windows loops
+through scoped test-runner options, without changing the global policy.
+See [development](docs/development.md) for the embedded-host and Windows
+Selector limitations.
 
 Open the blueprint or generated project root as a VS Code workspace, install
 the Python and Python Debugger extensions, run the locked sync task and select

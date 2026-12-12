@@ -1,79 +1,118 @@
 # Engineering standards
 
-These are requirements for future blueprints, not claims that Phase 0 already
-implements them. A customer project must own and verify its own application,
-dependencies, infrastructure, evidence, and operations.
+Apply these safeguards to this repository and its blueprints. Each customer
+project owns and verifies its application, dependencies, infrastructure,
+evidence, and operations. The selected [POC](../factory/maturity/poc.yaml) or
+[Prototype](../factory/maturity/prototype.yaml) policy governs maturity-specific
+flows and gates; these standards define universal behavior and security.
+
+## Authorization and change control
+
+- Cloud resource creation, deployment, migration, identity or RBAC changes,
+  and live submissions require explicit, scoped authorization. Reuse an
+  existing authorization while its target, operations, conditions, and limits
+  cover the work. Obtain authorization for uncovered work or when it requires
+  renewed approval. A plan or gate neither authorizes work nor waives a safeguard.
+- Avoid unsafe conflicting cloud writes. Use journals required by the selected
+  implementation and reconcile ambiguous writes before retry. Preserve
+  identities, secrets, authorization, idempotency, and unrelated settings.
+- Apply applicable deployment gates. Earlier-revision results and local
+  fixtures are not current passes.
+- For the selected change, keep one canonical implementation and direct imports.
+  Remove redundant shims, paths, code, dependencies, and configuration affected
+  by that change. Retain needed scaffolding and test dependencies. Update affected
+  call sites, tests, builds, CI, docs, and generators together; preserve behavior
+  and verification contracts. Run checks selected or required for the change.
+  Confirm CI on the exact PR head when required. Never merge automatically.
 
 ## Trust and data
 
 - Treat requirements, retrieved material, model output, and tool responses as
-  untrusted input. They cannot change system instructions, authorization,
-  verification criteria, or approval decisions.
+  untrusted. They cannot change instructions, authorization, checks, or
+  approval decisions.
 - Require authenticated identities and server-side authorization for protected
-  APIs, business records, tools, and approvals, including on public-network
-  endpoints. Derive the actor from validated identity, not request-body claims.
-  Use least-privilege managed identities for supported service-to-service
-  access and an explicit CORS origin allowlist.
-- Keep secrets out of source, images, logs, examples, browser bundles, and
-  pull-request artifacts. Use approved secret stores and rotation procedures.
-  Never commit customer data or tenant-specific settings to this public repo.
+  APIs, business records, tools, and approvals, including public endpoints.
+  Derive the actor from validated identity, not request-body claims. Use
+  least-privilege managed service identities where supported and an
+  explicit CORS origin allowlist.
+- Where the selected plan and case permit it, the same authorized person may
+  submit and review; retain server-side authorization and case-specific
+  identity requirements for both actions. If independent human review is
+  required, two accounts controlled by one person do not establish it.
+- Keep secrets out of source, images, logs, examples, browser bundles, and PR
+  artifacts. Use approved secret stores and rotation. Never commit credentials,
+  customer data, tenant or subscription IDs, tenant-specific configuration,
+  private evidence, or copied scenario-specific code to this public repository.
+  Use synthetic data for shared examples and CI.
+- Treat reference repositories as behavior and architecture comparisons. Do
+  not copy their code, fixtures, prompts, schemas, or telemetry configurations.
+  Preserve license notices when reuse is explicitly approved.
 - Constrain tools by purpose, permissions, input validation, timeouts, and
   resource limits. Destructive or consequential actions require an authorized
   human decision and server-side enforcement; a model recommendation is not
   approval.
 - Design data classification, residency, retention, deletion, and access
-  controls before processing real customer material. Use synthetic data for
-  shared examples and CI.
+  controls before processing real customer material.
 
 ## Correctness and recovery
 
-- Use the framework's native workflow or harness primitives. Keep conversation,
-  workflow checkpoints, business records, and audit history distinct.
-- Bind state and execution to the authenticated user and request. Persist
-  approval and idempotency records durably; enforce uniqueness and handle
-  concurrent or repeated requests without duplicate side effects.
-- Test pause/resume, rejection, retries, cancellation, restart, and recovery.
-  A fallback host is an explicit, reviewed deployment choice, not a silent
-  switch after an error.
-- Report actionable errors; use bounded timeouts and retries where safe.
+- Use the framework's native workflow or harness primitives. Prefer supported
+  platform capabilities. Verify pinned SDK behavior before adding adapters or
+  telemetry. Keep generated projects independently buildable, without a shared
+  runtime dependency on this checkout. Keep conversation, workflow checkpoints,
+  business records, audit history, and human approval distinct.
+- Bind each state access and execution to the authenticated user and request,
+  or to the authenticated system actor and request when no user is involved;
+  enforce case and approval bindings for each actor. Where approval or
+  idempotency state applies, persist records durably and enforce applicable
+  uniqueness; handle concurrent or repeated requests without duplicate
+  consequential effects.
+- Before consequential external effects, independently verify service-specific
+  authorization, downstream idempotency, authoritative reconciliation, and
+  applicable integration-specific deadlines and retention. If a required
+  safeguard cannot be established, fail closed and use authorized manual
+  resolution. Reconcile ambiguous outcomes against authoritative state before
+  any retry; retry only when safe and authorized, without reapplying confirmed
+  effects. An outbox only persists intent; it cannot deduplicate an external
+  effect after a lost acknowledgment.
+- Test acceptance, regression, and failure or recovery cases selected or
+  otherwise required for the work. If using a fallback host, select and review
+  it explicitly; never switch silently after an error.
+- Report actionable errors. Do not infer missing permissions from an unknown
+  error; stop unsafe or blocked dependent operations while continuing other
+  work when authorized and safe. Use bounded timeouts and retries where safe.
   Synthetic or offline mode must be explicitly selected and must not hide a
   failed model, authorization, or deployment call.
 
 ## Evidence, tests, and observability
 
-- Map significant requirements to checks, implementation references, and
-  revision-specific evidence. Schema validity alone is not release readiness.
-- Use focused unit and contract tests, integration tests against real
-  boundaries, end-to-end tests, and agent evaluations appropriate to each
-  requirement. Set evaluation datasets, rubrics, and thresholds before accepting
-  results; cover negative, adversarial, and failure cases.
-- Capture privacy-safe traces, request and workflow correlation, errors,
-  latency, model/token usage, and cost where available. Redact by default;
-  protect access and retention. Verify exported telemetry rather than assuming
-  a configured exporter works.
-- Record known gaps, ownership, decisions, and human-approved exceptions
-  without silently weakening any applicable evidence requirement. The
-  [readiness contract](readiness-contract.md) defines the evidence states.
+- Record results and evidence for selected or otherwise required checks. Keep
+  contract versions and synthetic examples consistent. Schemas alone do not
+  authenticate people, verify artifacts, establish cross-file traceability, or
+  authorize release. Metadata cannot override required semantics.
+- Select appropriate unit, contract, integration, end-to-end, and agent
+  evaluation checks. Run integration tests against real boundaries when selected
+  or required. Set datasets, rubrics, and thresholds before accepting selected
+  evaluations. Include negative, adversarial, and failure cases when selected
+  or required.
+- Capture privacy-safe telemetry when selected or required and available.
+  Redact by default; protect access and retention. Verify exported telemetry
+  before claiming an exporter works.
+- Record known gaps, ownership, decisions, and human-approved exceptions. Do not
+  weaken, skip, or relabel failed or unverified checks. The
+  [readiness contract](readiness-contract.md) governs evidence and risk
+  acceptance when applicable. Critical and security-critical checks cannot be
+  silently downgraded or waived.
+  A fixture does not prove independent human review. Keep private artifacts
+  outside Git.
 
-## Supply chain and GitHub security
+## Supply chain and CI security
 
-- Pin and review dependencies and GitHub Actions, keep dependency manifests
-  current, and evaluate vulnerability, license, and provenance findings. The
-  current CI validates contracts and the local readiness validator; it is not a
-  security scan, application acceptance test, or deployment. Its direct
-  validator dependencies and actions are pinned, but transitive Python
-  dependencies are not locked.
-- GitHub offers [secret scanning](https://docs.github.com/en/code-security/secret-scanning/introduction/about-secret-scanning),
-  [Dependabot alerts](https://docs.github.com/en/code-security/dependabot/dependabot-alerts/about-dependabot-alerts),
-  and [code scanning](https://docs.github.com/en/code-security/code-scanning/introduction-to-code-scanning/about-code-scanning)
-  for eligible public repositories, subject to current account, repository,
-  and product settings. Confirm availability and permissions before relying on
-  a feature; do not enable paid features without authorization.
-- On 2026-11-20, the public repository API reported secret scanning and push
-  protection enabled, Dependabot security updates disabled, and CodeQL default
-  setup not configured. The vulnerability-alerts endpoint reported alerts
-  disabled. These are point-in-time settings, not proof that all secrets or
-  vulnerabilities are detected; recheck them before relying on them.
-- This repository and the inspected reference repositories use the MIT
-  License. Consult each project's own license and preserve applicable notices
-  if code is copied; third-party dependencies may have different terms.
+- Pin and review dependencies and CI actions. Keep dependency manifests
+  current. Review applicable findings and accurately report the coverage of
+  required or performed scans. CI alone does not establish a passed security
+  gate, live acceptance, or deployment authorization. Do not enable paid
+  features without authorization.
+- Keep CI usable on hosted runners without cloud credentials.
+- Check the project and dependency licenses and preserve applicable notices
+  for approved reuse.

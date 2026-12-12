@@ -1,4 +1,5 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any, ContextManager, Literal, Protocol
 from uuid import UUID
 
@@ -14,6 +15,7 @@ class Principal:
     subject: str
     scopes: frozenset[str]
     roles: frozenset[str]
+    token_expires_at: datetime | None = field(default=None, compare=False, repr=False)
 
 
 @dataclass(frozen=True)
@@ -21,7 +23,7 @@ class Case:
     id: UUID
     tenant_id: str
     owner_id: str
-    reviewer_id: str
+    reviewer_id: str | None
     payload: dict[str, Any]
     status: str
     decision: Decision | None
@@ -30,6 +32,31 @@ class Case:
     terminal_checkpoint_id: str | None
     execution_complete: bool
     failure_code: str | None
+    approval_mode: str = "assigned_reviewer"
+    approval_policy_version: int = 1
+
+
+@dataclass(frozen=True)
+class HistoryCandidate:
+    case: Case
+    created_at: datetime
+    updated_at: datetime
+
+
+@dataclass(frozen=True)
+class CaseHistory:
+    id: UUID
+    status: str
+    decision: Decision | None
+    created_at: datetime
+    updated_at: datetime
+
+
+@dataclass(frozen=True)
+class DurableActivity:
+    cursor_id: int
+    event_type: str
+    created_at: datetime
 
 
 class BusinessRules(Protocol):
@@ -56,6 +83,14 @@ class StateRepository(Protocol):
     def connect(self) -> Connection: ...
 
     def get(self, case_id: UUID) -> Case: ...
+
+    def list_history(
+        self, actor: Principal, status: str | None, cursor: Any, limit: int
+    ) -> tuple[list[HistoryCandidate], bool]: ...
+
+    def list_activity(
+        self, actor: Principal, case_id: UUID, cursor: Any, limit: int
+    ) -> tuple[list[DurableActivity], bool]: ...
 
     def create(
         self,
@@ -84,6 +119,11 @@ class StateRepository(Protocol):
 
 
 class WorkflowHost(Protocol):
-    async def start(self, case_id: UUID) -> None: ...
+    async def start(self, case_id: UUID, actor: Principal | None = None) -> None: ...
 
-    async def resume(self, case_id: UUID) -> None: ...
+    async def resume(
+        self,
+        case_id: UUID,
+        actor: Principal | None = None,
+        decision_command: object | None = None,
+    ) -> None: ...

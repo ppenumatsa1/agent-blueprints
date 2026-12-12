@@ -14,6 +14,38 @@ SPEC.loader.exec_module(VERIFY)
 
 
 class MafSupplyChainTests(unittest.TestCase):
+    def test_python_images_reinstall_hash_verified_pip_before_dependencies(self):
+        dockerfiles = (
+            BACKEND / "Dockerfile",
+            ROOT / "blueprints" / "maf" / "workflow" / "scripts" / "offline" / "Dockerfile",
+            ROOT / "profiles" / "order-resolution" / "hosted-agent" / "Dockerfile",
+        )
+        for path in dockerfiles:
+            with self.subTest(dockerfile=path):
+                dockerfile = path.read_text(encoding="utf-8")
+                self.assertRegex(
+                    dockerfile,
+                    r"pip==26\.2 --hash=sha256:[0-9a-f]{64}",
+                )
+                bootstrap = next(
+                    line for line in dockerfile.splitlines() if "-r pip-bootstrap.txt" in line
+                )
+                for flag in (
+                    "--require-hashes",
+                    "--no-deps",
+                    "--force-reinstall",
+                    "--only-binary=:all:",
+                    '--index-url "$PYTHON_PACKAGE_INDEX"',
+                ):
+                    self.assertIn(flag, bootstrap)
+                dependencies = (
+                    "uv==0.9.26" if "uv==0.9.26" in dockerfile else "-r requirements.txt"
+                )
+                self.assertLess(
+                    dockerfile.index("-r pip-bootstrap.txt"), dockerfile.index(dependencies)
+                )
+                self.assertIn("rm pip-bootstrap.txt", dockerfile)
+
     def test_approved_core_pin_and_hash_are_consistent(self):
         version = VERIFY.verify_manifests(BACKEND)
         filename, digest = VERIFY.read_approval(BACKEND, version)
@@ -69,16 +101,35 @@ class MafSupplyChainTests(unittest.TestCase):
         self.assertIn("python scripts/verify_framework_supply_chain.py", source_step)
         self.assertIn("uv sync --locked", source_step)
         self.assertIn(
-            "$GENERATED_DIR/backend/scripts/verify_framework_supply_chain.py",
+            "if: matrix.kind == 'default' || matrix.kind == 'profile' || matrix.kind == 'profile-hosted'",
             generated_step,
         )
-        self.assertIn('uv sync --locked --project "$GENERATED_DIR/backend"', generated_step)
+        self.assertIn(
+            'if [ "${{ matrix.kind }}" = default ]; then\n'
+            '            project="$GENERATED_DIR"\n'
+            '            wheel_dir="$RUNNER_TEMP/maf-generated-framework-core"\n'
+            "          else\n"
+            '            project="$ORDER_RESOLUTION_DIR"\n'
+            '            wheel_dir="$RUNNER_TEMP/maf-order-resolution-framework-core"\n'
+            "          fi",
+            generated_step,
+        )
+        verifier = 'python "$project/backend/scripts/verify_framework_supply_chain.py"'
+        locked_install = 'uv sync --locked --project "$project/backend"'
+        self.assertIn(verifier, generated_step)
+        self.assertIn(locked_install, generated_step)
+        self.assertLess(
+            generated_step.index(verifier), generated_step.index(locked_install)
+        )
         self.assertNotIn("pip install -r", source_step + generated_step)
 
         dockerfile = (BACKEND / "Dockerfile").read_text(encoding="utf-8")
         self.assertIn("pyproject.toml uv.lock", dockerfile)
         self.assertIn("scripts/verify_framework_supply_chain.py", dockerfile)
         self.assertIn("uv pip install --system --no-cache --require-hashes", dockerfile)
+        self.assertIn("ca-certificates", dockerfile)
+        self.assertIn("test -r /etc/ssl/certs/ca-certificates.crt", dockerfile)
+        self.assertIn("SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt", dockerfile)
         self.assertIn("COPY --chown=blueprint:blueprint migrations/ migrations/", dockerfile)
         self.assertNotIn("requirements.txt", dockerfile)
 

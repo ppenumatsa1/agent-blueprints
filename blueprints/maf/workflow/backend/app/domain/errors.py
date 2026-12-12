@@ -34,5 +34,17 @@ class DelegationError(BlueprintError):
     pass
 
 
+class HostedWorkflowError(BlueprintError):
+    pass
+
+
+class ToolReadUnavailable(BlueprintError):
+    pass
+
+
 class InvalidInput(BlueprintError):
+    pass
+
+
+class HistoryScanLimitExceeded(BlueprintError):
     pass

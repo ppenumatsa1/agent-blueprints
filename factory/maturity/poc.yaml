@@ -1,0 +1,142 @@
+profile: poc
+purpose: >-
+  Demonstrate the smallest authorized, synthetic end-to-end workflow while
+  retaining applicable security and operational safeguards.
+catalog_only: true
+milestones:
+  - id: poc-1
+    name: Minimum functional end-to-end workflow
+    requirements: [POC-01, POC-02, POC-03, POC-04, POC-05, POC-07, POC-09, POC-10, POC-11]
+  - id: poc-2
+    name: Additional scoped capabilities
+    builds_on: poc-1
+    description: >-
+      Verify additional project-scoped capabilities; do not claim this increment
+      without one. POC-06 and POC-08 also apply to POC 1 when required.
+    requirements: [POC-06, POC-08]
+flow:
+  - id: implement
+    action: Select the scope and scenarios, identify affected components, confirm authorization, and implement.
+  - id: local-validation
+    action: Build, lint, and test affected components locally.
+  - id: ci
+    action: Run CI and static code analysis for the selected candidate.
+  - id: deployment
+    action: >-
+      Push affected component images to the authorized ACR and deploy only affected
+      components. If there is no runtime change, reuse existing deployed components
+      without a forced image push or redeployment. When database changes or
+      dependencies are impacted, prepare and verify needed checks before dependent
+      deployment; execute migrations only when authorized.
+  - id: smoke-and-e2e
+    action: >-
+      Smoke the resulting environment, then execute every selected end-to-end use
+      case with one authorized submitter/reviewer. The same actor may perform both
+      roles only when policy permits; use additional identities when a selected
+      case or applicable policy requires them.
+  - id: outcomes-and-reporting
+    action: Check telemetry and business outcomes; report failures and deferred controls.
+gates:
+  - Block affected operations for applicable security violations, execution failures, unsafe operations, or missing required authorization.
+  - Required unverified checks or prerequisites block dependent operations and the relevant acceptance claim; independent authorized work may continue when safe.
+  - Prototype-only gates are deferred from POC unless separately required by the selected operation, scenario, applicable policy, or implementation; report deferred controls.
+  - Preserve applicable safeguards, contracts, and implementation prerequisites.
+requirements:
+  - id: POC-01
+    name: Scope and authorization
+    applies_to: [poc-1, poc-2]
+    acceptance:
+      - Record the milestone, synthetic scenarios, environment, exact source revision, affected components, authorized operations, applicable checks, and approval mode when relevant.
+      - Confirm authorization covers intended operations; obtain additional authorization for uncovered scope or unsatisfied conditions.
+    evidence:
+      - Scope and authorization record, with revision-bound results for applicable checks.
+  - id: POC-02
+    name: Functional entry point
+    applies_to: [poc-1, poc-2]
+    acceptance:
+      - Exercise the intended UI, API, CLI, or trigger and provide status, outcomes, actionable failures, and approval requests where applicable.
+      - A backend fixture alone does not demonstrate UI behavior when a UI is in scope.
+    evidence:
+      - Observed interface or trigger and results for applicable authentication and accessibility checks.
+  - id: POC-03
+    name: End-to-end synthetic workflow
+    applies_to: [poc-1, poc-2]
+    acceptance:
+      - Execute every selected synthetic use case across its intended boundaries and compare observed outcomes and relevant authoritative state with predeclared expectations.
+      - Disclose mocks and omitted boundaries; exercise actual model or deployment boundaries when claimed. A fixture must not disguise a failed call as success.
+    evidence:
+      - Case identifiers, expected-versus-observed outcomes, and boundary and fixture disclosures.
+  - id: POC-04
+    name: Protected boundary access
+    applies_to: [poc-1, poc-2]
+    acceptance:
+      - Authenticate actors and enforce server-side authorization for protected scopes, actions, and resources, including relevant tenant or record boundaries.
+      - Treat prompts, tool inputs, responses, and caller-supplied identity or role claims as untrusted.
+      - Run applicable required security checks and selected authorization cases; denials must have no unauthorized disclosure or protected effect.
+    evidence:
+      - Applicable protected-boundary observations and denial results.
+  - id: POC-05
+    name: Approval controls
+    applies_to: [poc-1, poc-2]
+    applies_when: Approval is used, in scope, or required by applicable policy.
+    acceptance:
+      - Enforce approval at the trusted boundary, bind each decision to its request and context, and record it in the audit; rejected or unauthorized decisions must not cause an unapproved effect.
+      - Reuse an approval only within its recorded scope and conditions; never silently bypass the applicable policy.
+    evidence:
+      - Applicable decision, audit, state, and denial observations.
+  - id: POC-06
+    name: Separate submitter and reviewer
+    applies_to: [poc-1, poc-2]
+    applies_when: Separate identities are required by a selected case or applicable policy.
+    acceptance:
+      - Exercise the authenticated submitter and authorized reviewer, audit the decision, and deny self-decision and unauthorized reviewers without an effect.
+      - Distinct accounts do not by themselves establish distinct people or independent human oversight.
+    evidence:
+      - Applicable actor, decision, audit, and denial observations.
+  - id: POC-07
+    name: Risk-based tool access
+    applies_to: [poc-1, poc-2]
+    applies_when: The scoped workflow exposes or requires tools.
+    acceptance:
+      - Constrain tool purpose, inputs, capabilities, and resource use. Authenticate and authorize protected or consequential access against the trusted actor, resource, and action.
+      - Do not grant access from model-provided claims or forward credentials to unintended audiences. Harmless computation need not have a separate tool identity.
+      - Run all applicable required checks and selected allow or deny cases at protected boundaries; a model no-call is not evidence of a denied invocation.
+    evidence:
+      - Applicable tool-boundary observations and identity/resource binding.
+  - id: POC-08
+    name: Role-based tool authorization
+    applies_to: [poc-1, poc-2]
+    applies_when: Role-based tool authorization is in scope or required by applicable policy.
+    acceptance:
+      - Enforce tool-specific roles from a trusted authenticated identity and verify required or selected invocations and denials without unauthorized disclosure or effect.
+    evidence:
+      - Trusted principal, tool-role decision, and applicable boundary observations.
+  - id: POC-09
+    name: State and effect safety
+    applies_to: [poc-1, poc-2]
+    acceptance:
+      - Bind state and execution to the authenticated user and request, or to the authenticated system actor and request when no user is involved. Keep business, conversation, execution, and audit state distinct where maintained; use supported native resumability and persist applicable approval and idempotency records durably.
+      - Enforce uniqueness and prevent duplicate effects for concurrent and repeated requests; reconcile ambiguous writes before retry. Selected same-key replay cases must verify the expected result and effect count.
+      - Require an authorized human decision and server-side enforcement for consequential or destructive effects.
+    evidence:
+      - Applicable state, audit, and selected replay or retry outcomes and effect counts.
+  - id: POC-10
+    name: Privacy-safe observability
+    applies_to: [poc-1, poc-2]
+    acceptance:
+      - Check privacy-safe logs and traces for scoped outcomes and errors where supported; disclose missing signals and correlation boundaries.
+      - Verify relevant exported telemetry contains no secrets, tokens, customer data, or other unapproved sensitive values; do not downgrade a required security-critical privacy check.
+    evidence:
+      - Sanitized, revision-bound telemetry observations and unresolved gaps.
+  - id: POC-11
+    name: Outcomes and reporting
+    applies_to: [poc-1, poc-2]
+    acceptance:
+      - Record functional, security, evaluation, and telemetry results separately as passed, failed, blocked, or unverified; disclose failures and deferred controls with owner and next action.
+      - Record source revision, environment, evidence, verifier and independence limits, and deployment revision and digest when applicable. Do not imply independent oversight or attestation without evidence.
+    evidence:
+      - Revision-bound outcomes, evidence references, and a record of failures and deferred controls.
+references:
+  engineering_standards: ../../docs/engineering-standards.md
+  readiness_contract: ../../docs/readiness-contract.md
+  prototype: prototype.yaml

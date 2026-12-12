@@ -1,0 +1,45 @@
+[build-system]
+requires = ["hatchling==1.28.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "order-resolution-business-service"
+version = "0.1.0"
+description = "Delegated order and payment reads through REST and MCP"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "anyio==4.16.0",
+    "azure-core==1.41.0",
+    "azure-identity==1.27.0",
+    "fastmcp-slim[server]==4.2.6",
+    "mcp==2.3.0",
+    "psycopg[binary]==3.3.9",
+    "pydantic==2.14.3",
+    "PyJWT[crypto]==2.15.1",
+    "starlette==1.10.0",
+    "uvicorn==0.54.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "build==1.4.0",
+    "httpx==0.28.1",
+    "httpx2==2.17.1",
+    "mypy==1.19.1",
+    "ruff==0.14.13",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/business_service"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["src/business_service"]

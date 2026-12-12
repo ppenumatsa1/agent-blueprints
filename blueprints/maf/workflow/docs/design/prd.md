@@ -14,59 +14,16 @@ authentication and authorization, idempotent application-owned effects, and
 independent project generation. The included action and acceptance scenario
 are synthetic fixtures, not a business application.
 
-## Delivery status and boundary
+## Product boundary
 
-The checked-in product is the **local** blueprint: one FastAPI process owns
-the API, workflow service, local MAF host, and PostgreSQL adapter; React is
-served by the Compose web container. `WORKFLOW_HOST=local` is the only
-accepted host mode. Local `FileCheckpointStorage` is private and
-single-host; PostgreSQL separately stores business, decision, audit, and
-action-ledger records.
-
-Foundry-hosted execution, host-managed checkpoints, hosted identity binding,
-lost-response reconciliation, cloud telemetry, and ACA workflow hosting are
-**planned or blocked**, not alternate configured runtime modes. Bicep/azd
-assets have credential-free static validation but are not wired into a
-working cloud application or deployed. A schema owner applies the explicit
-Alembic migration; runtime validates the expected revision without DDL.
-Managed database operations and live backup/restore remain unverified
-([#24](https://github.com/ppenumatsa1/agent-blueprints/issues/24)). No Azure
-resource or permanent repository creation is authorized by this PRD.
-
-The latest verified integrated snapshot is PR #17 head
-`8b3c3578f36c30f32f4539ef1d181e1ff3984ab4`, based on foundation
-`1e99e038dc31c0ae25e5ea7712030d204ee35bc0`; all six jobs passed in run
-`44960731511`. Merge ref `2ab8f3c92ebde95aa5c0bfb2cd33b0e5ab558c52` had
-exact base/head parents and a tree identical to the head. Any later tree or
-base change also requires revalidation. Neither result makes the blueprint
-or a generated application complete or deployment-ready.
-Track hosted implementation, trust, and evidence work in
-[#18](https://github.com/ppenumatsa1/agent-blueprints/issues/18),
-[#19](https://github.com/ppenumatsa1/agent-blueprints/issues/19),
-[#20](https://github.com/ppenumatsa1/agent-blueprints/issues/20),
-[#21](https://github.com/ppenumatsa1/agent-blueprints/issues/21),
-[#22](https://github.com/ppenumatsa1/agent-blueprints/issues/22),
-[#25](https://github.com/ppenumatsa1/agent-blueprints/issues/25),
-[#26](https://github.com/ppenumatsa1/agent-blueprints/issues/26), and
-[#28](https://github.com/ppenumatsa1/agent-blueprints/issues/28).
-Hosted recovery was explicitly deferred to a separate scoped follow-up; this
-is not a security waiver.
-The reusable MAF extension patterns tracked in
-[#35](https://github.com/ppenumatsa1/agent-blueprints/issues/35) now have
-typed blueprint contracts and a generated synthetic fixture; exact test/CI
-evidence is pending. No live model call or hosted capability is implied.
-Other tracked verification and separately authorized work includes
-cross-platform tooling [#23](https://github.com/ppenumatsa1/agent-blueprints/issues/23),
-managed database operations [#24](https://github.com/ppenumatsa1/agent-blueprints/issues/24),
-the measured local demo [#29](https://github.com/ppenumatsa1/agent-blueprints/issues/29),
-the permanent application reference [#30](https://github.com/ppenumatsa1/agent-blueprints/issues/30),
-the optional ACA runtime [#31](https://github.com/ppenumatsa1/agent-blueprints/issues/31),
-P0 authorization and idempotency for consequential external effects [#32](https://github.com/ppenumatsa1/agent-blueprints/issues/32),
-the out-of-phase Specification Studio handoff [#33](https://github.com/ppenumatsa1/agent-blueprints/issues/33),
-and later App/API blueprints [#34](https://github.com/ppenumatsa1/agent-blueprints/issues/34).
-The P1 permanent reference application requires separate repository
-authorization; #33 and #34 remain out of phase and do not authorize
-implementation.
+The blueprint generates an independently owned MAF workflow application.
+The local Compose topology uses React/MSAL, FastAPI, a native MAF workflow,
+PostgreSQL, and private local checkpoints. The hosted adapter is a separate
+integration boundary; staged infrastructure does not establish a deployed
+application or live service behavior. See the [architecture](../architecture.md),
+[deployment design](deployment-flow.md), and project README for implementation
+details and current limits. This PRD defines product scope, not deployment
+authorization or execution status.
 
 ## Users and needs
 
@@ -167,9 +124,6 @@ correlation identifier. Neither is authorization.
   registry, and Container Apps off; avoid public unauthenticated API exposure.
   Document network, identity, cost, and integration limitations rather than
   assuming a working deployment.
-- **Maintainability:** Maintain one canonical implementation, direct imports,
-  and design documents copied with the blueprint. Remove legacy forwarding
-  modules and obsolete files before PR approval.
 
 ## Scope and exclusions
 
@@ -206,13 +160,9 @@ creation require separate approval.
 5. Compose runs the UI on loopback, keeps API/database ports unpublished, and
    requires explicit origins if CORS is enabled; this does not prove live
    Entra use or a production network boundary.
-6. CI results are checked on the actual PR head revision. No PR is finalized
-   with compatibility shims, forwarding modules, unused dependencies, or
-   obsolete configuration still present.
-6. Source and generated infrastructure compile and pass scoped security and
-   configuration tests without Azure credentials. Live authorization,
-   networking, image/runtime integration and cost still require separate
-   validation and authorization.
+6. Source and generated infrastructure definitions compile and pass their
+   credential-free configuration checks. These checks do not establish live
+   authorization, networking, image/runtime integration, or deployment.
 
 The source implementation and validation locations are mapped in
 [specifications](specs.md). The reference project's documentation structure

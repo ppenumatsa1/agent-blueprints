@@ -1,6 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Local readiness assessment input",
+  "description": "Inputs to an explicitly selected formal readiness assessment, not POC acceptance. Only prototype, production_candidate, and customer_validated are supported; never translate a POC milestone into one of these targets.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema_version", "context", "assumptions", "incomplete_integrations", "limitations", "results", "decisions"],

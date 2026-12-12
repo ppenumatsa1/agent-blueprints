@@ -13,17 +13,24 @@ from unittest.mock import AsyncMock, MagicMock, Mock, patch
 from uuid import UUID
 
 from fastapi import FastAPI
+from fastapi.responses import JSONResponse
 from fastapi.testclient import TestClient
+from jsonschema import Draft202012Validator
+from azure.monitor.opentelemetry.exporter.export.trace._exporter import (
+    _convert_span_to_envelope,
+)
 from opentelemetry.sdk.metrics.export import (
     AggregationTemporality,
     InMemoryMetricReader,
     MetricExportResult,
 )
+from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor, SpanExportResult
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from opentelemetry.trace import StatusCode
 
 from app.composition import create_app
+from app.api.middleware import install_request_middleware
 from app.config import Settings
 from app.infrastructure.telemetry import SafeExporter, SafeMetricExporter, Telemetry, instrumented
 from app.infrastructure.delegation import OnBehalfOf
@@ -44,6 +51,156 @@ def fake_metric_exporter():
 
 
 class TelemetryTests(unittest.TestCase):
+    def test_browser_preparation_is_bounded_and_correlated_only_for_authenticated_writes(self):
+        from fastapi import Depends
+
+        from app.api.dependencies import current_identity
+        from app.api.errors import install_exception_handlers
+        from app.domain.errors import AuthenticationFailed
+
+        telemetry = Telemetry()
+        self.addCleanup(telemetry.shutdown)
+        exporter = InMemorySpanExporter()
+        telemetry.provider.add_span_processor(SimpleSpanProcessor(exporter))
+        app = FastAPI()
+        app.state.identity = Mock()
+        install_request_middleware(app, telemetry)
+        install_exception_handlers(app)
+
+        @app.post("/api/cases", dependencies=[Depends(current_identity)])
+        def submit():
+            return {}
+
+        @app.get("/api/cases")
+        def read():
+            return {}
+
+        headers = {
+            "Authorization": "Bearer synthetic",
+            "Sec-Fetch-Site": "same-origin",
+            "X-Workflow-Browser-Prepare-Ms": "42",
+        }
+        with TestClient(app) as client:
+            response = client.post("/api/cases", headers=headers)
+            client.get("/api/cases", headers=headers)
+            for value in ("30001", "-1", CANARY):
+                client.post(
+                    "/api/cases", headers={**headers, "X-Workflow-Browser-Prepare-Ms": value}
+                )
+            client.post("/api/cases", headers={**headers, "Sec-Fetch-Site": "cross-site"})
+            app.state.identity.authenticate.side_effect = AuthenticationFailed("denied")
+            denied = client.post("/api/cases", headers=headers)
+
+        self.assertEqual(denied.status_code, 401)
+        spans = exporter.get_finished_spans()
+        (browser,) = [span for span in spans if span.name == "browser.request.prepare"]
+        traceparent = response.headers["traceparent"].split("-")
+        self.assertEqual(browser.context.trace_id, int(traceparent[1], 16))
+        self.assertEqual(browser.parent.span_id, int(traceparent[2], 16))
+        self.assertEqual(browser.end_time - browser.start_time, 42_000_000)
+        self.assertFalse(browser.attributes)
+
+    def test_fast_polling_logs_are_suppressed_but_trace_and_metrics_remain(self):
+        reader = InMemoryMetricReader()
+        telemetry = Telemetry(metric_reader=reader)
+        self.addCleanup(telemetry.shutdown)
+        exporter = InMemorySpanExporter()
+        telemetry.provider.add_span_processor(SimpleSpanProcessor(exporter))
+        app = FastAPI()
+        install_request_middleware(app, telemetry)
+
+        @app.get("/api/cases/{case_id}")
+        def poll(case_id: str):
+            if case_id == "denied":
+                return JSONResponse(status_code=403, content={})
+            if case_id == "unavailable":
+                return JSONResponse(status_code=503, content={})
+            if case_id == "error":
+                raise RuntimeError(CANARY)
+            return {}
+
+        with patch("app.infrastructure.telemetry._emit") as emit:
+            with TestClient(app) as client:
+                ok = client.get(
+                    f"/api/cases/{CANARY}?api-version={CANARY}",
+                    headers={
+                        "traceparent": "00-1234567890abcdef1234567890abcdef-1234567890abcdef-01",
+                        "baggage": f"private={CANARY}",
+                    },
+                )
+                denied = client.get("/api/cases/denied")
+                unavailable = client.get("/api/cases/unavailable")
+                error = client.get("/api/cases/error")
+                missing = client.get("/missing")
+        records = [call.kwargs for call in emit.call_args_list if call.args == ("operation",)]
+        self.assertNotIn(ok.headers["X-Correlation-ID"], str(records))
+        self.assertIn(denied.headers["X-Correlation-ID"], str(records))
+        self.assertIn(unavailable.headers["X-Correlation-ID"], str(records))
+        self.assertIn(error.headers["X-Correlation-ID"], str(records))
+        self.assertIn(missing.headers["X-Correlation-ID"], str(records))
+        spans = [
+            span
+            for span in exporter.get_finished_spans()
+            if span.instrumentation_scope.name == "blueprint.manual"
+        ]
+        ok_span = next(
+            span
+            for span in spans
+            if span.attributes["blueprint.request.id"] == ok.headers["X-Correlation-ID"]
+        )
+        self.assertEqual(ok_span.name, "GET /api/cases/{case_id}")
+        self.assertEqual(ok_span.attributes["http.route"], "/api/cases/{case_id}")
+        self.assertIn(f"{ok_span.context.span_id:016x}", ok.headers["traceparent"])
+        self.assertEqual(ok_span.context.trace_id, int("1234567890abcdef1234567890abcdef", 16))
+        self.assertEqual(ok_span.parent.span_id, int("1234567890abcdef", 16))
+        ok_envelope = _convert_span_to_envelope(ok_span)
+        self.assertEqual(ok_envelope.data.base_data.name, "GET /api/cases/{case_id}")
+        self.assertNotIn(CANARY, str(ok_envelope))
+        missing_span = next(
+            span
+            for span in spans
+            if span.attributes["blueprint.request.id"] == missing.headers["X-Correlation-ID"]
+        )
+        self.assertEqual(missing_span.name, "http.request")
+        self.assertNotIn("http.route", missing_span.attributes)
+        self.assertEqual(
+            _convert_span_to_envelope(missing_span).data.base_data.name, "http.request"
+        )
+        error_span = next(
+            span
+            for span in spans
+            if span.attributes["blueprint.request.id"] == error.headers["X-Correlation-ID"]
+        )
+        self.assertEqual(error_span.name, "GET /api/cases/{case_id}")
+        self.assertEqual(error_span.attributes["error.type"], "RuntimeError")
+        self.assertNotIn(CANARY, error_span.to_json() + str(_convert_span_to_envelope(error_span)))
+        data = reader.get_metrics_data()
+        metrics = [
+            metric
+            for resource in data.resource_metrics
+            for scope in resource.scope_metrics
+            for metric in scope.metrics
+            if metric.name == "blueprint.operations"
+        ]
+        points = metrics[0].data.data_points
+        self.assertEqual({point.attributes["operation"] for point in points}, {"http.request"})
+        self.assertEqual(
+            {point.attributes["outcome"]: point.value for point in points},
+            {"success": 1, "client_error": 2, "error": 2},
+        )
+
+    def test_slow_poll_and_other_operations_are_logged(self):
+        telemetry = Telemetry()
+        self.addCleanup(telemetry.shutdown)
+        with (
+            patch("app.infrastructure.telemetry._emit") as emit,
+            patch("app.infrastructure.telemetry.time.monotonic", side_effect=[1.0, 2.0]),
+        ):
+            with telemetry.operation("http.request") as operation:
+                operation.quiet_success = True
+                operation.set_attribute("http.response.status_code", 200)
+        self.assertEqual(emit.call_args.kwargs["duration_ms"], 1000)
+
     def app(self, *, store=None, components=None, cors_origins=()):
         checkpoint_dir = tempfile.TemporaryDirectory(dir=".")
         self.addCleanup(checkpoint_dir.cleanup)
@@ -67,6 +224,10 @@ class TelemetryTests(unittest.TestCase):
         @app.get("/test-error")
         async def fail():
             raise RuntimeError(CANARY)
+
+        @app.get("/nested/healthz")
+        async def nested_health():
+            return {"ok": True}
 
         trace_id = "1234567890abcdef1234567890abcdef"
         with self.assertLogs("blueprint.telemetry", level="INFO") as logs:
@@ -105,6 +266,20 @@ class TelemetryTests(unittest.TestCase):
                     },
                 )
                 self.assertEqual(unsampled.status_code, 204)
+                sampled_health = client.get(
+                    "/healthz",
+                    headers={
+                        "traceparent": f"00-{trace_id}-1234567890abcdef-01",
+                    },
+                )
+                self.assertEqual(sampled_health.status_code, 204)
+                nested_health = client.get(
+                    "/nested/healthz",
+                    headers={
+                        "traceparent": f"00-{trace_id}-1234567890abcdef-01",
+                    },
+                )
+                self.assertEqual(nested_health.status_code, 200)
                 unsampled_error = client.get(
                     "/test-error",
                     headers={
@@ -136,15 +311,206 @@ class TelemetryTests(unittest.TestCase):
         spans = [
             span
             for span in exporter.get_finished_spans()
-            if span.name in {"http.request", "workflow.resume"}
+            if span.instrumentation_scope.name == "blueprint.manual"
         ]
-        self.assertEqual(len(spans), 4)
+        self.assertEqual(len(spans), 5)
+        self.assertEqual(
+            {span.name for span in spans},
+            {
+                "GET /test-error",
+                "GET /test-child",
+                "workflow.resume",
+                "GET /nested/healthz",
+                "GET /cases/{case_id}",
+            },
+        )
+        self.assertFalse(
+            any(
+                span.attributes.get("blueprint.request.id")
+                == sampled_health.headers["X-Correlation-ID"]
+                for span in spans
+            )
+        )
+        self.assertTrue(
+            any(
+                span.attributes.get("blueprint.request.id")
+                == nested_health.headers["X-Correlation-ID"]
+                for span in spans
+            )
+        )
         error = next(s for s in spans if s.status.status_code == StatusCode.ERROR)
         self.assertFalse(error.events)
         child = next(s for s in spans if s.name == "workflow.resume")
         self.assertEqual(child.context.trace_id, int(trace_id, 16))
         self.assertTrue(any(s.context.span_id == child.parent.span_id for s in spans))
+        denied_span = next(
+            span
+            for span in spans
+            if span.attributes.get("blueprint.request.id") == denied.headers["X-Correlation-ID"]
+        )
+        self.assertEqual(
+            denied_span.attributes["blueprint.case.id"],
+            "30000000-0000-4000-8000-000000000003",
+        )
+        self.assertEqual(
+            denied_log["case_id"],
+            "30000000-0000-4000-8000-000000000003",
+        )
         self.assertNotIn(CANARY, str(records) + repr(spans) + "".join(s.to_json() for s in spans))
+
+    def test_request_status_maps_to_azure_monitor_result_code(self):
+        app = self.app()
+        exporter = InMemorySpanExporter()
+        app.state.telemetry.provider.add_span_processor(SimpleSpanProcessor(exporter))
+
+        @app.get("/test-denied")
+        async def denied():
+            return JSONResponse(status_code=403, content={"detail": "Forbidden."})
+
+        with TestClient(app) as client:
+            response = client.get(
+                f"/test-denied?ignored={CANARY}",
+                headers={"X-Ignored-Secret": CANARY},
+            )
+            unmatched = client.get(
+                f"/unknown/{CANARY}?ignored={CANARY}",
+                headers={"X-Ignored-Secret": CANARY},
+            )
+
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(unmatched.status_code, 404)
+        span = next(
+            span
+            for span in exporter.get_finished_spans()
+            if span.attributes.get("blueprint.request.id") == response.headers["X-Correlation-ID"]
+        )
+        self.assertEqual(span.name, "GET /test-denied")
+        self.assertEqual(span.attributes["http.request.method"], "GET")
+        self.assertEqual(span.attributes["http.route"], "/test-denied")
+        self.assertEqual(span.attributes["http.response.status_code"], 403)
+
+        envelope = _convert_span_to_envelope(span)
+        self.assertEqual(envelope.data.base_type, "RequestData")
+        self.assertEqual(envelope.data.base_data.response_code, "403")
+        self.assertFalse(envelope.data.base_data.success)
+        self.assertEqual(envelope.data.base_data.name, "GET /test-denied")
+        self.assertEqual(envelope.tags["ai.operation.name"], "GET /test-denied")
+        self.assertNotIn(CANARY, str(envelope))
+
+        unmatched_span = next(
+            span
+            for span in exporter.get_finished_spans()
+            if span.attributes.get("blueprint.request.id") == unmatched.headers["X-Correlation-ID"]
+        )
+        self.assertEqual(unmatched_span.name, "http.request")
+        self.assertNotIn("http.route", unmatched_span.attributes)
+        unmatched_envelope = _convert_span_to_envelope(unmatched_span)
+        self.assertEqual(unmatched_envelope.data.base_data.name, "http.request")
+        self.assertNotIn(CANARY, str(unmatched_envelope))
+
+    def test_end_to_end_correlation_usage_retries_and_business_outcomes_are_distinct(self):
+        telemetry = Telemetry(
+            agent_version="agent-1.2.3",
+            deployment_revision="revision-abc123",
+        )
+        self.addCleanup(telemetry.shutdown)
+        exporter = InMemorySpanExporter()
+        telemetry.provider.add_span_processor(SimpleSpanProcessor(exporter))
+        request_id = "10000000-0000-4000-8000-000000000001"
+        case_id = UUID("20000000-0000-4000-8000-000000000002")
+        with self.assertLogs("blueprint.telemetry", level="INFO") as logs:
+            with telemetry.request_scope(request_id):
+                telemetry.bind_case(case_id)
+                with telemetry.operation("http.request"):
+                    with telemetry.operation("foundry.invoke"):
+                        with telemetry.operation(
+                            "model.invoke",
+                            model_provider="azure-ai-foundry",
+                            model="configured-deployment",
+                        ) as model:
+                            model.record_retry("transient")
+                            model.record_model_usage(
+                                provider="azure-ai-foundry",
+                                model="configured-deployment",
+                                input_tokens=12,
+                                output_tokens=7,
+                                cached_tokens=3,
+                            )
+                        with telemetry.operation("tool.execute", tool="order.read"):
+                            pass
+                        with telemetry.operation("workflow.resume") as workflow:
+                            workflow.set_business_outcome("approved")
+                            with telemetry.operation("database.read"):
+                                pass
+
+        records = [json.loads(line.split(":", 2)[2]) for line in logs.output]
+        correlated = [
+            record
+            for record in records
+            if record.get("event") in {"operation", "model.usage", "retry"}
+        ]
+        self.assertTrue(correlated)
+        self.assertTrue(
+            all(
+                record["request_id"] == request_id
+                and record["case_id"] == str(case_id)
+                and record["agent_version"] == "agent-1.2.3"
+                and record["deployment_revision"] == "revision-abc123"
+                for record in correlated
+            )
+        )
+        usage = next(record for record in records if record["event"] == "model.usage")
+        self.assertEqual(
+            (usage["input_tokens"], usage["output_tokens"], usage["cached_tokens"]),
+            (12, 7, 3),
+        )
+        retry = next(record for record in records if record["event"] == "retry")
+        self.assertEqual((retry["reason"], retry["retry_count"]), ("transient", 1))
+        workflow = next(
+            record for record in records if record.get("operation") == "workflow.resume"
+        )
+        self.assertEqual(workflow["business_outcome"], "approved")
+        self.assertEqual(workflow["technical_status"], "succeeded")
+        operations = {
+            record["operation"] for record in records if record.get("event") == "operation"
+        }
+        self.assertEqual(
+            operations,
+            {
+                "http.request",
+                "foundry.invoke",
+                "model.invoke",
+                "tool.execute",
+                "workflow.resume",
+                "database.read",
+            },
+        )
+        spans = exporter.get_finished_spans()
+        trace_ids = {span.context.trace_id for span in spans}
+        self.assertEqual(len(trace_ids), 1)
+        self.assertTrue(
+            all(
+                span.attributes["blueprint.request.id"] == request_id
+                and span.attributes["blueprint.case.id"] == str(case_id)
+                and span.attributes["blueprint.agent.version"] == "agent-1.2.3"
+                and span.attributes["blueprint.deployment.revision"] == "revision-abc123"
+                for span in spans
+            )
+        )
+        project_root = Path(__file__).resolve().parents[2]
+        schema_path = project_root / "verification" / "contracts" / "telemetry-event.schema.json"
+        if not schema_path.is_file():
+            schema_path = (
+                Path(__file__).resolve().parents[5] / "contracts" / "telemetry-event.schema.json"
+            )
+        schema = json.loads(schema_path.read_text(encoding="utf-8"))
+        validator = Draft202012Validator(schema)
+        for record in correlated:
+            self.assertFalse(
+                list(validator.iter_errors(record)),
+                record,
+            )
+        self.assertNotIn(CANARY, json.dumps(records) + "".join(span.to_json() for span in spans))
 
     def test_cors_preflight_allows_traceparent_and_exposes_correlation_id(self):
         origin = "https://client.example"
@@ -176,7 +542,15 @@ class TelemetryTests(unittest.TestCase):
         self.assertNotIn("*", allowed_headers)
         self.assertEqual(response.status_code, 204)
         self.assertEqual(response.headers["access-control-allow-origin"], origin)
-        self.assertEqual(response.headers["access-control-expose-headers"], "X-Correlation-ID")
+        exposed_headers = {
+            value.strip().lower()
+            for value in response.headers["access-control-expose-headers"].split(",")
+        }
+        self.assertEqual(
+            exposed_headers,
+            {"x-correlation-id", "traceparent", "x-workflow-event-max-version"},
+        )
+        self.assertNotIn("traceparent", response.headers)
         self.assertTrue(response.headers["X-Correlation-ID"])
 
     def test_bad_trace_context_and_export_failures_are_safe(self):
@@ -219,7 +593,7 @@ class TelemetryTests(unittest.TestCase):
         self.assertIn('"event":"telemetry.metric_export"', str(logs.output))
         self.assertNotIn(CANARY, str(logs.output))
 
-    def test_maf_auto_instrumentation_stays_disabled_and_manual_spans_remain_safe(self):
+    def test_maf_and_manual_spans_share_global_provider_without_sensitive_content(self):
         script = textwrap.dedent(
             """
             import asyncio
@@ -257,14 +631,14 @@ class TelemetryTests(unittest.TestCase):
 
             class Passthrough(Executor):
                 def __init__(self, *, fail=False):
-                    super().__init__(id=TOOL_CANARY)
+                    super().__init__(id="passthrough")
                     self.fail = fail
 
                 @handler
                 async def run(self, value: str, ctx: WorkflowContext) -> None:
                     if self.fail:
                         raise RuntimeError(FAILURE_CANARY)
-                    await ctx.yield_output(TOOL_CANARY)
+                    await ctx.yield_output("safe-output")
 
             with TemporaryDirectory() as directory:
                 settings = Settings(
@@ -289,7 +663,8 @@ class TelemetryTests(unittest.TestCase):
                 )
                 first_telemetry = app.state.telemetry
                 second_telemetry = second_app.state.telemetry
-                assert first_telemetry.provider is not second_telemetry.provider
+                assert first_telemetry.provider is global_trace_provider
+                assert second_telemetry.provider is global_trace_provider
                 assert trace.get_tracer_provider() is global_trace_provider
                 assert metrics.get_meter_provider() is global_meter_provider
 
@@ -319,12 +694,12 @@ class TelemetryTests(unittest.TestCase):
                     assert failure_response.status_code == 500
 
                 normal_workflow = WorkflowBuilder(
-                    name="normal-" + TOOL_CANARY,
+                    name="normal-workflow",
                     start_executor=Passthrough(),
                 ).build()
                 asyncio.run(normal_workflow.run(PROMPT_CANARY))
                 failure_workflow = WorkflowBuilder(
-                    name="failure-" + TOOL_CANARY,
+                    name="failure-workflow",
                     start_executor=Passthrough(fail=True),
                 ).build()
                 failure_observed = False
@@ -335,12 +710,10 @@ class TelemetryTests(unittest.TestCase):
                 assert failure_observed, "The failing workflow did not preserve its failure."
 
                 spans = manual_exporter.get_finished_spans()
-                assert [span.name for span in spans] == [
-                    "http.request",
-                    "http.request",
-                ]
-                assert all(span.instrumentation_scope.name == "blueprint.manual" for span in spans)
-                assert all(not span.events for span in spans)
+                names = [span.name for span in spans]
+                assert "GET /private" in names and "GET /failure" in names, names
+                assert sum(name.startswith("invoke_workflow") for name in names) == 2, names
+                assert names.count("executor.process passthrough") == 2, names
                 assert all(
                     not any(
                         canary in span.to_json()
@@ -354,7 +727,10 @@ class TelemetryTests(unittest.TestCase):
                     for span in spans
                 )
                 global_spans = global_trace_exporter.get_finished_spans()
-                assert not global_spans, [
+                assert {"GET /private", "GET /failure"} <= {span.name for span in global_spans}
+                assert any(
+                    span.name.startswith("invoke_workflow") for span in global_spans
+                ), [
                     (
                         span.name,
                         span.instrumentation_scope.name,
@@ -372,6 +748,21 @@ class TelemetryTests(unittest.TestCase):
                     )
                     for span in global_spans
                 ]
+                assert "executor.process passthrough" in {
+                    span.name for span in global_spans
+                }
+                assert all(
+                    not any(
+                        canary in span.to_json()
+                        for canary in (
+                            PROMPT_CANARY,
+                            TOOL_CANARY,
+                            IDENTITY_CANARY,
+                            FAILURE_CANARY,
+                        )
+                    )
+                    for span in global_spans
+                )
                 global_metrics = global_metrics_reader.get_metrics_data()
                 assert global_metrics is None or not global_metrics.resource_metrics
                 assert trace.get_tracer_provider() is global_trace_provider
@@ -654,6 +1045,64 @@ class TelemetryTests(unittest.TestCase):
                 self.assertNotIn(CANARY, str(caught.exception))
                 self.assertTrue(caught.exception.__suppress_context__)
 
+    def test_initialization_failure_does_not_shutdown_preexisting_global_provider(self):
+        provider = TracerProvider()
+        provider.shutdown = Mock()
+        trace_exporter = Mock()
+        metric_exporter = fake_metric_exporter()
+        with (
+            patch(
+                "app.infrastructure.telemetry.trace.get_tracer_provider",
+                return_value=provider,
+            ),
+            patch.object(provider, "get_tracer", side_effect=RuntimeError(CANARY)),
+            self.assertRaisesRegex(
+                RuntimeError, "^Azure Monitor telemetry initialization failed[.]$"
+            ),
+        ):
+            Telemetry(
+                "azure-monitor",
+                "configured",
+                exporter=trace_exporter,
+                metric_exporter=metric_exporter,
+            )
+        provider.shutdown.assert_not_called()
+        trace_exporter.shutdown.assert_called_once()
+        metric_exporter.shutdown.assert_called_once()
+
+    def test_azure_trace_processor_is_deduplicated_by_destination(self):
+        provider = TracerProvider()
+        trace_exporter = Mock()
+        trace_exporter.force_flush.return_value = True
+        trace_exporter.export.return_value = SpanExportResult.SUCCESS
+        with (
+            patch.dict("os.environ", {"AZURE_CLIENT_ID": "existing-identity"}),
+            patch("azure.identity.ManagedIdentityCredential") as credential_factory,
+            patch(
+                "app.infrastructure.telemetry.trace.get_tracer_provider",
+                return_value=provider,
+            ),
+            patch(
+                "azure.monitor.opentelemetry.exporter.AzureMonitorTraceExporter",
+                return_value=trace_exporter,
+            ) as trace_factory,
+            patch(
+                "azure.monitor.opentelemetry.exporter.AzureMonitorMetricExporter",
+                side_effect=lambda **_: fake_metric_exporter(),
+            ) as metric_factory,
+        ):
+            first = Telemetry("azure-monitor", "configured")
+            second = Telemetry("azure-monitor", "configured")
+            first.shutdown()
+            second.shutdown()
+        provider.shutdown()
+        trace_factory.assert_called_once()
+        self.assertEqual(credential_factory.call_args.kwargs["client_id"], "existing-identity")
+        self.assertIs(trace_factory.call_args.kwargs["credential"], credential_factory.return_value)
+        self.assertIs(
+            metric_factory.call_args.kwargs["credential"], credential_factory.return_value
+        )
+
     def test_dependency_exception_payload_is_not_recorded(self):
         telemetry = Telemetry()
         exporter = InMemorySpanExporter()
@@ -664,6 +1113,7 @@ class TelemetryTests(unittest.TestCase):
                     raise RuntimeError(CANARY)
         spans = exporter.get_finished_spans()
         self.assertEqual(spans[0].status.status_code, StatusCode.ERROR)
+        self.assertEqual(spans[0].attributes["error.type"], "RuntimeError")
         self.assertFalse(spans[0].events)
         self.assertNotIn(CANARY, str(logs.output) + spans[0].to_json())
         telemetry.shutdown()
@@ -696,10 +1146,54 @@ class TelemetryTests(unittest.TestCase):
                 obo.exchange(AuthenticatedRequest(None, CANARY), ("api://example/read",))
         spans = exporter.get_finished_spans()
         self.assertEqual(
-            {s.name for s in spans}, {"database.connect", "database.read", "identity.obo"}
+            {s.name for s in spans},
+            {"database.connection.open", "database.read", "identity.obo"},
         )
+        self.assertTrue(all(s.name != "database.connect" for s in spans))
+        connection = next(s for s in spans if s.name == "database.connection.open")
+        self.assertEqual(connection.attributes["blueprint.database.connection.reason"], "initial")
+        self.assertEqual(connection.attributes["error.type"], "RuntimeError")
         self.assertNotIn(CANARY, str(logs.output) + "".join(s.to_json() for s in spans))
         self.assertTrue(all(not s.events for s in spans))
+        telemetry.shutdown()
+
+    def test_pool_timeout_is_visible_without_normal_borrow_spans(self):
+        class Connection:
+            closed = False
+
+            def commit(self):
+                pass
+
+            def rollback(self):
+                pass
+
+            def close(self):
+                self.closed = True
+
+        telemetry = Telemetry()
+        exporter = InMemorySpanExporter()
+        telemetry.provider.add_span_processor(SimpleSpanProcessor(exporter))
+        store = PostgresStore(
+            "postgresql://localhost/test",
+            pool_min_size=1,
+            pool_max_size=1,
+            pool_timeout_seconds=0.01,
+        )
+        store.telemetry = telemetry
+        store._connector.connect = Mock(side_effect=lambda **_: Connection())
+        with store.connect():
+            with self.assertRaises(TimeoutError):
+                with store.connect():
+                    self.fail("A second checkout exceeded the pool maximum.")
+        spans = exporter.get_finished_spans()
+        self.assertEqual(
+            [span.name for span in spans],
+            ["database.connection.open", "database.pool.checkout"],
+        )
+        checkout = spans[-1]
+        self.assertEqual(checkout.status.status_code, StatusCode.ERROR)
+        self.assertEqual(checkout.attributes["error.type"], "TimeoutError")
+        self.assertFalse(checkout.events)
         telemetry.shutdown()
 
     def test_sdk_error_logging_is_not_forwarded(self):

@@ -41,7 +41,7 @@ def _snapshot(connection, schema, tables):
            FROM pg_constraint k JOIN pg_class c ON c.oid=k.conrelid
            JOIN pg_namespace n ON n.oid=c.relnamespace
            WHERE n.nspname=%s AND c.relname = ANY(%s) ORDER BY 1,2""",
-        """SELECT c.relname, i.relname, x.indisvalid, x.indisready,
+        """SELECT c.relname AS table_name, i.relname AS index_name, x.indisvalid, x.indisready,
                   replace(pg_get_indexdef(i.oid), quote_ident(n.nspname) || '.', '')
            FROM pg_index x JOIN pg_class c ON c.oid=x.indrelid JOIN pg_class i ON i.oid=x.indexrelid
            JOIN pg_namespace n ON n.oid=c.relnamespace
@@ -107,16 +107,20 @@ def _check_baseline(root):
         raise SchemaDriftError("The immutable baseline migration has changed.")
 
 
-def _run(dsn, root, migrate):
+def _run(dsn, root, migrate, connect=None):
     _check_baseline(root)
     engine = create_engine(
-        "postgresql+psycopg://", creator=lambda: psycopg.connect(dsn), poolclass=NullPool
+        "postgresql+psycopg://",
+        creator=connect or (lambda: psycopg.connect(dsn)),
+        poolclass=NullPool,
     )
     try:
         with engine.begin() as connection:
             schema = connection.exec_driver_sql("SELECT current_schema()").scalar_one()
             if not schema:
                 raise SchemaDriftError("The database search path has no current schema.")
+            connection.exec_driver_sql("SET LOCAL lock_timeout = '10s'")
+            connection.exec_driver_sql("SET LOCAL statement_timeout = '60s'")
             lock = "pg_advisory_xact_lock" if migrate else "pg_advisory_xact_lock_shared"
             connection.exec_driver_sql(
                 f"SELECT {lock}(hashtextextended(current_database() || ':' || %s, 0))", (schema,)
@@ -188,14 +192,14 @@ def _run(dsn, root, migrate):
         engine.dispose()
 
 
-def upgrade(dsn, *, root=ROOT):
+def upgrade(dsn, *, root=ROOT, connect=None):
     """Run migrations explicitly using a schema-owner identity."""
-    _run(dsn, root, True)
+    _run(dsn, root, True, connect)
 
 
-def validate(dsn, *, root=ROOT):
+def validate(dsn, *, root=ROOT, connect=None):
     """Validate the current head without schema or version-table writes."""
-    _run(dsn, root, False)
+    _run(dsn, root, False, connect)
 
 
 def main():
@@ -204,10 +208,13 @@ def main():
     )
     parser.add_argument("action", choices=("upgrade",))
     parser.parse_args()
-    dsn = os.environ.get("DATABASE_URL")
+    dsn = os.environ.get("MIGRATION_DATABASE_URL") or os.environ.get("DATABASE_URL")
     if not dsn:
-        parser.error("DATABASE_URL is required.")
-    upgrade(dsn)
+        parser.error("MIGRATION_DATABASE_URL or DATABASE_URL is required.")
+    from app.infrastructure.database import connector_from_environment
+
+    connector = connector_from_environment(dsn)
+    upgrade(dsn, connect=lambda: connector.connect(dict_rows=False))
 
 
 if __name__ == "__main__":

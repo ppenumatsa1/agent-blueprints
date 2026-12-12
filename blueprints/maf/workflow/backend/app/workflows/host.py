@@ -7,7 +7,7 @@ from uuid import UUID
 from agent_framework import CheckpointStorage, FileCheckpointStorage, Workflow, WorkflowCheckpoint
 
 from app.domain.errors import ActionError, CheckpointError
-from app.domain.models import StateRepository, TransactionalAction
+from app.domain.models import Principal, StateRepository, TransactionalAction
 from app.workflows.workflow import WORKFLOW_NAME, create_workflow
 from app.infrastructure.telemetry import instrumented
 
@@ -19,6 +19,8 @@ WorkflowFactory = Callable[
 
 class LocalWorkflowHost:
     """Run one native workflow per case with private, single-host checkpoints."""
+
+    checkpoint_workflow_names = frozenset({WORKFLOW_NAME})
 
     def __init__(
         self,
@@ -63,7 +65,10 @@ class LocalWorkflowHost:
                 checkpoint = await storage.load(path.stem)
             except Exception as exc:
                 raise CheckpointError("A checkpoint is unreadable or corrupt.") from exc
-            if checkpoint.workflow_name != WORKFLOW_NAME or checkpoint.checkpoint_id != path.stem:
+            if (
+                checkpoint.workflow_name not in self.checkpoint_workflow_names
+                or checkpoint.checkpoint_id != path.stem
+            ):
                 raise CheckpointError("A checkpoint belongs to a different workflow.")
             checkpoints.append(checkpoint)
         return checkpoints
@@ -89,7 +94,7 @@ class LocalWorkflowHost:
         )
 
     @instrumented("workflow.start")
-    async def start(self, case_id: UUID) -> None:
+    async def start(self, case_id: UUID, actor: Principal | None = None) -> None:
         with self.store.run_lock(case_id):
             case = self.store.get(case_id)
             if case.status != "created":
@@ -131,7 +136,12 @@ class LocalWorkflowHost:
             self.store.save_pending(case_id, pending.checkpoint_id, requests[0])
 
     @instrumented("workflow.resume")
-    async def resume(self, case_id: UUID) -> None:
+    async def resume(
+        self,
+        case_id: UUID,
+        actor: Principal | None = None,
+        decision_command: object | None = None,
+    ) -> None:
         with self.store.run_lock(case_id):
             case = self.store.get(case_id)
             storage = self._storage(case_id)

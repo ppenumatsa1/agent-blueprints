@@ -155,11 +155,8 @@ verified before adding them to `azure.yaml`.
 
 From the blueprint root, or from a generated project's own root:
 
-```text
-python infra/validate.py --check-compiler
-python infra/validate.py
-python -m unittest discover -s infra/tests -v
-```
+Use the [testing guide](../docs/testing.md) for the credential-free
+infrastructure validation commands.
 
 Python 3.12 and Bicep 0.49.2 or newer are prerequisites. If `bicep` is not on `PATH`, the
 checker also searches the Azure CLI's cached binary, or accepts an explicit
@@ -177,17 +174,9 @@ prove Azure compatibility.
 
 The modules use local Bicep resources rather than external registry modules,
 so offline validation and generated copies do not depend on AVM downloads.
-This is not a claim that the modules are Azure Verified Modules. The compiler
-and linter cannot establish quota, SKU availability, role propagation, live
+This is not a claim that the modules are Azure Verified Modules. Compilation
+and tests do not establish quota, SKU availability, role propagation, live
 authentication, private DNS or network reachability, secure image pulls,
-telemetry delivery, hosted-agent behavior, checkpoints or business recovery.
-
-Before any deployment, integrate and test the actual Foundry host contract,
-database authentication, reverse proxy and UI build; review network, roles,
-secrets, logging and image provenance; then prepare the required inventory,
-cost estimate and approval. A future live test must record real outcomes,
-including failures. No Azure resource mutation is authorized by these files.
-The deployment issue [#28](https://github.com/ppenumatsa1/agent-blueprints/issues/28)
-depends on offline integration/readiness decisions and explicit authorization;
-live deployment evidence should then help close hosted and cloud-verification
-issues rather than being blocked on every such issue's prior closure.
+telemetry delivery, hosted-agent behavior, checkpoints, or business recovery.
+This guide describes staged components; the active plan selects operations
+and the deployment skill owns procedures and authorization.

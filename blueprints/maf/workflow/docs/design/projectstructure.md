@@ -73,7 +73,6 @@ maf-workflow/
     ├── setup.md
     ├── development.md
     ├── testing.md
-    ├── deployment.md
     ├── operations.md
     └── design/
         ├── prd.md
@@ -199,16 +198,6 @@ The browser reads `VITE_ENTRA_TENANT_ID`, `VITE_ENTRA_SPA_CLIENT_ID`, and
 and sends only a bearer token and JSON to same-origin `/api/` routes. No API or
 database port is published by Compose; Vite values are public and cannot
 contain client secrets.
-
-## Canonical source and cleanup
-
-The directory tree is the canonical target; compatibility forwarding modules,
-legacy import aliases, duplicate code, obsolete directories, unused
-dependencies, and stale configuration are not extension points. Before PR
-approval, use direct imports and update tests, Dockerfiles, CI, docs, and
-instantiation scripts together when removing an old path. Backward
-compatibility with previous internal layouts is unnecessary for this
-greenfield blueprint.
 
 See [architecture](architecture.md) for dependency directions and
 [specifications](specs.md) for implementation-to-test mapping.
