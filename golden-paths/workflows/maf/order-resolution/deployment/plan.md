@@ -32,6 +32,16 @@ authorized identities only where a selected case needs different permissions.
 5. Smoke the resulting deployment, exercise selected cases and record
    functional, security, evaluation, and telemetry results separately.
 
+The rollout follow-up also covers a frontend-only dependency fix for
+[GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5).
+The relocated npm lock still pins the affected Zod version. Verify the
+patched release, refresh only the affected dependency, and run the existing
+frontend, browser, image and security checks. If the exact candidate passes
+and its package is reproducible in CI, replace only the SPA image in the
+existing POC and verify the live UI, proxied health, and protected boundary.
+Keep API, Entra, PostgreSQL, and Foundry unchanged for this follow-up; it does
+not resolve the payment discovery failure.
+
 The live selection is the SPA and API authentication smoke, Bob's case-bound
 synthetic payment read, Alice's denial for the same requested capability on
 her own case, and a new high-risk approval in the existing `app_users` lane.

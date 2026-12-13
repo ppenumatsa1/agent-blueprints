@@ -21,6 +21,10 @@ formal readiness assessments.
   [deployment plan](../../golden-paths/workflows/maf/order-resolution/deployment/plan.md)
   without replaying either case.
 
+- **Order Resolution SPA dependency ([#68](https://github.com/ppenumatsa1/agent-blueprints/pull/68)): qualification pending.**
+  Replace the affected Zod pin, verify the dependency in CI and the resulting
+  image, then roll the SPA alone. Keep the payment acceptance issue separate.
+
 - **Order Resolution PostgreSQL continuation (#62): selected synthetic
   POC validation passed.** Exact-source readiness
   and security passed for `e5e9583`; migration `0013`, the qualified API
