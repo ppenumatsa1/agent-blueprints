@@ -43,9 +43,9 @@ data out of the PR.
 - Confirmed the existing Azure resource-group write scope, Entra sign-in,
   and PostgreSQL administrator access over verified TLS. The live schema
   has cases in nonterminal statuses; a traffic change requires resolving the
-  impact on those cases without deleting data or replaying effects. Hosted
-  publication privileges and browser-origin access remain to be observed.
-  No Azure writes yet.
+  impact on those cases without deleting data or replaying effects. Browser
+  origin and signed-in access were observed for all three authorized profiles;
+  those observations do not verify a workflow or a tool call.
 - Draft PR [#68](https://github.com/ppenumatsa1/agent-blueprints/pull/68), first
   candidate `d6385a1`: independent API/SPA built and started; health and
   unauthenticated API denial passed; all ten deterministic cases passed.
@@ -58,9 +58,15 @@ data out of the PR.
   decision authority and checkpoints. No separately mapped Business reader
   managed identity was present at preflight. The dedicated reader identity
   was created without other Azure roles; it is not yet attached to the API.
-  A clean PostgreSQL fixture verified the reader's allowed payment reads and
-  denied writes, schema creation and unrelated checkpoint reads.
-- Candidate `04a590e` built the API and SPA from Git exports. The packaged
-  hosted bridge and Business mount passed offline startup verification; the
-  responsive browser suite passed. The exact-head CI job reported a moved
-  Business test formatting failure; fix and rerun before the image roll.
+  The non-admin Entra mapping and scoped grants were committed and read back
+  in live PostgreSQL. The reader can read payment projections but cannot
+  write, create in `public`, or read checkpoints. The writer retained its
+  checkpoint write privileges. The same grant script passed on a clean
+  PostgreSQL fixture. No schema, application traffic, route, or case data
+  changed during this preparation.
+- The packaged hosted bridge and Business mount passed offline checks on
+  `04a590e`, and the responsive browser suite passed. API and SPA images were
+  rebuilt from the Git export of `04c0d85`; they were not published. Its
+  readiness run (`49147125970`) passed seven shards but failed combined test
+  discovery because one relocated test imported a sibling as a top-level
+  module. Correct the import and verify exact-head CI before the image roll.

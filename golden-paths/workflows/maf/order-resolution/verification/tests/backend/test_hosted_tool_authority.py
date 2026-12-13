@@ -34,7 +34,7 @@ from app.order_resolution.tool_middleware import TrustedPrincipal
 from app.order_resolution.tool_policy import load_policy_path
 from app.order_resolution.tool_stage import BoundMCPTransport, ToolStage, TrustedRunContext
 from tests.backend.test_order_resolution import payload
-from test_security import scoped_url
+from tests.backend.test_security import scoped_url
 from tests.backend.test_tool_stage import ScriptedClient
 
 
