@@ -122,11 +122,17 @@ data out of the PR.
   read-only lookup of the exact Toolbox version returned `Forbidden` under
   the operator identity. That blocks configuration inspection but does not
   explain the upstream `HTTP_400` or establish a missing consent.
+  A separate credential-free ARM read found one `RemoteTool` project
+  connection with `AgentOnBehalfOfUser` and the exact API MCP target. It did
+  not show the OAuth resource or scopes, or prove that Toolbox version 1
+  references that connection. A scoped App Insights query found the two
+  correlated discovery errors but no matching MCP ingress spans in the
+  sampled window; missing spans do not establish where the request stopped.
   A Foundry project operator with existing read access should inspect the
-  connection's target URL, OAuth resource and scopes, and the upstream
-  failure. Make no speculative access changes. After a confirmed correction,
-  use fresh cases to verify a permitted payment projection and an explicit
-  server-side denial without disclosure or effect.
+  Toolbox version's connection binding, OAuth resource and scopes, and the
+  upstream failure. Make no speculative access changes. After a confirmed
+  correction, use fresh cases to verify a permitted payment projection and
+  an explicit server-side denial without disclosure or effect.
 - **Evaluation: 10/10 deterministic cases passed** in candidate CI,
   including the authorized payment read, denied payment read and authorized
   order read. Live model-quality scores, read latency and token use are not
