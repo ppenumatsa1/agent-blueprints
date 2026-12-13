@@ -1,0 +1,2 @@
+verification/scenarios/order-adjustment/verification-contract.json -text
+verification/scenarios/order-resolution/verification-contract.json -text

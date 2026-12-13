@@ -1,0 +1,6 @@
+{
+  "name": "order-resolution",
+  "private": true,
+  "type": "module",
+  "workspaces": ["frontend"]
+}

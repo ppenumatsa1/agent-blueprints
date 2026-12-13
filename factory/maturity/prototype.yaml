@@ -52,10 +52,10 @@ requirements:
       - Test relevant races, concurrent requests, and cross-user or cross-tenant isolation, including session binding and unauthorized or duplicate effects.
 formal_readiness:
   target: prototype
-  source: ../../docs/readiness-contract.md
+  source: ../docs/readiness-contract.md
   note: >-
     The existing readiness contract and validator define the formal prototype
     result when selected or required. A catalog claim does not replace or relax
     that policy or establish a validator pass.
 references:
-  engineering_standards: ../../docs/engineering-standards.md
+  engineering_standards: ../standards/engineering-standards.md

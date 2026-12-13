@@ -137,6 +137,6 @@ requirements:
     evidence:
       - Revision-bound outcomes, evidence references, and a record of failures and deferred controls.
 references:
-  engineering_standards: ../../docs/engineering-standards.md
-  readiness_contract: ../../docs/readiness-contract.md
+  engineering_standards: ../standards/engineering-standards.md
+  readiness_contract: ../docs/readiness-contract.md
   prototype: prototype.yaml
