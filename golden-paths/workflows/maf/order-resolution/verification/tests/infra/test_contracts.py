@@ -326,57 +326,6 @@ class InfrastructureContractTests(unittest.TestCase):
             scripts["configure-postgres.ps1"],
         )
         self.assertIn("deployment-operator", scripts["common.ps1"])
-        self.assertIn("configure-entra.ps1", scripts["deploy.ps1"])
-        self.assertIn("[switch]$SkipPostgresConfiguration", scripts["deploy.ps1"])
-        self.assertIn(
-            "if (-not $SkipPostgresConfiguration)",
-            scripts["deploy.ps1"],
-        )
-        self.assertRegex(
-            scripts["deploy.ps1"],
-            r"\[Parameter\(Mandatory\)\]\s*\[string\]\$WorkingRoot",
-        )
-        self.assertIn(
-            "WorkingRoot must be outside the blueprint repository.",
-            scripts["deploy.ps1"],
-        )
-        preflight = re.search(
-            r'& "\$PSScriptRoot\\preflight\.ps1"(?P<arguments>.*?)\n\s*\$entraJson',
-            scripts["deploy.ps1"],
-            re.DOTALL,
-        )
-        self.assertIsNotNone(preflight)
-        self.assertNotIn("-OperatorObjectId", preflight.group("arguments"))
-        self.assertIn(
-            "scripts\\instantiate_maf.py --profile order-resolution",
-            scripts["deploy.ps1"],
-        )
-        self.assertIn("Assert-GeneratedOrderResolutionProject", scripts["deploy.ps1"])
-        self.assertIn("publish_order_resolution_hosted.py", combined)
-        self.assertIn("az deployment sub create", scripts["deploy.ps1"])
-        self.assertIn("$name.ToUpperInvariant()", scripts["deploy.ps1"])
-        self.assertIn("az acr build", scripts["deploy.ps1"])
-        self.assertEqual(scripts["deploy.ps1"].count("--no-logs"), 2)
-        self.assertIn("function Invoke-AzureCliDirect", scripts["deploy.ps1"])
-        self.assertIn("-IBm azure.cli @Arguments", scripts["deploy.ps1"])
-        self.assertEqual(
-            scripts["deploy.ps1"].count("Invoke-AzureCliDirect -Arguments"),
-            2,
-        )
-        self.assertIn(
-            "function Get-ContainerAppDeploymentImages",
-            scripts["deploy.ps1"],
-        )
-        self.assertIn(
-            "Existing $service application has immutable revisions but its deployment template is the placeholder image.",
-            scripts["deploy.ps1"],
-        )
-        self.assertIn(
-            "Existing $service application image must use an immutable sha256 digest.",
-            scripts["deploy.ps1"],
-        )
-        self.assertIn("apiImage = @{ value = $deploymentImages.api }", scripts["deploy.ps1"])
-        self.assertIn("webImage = @{ value = $deploymentImages.web }", scripts["deploy.ps1"])
         container_apps = (ROOT / "infra" / "modules" / "container-apps.bicep").read_text(
             encoding="utf-8"
         )
@@ -396,36 +345,6 @@ class InfrastructureContractTests(unittest.TestCase):
                 encoding="utf-8"
             ),
         )
-        self.assertIn("--file Dockerfile", scripts["deploy.ps1"])
-        self.assertNotIn(".azure-api.Dockerfile", scripts["deploy.ps1"])
-        self.assertIn(
-            "Assert-GeneratedApiImageContext",
-            scripts["deploy.ps1"],
-        )
-        self.assertIn(
-            "PythonPackageIndex must be a credentialless HTTPS package index URL.",
-            scripts["test-generated-api-image.ps1"],
-        )
-        self.assertIn("docker run", scripts["test-generated-api-image.ps1"])
-        self.assertIn(
-            "smoke-generated-api-image.py",
-            scripts["test-generated-api-image.ps1"],
-        )
-        self.assertIn("runpy.run_path", scripts["test-generated-api-image.ps1"])
-        self.assertIn("'WORKFLOW_HOST=hosted'", scripts["deploy.ps1"])
-        self.assertIn(
-            "eed3b665-ab3a-47b6-8f48-c9382fb1dad6",
-            scripts["deploy.ps1"],
-        )
-        self.assertIn(
-            "3913510d-42f4-4e42-8a64-420c390055eb",
-            scripts["deploy.ps1"],
-        )
-        self.assertIn("--scope $applicationInsightsResourceId", scripts["deploy.ps1"])
-        self.assertIn("publishRecord.identity_principal_id", scripts["deploy.ps1"])
-        self.assertIn("publishRecord.identity_client_id", scripts["deploy.ps1"])
-        self.assertIn("publishRecord.provisioning_status", scripts["deploy.ps1"])
-        self.assertNotIn("publishRecord.principal_id", scripts["deploy.ps1"])
         self.assertIn(
             '"AZURE_HOSTED_AGENT_PROVISIONING_STATUS"',
             scripts["health-check.py"],
@@ -453,7 +372,6 @@ class InfrastructureContractTests(unittest.TestCase):
             ),
             1,
         )
-        self.assertNotIn("AZURE_HOSTED_DATABASE_URL", scripts["deploy.ps1"])
         self.assertIn("Hosted.Workflow.Invoke", scripts["configure-entra.ps1"])
         self.assertIn("appRoleAssignments", scripts["configure-entra.ps1"])
         self.assertIn("-Encoding utf8NoBOM", scripts["configure-entra.ps1"])
@@ -478,16 +396,6 @@ class InfrastructureContractTests(unittest.TestCase):
             "$env:DATABASE_TLS_ROOT_CERT = $databaseTlsRootCert",
             scripts["migrate.ps1"],
         )
-        self.assertIn(
-            "test -r /etc/ssl/certs/ca-certificates.crt",
-            scripts["deploy.ps1"],
-        )
-        self.assertNotIn("SSL_CERT_FILE=", scripts["deploy.ps1"])
-        self.assertIn("proxy_pass http://api:8000;", scripts["deploy.ps1"])
-        self.assertIn("proxy_ssl_server_name on;", scripts["deploy.ps1"])
-        self.assertNotIn("blueprints\\maf\\workflow", scripts["deploy.ps1"])
-        self.assertNotIn("CHECKPOINT_ROOT", scripts["deploy.ps1"])
-        self.assertNotIn("BLUEPRINT_APPLICATION", scripts["deploy.ps1"])
         self.assertIn("Remove-PostgresOperatorFirewallRule", scripts["migrate.ps1"])
         self.assertIn(
             "Remove-PostgresOperatorFirewallRule", scripts["configure-postgres.ps1"]
@@ -504,152 +412,17 @@ class InfrastructureContractTests(unittest.TestCase):
         self.assertIn("azd down", scripts["teardown.ps1"])
         self.assertIn("az group delete", scripts["teardown.ps1"])
 
-    def test_hosted_publication_is_restart_safe_and_staged(self):
-        deploy = (ROOT / "deployment" / "azure" / "deploy.ps1").read_text(
-            encoding="utf-8"
-        )
-        self.assertIn("--require-active", deploy)
-        pending_publish = deploy.index("-Record (Invoke-HostedPublisher)")
-        bootstrap_api = deploy.index("Generated API bootstrap deployment failed.")
-        bootstrap_identity = deploy.index(
-            "HOSTED_SERVICE_PRINCIPAL_ID=$($entra.apiServicePrincipalObjectId)"
-        )
-        hosted_grant = deploy.index(
-            "-HostedServicePrincipalObjectId $pendingPublishRecord.identity_principal_id"
-        )
-        monitoring_grant = deploy.index(
-            "--assignee-object-id $pendingPublishRecord.identity_principal_id"
-        )
-        scope_verification = deploy.index("verify_hosted_agent_scope.py")
-        role_assignment = deploy.index("az role assignment create")
-        active_publish = deploy.index(
-            "-Record (Invoke-HostedPublisher -RequireActive)"
-        )
-        self.assertLess(bootstrap_api, pending_publish)
-        self.assertLess(bootstrap_identity, pending_publish)
-        self.assertLess(pending_publish, hosted_grant)
-        self.assertLess(pending_publish, monitoring_grant)
-        self.assertLess(monitoring_grant, active_publish)
-        self.assertLess(hosted_grant, active_publish)
-        self.assertLess(scope_verification, role_assignment)
-        self.assertIn("-ExpectedIdentity $pendingPublishRecord", deploy)
-        self.assertEqual(deploy.count("'--publish'"), 1)
-        self.assertEqual(deploy.count("function Invoke-HostedPublisher"), 1)
-        publisher_environment = deploy[
-            deploy.index("$env:FOUNDRY_PROJECT_ENDPOINT"):pending_publish
-        ]
-        self.assertIn("ORDER_RESOLUTION_API_ENDPOINT", publisher_environment)
-        self.assertIn("ORDER_RESOLUTION_API_SCOPE", publisher_environment)
-        self.assertIn(
-            "$env:APPLICATIONINSIGHTS_CONNECTION_STRING",
-            publisher_environment,
-        )
-        self.assertIn("$env:SOURCE_REVISION = $sourceRevision", publisher_environment)
-        self.assertIn(
-            "$env:DEPLOYMENT_REVISION = $sourceRevision",
-            publisher_environment,
-        )
-        self.assertIn("HOSTED_AGENT_VERSION=$($publishRecord.agent_version)", deploy)
-        self.assertIn("AZURE_HOSTED_APPINSIGHTS_ROLE_ASSIGNMENT_ID", deploy)
+    def test_hosted_api_uses_the_canonical_bridge_and_system_ca(self):
         container_apps = (
             ROOT / "infra" / "modules" / "container-apps.bicep"
         ).read_text(encoding="utf-8")
         self.assertIn("name: 'HOSTED_AGENT_VERSION'", container_apps)
-        self.assertIn("properties.ConnectionString", deploy)
-        self.assertIn("APPLICATIONINSIGHTS_RESOURCE_ID", deploy)
-        self.assertNotIn("[System.IO.Path]::GetTempPath()", deploy)
-        self.assertNotIn("'.azure\\deployment-work'", deploy)
-        self.assertIn("WorkingRoot must be outside the blueprint repository.", deploy)
-        self.assertNotIn("$env:DATABASE_URL =", publisher_environment)
-        self.assertNotIn("$env:DATABASE_AUTH_MODE =", publisher_environment)
-        self.assertNotIn("$env:PGSSLROOTCERT =", publisher_environment)
-        self.assertIn("StartsWith('DATABASE_')", deploy)
-        self.assertIn("/api/internal/hosted/v1", deploy)
-        self.assertIn("HOSTED_SERVICE_APP_ROLE=Hosted.Workflow.Invoke", deploy)
-        self.assertIn(
-            "backend\\app\\api\\routes\\hosted_service.py",
-            (ROOT / "deployment" / "azure" / "common.ps1").read_text(
-                encoding="utf-8"
-            ),
-        )
-        self.assertIn(
-            "hosted-agent\\src\\order_resolution_hosted\\bridge.py",
-            (ROOT / "deployment" / "azure" / "common.ps1").read_text(
-                encoding="utf-8"
-            ),
-        )
-        self.assertIn("build_workflow_host", deploy)
-        common = (ROOT / "deployment" / "azure" / "common.ps1").read_text(
-            encoding="utf-8"
-        )
-        self.assertIn(
-            "'hosted-agent\\src\\order_resolution_hosted'",
-            common,
-        )
-        self.assertIn(
-            "'backend\\order_resolution_hosted\\client.py'",
-            common,
-        )
-        self.assertIn(
-            "'backend\\order_resolution_hosted\\credentials.py'",
-            common,
-        )
-        self.assertIn(
-            "$targetPackage = Join-Path $backend 'order_resolution_hosted'",
-            common,
-        )
-        self.assertIn(
-            "Generated backend bridge source is not byte-identical",
-            common,
-        )
-        self.assertIn(
-            "The API bridge depends on the full hosted runtime",
-            common,
-        )
-        self.assertIn(
-            "The API bridge sends caller-selected Foundry identity or session metadata.",
-            common,
-        )
-        self.assertIn(r"\bagent_session_id\b", common)
-        self.assertIn('"caller_id"', common)
-        self.assertIn(r'"actor(?:\.|_)subject"', common)
-        self.assertIn(
-            "SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt",
-            common,
-        )
-        self.assertIn(
-            "Generated backend Dockerfile does not contain the canonical bridge contract.",
-            common,
-        )
-        smoke = (
-            ROOT / "deployment" / "azure" / "smoke-generated-api-image.py"
-        ).read_text(encoding="utf-8")
-        self.assertIn("create_app(", smoke)
-        self.assertIn("order_resolution_hosted.bridge", smoke)
-        self.assertIn("credentials", smoke)
-        self.assertIn("/api/internal/hosted/v1", deploy)
-        self.assertIn("HOSTED_SERVICE_PRINCIPAL_ID", deploy)
-        self.assertIn(
-            'Suffix = "/agents/$HostedAgentName/endpoint/protocols/openai/responses"',
-            deploy,
-        )
-        self.assertIn(
-            'Suffix = "/agents/$HostedAgentName/endpoint/protocols/openai/conversations"',
-            deploy,
-        )
-        self.assertIn(
-            "HostedWorkflowEndpoint and HostedResponsesEndpoint must identify",
-            deploy,
-        )
-        self.assertIn("configure-container-app-auth-clients.py", deploy)
-        self.assertIn("04b07795-8ddb-461a-bbee-02f9e1bf7b46", deploy)
-        self.assertNotIn("WORKFLOW_HOST=local", deploy)
-        self.assertNotIn("CHECKPOINT_ROOT", deploy)
-        self.assertNotIn("bootstrap.invalid", deploy)
-        self.assertIn("MIGRATION_DATABASE_PASSWORD_REFERENCE", deploy)
-        self.assertNotIn("$values['MIGRATION_DATABASE_PASSWORD']", deploy)
-        self.assertIn("AZURE_HOSTED_AGENT_RBAC_SCOPE_SOURCE", deploy)
-        self.assertNotIn("[string]$HostedAgentRbacScope", deploy)
+        dockerfile = (ROOT / "backend" / "Dockerfile").read_text(encoding="utf-8")
+        self.assertIn("SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt", dockerfile)
+        self.assertIn("test -r /etc/ssl/certs/ca-certificates.crt", dockerfile)
+        for name in ("__init__.py", "bridge.py", "client.py", "credentials.py"):
+            self.assertIn(f"hosted-agent/src/order_resolution_hosted/{name}", dockerfile)
+        self.assertNotIn("backend/order_resolution_hosted/", dockerfile)
 
     def test_parameter_binding_contains_only_nonsecret_required_inputs(self):
         binding = json.loads((INFRA / "main.parameters.json").read_text(encoding="utf-8"))

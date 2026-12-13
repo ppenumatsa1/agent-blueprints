@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 try:
-    from scripts.verify_app_insights_correlation import (
+    from verification.verify_app_insights_correlation import (
         _azure_cli,
         _quoted,
         _query_workspace,

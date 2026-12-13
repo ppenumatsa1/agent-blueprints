@@ -4,7 +4,6 @@ import argparse
 import asyncio
 import base64
 import hashlib
-import importlib.util
 import json
 import os
 import re
@@ -1718,21 +1717,12 @@ def main(argv: list[str] | None = None) -> int:
         missing.append("--verification-source-revision")
     if missing:
         parser.error("Missing required values: " + ", ".join(missing))
-    from app.order_resolution.evaluation import load_golden_expected_outputs
+    from tests.test_order_resolution_contract import CASES, assert_subset
 
-    golden_path = ROOT / "verification" / "scenarios" / "order-resolution" / "golden-cases.json"
-    expected = load_golden_expected_outputs(golden_path)
+    expected = {case_id: case["expected"] for case_id, case in CASES.items()}
     selected = set(args.case_ids)
     if selected - expected.keys() or len(selected) != len(args.case_ids):
         parser.error("Select distinct canonical scenario IDs.")
-    contract_path = ROOT / "verification" / "tests" / "test_order_resolution_contract.py"
-    spec = importlib.util.spec_from_file_location(
-        "order_resolution_contract_assertions", contract_path
-    )
-    if spec is None or spec.loader is None:
-        raise RuntimeError("Canonical scenario assertions are unavailable.")
-    contract_tests = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(contract_tests)
     results = create_results(
         base_url=os.environ["MAF_REAL_BASE_URL"],
         auth_file=os.environ["MAF_REAL_AUTH_FILE"],
@@ -1747,7 +1737,7 @@ def main(argv: list[str] | None = None) -> int:
         results,
         selected,
         expected,
-        contract_tests.assert_subset,
+        assert_subset,
         approval_mode=os.environ.get("MAF_LIVE_APPROVAL_MODE", "assigned_reviewer"),
     )
     print(

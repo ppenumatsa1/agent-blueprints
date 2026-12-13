@@ -18,6 +18,9 @@ FROM nginxinc/nginx-unprivileged:alpine
 USER root
 RUN apk add --no-cache ca-certificates && test -r /etc/ssl/certs/ca-certificates.crt
 USER 101
-COPY frontend/nginx.conf /etc/nginx/conf.d/default.conf
+ENV API_UPSTREAM_SCHEME=http \
+    API_UPSTREAM_HOST=api:8000 \
+    NGINX_ENVSUBST_FILTER='^API_UPSTREAM_(SCHEME|HOST)$'
+COPY frontend/nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=build /app/frontend/dist/ /usr/share/nginx/html/
 EXPOSE 8080

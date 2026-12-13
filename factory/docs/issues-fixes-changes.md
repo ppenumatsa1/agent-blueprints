@@ -4,6 +4,15 @@ This log records significant implementation and deployment corrections together
 with their evidence and remaining validation gaps. An entry does not change a
 plan or release status unless the corresponding validation is complete.
 
+## Order Resolution Golden Path cleanup
+
+[#68](https://github.com/ppenumatsa1/agent-blueprints/pull/68) separates reusable
+Factory assets from the self-contained application. It retires assembly
+overlays and the generator-era Azure bootstrap, preserves the hosted and
+PostgreSQL verification boundaries, and replaces the formal POC scoring
+pipeline with ten deterministic MAF evaluations. The deployment plan tracks
+database permissions, exact-head CI and live verification separately.
+
 ## 2026-12-11 - Checkpoint-backed review POC rollout
 
 Exact source `e5e9583` passed readiness and security, and the qualified API

@@ -33,9 +33,9 @@ from app.order_resolution.tool_contracts import VerifiedReadBinding
 from app.order_resolution.tool_middleware import TrustedPrincipal
 from app.order_resolution.tool_policy import load_policy_path
 from app.order_resolution.tool_stage import BoundMCPTransport, ToolStage, TrustedRunContext
-from test_order_resolution import payload
+from tests.backend.test_order_resolution import payload
 from test_security import scoped_url
-from test_tool_stage import ScriptedClient
+from tests.backend.test_tool_stage import ScriptedClient
 
 
 @unittest.skipUnless(os.environ.get("MAF_TEST_DATABASE_URL"), "isolated PostgreSQL required")

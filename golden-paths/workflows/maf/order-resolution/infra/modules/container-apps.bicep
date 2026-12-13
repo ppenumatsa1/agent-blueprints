@@ -325,6 +325,16 @@ resource web 'Microsoft.App/containerApps@2025-07-01' = {
         {
           name: 'web'
           image: webImage
+          env: [
+            {
+              name: 'API_UPSTREAM_SCHEME'
+              value: 'https'
+            }
+            {
+              name: 'API_UPSTREAM_HOST'
+              value: '${namePrefix}-api.${environment.properties.defaultDomain}'
+            }
+          ]
           resources: {
             cpu: json('0.25')
             memory: '0.5Gi'

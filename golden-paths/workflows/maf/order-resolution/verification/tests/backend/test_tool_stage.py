@@ -37,7 +37,7 @@ from app.order_resolution.workflow import (
     build_order_resolution_workflow,
 )
 from agent_framework import InMemoryCheckpointStorage
-from test_order_resolution_graph import GraphStore, collect, source
+from tests.backend.test_order_resolution_graph import GraphStore, collect, source
 
 
 class ScriptedClient(

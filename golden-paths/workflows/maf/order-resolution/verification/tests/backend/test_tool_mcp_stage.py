@@ -24,8 +24,8 @@ from app.order_resolution.tool_stage import (
     ToolStage,
     TrustedRunContext,
 )
-from test_order_mcp import CASE, POLICY, Identity, Service, binding
-from test_tool_stage import ScriptedClient
+from tests.backend.test_order_mcp import CASE, POLICY, Identity, Service, binding
+from tests.backend.test_tool_stage import ScriptedClient
 
 
 class NativeMCPStageTests(unittest.IsolatedAsyncioTestCase):

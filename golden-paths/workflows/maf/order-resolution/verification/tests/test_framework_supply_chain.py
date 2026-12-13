@@ -90,48 +90,17 @@ class MafSupplyChainTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "wheel digest mismatch"):
                 VERIFY.verify_wheel(wheel, "0" * 64)
 
-    def test_source_generated_and_container_installations_use_the_guarded_uv_lock(self):
-        workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-        source_step = workflow.split(
-            "      - name: Install uv and locked blueprint dependencies\n", 1
-        )[1].split("      - name:", 1)[0]
-        generated_step = workflow.split(
-            "      - name: Install generated project test dependencies\n", 1
-        )[1].split("      - name:", 1)[0]
-        self.assertIn("python scripts/verify_framework_supply_chain.py", source_step)
-        self.assertIn("uv sync --locked", source_step)
-        self.assertIn(
-            "if: matrix.kind == 'default' || matrix.kind == 'profile' || matrix.kind == 'profile-hosted'",
-            generated_step,
-        )
-        self.assertIn(
-            'if [ "${{ matrix.kind }}" = default ]; then\n'
-            '            project="$GENERATED_DIR"\n'
-            '            wheel_dir="$RUNNER_TEMP/maf-generated-framework-core"\n'
-            "          else\n"
-            '            project="$ORDER_RESOLUTION_DIR"\n'
-            '            wheel_dir="$RUNNER_TEMP/maf-order-resolution-framework-core"\n'
-            "          fi",
-            generated_step,
-        )
-        verifier = 'python "$project/backend/scripts/verify_framework_supply_chain.py"'
-        locked_install = 'uv sync --locked --project "$project/backend"'
-        self.assertIn(verifier, generated_step)
-        self.assertIn(locked_install, generated_step)
-        self.assertLess(
-            generated_step.index(verifier), generated_step.index(locked_install)
-        )
-        self.assertNotIn("pip install -r", source_step + generated_step)
-
+    def test_api_container_installs_the_verified_lock_with_hashes(self):
         dockerfile = (BACKEND / "Dockerfile").read_text(encoding="utf-8")
-        self.assertIn("pyproject.toml uv.lock", dockerfile)
-        self.assertIn("scripts/verify_framework_supply_chain.py", dockerfile)
-        self.assertIn("uv pip install --system --no-cache --require-hashes", dockerfile)
+        verify = dockerfile.index("python verification/verify_framework_supply_chain.py")
+        export = dockerfile.index("uv export --locked")
+        install = dockerfile.index("uv pip install --system --no-cache --require-hashes")
+        self.assertLess(verify, export)
+        self.assertLess(export, install)
         self.assertIn("ca-certificates", dockerfile)
         self.assertIn("test -r /etc/ssl/certs/ca-certificates.crt", dockerfile)
         self.assertIn("SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt", dockerfile)
-        self.assertIn("COPY --chown=blueprint:blueprint migrations/ migrations/", dockerfile)
-        self.assertNotIn("requirements.txt", dockerfile)
+        self.assertIn("COPY --chown=blueprint:blueprint backend/migrations/ migrations/", dockerfile)
 
     @staticmethod
     def write_manifests(

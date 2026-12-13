@@ -11,8 +11,10 @@ the infrastructure template against the existing POC as part of an image roll.
    Assess unresolved cases and mixed revisions before changing traffic.
 2. Build only affected images from the Golden Path root. API uses
    `backend/Dockerfile`; SPA uses `frontend/Dockerfile` with the approved public
-   Entra build inputs. Verify the images, push to the approved registry, and
-   record the registry digests.
+   Entra build inputs. Set `API_UPSTREAM_SCHEME=https` and `API_UPSTREAM_HOST`
+   to the existing API ingress hostname when rolling the SPA. Nginx uses
+   that hostname for TLS verification and preserves the API request path.
+   Verify the images, push to the approved registry, and record the digests.
 3. Check that PostgreSQL is running. Confirm the two passwordless runtime
    logins and their effective permissions. Attach a separately authorized
    reader managed identity and create its Entra-mapped role if missing. Run

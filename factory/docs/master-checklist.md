@@ -1,13 +1,21 @@
 # Master checklist and implementation plan
 
-This is the current project tracker. The [POC 1 plan](../.azure/deployment-plan.md)
+This is the current project tracker. The [Order Resolution POC plan](../../golden-paths/workflows/maf/order-resolution/deployment/plan.md)
 selects its operations, dependencies, and checks. The
-[POC](../factory/maturity/poc.yaml) and
-[Prototype](../factory/maturity/prototype.yaml) policies define their maturity
+[POC](../maturity/poc.yaml) and
+[Prototype](../maturity/prototype.yaml) policies define their maturity
 requirements; the [readiness contract](readiness-contract.md) governs selected
 formal readiness assessments.
 
 ## Current work
+
+- **Canonical Order Resolution Golden Path ([#68](https://github.com/ppenumatsa1/agent-blueprints/pull/68)): in progress.**
+  Acceptance: standalone API, SPA and hosted builds; separate database roles;
+  ten deterministic evaluations including authorized and denied payment reads;
+  unchanged POC security behavior and live acceptance. The first candidate
+  passed image startup and all ten evaluations. Follow the
+  [deployment plan](../../golden-paths/workflows/maf/order-resolution/deployment/plan.md)
+  for the exact-head and live evidence still needed.
 
 - **Order Resolution PostgreSQL continuation (#62): selected synthetic
   POC validation passed.** Exact-source readiness

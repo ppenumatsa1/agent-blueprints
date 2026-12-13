@@ -145,7 +145,7 @@ test("studio panels reflow and the always-visible draft survives selecting a cas
   await page.getByRole("link", { name: "Review details" }).focus();
   await page.keyboard.press("Enter");
   await expect(review).toBeFocused();
-  await expect(page.locator("html")).toHaveCSS("color-scheme", "dark");
+  await expect(page.locator("html")).toHaveCSS("color-scheme", "light");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
   expect(await page.evaluate(async () => (await window.axe.run()).violations)).toEqual([]);

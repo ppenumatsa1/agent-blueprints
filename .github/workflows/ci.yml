@@ -66,7 +66,7 @@ jobs:
       - name: Install and verify backend and Business API dependencies
         working-directory: ${{ env.ORDER_RESOLUTION }}
         run: |
-          python verification/verify_framework_supply_chain.py --output-dir "$RUNNER_TEMP/maf-framework-core"
+          python verification/verify_framework_supply_chain.py --backend-root backend --output-dir "$RUNNER_TEMP/maf-framework-core"
           python -m pip install uv==0.9.26
           uv sync --locked --project backend
           uv sync --locked --project business-service --extra dev
@@ -75,7 +75,7 @@ jobs:
           (cd business-service && uv run --no-sync mypy)
           uv build --wheel business-service --out-dir "$RUNNER_TEMP/business-wheel"
           uv pip install --python backend/.venv/bin/python --no-deps "$RUNNER_TEMP/business-wheel/"*.whl
-          uv run --no-sync --project backend ruff check backend
+          uv run --no-sync --project backend ruff check backend verification/evaluations
           uv run --no-sync --project backend ruff format --check backend
       - name: Run application, database, business and publisher regression tests
         working-directory: ${{ env.ORDER_RESOLUTION }}

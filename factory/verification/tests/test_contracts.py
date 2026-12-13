@@ -22,7 +22,6 @@ VALID_EXAMPLES = {
         "readiness-report.production.valid.json",
     ),
     "release-evidence": ("release-evidence.valid.json",),
-    "telemetry-event": ("telemetry-event.valid.json",),
 }
 
 

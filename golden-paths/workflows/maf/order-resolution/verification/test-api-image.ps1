@@ -1,23 +1,16 @@
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)]
-    [string]$GeneratedProjectRoot,
-
-    [string]$ImageTag = "agent-blueprints-order-resolution-api-import-test",
+    [string]$ImageTag = "order-resolution-api-test-$([guid]::NewGuid().ToString('N'))",
 
     [string]$PythonPackageIndex = "https://pypi.org/simple"
 )
 
 $ErrorActionPreference = 'Stop'
-$root = (Resolve-Path "$PSScriptRoot\..\..").Path
-. "$PSScriptRoot\common.ps1"
-
-$generatedRoot = Assert-GeneratedOrderResolutionProject `
-    -ProjectRoot $GeneratedProjectRoot
-$smokeScript = Join-Path $root 'deployment\azure\smoke-generated-api-image.py'
+$root = (Resolve-Path "$PSScriptRoot\..").Path
+$smokeScript = Join-Path $PSScriptRoot 'smoke-api-image.py'
 
 if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
-    throw 'Docker is required for the generated API image import regression.'
+    throw 'Docker is required for the API image import regression.'
 }
 $packageIndex = [uri]$PythonPackageIndex
 if (
@@ -30,22 +23,20 @@ if (
     throw 'PythonPackageIndex must be a credentialless HTTPS package index URL.'
 }
 
-$buildContext = Assert-GeneratedApiImageContext `
-    -ProjectRoot $generatedRoot
-
+Push-Location $root
 try {
-    Push-Location $buildContext
     docker build `
         --file backend/Dockerfile `
         --tag $ImageTag `
         --build-arg "PYTHON_PACKAGE_INDEX=$PythonPackageIndex" `
         .
     if ($LASTEXITCODE -ne 0) {
-        throw 'Generated API Docker image build failed.'
+        throw 'API Docker image build failed.'
     }
 
     docker run `
         --rm `
+        --network none `
         --entrypoint python `
         $ImageTag `
         -c (
@@ -55,20 +46,21 @@ try {
             'print(build_workflow_host.__module__, create_app.__module__)'
         )
     if ($LASTEXITCODE -ne 0) {
-        throw 'Generated API image cannot import the hosted bridge factory.'
+        throw 'API image cannot import the hosted bridge factory.'
     }
 
     docker run `
         --rm `
-        --volume "${smokeScript}:/tmp/smoke-generated-api-image.py:ro" `
+        --network none `
+        --volume "${smokeScript}:/tmp/smoke-api-image.py:ro" `
         --entrypoint python `
         $ImageTag `
         -c (
             "import runpy; " +
-            "runpy.run_path('/tmp/smoke-generated-api-image.py', run_name='__main__')"
+            "runpy.run_path('/tmp/smoke-api-image.py', run_name='__main__')"
         )
     if ($LASTEXITCODE -ne 0) {
-        throw 'Generated API image failed hosted composition and wire parity.'
+        throw 'API image failed hosted composition and wire parity.'
     }
 }
 finally {

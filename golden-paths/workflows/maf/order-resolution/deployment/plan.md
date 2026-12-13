@@ -46,3 +46,14 @@ data out of the PR.
   impact on those cases without deleting data or replaying effects. Hosted
   publication privileges and browser-origin access remain to be observed.
   No Azure writes yet.
+- Draft PR [#68](https://github.com/ppenumatsa1/agent-blueprints/pull/68), first
+  candidate `d6385a1`: independent API/SPA built and started; health and
+  unauthenticated API denial passed; all ten deterministic cases passed.
+  No live model-quality, identity, or token-usage result is implied.
+- The source-only cleanup does not require a hosted publication unless an
+  actual hosted runtime change is identified. SPA uses the canonical Nginx
+  template with the live HTTPS upstream for an existing-resource rollout.
+- Live database inspection showed one created case and eleven pending cases,
+  including recent changes and ten stored decision intents. Preserve their
+  decision authority and checkpoints. No separately mapped Business reader
+  managed identity was present at preflight.

@@ -12,7 +12,7 @@ try {
     az bicep lint --file infra\main.bicep
     if ($LASTEXITCODE -ne 0) { throw 'Bicep lint failed.' }
 
-    python -m unittest discover -s infra\tests -v
+    python -m unittest discover -s verification\tests\infra -v
     if ($LASTEXITCODE -ne 0) { throw 'Infrastructure contract tests failed.' }
 }
 finally {

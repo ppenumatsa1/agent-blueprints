@@ -16,7 +16,7 @@ package_root = Path(bridge.__file__).resolve().parent
 for module in (client, credentials):
     if Path(module.__file__).resolve().parent != package_root:
         raise RuntimeError(
-            "Generated API bridge dependencies did not resolve from one image package."
+            "API bridge dependencies did not resolve from one image package."
         )
 
 settings = Settings(
@@ -54,7 +54,7 @@ application = create_app(
 )
 host = application.state.service.host
 if type(host).__module__ != "order_resolution_hosted.bridge":
-    raise RuntimeError("Hosted API composition did not select the generated Responses bridge.")
+    raise RuntimeError("Hosted API composition did not select the Responses bridge.")
 
 print(f"{type(host).__module__}:{type(host).__name__}")
 

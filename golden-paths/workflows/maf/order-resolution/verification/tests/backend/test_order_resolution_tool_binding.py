@@ -87,7 +87,7 @@ class FixtureRunBindingTests(unittest.IsolatedAsyncioTestCase):
         from mcp.types import CallToolResult
 
         from app.order_resolution.tool_stage import BoundMCPTransport, ToolStage
-        from test_tool_stage import ScriptedClient
+        from tests.backend.test_tool_stage import ScriptedClient
 
         fixture_bindings = self.bindings if bindings is None else bindings
 
@@ -161,7 +161,7 @@ class FixtureRunBindingTests(unittest.IsolatedAsyncioTestCase):
         self,
     ):
         from app.order_resolution.workflow import build_order_resolution_workflow
-        from test_order_resolution_graph import GraphStore, collect, source
+        from tests.backend.test_order_resolution_graph import GraphStore, collect, source
 
         actor = self.actors["alice"]
         for context, allowed in (

@@ -73,6 +73,7 @@ $previousDatabaseAuthMode = $env:DATABASE_AUTH_MODE
 $previousDatabasePassword = $env:DATABASE_PASSWORD
 $previousDatabaseTlsMode = $env:DATABASE_TLS_MODE
 $previousDatabaseTlsRootCert = $env:DATABASE_TLS_ROOT_CERT
+$previousRuntimeRole = $env:ORDER_RESOLUTION_RUNTIME_DATABASE_ROLE
 $previousPgSslRootCert = $env:PGSSLROOTCERT
 $previousPassword = $env:PGPASSWORD
 $operatorRuleCreated = $false
@@ -91,12 +92,15 @@ try {
     $env:DATABASE_TLS_MODE = 'verify-full'
     $env:DATABASE_TLS_ROOT_CERT = $databaseTlsRootCert
     $env:PGSSLROOTCERT = $databaseTlsRootCert
+    $env:ORDER_RESOLUTION_RUNTIME_DATABASE_ROLE = $adminName
     Push-Location $backend
     try {
         uv run python -m app.infrastructure.migrations upgrade
         if ($LASTEXITCODE -ne 0) { throw 'Platform database migration failed.' }
         uv run python -m app.order_resolution.migrations upgrade
         if ($LASTEXITCODE -ne 0) { throw 'Order Resolution database migration failed.' }
+        uv run python -m app.order_resolution.migrations upgrade-checkpoints --confirm-authorized
+        if ($LASTEXITCODE -ne 0) { throw 'Hosted checkpoint schema initialization failed.' }
     }
     finally {
         Pop-Location
@@ -118,6 +122,7 @@ finally {
     $env:DATABASE_PASSWORD = $previousDatabasePassword
     $env:DATABASE_TLS_MODE = $previousDatabaseTlsMode
     $env:DATABASE_TLS_ROOT_CERT = $previousDatabaseTlsRootCert
+    $env:ORDER_RESOLUTION_RUNTIME_DATABASE_ROLE = $previousRuntimeRole
     $env:PGSSLROOTCERT = $previousPgSslRootCert
     $env:PGPASSWORD = $previousPassword
     if ($operatorRuleCreated) {

@@ -506,7 +506,7 @@ def verify(
             _read(evidence_path), source_revision, deployment_revision, environment
         )
         try:
-            from scripts.capture_foundry_trajectory_evidence import capture
+            from verification.capture_foundry_trajectory_evidence import capture
         except ModuleNotFoundError:
             from capture_foundry_trajectory_evidence import capture
         with ThreadPoolExecutor(max_workers=1) as executor:

@@ -11,7 +11,7 @@ from verification.verify_app_insights_correlation import verify
 class AppInsightsCorrelationTests(unittest.TestCase):
     def setUp(self):
         self.which = patch(
-            "scripts.verify_app_insights_correlation.shutil.which",
+            "verification.verify_app_insights_correlation.shutil.which",
             return_value="az",
         )
         self.which.start()
@@ -77,7 +77,7 @@ class AppInsightsCorrelationTests(unittest.TestCase):
 
     def test_exact_privacy_safe_pair_is_required(self):
         with patch(
-            "scripts.verify_app_insights_correlation.subprocess.run",
+            "verification.verify_app_insights_correlation.subprocess.run",
             return_value=self.result(),
         ) as run:
             artifact = verify(
@@ -120,7 +120,7 @@ class AppInsightsCorrelationTests(unittest.TestCase):
             with (
                 self.subTest(result=result.stdout),
                 patch(
-                    "scripts.verify_app_insights_correlation.subprocess.run",
+                    "verification.verify_app_insights_correlation.subprocess.run",
                     return_value=result,
                 ),
                 self.assertRaises(RuntimeError),
@@ -147,7 +147,7 @@ class AppInsightsCorrelationTests(unittest.TestCase):
             "expected_http_status": 403,
         }
         with patch(
-            "scripts.verify_app_insights_correlation.subprocess.run",
+            "verification.verify_app_insights_correlation.subprocess.run",
             return_value=Mock(returncode=0, stdout=json.dumps([observed]), stderr=""),
         ) as run:
             artifact = verify(
@@ -165,7 +165,7 @@ class AppInsightsCorrelationTests(unittest.TestCase):
         observed["matching_request_count"] = 0
         with (
             patch(
-                "scripts.verify_app_insights_correlation.subprocess.run",
+                "verification.verify_app_insights_correlation.subprocess.run",
                 return_value=Mock(
                     returncode=0,
                     stdout=json.dumps([observed]),
@@ -190,7 +190,7 @@ class AppInsightsCorrelationTests(unittest.TestCase):
         )
         resolved = Mock(returncode=0, stdout="customer-id\n", stderr="")
         with patch(
-            "scripts.verify_app_insights_correlation.subprocess.run",
+            "verification.verify_app_insights_correlation.subprocess.run",
             side_effect=(resolved, self.result()),
         ) as run:
             artifact = verify(
@@ -229,11 +229,11 @@ class AppInsightsCorrelationTests(unittest.TestCase):
     def test_platform_azure_cli_launcher_is_used(self):
         with (
             patch(
-                "scripts.verify_app_insights_correlation.shutil.which",
+                "verification.verify_app_insights_correlation.shutil.which",
                 return_value=r"C:\tools\az.cmd",
             ),
             patch(
-                "scripts.verify_app_insights_correlation.subprocess.run",
+                "verification.verify_app_insights_correlation.subprocess.run",
                 return_value=self.result(),
             ) as run,
         ):
@@ -249,7 +249,7 @@ class AppInsightsCorrelationTests(unittest.TestCase):
 
     def test_revision_mismatch_stops_before_query(self):
         with (
-            patch("scripts.verify_app_insights_correlation.subprocess.run") as run,
+            patch("verification.verify_app_insights_correlation.subprocess.run") as run,
             self.assertRaises(ValueError),
         ):
             verify(
@@ -263,7 +263,7 @@ class AppInsightsCorrelationTests(unittest.TestCase):
         run.assert_not_called()
         self.output.write_text("stale", encoding="utf-8")
         with (
-            patch("scripts.capture_foundry_trajectory_evidence.capture") as capture,
+            patch("verification.capture_foundry_trajectory_evidence.capture") as capture,
             self.assertRaises(FileExistsError),
         ):
             verify(
@@ -283,8 +283,8 @@ class AppInsightsCorrelationTests(unittest.TestCase):
     def test_existing_index_blocks_concurrent_capture_without_queries(self):
         previous = self.foundry.read_bytes()
         with (
-            patch("scripts.capture_foundry_trajectory_evidence.capture") as capture,
-            patch("scripts.verify_app_insights_correlation.subprocess.run") as query,
+            patch("verification.capture_foundry_trajectory_evidence.capture") as capture,
+            patch("verification.verify_app_insights_correlation.subprocess.run") as query,
             self.assertRaises(FileExistsError),
         ):
             verify(
@@ -309,7 +309,7 @@ class AppInsightsCorrelationTests(unittest.TestCase):
 
         with (
             patch(
-                "scripts.verify_app_insights_correlation.subprocess.run",
+                "verification.verify_app_insights_correlation.subprocess.run",
                 side_effect=query,
             ),
             self.assertRaises(FileExistsError),
@@ -468,7 +468,7 @@ class AppInsightsCorrelationTests(unittest.TestCase):
             stderr="",
         )
         with patch(
-            "scripts.verify_app_insights_correlation.subprocess.run",
+            "verification.verify_app_insights_correlation.subprocess.run",
             side_effect=(exact, details),
         ):
             artifact = verify(
@@ -542,7 +542,7 @@ class AppInsightsCorrelationTests(unittest.TestCase):
             return details
 
         with patch(
-            "scripts.verify_app_insights_correlation.subprocess.run", side_effect=query
+            "verification.verify_app_insights_correlation.subprocess.run", side_effect=query
         ):
             result = verify(
                 self.evidence,
@@ -572,11 +572,11 @@ class AppInsightsCorrelationTests(unittest.TestCase):
             with (
                 self.subTest(label=label),
                 patch(
-                    "scripts.capture_foundry_trajectory_evidence.capture",
+                    "verification.capture_foundry_trajectory_evidence.capture",
                     side_effect=write_index,
                 ),
                 patch(
-                    "scripts.verify_app_insights_correlation.subprocess.run",
+                    "verification.verify_app_insights_correlation.subprocess.run",
                     side_effect=(exact, details),
                 ),
                 self.assertRaises(ValueError),
@@ -596,11 +596,11 @@ class AppInsightsCorrelationTests(unittest.TestCase):
 
         with (
             patch(
-                "scripts.capture_foundry_trajectory_evidence.capture",
+                "verification.capture_foundry_trajectory_evidence.capture",
                 side_effect=RuntimeError("index failed"),
             ),
             patch(
-                "scripts.verify_app_insights_correlation.subprocess.run",
+                "verification.verify_app_insights_correlation.subprocess.run",
                 side_effect=(exact, details),
             ),
             self.assertRaisesRegex(RuntimeError, "index failed"),
@@ -623,11 +623,11 @@ class AppInsightsCorrelationTests(unittest.TestCase):
 
         with (
             patch(
-                "scripts.capture_foundry_trajectory_evidence.capture",
+                "verification.capture_foundry_trajectory_evidence.capture",
                 side_effect=good_index,
             ),
             patch(
-                "scripts.verify_app_insights_correlation.subprocess.run",
+                "verification.verify_app_insights_correlation.subprocess.run",
                 return_value=Mock(returncode=1, stdout="", stderr="query failed"),
             ),
             self.assertRaises(RuntimeError),
@@ -678,7 +678,7 @@ class AppInsightsCorrelationTests(unittest.TestCase):
             with (
                 self.subTest(label=label),
                 patch(
-                    "scripts.verify_app_insights_correlation.subprocess.run",
+                    "verification.verify_app_insights_correlation.subprocess.run",
                     side_effect=(
                         exact,
                         Mock(
@@ -703,11 +703,11 @@ class AppInsightsCorrelationTests(unittest.TestCase):
         self.foundry.unlink()
         with (
             patch(
-                "scripts.capture_foundry_trajectory_evidence.capture",
+                "verification.capture_foundry_trajectory_evidence.capture",
                 side_effect=good_index,
             ),
             patch(
-                "scripts.verify_app_insights_correlation.subprocess.run",
+                "verification.verify_app_insights_correlation.subprocess.run",
                 side_effect=(
                     exact,
                     Mock(returncode=0, stdout=json.dumps(variants["raw content"])),
@@ -739,7 +739,7 @@ class AppInsightsCorrelationTests(unittest.TestCase):
         )
         self.evidence.write_text(json.dumps(value), encoding="utf-8")
         with (
-            patch("scripts.verify_app_insights_correlation.subprocess.run") as run,
+            patch("verification.verify_app_insights_correlation.subprocess.run") as run,
             self.assertRaises(ValueError),
         ):
             verify(
@@ -756,10 +756,7 @@ class AppInsightsCorrelationTests(unittest.TestCase):
         self,
     ):
         query_path = (
-            Path(__file__).resolve().parents[2]
-            / "profiles"
-            / "order-resolution"
-            / "verification"
+            Path(__file__).resolve().parents[1]
             / "queries"
             / "workflow-transaction.kql"
         )

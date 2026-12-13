@@ -2,15 +2,9 @@ import { createRoot } from "react-dom/client";
 import type { WorkflowCase, WorkflowClient } from "../../../../frontend/src/api";
 import { orderResolutionProfile } from "../../../../frontend/src/order-resolution";
 import { WorkflowWorkspace } from "../../../../frontend/src/workspace";
-import indexHtml from "../../../../frontend/index.html?raw";
 import "../../../../frontend/src/styles.css";
 import { fixtureCatalog, fixtureResult, fixtureStep, fixtureView } from "../unit/studio-fixtures";
 import type { WorkflowEvent } from "../../../../frontend/src/workflow-events";
-
-const theme = new DOMParser().parseFromString(indexHtml, "text/html").querySelector("style");
-if (!theme) throw new Error("Missing theme.");
-document.head.appendChild(theme);
-document.documentElement.dataset.theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 
 const automaticId = "80000000-0000-4000-8000-000000000008";
 const reviewId = "90000000-0000-4000-8000-000000000009";

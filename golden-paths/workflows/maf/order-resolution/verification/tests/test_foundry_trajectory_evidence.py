@@ -63,11 +63,11 @@ class FoundryTrajectoryEvidenceTests(unittest.TestCase):
         ]
         with (
             patch(
-                "scripts.capture_foundry_trajectory_evidence._azure_cli",
+                "verification.capture_foundry_trajectory_evidence._azure_cli",
                 return_value="az.cmd",
             ),
             patch(
-                "scripts.capture_foundry_trajectory_evidence.subprocess.run",
+                "verification.capture_foundry_trajectory_evidence.subprocess.run",
                 return_value=SimpleNamespace(
                     returncode=0,
                     stdout=json.dumps(rows),
@@ -109,11 +109,11 @@ class FoundryTrajectoryEvidenceTests(unittest.TestCase):
     def test_missing_foundry_root_never_produces_passing_evidence(self):
         with (
             patch(
-                "scripts.capture_foundry_trajectory_evidence._azure_cli",
+                "verification.capture_foundry_trajectory_evidence._azure_cli",
                 return_value="az",
             ),
             patch(
-                "scripts.capture_foundry_trajectory_evidence.subprocess.run",
+                "verification.capture_foundry_trajectory_evidence.subprocess.run",
                 return_value=SimpleNamespace(returncode=0, stdout="[]", stderr=""),
             ),
             self.assertRaisesRegex(RuntimeError, "not visible"),
@@ -133,7 +133,7 @@ class FoundryTrajectoryEvidenceTests(unittest.TestCase):
     def test_existing_evidence_is_never_overwritten(self):
         self.output.write_text("prior evidence", encoding="utf-8")
         with (
-            patch("scripts.capture_foundry_trajectory_evidence.subprocess.run") as run,
+            patch("verification.capture_foundry_trajectory_evidence.subprocess.run") as run,
             self.assertRaises(FileExistsError),
         ):
             capture(
