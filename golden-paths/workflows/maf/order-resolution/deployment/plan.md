@@ -32,6 +32,15 @@ authorized identities only where a selected case needs different permissions.
 5. Smoke the resulting deployment, exercise selected cases and record
    functional, security, evaluation, and telemetry results separately.
 
+The live selection is the SPA and API authentication smoke, Bob's case-bound
+synthetic payment read, Alice's denial for the same requested capability on
+her own case, and a new high-risk approval in the existing `app_users` lane.
+Verify a real delegated call, zero protected output on denial, and one
+recorded effect on an allowed approval. Leave restart and same-key replay
+in the isolated regression suite; do not disrupt the shared POC or reuse
+pre-existing pending cases. Distinguish observed tool selection from formal
+provider quality scores.
+
 Record target/identity details, source and deployed digests, permission
 observations, and browser evidence outside Git. Keep credentials and tenant
 data out of the PR.
@@ -70,3 +79,45 @@ data out of the PR.
   readiness run (`49147125970`) passed seven shards but failed combined test
   discovery because one relocated test imported a sibling as a top-level
   module. Correct the import and verify exact-head CI before the image roll.
+- **Candidate and rollout: passed.** `33b919d` fixed test discovery and passed
+  [exact-source readiness](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/49147808820)
+  and the [security workflow](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/49147808892).
+  API and SPA were built independently from that Git export and deployed by
+  registry digest. Both became healthy and served 100% of traffic, with
+  authenticated browser access and smoke responses of `200` (SPA), `204`
+  (health), and `401` (anonymous protected workflow and Business MCP).
+  The API uses the dedicated reader identity and passwordless DSN; the
+  existing writer/registry identity, verified TLS and approval mode were
+  preserved. The SPA verifies TLS to the existing API ingress. No migration,
+  seed, Foundry publication, route move, or treatment of historical cases
+  was needed. The recovery record includes the starting image digests and
+  settings to remove, not just image rollback.
+- **Functional: partial.** A fresh authenticated high-risk case entered
+  `app_users` approval, completed after an allowed decision, and recorded
+  exactly one verified synthetic partial-refund effect. That case did not
+  record a PostgreSQL checkpoint; it does not qualify checkpoint recovery
+  or the native delegated review path on its own.
+- **Protected payment reads: failed before authorization could be evaluated.**
+  Both new case-bound requests entered `created` and acknowledged the hosted
+  start. App Insights correlated both with Foundry v24 Toolbox `tools/list`
+  returning HTTP `500` and JSON-RPC `-32007`. Neither case recorded a payment
+  tool execution, terminal decision, or synthetic effect. Thus there is no
+  verified allow for Bob or authorization denial for Alice. A direct
+  Responses read under the operator identity returned `session_not_accessible`;
+  do not bypass that boundary, change credentials, or replay either case.
+  A separate read-only Toolbox discovery request under the operator identity
+  returned the same RPC error, with nested upstream `HTTP_400` and no more
+  specific safe diagnostic. The API's exact public OAuth discovery document
+  and unauthenticated challenge matched the protected MCP path. Next action:
+  inspect the configured connection's upstream request and auth metadata;
+  don't infer a missing role or consent from `HTTP_400`. Use fresh authorized
+  cases only after correcting the confirmed cause.
+- **Evaluation: 10/10 deterministic cases passed** in candidate CI,
+  including the authorized payment read, denied payment read and authorized
+  order read. Live model-quality scores, read latency and token use are not
+  qualified.
+- **Telemetry: partial.** App Insights correlated API, workflow and failure
+  traces to the fresh cases and recorded the successful effect stage. The
+  scoped rows had no matches for the tested bearer/JWT or payment-projection
+  markers. This is a bounded sample, not an all-export privacy guarantee or
+  evidence of an otherwise invisible tool invocation.

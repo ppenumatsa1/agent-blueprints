@@ -13,6 +13,16 @@ PostgreSQL verification boundaries, and replaces the formal POC scoring
 pipeline with ten deterministic MAF evaluations. The deployment plan tracks
 database permissions, exact-head CI and live verification separately.
 
+Candidate `33b919d` passed readiness and security and serves the existing POC
+API and SPA by digest. PostgreSQL verified the dedicated Business reader's
+scoped grants; no schema migration or Foundry route change was needed. The
+fresh shared-user approval recorded one verified synthetic effect. Both live
+payment-read selections failed at Foundry v24 Toolbox discovery
+(`tools/list`, HTTP `500`, JSON-RPC `-32007`), before entitlement could be
+verified. Preserve those cases without replay and follow the
+[current deployment plan](../../golden-paths/workflows/maf/order-resolution/deployment/plan.md)
+for the separate functional, security, evaluation, and telemetry outcomes.
+
 ## 2026-12-11 - Checkpoint-backed review POC rollout
 
 Exact source `e5e9583` passed readiness and security, and the qualified API
@@ -36,7 +46,7 @@ production-readiness backlog, not a POC blocker. Credential and access
 token protection is unchanged; no runtime, observability or gate changes
 were made. Do not extend these results to distinct reviewers, historical
 cases, or real data. See the
-[rollout evidence and disposition](../.azure/deployment-plan.md#december-11-checkpoint-backed-review-rollout).
+[archived rollout evidence and disposition](https://github.com/ppenumatsa1/agent-blueprints/blob/e9633b982f21df422e649f3702536d5adcb6c779/.azure/deployment-plan.md#december-11-checkpoint-backed-review-rollout).
 
 ## 2026-12-11 - Order Resolution checkpoint serialization
 

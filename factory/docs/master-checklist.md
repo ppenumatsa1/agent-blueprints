@@ -9,13 +9,16 @@ formal readiness assessments.
 
 ## Current work
 
-- **Canonical Order Resolution Golden Path ([#68](https://github.com/ppenumatsa1/agent-blueprints/pull/68)): in progress.**
+- **Canonical Order Resolution Golden Path ([#68](https://github.com/ppenumatsa1/agent-blueprints/pull/68)): deployed; live payment acceptance incomplete.**
   Acceptance: standalone API, SPA and hosted builds; separate database roles;
   ten deterministic evaluations including authorized and denied payment reads;
-  unchanged POC security behavior and live acceptance. The first candidate
-  passed image startup and all ten evaluations. Follow the
+  unchanged POC security behavior and live acceptance. Candidate `33b919d`
+  passed readiness and security, including ten evaluations, and its API and SPA
+  are serving the POC. A fresh shared-user approval recorded one synthetic
+  effect. Both live payment requests hit a correlated HTTP 500 and did not
+  establish a tool decision. Follow the
   [deployment plan](../../golden-paths/workflows/maf/order-resolution/deployment/plan.md)
-  for the exact-head and live evidence still needed.
+  to isolate the Toolbox failure without replaying either case.
 
 - **Order Resolution PostgreSQL continuation (#62): selected synthetic
   POC validation passed.** Exact-source readiness
@@ -25,7 +28,7 @@ formal readiness assessments.
   one effect for approval, zero for rejection, and no new claim or effect on
   replay. All four were observed for the authorized single user. Both
   order-summary relevance items scored `5/5` against `3/5`. See the
-  [rollout and evidence](../.azure/deployment-plan.md#december-11-checkpoint-backed-review-rollout).
+  [archived rollout and evidence](https://github.com/ppenumatsa1/agent-blueprints/blob/e9633b982f21df422e649f3702536d5adcb6c779/.azure/deployment-plan.md#december-11-checkpoint-backed-review-rollout).
   Trace correlation passed. Synthetic payload capture is a production-readiness
   backlog item and does not block this POC. Existing credential and access
   token safeguards remain required.
@@ -74,34 +77,34 @@ evidence in the prior documents are historical; see the
 | Deliverable | Existing acceptance | Tracked dependency |
 | --- | --- | --- |
 | Three-repository architecture and boundaries | Document Specification Studio, Agent Blueprints, and App/API Blueprints and their handoff. | [Overview](software-factory-overview.md) |
-| Reference analysis, catalog, and engineering standards | Document reference evidence, framework-native blueprints, and engineering boundaries without claiming unverified deployments. | [Standards](engineering-standards.md) |
-| Repository licensing | Select and include a license for the public repository. | [MIT License](../LICENSE) |
-| Supplied interactive architecture source | Include the original HTML without fabricating a replacement; retain its source bytes and identify it as a historical baseline. | [Original HTML](software-factory.html) |
+| Reference analysis, catalog, and engineering standards | Document reference evidence, framework-native Golden Paths, and engineering boundaries without claiming unverified deployments. | [Standards](../standards/engineering-standards.md) |
+| Repository licensing | Select and include a license for the public repository. | [MIT License](../../LICENSE) |
+| Supplied interactive architecture source | Include the original HTML without fabricating a replacement; retain its source bytes and identify it as a historical baseline. | [Original HTML](../../docs/software-factory.html) |
 | Prototype and production readiness contracts | Schemas and fixtures preserve per-requirement results, protect critical gates, disclose prototype limitations, and represent reviewed production risk acceptance. | [Readiness contract](readiness-contract.md) |
 | Living tracker and Phase 1 plan | Track status, acceptance criteria, evidence, and next actions; keep work packages independently verifiable. | This tracker |
 | Cross-framework Order Resolution specification | Define a versioned framework-neutral scenario set for triage, policy retrieval, deterministic resolution, authorized human decisions, idempotency, restart recovery, and evaluations while requiring native framework checkpoints and separate application persistence. | [Specification](order-resolution-specification-proposal.md) |
-| Executable Order Resolution acceptance contract | Encode exactly `order-resolution-spec/0.1.0` and `ORS-001` through `ORS-009`; preserve decimal USD round-half-up refunds, approval/action/outcome rules, explicit evidence failures, and separate business versus technical assertions without adding a runtime. | [Scenarios](../scenarios/order-resolution/README.md) |
-| Generated MAF Order Resolution application | Preserve default generation; add one explicit independently owned profile using FastAPI, React, PostgreSQL, Compose, native MAF workflow/checkpoints, deterministic proposals, authorized decisions, fail-closed policy evidence, durable synthetic effects, native evaluation, and no source runtime dependency. | [Profile](../profiles/order-resolution/README.md) |
-| MAF modularity foundation and supply-chain guard | Separate sibling backend/frontend contexts and API/lifecycle responsibilities, use canonical imports without compatibility shims, preserve native recovery, reject the compromised `agent-framework` umbrella distribution, verify the approved core wheel against the canonical `uv.lock`, and ensure generated-verifier failures and skips fail CI. | [Blueprint](../blueprints/maf/workflow/README.md) |
+| Executable Order Resolution acceptance contract | Preserve versioned functional assertions for `order-resolution-spec/0.1.0` separately from the ten-case POC evaluation. | [Scenarios](../../golden-paths/workflows/maf/order-resolution/verification/scenarios/order-resolution/) |
+| Standalone MAF Order Resolution application | Build the API, SPA, and hosted workflow from the canonical source without a generator or external repository dependencies. Preserve deterministic proposals, authorized decisions, native checkpoints, and durable synthetic effects. | [Golden Path](../../golden-paths/workflows/maf/order-resolution/README.md) |
+| MAF modularity foundation and supply-chain guard | Keep API and SPA build definitions independently verifiable, preserve native recovery, reject the compromised `agent-framework` umbrella distribution, and verify the approved core wheel against the canonical `uv.lock`. | [Development](../../golden-paths/workflows/maf/order-resolution/docs/development.md) |
 | Versioned database migrations | Preserve fresh-database creation and safely adopt only an exactly recognized legacy baseline; never stamp unrecognized or later-owned schemas. | [#24](https://github.com/ppenumatsa1/agent-blueprints/issues/24) |
-| Generated-project documentation | Copy adopter/operator guides and all eight design documents; map requirements to implementation/tests, maintain the evidence journal, distinguish current/planned capability, and verify links/copy inclusion. | [Blueprint design](../blueprints/maf/workflow/docs/design/specs.md) |
+| Golden Path documentation | Keep adopter and operator guides with the application; distinguish current capabilities from planned work and live evidence. | [Design](../../golden-paths/workflows/maf/order-resolution/docs/design/specs.md) |
 | Cross-platform developer experience | Maintain uv-based portable lock, Ruff/format, locked source/generated installs/builds, and usable editor tasks without shared runtime dependencies. | [#23](https://github.com/ppenumatsa1/agent-blueprints/issues/23) |
 | Reusable MAF extension patterns | Demonstrate independently needed application config and authorization around direct MAF `Agent`, `@tool`, `Executor` and `WorkflowBuilder`; retain explicitly versioned prompts and an independent generated fixture. | [#35](https://github.com/ppenumatsa1/agent-blueprints/issues/35) |
 | MAF evaluation extension | Define app-owned datasets, rubrics, deterministic checks and thresholds; map native MAF results strictly to selected-contract readiness checks; preserve failed/unverified semantics and source/generated independence without making unsupported quality claims. | [#25](https://github.com/ppenumatsa1/agent-blueprints/issues/25) |
 | Foundry-first infrastructure staging | Stage restrictive Bicep/azd paths without provisioning resources or claiming live connectivity. | [#18](https://github.com/ppenumatsa1/agent-blueprints/issues/18) |
 | Locked developer tooling dependency integration | Keep one canonical uv lock, install source/generated environments reproducibly, lint/format and build independent generated projects. | [#23](https://github.com/ppenumatsa1/agent-blueprints/issues/23) |
-| Cross-cutting implementation quality | Follow the [PR acceptance gate](engineering-standards.md#authorization-and-change-control). | [Implementation plan compatibility reference](implementation-plan.md#cross-cutting-pr-acceptance-gates) |
+| Cross-cutting implementation quality | Follow the [engineering standards](../standards/engineering-standards.md#authorization-and-change-control) and the selected maturity policy. | [Current POC plan](../../golden-paths/workflows/maf/order-resolution/deployment/plan.md) |
 | Versioned business database baseline | Explicit schema-owner migration, per-revision drift checks, restricted runtime startup, data preservation, future upgrades and recovery/rollback limits. | [#24](https://github.com/ppenumatsa1/agent-blueprints/issues/24) |
-| Combined engineering integration | Run source/generated security, durability, migrations, telemetry, independent acceptance, Compose, UI, and offline IaC together; preserve exact contracts and failed/unverified outcomes. | [Blueprint development](../blueprints/maf/workflow/docs/development.md) |
+| Combined engineering integration | Run the applicable security, durability, database, telemetry, browser, Compose, and IaC checks for the selected candidate. | [Development](../../golden-paths/workflows/maf/order-resolution/docs/development.md) |
 | Synthetic business scenario and approved contract (P1-01) | Approve a non-destructive scenario and exact contract digest, with explicit criticality and profile gates. | [#21](https://github.com/ppenumatsa1/agent-blueprints/issues/21) |
 | Normalized evidence and decision inputs (P1-02) | Map actual runner results, artifacts, baseline contracts, and signed human decisions to explicit IDs and scope. | P1-01 |
 | Executable readiness validator (P1-03) | Verify traceability, evidence bytes and freshness, criticality, decisions, and profile gates; reject invalid evidence as proof of passing. | P1-02 |
 | Readiness CLI and machine-readable report (P1-04) | Consume approved inputs, preserve outcomes and disclosures, emit a report, and use profile-appropriate exit codes. | P1-03 |
 | Local development stack (P1-05) | Start React, FastAPI, PostgreSQL, and Docker Compose; automated tests need no Azure credentials, while interactive sign-in uses existing Entra configuration. | P1-01 interfaces |
 | PostgreSQL startup readiness | Gate source/generated CI and Compose startup on final loopback TCP readiness, with bounded failure; never treat the temporary initialization socket as service readiness. | P1-05; [#38](https://github.com/ppenumatsa1/agent-blueprints/issues/38) |
-| Independent blueprint instantiation | Generate a self-contained project that builds, runs and tests without this repository; keep its synthetic readiness report distinct from trusted evidence. | [Generator](../scripts/instantiate_maf.py) |
+| Independent Golden Path build | Export the standalone tree and verify it builds, runs, and tests without the Factory checkout. | [Readiness workflow](../../.github/workflows/ci.yml) |
 | Business state, approvals, and idempotency (P1-06) | Persist isolated business and approval state and prevent duplicate or unauthorized database actions across both specified crash windows; verify with real restart tests. The action ledger covers effects in the same PostgreSQL transaction. | P1-01 and P1-05 interfaces |
-| Consequential external side-effect authorization and idempotency (P0) | See [engineering standards](engineering-standards.md#correctness-and-recovery): service-specific authorization, downstream idempotency, authoritative reconciliation, fail closed, manual resolution, outbox only persists intent, deduplication, and lost acknowledgment. | [#32](https://github.com/ppenumatsa1/agent-blueprints/issues/32) |
+| Consequential external side-effect authorization and idempotency (P0) | See [engineering standards](../standards/engineering-standards.md#correctness-and-recovery): service-specific authorization, downstream idempotency, authoritative reconciliation, fail closed, manual resolution, outbox only persists intent, deduplication, and lost acknowledgment. | [#32](https://github.com/ppenumatsa1/agent-blueprints/issues/32) |
 | Authenticated FastAPI service (P1-07) | Validate Entra tokens, scopes, roles, and record access; support optional delegated OBO and explicit errors. Test identity isolation and malformed and replayed requests. | P1-01 and P1-06 interfaces; [#27](https://github.com/ppenumatsa1/agent-blueprints/issues/27) |
 | Accessible React client (P1-08) | Use MSAL and show submission, status, approval, rejection, and error states without service secrets. Test visible states and safe retries. | P1-01 and P1-07 API contract; [#27](https://github.com/ppenumatsa1/agent-blueprints/issues/27) |
 | Framework-native durable MAF workflow (P1-09) | Use native local file checkpoints for isolated pause, resume, rejection, and recovery; keep hosted storage separate. Test repeated decisions, concurrency, and recovery without a universal wrapper. | P1-01 and P1-06 interfaces |
