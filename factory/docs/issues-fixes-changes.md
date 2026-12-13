@@ -27,8 +27,10 @@ for the separate functional, security, evaluation, and telemetry outcomes.
 
 The relocated SPA lock retained Zod `4.2.1`, which is affected by
 [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5).
-The frontend now pins `4.6.6` without changing other dependencies. The
-deployment plan tracks qualification separately from the Toolbox issue.
+The frontend pins `4.6.6` without changing other dependencies. Candidate
+`993ecfc` passed readiness and security; the digest-pinned SPA serves all
+traffic and passed live smoke. The API and Foundry were not changed. The
+default-branch alert is separate from the unmerged fix in #68.
 
 ## 2026-12-11 - Checkpoint-backed review POC rollout
 

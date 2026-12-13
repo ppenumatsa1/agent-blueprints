@@ -136,3 +136,17 @@ data out of the PR.
   scoped rows had no matches for the tested bearer/JWT or payment-projection
   markers. This is a bounded sample, not an all-export privacy guarantee or
   evidence of an otherwise invisible tool invocation.
+- **SPA dependency follow-up: deployed and smoke-tested.** `993ecfc` pins Zod
+  `4.6.6`. The independent frontend build, 271 unit tests, CSP check and 17
+  responsive browser tests passed. Exact-source
+  [readiness](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/49151385163)
+  and [security](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/49151385162)
+  passed, including installation from the committed lock on hosted CI.
+  The initial push did not confirm completion. Registry readback found the
+  candidate tag absent; one retry after refreshing the registry login
+  succeeded and the digest matched readback. The new SPA revision is healthy
+  at 100% traffic. The served bundle matches the built image bytes, the sign-in
+  page renders, proxied health returns `204`, and anonymous workflow and MCP
+  requests still return `401`. Existing signed-in drafts were left untouched,
+  so the fresh signed-in UI was not reverified after this SPA-only rollout.
+  API, Entra, PostgreSQL, and Foundry did not change.
