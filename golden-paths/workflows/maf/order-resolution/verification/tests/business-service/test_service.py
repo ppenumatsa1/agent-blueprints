@@ -79,7 +79,9 @@ class FakeDatabase(Database):
         self.calls.append((query, parameters))
         if "FROM wf_cases WHERE" in query:
             return Cursor(
-                dict(self.case) if parameters == (self.case["tenant_id"], self.case["id"]) else None
+                dict(self.case)
+                if parameters == (self.case["tenant_id"], self.case["id"])
+                else None
             )
         if parameters != (TENANT, CASE, ORDER):
             return Cursor(None)
@@ -95,7 +97,11 @@ class FakeDatabase(Database):
                 }
             )
         return Cursor(
-            {"order_id": ORDER, "status": "shipped", "customer_name": "Synthetic Customer"}
+            {
+                "order_id": ORDER,
+                "status": "shipped",
+                "customer_name": "Synthetic Customer",
+            }
         )
 
 
@@ -105,7 +111,8 @@ class Fixture:
         self.public = (
             self.key.public_key()
             .public_bytes(
-                serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo
+                serialization.Encoding.PEM,
+                serialization.PublicFormat.SubjectPublicKeyInfo,
             )
             .decode()
         )
@@ -178,7 +185,11 @@ class RestTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
             response.json(),
-            {"order_id": ORDER, "status": "shipped", "customer_name": "Synthetic Customer"},
+            {
+                "order_id": ORDER,
+                "status": "shipped",
+                "customer_name": "Synthetic Customer",
+            },
         )
         self.fixture.database.calls.clear()
         self.assertEqual(self.read(token, payment=True).status_code, 403)
@@ -255,16 +266,21 @@ class RestTests(unittest.TestCase):
         claims = jwt.decode(self.fixture.token(), options={"verify_signature": False})
         for token in (
             jwt.encode(claims, other, algorithm="RS256"),
-            jwt.encode(claims, "synthetic-hmac-key-not-used-by-server", algorithm="HS256"),
+            jwt.encode(
+                claims, "synthetic-hmac-key-not-used-by-server", algorithm="HS256"
+            ),
             jwt.encode(claims, None, algorithm="none"),
         ):
             self.assertEqual(self.read(token).status_code, 401)
 
     def test_assigned_policy_and_target_binding(self):
         self.assertEqual(
-            self.read(self.fixture.token(CHARLIE, ["Order.Supervisor"])).status_code, 403
+            self.read(self.fixture.token(CHARLIE, ["Order.Supervisor"])).status_code,
+            403,
         )
-        self.assertEqual(self.read(self.fixture.token(), case=OTHER_CASE).status_code, 403)
+        self.assertEqual(
+            self.read(self.fixture.token(), case=OTHER_CASE).status_code, 403
+        )
         self.assertEqual(
             self.read(self.fixture.token(), order="unassociated-order").status_code, 403
         )
@@ -289,12 +305,16 @@ class RestTests(unittest.TestCase):
         )
         self.assertEqual(self.read(stranger).status_code, 403)
         # Blueprint membership never substitutes for the exact caller allowlist.
-        unknown = self.fixture.token(azp=CHARLIE, xms_act_fct="11", xms_par_app_azp=CLIENT)
+        unknown = self.fixture.token(
+            azp=CHARLIE, xms_act_fct="11", xms_par_app_azp=CLIENT
+        )
         self.assertEqual(self.read(unknown).status_code, 401)
 
     def test_business_reads_do_not_require_or_confer_workflow_write_scopes(self):
         self.fixture.database.case.update(approval_mode="app_users", reviewer_id=None)
-        token = self.fixture.token(roles=["Order.Support", "Workflow.User"], scp="Orders.Read")
+        token = self.fixture.token(
+            roles=["Order.Support", "Workflow.User"], scp="Orders.Read"
+        )
         self.assertEqual(self.read(token).status_code, 200)
         access = asyncio.run(self.fixture.verifier.verify_token(token))
         principal = self.fixture.verifier.principal(access)
@@ -315,7 +335,9 @@ class RestTests(unittest.TestCase):
         token = self.fixture.token(CHARLIE, ["Order.Supervisor"])
         self.assertEqual(self.read(token).status_code, 403)
         admitted = self.fixture.token(
-            CHARLIE, ["Order.Supervisor", "Workflow.User"], scp="Orders.Read Payments.Read"
+            CHARLIE,
+            ["Order.Supervisor", "Workflow.User"],
+            scp="Orders.Read Payments.Read",
         )
         self.assertEqual(self.read(admitted).status_code, 200)
         self.assertEqual(self.read(admitted, payment=True).status_code, 200)
@@ -330,7 +352,8 @@ class RestTests(unittest.TestCase):
         }
         self.assertEqual(self.read(headers=forged).status_code, 401)
         self.assertEqual(
-            self.read(self.fixture.token(), payment=True, headers=forged).status_code, 403
+            self.read(self.fixture.token(), payment=True, headers=forged).status_code,
+            403,
         )
 
     def test_metadata_challenge_request_limits_and_no_redirects(self):
@@ -339,16 +362,26 @@ class RestTests(unittest.TestCase):
         metadata = self.client.get("/.well-known/oauth-protected-resource/mcp")
         self.assertEqual(metadata.status_code, 200)
         self.assertEqual(metadata.json()["resource"], "https://testserver/mcp")
-        self.assertEqual(set(metadata.json()["scopes_supported"]), {"Orders.Read", "Payments.Read"})
-        self.assertEqual(self.client.post("/mcp", content=b"x" * 16385).status_code, 413)
         self.assertEqual(
-            self.client.get("/mcp", headers={"Origin": "https://evil.example"}).status_code, 403
+            set(metadata.json()["scopes_supported"]), {"Orders.Read", "Payments.Read"}
         )
-        self.assertEqual(self.client.get("/mcp", headers={"Host": "evil.example"}).status_code, 400)
+        self.assertEqual(
+            self.client.post("/mcp", content=b"x" * 16385).status_code, 413
+        )
+        self.assertEqual(
+            self.client.get(
+                "/mcp", headers={"Origin": "https://evil.example"}
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.get("/mcp", headers={"Host": "evil.example"}).status_code, 400
+        )
         response = self.client.get("/mcp/", follow_redirects=False)
         self.assertNotIn(response.status_code, (301, 302, 307, 308))
         response = self.client.get(
-            "/mcp", headers=[("Authorization", "Bearer one"), ("Authorization", "Bearer two")]
+            "/mcp",
+            headers=[("Authorization", "Bearer one"), ("Authorization", "Bearer two")],
         )
         self.assertEqual(response.status_code, 401)
 
@@ -381,14 +414,18 @@ class RestTests(unittest.TestCase):
         access = asyncio.run(self.fixture.verifier.verify_token(token))
         principal = self.fixture.verifier.principal(access)
         api = BusinessAPI(self.fixture.database)
-        with patch("business_service.business_api.time.time", return_value=principal.expires_at):
+        with patch(
+            "business_service.business_api.time.time", return_value=principal.expires_at
+        ):
             from business_service.auth import AuthenticationRequired
 
             with self.assertRaises(AuthenticationRequired):
                 api.get_order_summary(principal, ReadRequest.model_validate(TARGET))
         self.assertEqual(self.fixture.database.calls, [])
         actual = self.fixture.database.get_case
-        clock = patch("business_service.business_api.time.time", return_value=principal.expires_at)
+        clock = patch(
+            "business_service.business_api.time.time", return_value=principal.expires_at
+        )
 
         def delayed(*args):
             row = actual(*args)
@@ -409,14 +446,18 @@ class RestTests(unittest.TestCase):
         def corrupt(*args):
             return {**actual(*args), "private_column": "must-not-leak"}
 
-        with patch.object(self.fixture.database, "get_order_summary", side_effect=corrupt):
+        with patch.object(
+            self.fixture.database, "get_order_summary", side_effect=corrupt
+        ):
             response = self.read(self.fixture.token())
         self.assertEqual(response.status_code, 503)
         self.assertNotIn("must-not-leak", response.text)
 
     def test_database_failure_does_not_return_success_shaped_result(self):
         with (
-            patch.object(self.fixture.database, "get_case", side_effect=RuntimeError("private")),
+            patch.object(
+                self.fixture.database, "get_case", side_effect=RuntimeError("private")
+            ),
             self.assertLogs("business_service.rest_api", level="ERROR") as logged,
         ):
             response = self.read(self.fixture.token())
@@ -450,11 +491,15 @@ class McpTestCase(unittest.IsolatedAsyncioTestCase):
             base_url="https://testserver",
             headers={"Authorization": f"Bearer {token}"},
         ) as http:
-            async with streamable_http_client("https://testserver/mcp", http_client=http) as (
+            async with streamable_http_client(
+                "https://testserver/mcp", http_client=http
+            ) as (
                 read,
                 write,
             ):
-                async with ClientSession(read, write, read_timeout_seconds=10) as client:
+                async with ClientSession(
+                    read, write, read_timeout_seconds=10
+                ) as client:
                     await client.initialize()
                     yield (client, http) if expose_http else client
 
@@ -479,7 +524,9 @@ class McpTests(McpTestCase):
 
     @with_lifespan
     async def test_real_native_protocol_bob_and_strict_arguments(self):
-        async with self.session(self.fixture.token(BOB, ["Order.Supervisor"])) as client:
+        async with self.session(
+            self.fixture.token(BOB, ["Order.Supervisor"])
+        ) as client:
             result = await client.call_tool("get_payment_summary", {"request": TARGET})
             self.assertFalse(result.is_error)
             self.assertEqual(result.structured_content["captured_minor"], 12500)
@@ -500,8 +547,12 @@ class McpTests(McpTestCase):
             def corrupt(*args):
                 return {**actual(*args), "private_column": "must-not-leak"}
 
-            with patch.object(self.fixture.database, "get_order_summary", side_effect=corrupt):
-                result = await client.call_tool("get_order_summary", {"request": TARGET})
+            with patch.object(
+                self.fixture.database, "get_order_summary", side_effect=corrupt
+            ):
+                result = await client.call_tool(
+                    "get_order_summary", {"request": TARGET}
+                )
             self.assertTrue(result.is_error)
             self.assertNotIn("must-not-leak", str(result))
 
@@ -509,7 +560,9 @@ class McpTests(McpTestCase):
     async def test_concurrent_identities_no_cross_user_authority(self):
         async def call(subject, roles):
             async with self.session(self.fixture.token(subject, roles)) as client:
-                return await client.call_tool("get_payment_summary", {"request": TARGET})
+                return await client.call_tool(
+                    "get_payment_summary", {"request": TARGET}
+                )
 
         alice, bob = await asyncio.gather(
             call(ALICE, ["Order.Support"]), call(BOB, ["Order.Supervisor"])
@@ -526,17 +579,25 @@ class McpTests(McpTestCase):
                 (ALICE, ["Order.Support"], True),
                 (BOB, ["Order.Supervisor"], False),
             ):
-                http.headers["Authorization"] = f"Bearer {self.fixture.token(subject, roles)}"
-                result = await client.call_tool("get_payment_summary", {"request": TARGET})
+                http.headers["Authorization"] = (
+                    f"Bearer {self.fixture.token(subject, roles)}"
+                )
+                result = await client.call_tool(
+                    "get_payment_summary", {"request": TARGET}
+                )
                 self.assertEqual(result.is_error, denied)
         async with httpx2.AsyncClient(
-            transport=httpx2.ASGITransport(app=self.fixture.app), base_url="https://testserver"
+            transport=httpx2.ASGITransport(app=self.fixture.app),
+            base_url="https://testserver",
         ) as http:
             payload = {
                 "jsonrpc": "2.0",
                 "id": 1,
                 "method": "tools/call",
-                "params": {"name": "get_payment_summary", "arguments": {"request": TARGET}},
+                "params": {
+                    "name": "get_payment_summary",
+                    "arguments": {"request": TARGET},
+                },
             }
             headers = {
                 "Accept": "application/json, text/event-stream",
@@ -544,7 +605,9 @@ class McpTests(McpTestCase):
             }
             for token in (None, "invalid", self.fixture.token(idtyp="app")):
                 auth = {"Authorization": f"Bearer {token}"} if token else {}
-                response = await http.post("/mcp", json=payload, headers={**headers, **auth})
+                response = await http.post(
+                    "/mcp", json=payload, headers={**headers, **auth}
+                )
                 self.assertEqual(response.status_code, 401)
                 self.assertIn("resource_metadata", response.headers["WWW-Authenticate"])
 
@@ -574,13 +637,21 @@ class ResumeReviewMcpTests(McpTestCase):
                     pending.reset_mock()
                     database.calls.clear()
                     token = self.fixture.token(
-                        BOB, entitlements, scp=scopes, azp=AGENT_CLIENT, xms_act_fct="11"
+                        BOB,
+                        entitlements,
+                        scp=scopes,
+                        azp=AGENT_CLIENT,
+                        xms_act_fct="11",
                     )
                     async with self.session(token) as client:
-                        result = await client.call_tool("verify_resume_review", {"request": REVIEW})
+                        result = await client.call_tool(
+                            "verify_resume_review", {"request": REVIEW}
+                        )
                     if scopes == scope and entitlements == roles:
                         self.assertFalse(result.is_error)
-                        self.assertEqual(result.structured_content, {"authorized": True})
+                        self.assertEqual(
+                            result.structured_content, {"authorized": True}
+                        )
                         self.assertEqual(pending.call_args.kwargs["subject_id"], BOB)
                         self.assertEqual(len(database.calls), 1)
                         self.assertIn("order_demo_payments", database.calls[0][0])
@@ -606,7 +677,9 @@ class ResumeReviewMcpTests(McpTestCase):
                 )
                 self.assertTrue(denied.is_error)
                 pending.assert_not_called()
-                result = await client.call_tool("verify_resume_review", {"request": request})
+                result = await client.call_tool(
+                    "verify_resume_review", {"request": request}
+                )
             self.assertFalse(result.is_error)
             self.assertEqual(result.structured_content, {"authorized": True})
             self.assertEqual(pending.call_args.kwargs["decision"], "rejected")
@@ -615,17 +688,26 @@ class ResumeReviewMcpTests(McpTestCase):
 
 class StructureTests(unittest.TestCase):
     def test_mcp_never_imports_database_and_package_never_imports_backend(self):
-        source = Path(__file__).resolve().parents[3] / "business-service" / "src" / "business_service"
+        source = (
+            Path(__file__).resolve().parents[3]
+            / "business-service"
+            / "src"
+            / "business_service"
+        )
         for path in source.glob("*.py"):
             tree = ast.parse(path.read_text(encoding="utf-8"))
             for node in ast.walk(tree):
                 if isinstance(node, ast.ImportFrom):
-                    self.assertFalse((node.module or "").startswith(("app.", "backend.")))
+                    self.assertFalse(
+                        (node.module or "").startswith(("app.", "backend."))
+                    )
                     if path.name == "mcp_server.py":
                         self.assertNotIn("database", node.module or "")
 
     def test_dto_shapes_and_strict_values(self):
-        self.assertEqual(set(OrderSummary.model_fields), {"order_id", "status", "customer_name"})
+        self.assertEqual(
+            set(OrderSummary.model_fields), {"order_id", "status", "customer_name"}
+        )
         self.assertEqual(
             set(PaymentSummary.model_fields),
             {
@@ -660,7 +742,10 @@ class StructureTests(unittest.TestCase):
         connect = MagicMock()
         connect.return_value.__enter__.return_value = connection
         with (
-            patch("business_service.database.ManagedIdentityCredential", return_value=credential),
+            patch(
+                "business_service.database.ManagedIdentityCredential",
+                return_value=credential,
+            ),
             patch("business_service.database.psycopg.connect", connect),
         ):
             database = Database(DatabaseSettings(base))
@@ -674,7 +759,9 @@ class StructureTests(unittest.TestCase):
         self.assertEqual(connect.call_args.kwargs["sslmode"], "verify-full")
         self.assertEqual(connect.call_args.kwargs["sslrootcert"], "system")
         self.assertEqual(connect.call_args.kwargs["connect_timeout"], 5)
-        self.assertIn("default_transaction_read_only=on", connect.call_args.kwargs["options"])
+        self.assertIn(
+            "default_transaction_read_only=on", connect.call_args.kwargs["options"]
+        )
         self.assertIn("statement_timeout=5000", connect.call_args.kwargs["options"])
         connection.execute.assert_called_once_with(
             "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"
@@ -688,10 +775,15 @@ class StructureTests(unittest.TestCase):
         base = "host=synthetic.postgres.database.azure.com dbname=synthetic user=synthetic-mi"
         credential = MagicMock()
         with (
-            patch("business_service.database.ManagedIdentityCredential", return_value=credential),
+            patch(
+                "business_service.database.ManagedIdentityCredential",
+                return_value=credential,
+            ),
             patch(
                 "business_service.database.psycopg.connect",
-                side_effect=psycopg.OperationalError("ephemeral-synthetic-db-credential"),
+                side_effect=psycopg.OperationalError(
+                    "ephemeral-synthetic-db-credential"
+                ),
             ),
         ):
             database = Database(DatabaseSettings(base))

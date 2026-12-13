@@ -56,4 +56,11 @@ data out of the PR.
 - Live database inspection showed one created case and eleven pending cases,
   including recent changes and ten stored decision intents. Preserve their
   decision authority and checkpoints. No separately mapped Business reader
-  managed identity was present at preflight.
+  managed identity was present at preflight. The dedicated reader identity
+  was created without other Azure roles; it is not yet attached to the API.
+  A clean PostgreSQL fixture verified the reader's allowed payment reads and
+  denied writes, schema creation and unrelated checkpoint reads.
+- Candidate `04a590e` built the API and SPA from Git exports. The packaged
+  hosted bridge and Business mount passed offline startup verification; the
+  responsive browser suite passed. The exact-head CI job reported a moved
+  Business test formatting failure; fix and rerun before the image roll.
