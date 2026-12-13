@@ -78,7 +78,7 @@ data out of the PR.
   rebuilt from the Git export of `04c0d85`; they were not published. Its
   readiness run (`49147125970`) passed seven shards but failed combined test
   discovery because one relocated test imported a sibling as a top-level
-  module. Correct the import and verify exact-head CI before the image roll.
+  module. The next candidate corrected the import before rollout.
 - **Candidate and rollout: passed.** `33b919d` fixed test discovery and passed
   [exact-source readiness](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/49147808820)
   and the [security workflow](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/49147808892).
@@ -107,11 +107,16 @@ data out of the PR.
   do not bypass that boundary, change credentials, or replay either case.
   A separate read-only Toolbox discovery request under the operator identity
   returned the same RPC error, with nested upstream `HTTP_400` and no more
-  specific safe diagnostic. The API's exact public OAuth discovery document
-  and unauthenticated challenge matched the protected MCP path. Next action:
-  inspect the configured connection's upstream request and auth metadata;
-  don't infer a missing role or consent from `HTTP_400`. Use fresh authorized
-  cases only after correcting the confirmed cause.
+  specific safe diagnostic. The API's public OAuth discovery document and
+  unauthenticated challenge matched the protected MCP path. The supported
+  read-only lookup of the exact Toolbox version returned `Forbidden` under
+  the operator identity. That blocks configuration inspection but does not
+  explain the upstream `HTTP_400` or establish a missing consent.
+  A Foundry project operator with existing read access should inspect the
+  connection's target URL, OAuth resource and scopes, and the upstream
+  failure. Make no speculative access changes. After a confirmed correction,
+  use fresh cases to verify a permitted payment projection and an explicit
+  server-side denial without disclosure or effect.
 - **Evaluation: 10/10 deterministic cases passed** in candidate CI,
   including the authorized payment read, denied payment read and authorized
   order read. Live model-quality scores, read latency and token use are not

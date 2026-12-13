@@ -16,9 +16,10 @@ formal readiness assessments.
   passed readiness and security, including ten evaluations, and its API and SPA
   are serving the POC. A fresh shared-user approval recorded one synthetic
   effect. Both live payment requests hit a correlated HTTP 500 and did not
-  establish a tool decision. Follow the
+  establish a tool decision. The Toolbox version lookup returned `Forbidden`.
+  Use an authorized Foundry operator to inspect the connection per the
   [deployment plan](../../golden-paths/workflows/maf/order-resolution/deployment/plan.md)
-  to isolate the Toolbox failure without replaying either case.
+  without replaying either case.
 
 - **Order Resolution PostgreSQL continuation (#62): selected synthetic
   POC validation passed.** Exact-source readiness

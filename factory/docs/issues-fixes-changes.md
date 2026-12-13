@@ -19,7 +19,9 @@ scoped grants; no schema migration or Foundry route change was needed. The
 fresh shared-user approval recorded one verified synthetic effect. Both live
 payment-read selections failed at Foundry v24 Toolbox discovery
 (`tools/list`, HTTP `500`, JSON-RPC `-32007`), before entitlement could be
-verified. Preserve those cases without replay and follow the
+verified. Operator discovery reproduced the error with a nested upstream
+`HTTP_400`; the exact Toolbox version read was denied. The upstream cause
+remains unknown. Preserve those cases without replay and follow the
 [current deployment plan](../../golden-paths/workflows/maf/order-resolution/deployment/plan.md)
 for the separate functional, security, evaluation, and telemetry outcomes.
 
