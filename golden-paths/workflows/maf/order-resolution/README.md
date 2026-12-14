@@ -60,4 +60,5 @@ privacy-safe telemetry intact across revisions.
 
 Follow the [Azure procedure](deployment/README.md) for approved existing-resource
 updates. A local pass is not evidence of deployed identity, model quality, or
-telemetry export.
+telemetry export. See [runtime and permissions](docs/order-resolution.md#decisions-and-recovery)
+for roles, endpoint authentication and the two delegated consent hops.

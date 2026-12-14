@@ -47,6 +47,30 @@ checkpoint; a lost response is not permission to repeat the business effect.
 The approval and rejection regression cases verify one and zero effects,
 respectively. Preserve the running route and decision bindings during updates.
 
+For checkpoint-backed review, enable `OBO_ENABLED`, configure
+`OBO_MANAGED_IDENTITY_CLIENT_ID`, and include the exact Foundry scope in
+`OBO_ALLOWED_SCOPES`. The Foundry endpoint's `AgentBlueprint` scheme must
+validate the tenant, blueprint audience, exact API caller, and `access_agent`
+scope; retain the separate `Entra` scheme for the workload path. For the
+shared synthetic POC, omit the temporary single-user `allowed_principals`
+filter; an empty list denies all principals. API admission and case-level
+authorization remain required.
+
+Assign roles under the Order Resolution API enterprise application's **Users
+and groups** in Entra. In `app_users` mode, admission requires `Workflow.User`
+and the delegated `workflow.read`, `workflow.write`, and `workflow.approve`
+scopes. Review requires two separate delegated grants covering the reviewer:
+
+| Delegated client | Resource | Required scope |
+| --- | --- | --- |
+| Order Resolution API | Foundry agent blueprint | `access_agent` |
+| Toolbox agent identity | Order Resolution Business API | `workflow.approve`; also `Payments.Read` for approval |
+
+Consent for one client/resource pair does not cover the other or assign app
+roles. High-risk approval also requires `Order.Supervisor` at the Business
+API. The order-summary start uses the workload identity, so successful
+submission does not establish a reviewer's delegated access.
+
 ### Optional generic development reviewer
 
 The current shared-user POC does not need a new reviewer. For a plan that

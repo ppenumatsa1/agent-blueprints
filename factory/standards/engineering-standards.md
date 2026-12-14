@@ -24,6 +24,12 @@ flows and gates; these standards define universal behavior and security.
   call sites, tests, builds, CI, and docs together; preserve behavior
   and verification contracts. Run checks selected or required for the change.
   Confirm CI on the exact PR head when required. Never merge automatically.
+- For synthetic POC cleanup, use fresh, supported deployments as the
+  compatibility baseline. Do not retain temporary restrictions, shims, or
+  workarounds solely for earlier POC deployments, checkpoints, or synthetic
+  records. Preserve intended behavior and security without adding replacement
+  controls where existing controls suffice. This does not authorize deleting or
+  migrating existing resources or data.
 
 ## Trust and data
 

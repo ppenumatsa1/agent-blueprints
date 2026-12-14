@@ -13,8 +13,8 @@ PostgreSQL verification boundaries, and replaces the formal POC scoring
 pipeline with ten deterministic MAF evaluations. The deployment plan tracks
 database permissions, exact-head CI and live verification separately.
 
-Candidate `33b919d` passed readiness and security and serves the existing POC
-API and SPA by digest. PostgreSQL verified the dedicated Business reader's
+Candidate `33b919d` passed readiness and security and was deployed to the
+existing POC by digest. PostgreSQL verified the dedicated Business reader's
 scoped grants; no schema migration or Foundry route change was needed. The
 fresh shared-user approval recorded one verified synthetic effect. Both live
 payment-read selections failed at Foundry v24 Toolbox discovery
@@ -31,6 +31,42 @@ The frontend pins `4.6.6` without changing other dependencies. Candidate
 `993ecfc` passed readiness and security; the digest-pinned SPA serves all
 traffic and passed live smoke. The API and Foundry were not changed. The
 default-branch alert is separate from the unmerged fix in #68.
+
+## 2026-12-13 - Shared synthetic POC endpoint cleanup
+
+Removed only the temporary single-user principal filter from the live
+Foundry `AgentBlueprint` authorization scheme. Readback confirmed that tenant,
+audience, exact API caller, required delegated scope, and the separate `Entra`
+scheme were unchanged. The API caller remains a confidential client whose
+credential is bound to the existing API workload identity. Entra roles and
+consent, and server-side authorization of the exact case and decision, did
+not change. No code, image, or route changed in the live deployment. Health
+and public OAuth discovery passed; anonymous case and MCP access returned 401.
+
+A fresh ORS-002 submission reached an unexpired waiting checkpoint after the
+order summary read. A separate reviewer opened the same pending case. The
+decision was not attempted because the existing Toolbox-to-Business-API
+delegated grant was missing for that reviewer. Read-only inspection found one
+exact waiting checkpoint and no reviewer intent, claim, decision, action, or
+effect. App Insights correlated the successful hosted start.
+
+After separate authorization, Microsoft Graph confirmed a reviewer-only
+Toolbox agent identity-to-Business API grant for `workflow.approve` and
+`Payments.Read`. A new ORS-002 case submitted by Alice and reviewed by Bob
+completed with one actor-bound review intent, checkpoint claim, and approved
+decision. PostgreSQL verified one
+USD 18.50 synthetic refund. App Insights linked the start and review and
+showed successful API OBO and delegated Business MCP authorization before
+the claim. Scoped telemetry checks found no tested credential or payment
+patterns; synthetic model content and tool arguments were still captured,
+as tracked for production readiness. No earlier attempt was replayed.
+These results cover one fresh shared-mode case with distinct accounts, not
+independent human oversight. Keep detailed evidence outside Git.
+
+The [engineering standards](../standards/engineering-standards.md#authorization-and-change-control)
+now use fresh, supported deployments as the compatibility baseline for
+synthetic POC cleanup. That does not authorize removing security safeguards
+or deleting or migrating resources or data.
 
 ## 2026-12-11 - Checkpoint-backed review POC rollout
 

@@ -107,6 +107,13 @@ data out of the PR.
   exactly one verified synthetic partial-refund effect. That case did not
   record a PostgreSQL checkpoint; it does not qualify checkpoint recovery
   or the native delegated review path on its own.
+- **Later distinct-account review: passed for one fresh ORS-002.** The
+  documented endpoint cleanup and reviewer-only consent enabled a separate
+  submitter and reviewer to complete one checkpoint-backed approval with one
+  verified synthetic refund. See the
+  [change history](../../../../../factory/docs/issues-fixes-changes.md#2026-12-13---shared-synthetic-poc-endpoint-cleanup).
+  This does not establish independent human oversight or resolve the separate
+  payment-summary allow and deny cases below.
 - **Protected payment reads: failed before authorization could be evaluated.**
   Both new case-bound requests entered `created` and acknowledged the hosted
   start. App Insights correlated both with Foundry v24 Toolbox `tools/list`

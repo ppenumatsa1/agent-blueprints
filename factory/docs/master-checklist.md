@@ -13,9 +13,10 @@ formal readiness assessments.
   Acceptance: standalone API, SPA and hosted builds; separate database roles;
   ten deterministic evaluations including authorized and denied payment reads;
   unchanged POC security behavior and live acceptance. Candidate `33b919d`
-  passed readiness and security, including ten evaluations, and its API and SPA
-  are serving the POC. A fresh shared-user approval recorded one synthetic
-  effect. Both live payment requests hit a correlated HTTP 500 and did not
+  passed readiness and security, including ten evaluations, and its API
+  serves the POC; the SPA was subsequently updated as noted below. A fresh
+  shared-user approval recorded one synthetic effect. Both live payment
+  requests hit a correlated HTTP 500 and did not
   establish a tool decision. The Toolbox version lookup returned `Forbidden`.
   Use an authorized Foundry operator to inspect the connection per the
   [deployment plan](../../golden-paths/workflows/maf/order-resolution/deployment/plan.md)
@@ -38,11 +39,13 @@ formal readiness assessments.
   Trace correlation passed. Synthetic payload capture is a production-readiness
   backlog item and does not block this POC. Existing credential and access
   token safeguards remain required.
-  Alice/Bob, workload-identity fallback and older pending cases were not tested.
+  That rollout did not test distinct reviewers, workload-identity fallback, or
+  older pending cases.
 
 | Work | Status and acceptance | Evidence and next action |
 | --- | --- | --- |
-| Broader native delegated business reads | **Not qualified beyond the scoped review tool.** Same-resource REST/MCP authorization, default-off cohosting and separate credential providers are implemented. The selected fresh-review path is live; it does not qualify other native read tools or distinct-reviewer HITL and recovery. | See [historical integration evidence](issues-fixes-changes.md#continued-native-integration-local-results-and-concrete-blocker) and the [scoped live rollout](../.azure/deployment-plan.md#december-11-checkpoint-backed-review-rollout). Retain current reviewer authorization and qualify the separate cases before expanding the route or tools. |
+| Shared synthetic POC endpoint cleanup | **Passed for fresh ORS-002.** Removed only the temporary single-user Foundry filter and retained roles, delegated consent, endpoint validation, and exact case authorization. With Bob's authorized per-user Toolbox consent in place, Alice submitted and Bob reviewed the workflow with one verified synthetic effect. | [Change and evidence](issues-fixes-changes.md#2026-12-13---shared-synthetic-poc-endpoint-cleanup). App Insights linked the start and review, including delegated authorization before the checkpoint claim. Retain the existing production-readiness telemetry backlog. Other cases and independent human oversight were not qualified by this run. |
+| Broader native delegated business reads | **Not qualified beyond the scoped review tool.** A fresh distinct-account review completed as noted above; this does not qualify independent oversight, other native read tools, or all recovery cases. | See [historical integration evidence](issues-fixes-changes.md#continued-native-integration-local-results-and-concrete-blocker) and the [shared synthetic POC evidence](issues-fixes-changes.md#2026-12-13---shared-synthetic-poc-endpoint-cleanup). Retain current reviewer authorization and qualify the separate cases before expanding the route or tools. |
 | Browser timing follow-up | **Partial.** One authenticated ORS-001 completed on `ca7b6cd` and hosted v23; the same operation rendered in App Insights and Foundry. The expected `browser.request.prepare` span was absent. | [Browser timing follow-up](../.azure/deployment-plan.md#browser-timing-follow-up). Correct the matched-route check using the production router structure; preserve all authentication, origin, timing and success guards. #62 remains draft. |
 | Combined POC simplification and observability | **Partial.** Exact-head readiness/security and rollout passed at `a334b23`/v23. Eight of nine live executions passed; isolated ORS-004 did not establish its pre-completion boundary. Fresh App Insights hierarchy and HITL linking passed for sampled operations; three exact Foundry traces rendered with conflicting version labels. | See [live verification](../.azure/deployment-plan.md#december-9-live-verification) and draft [#62](https://github.com/ppenumatsa1/agent-blueprints/pull/62). Preserve ORS-004's outcome without replay. Reconcile Foundry labels and retain two unclassified historical state 404s; review secure browser forwarding; establish Alice's exact probe binding before requesting evaluation approval. |
 | Factory performance Phase 4 | Implementation and exact-head CI/security passed at `6e0aa13`; matched cold/warm runs at `04b5040` took 4m16s/3m53s combined. The unchanged deployed runtime remained healthy. The final live benchmark was blocked by the exact source check; no new cases ran, no telemetry pass was claimed, and the 15-minute target was not met. | [Draft #62](https://github.com/ppenumatsa1/agent-blueprints/pull/62) and [benchmark outcome](../.azure/deployment-plan.md#end-of-day-outcome). Preserve the private driver and evidence; review evidence-backed handling of unchanged runtimes before attempting a new benchmark. |
