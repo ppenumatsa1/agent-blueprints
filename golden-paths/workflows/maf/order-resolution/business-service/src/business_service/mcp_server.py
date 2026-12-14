@@ -67,7 +67,7 @@ def create_mcp(
         def record_outcome(outcome: str) -> None:
             trace.get_current_span().add_event(
                 "business.read",
-                {"blueprint.tool.name": tool_name, "blueprint.business.outcome": outcome},
+                {"blueprint.tool.name": tool_name, "blueprint.business.read.outcome": outcome},
             )
 
         access = get_access_token()

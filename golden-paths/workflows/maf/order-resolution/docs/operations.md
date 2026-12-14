@@ -38,11 +38,16 @@ Configuration and local in-memory tests do not prove hosted ingestion.
 The hosted runtime disables Azure Projects Responses instrumentation because
 its pinned SDK can export exception text even with message capture disabled.
 MAF model and tool spans remain enabled with content capture disabled.
-Cohosted Business MCP emits a bounded `business.read` event for the read
-outcome; an HTTP 200 response alone does not establish that the tool succeeded.
+Cohosted Business MCP emits a bounded `business.read` event with
+`blueprint.business.read.outcome`; `succeeded` means a valid business summary
+was returned before MCP serialization. Review and cancellation are outside
+this signal. The read outcome, transport status and span status are distinct;
+an HTTP 200 response alone does not establish that the tool succeeded.
 Standalone Business export and Foundry-managed telemetry require separate
-validation. Missing model usage, including cached-token counts, is unavailable,
-not zero.
+validation. The cohosted exporter removes FastMCP identity, scope, session and
+JSON-RPC request attributes, but does not sanitize arbitrary FastMCP exception
+events or status descriptions. Missing model usage, including cached-token
+counts, is unavailable, not zero.
 
 The [staged monitoring resources](../infra/README.md) disable public
 ingestion/query, but include no private connectivity or application exporter.

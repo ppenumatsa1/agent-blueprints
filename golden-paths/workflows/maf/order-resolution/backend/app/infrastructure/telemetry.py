@@ -34,7 +34,7 @@ from opentelemetry.sdk.metrics.export import (
     MetricExportResult,
     PeriodicExportingMetricReader,
 )
-from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace import ReadableSpan, TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor, SpanExportResult, SpanExporter
 from opentelemetry.trace import SpanKind, Status, StatusCode
 from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
@@ -206,6 +206,46 @@ def instrumented(name):
     return decorate
 
 
+_FASTMCP_PRIVATE_ATTRIBUTES = frozenset(
+    {"enduser.id", "enduser.scope", "mcp.session.id", "jsonrpc.request.id"}
+)
+
+
+class _SafeFastMCPSpan(ReadableSpan):
+    def __init__(self, source):
+        self._source = source
+        super().__init__(
+            name=source.name,
+            context=source.context,
+            parent=source.parent,
+            resource=source.resource,
+            attributes={
+                key: value
+                for key, value in (source.attributes or {}).items()
+                if key not in _FASTMCP_PRIVATE_ATTRIBUTES
+            },
+            events=source.events,
+            links=source.links,
+            kind=source.kind,
+            status=source.status,
+            start_time=source.start_time,
+            end_time=source.end_time,
+            instrumentation_scope=source.instrumentation_scope,
+        )
+
+    @property
+    def dropped_attributes(self):
+        return self._source.dropped_attributes
+
+    @property
+    def dropped_events(self):
+        return self._source.dropped_events
+
+    @property
+    def dropped_links(self):
+        return self._source.dropped_links
+
+
 class SafeExporter(SpanExporter):
     """Drop unredacted FastAPI spans and keep exporter diagnostics payload-free."""
 
@@ -214,10 +254,14 @@ class SafeExporter(SpanExporter):
 
     def export(self, spans):
         spans = tuple(spans)
-        exportable = tuple(span for span in spans if span.instrumentation_scope.name != "fastapi")
-        if spans and not exportable:
-            return SpanExportResult.SUCCESS
         try:
+            exportable = tuple(
+                _SafeFastMCPSpan(span) if span.instrumentation_scope.name == "fastmcp" else span
+                for span in spans
+                if span.instrumentation_scope.name != "fastapi"
+            )
+            if spans and not exportable:
+                return SpanExportResult.SUCCESS
             result = self._exporter.export(exportable)
         except Exception:
             result = SpanExportResult.FAILURE
