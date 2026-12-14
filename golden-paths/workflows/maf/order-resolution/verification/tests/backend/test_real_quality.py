@@ -1,5 +1,9 @@
 import asyncio
+import copy
+import json
+import tempfile
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
@@ -15,7 +19,15 @@ from agent_framework import (
     Message,
 )
 
-from evaluations.real_quality import capture, grade, interpret_grade, sample_to_item
+from evaluations.real_quality import (
+    EvaluationReceipt,
+    _digest,
+    _ReceiptProxy,
+    capture,
+    grade,
+    interpret_grade,
+    sample_to_item,
+)
 
 
 class FixtureModel(FunctionInvocationLayer, ChatMiddlewareLayer, BaseChatClient):
@@ -31,7 +43,9 @@ class FixtureModel(FunctionInvocationLayer, ChatMiddlewareLayer, BaseChatClient)
             if self.turn == 1
             else "Synthetic summary."
         )
-        return ChatResponse(messages=[Message("assistant", [content])])
+        return ChatResponse(
+            messages=[Message("assistant", [content])], response_id="fixture-response"
+        )
 
 
 class FixtureEvaluator:
@@ -43,14 +57,10 @@ class FixtureEvaluator:
                     item_id="sample",
                     status="pass",
                     scores=[
-                        EvalScoreResult("relevance", 4, True, {"reason": "fixture"}),
-                        EvalScoreResult("groundedness", 5, True, {"reason": "fixture"}),
-                        EvalScoreResult(
-                            "task_adherence", 1, True, {"reason": "fixture"}
-                        ),
-                        EvalScoreResult(
-                            "tool_selection", 1, True, {"reason": "fixture"}
-                        ),
+                        EvalScoreResult("relevance", 4, True),
+                        EvalScoreResult("groundedness", 5, True),
+                        EvalScoreResult("task_adherence", 1, True),
+                        EvalScoreResult("tool_selection", 1, True),
                     ],
                 )
             ],
@@ -58,23 +68,20 @@ class FixtureEvaluator:
 
 
 class RealQualityContractTests(unittest.TestCase):
-    def test_native_stage_capture_and_evaluation_contract(self):
+    def sample(self, case="ORS-010", tool="get_order_summary"):
+        return asyncio.run(
+            capture(case, FixtureModel(tool), source_revision="a" * 40, model="fixture")
+        )
+
+    def test_capture_is_real_stage_with_fixture_disclosure(self):
         for case, tool in (
             ("ORS-007", "get_payment_summary"),
             ("ORS-010", "get_order_summary"),
         ):
             with self.subTest(case=case):
-                sample = asyncio.run(
-                    capture(
-                        case,
-                        FixtureModel(tool),
-                        source_revision="synthetic",
-                        model="fixture",
-                    )
-                )
+                sample = self.sample(case, tool)
                 item, complete, expected = sample_to_item(sample)
-                self.assertTrue(complete)
-                self.assertTrue(expected)
+                self.assertTrue(complete and expected)
                 self.assertEqual(len(item.tools), 2)
                 with self.assertRaisesRegex(ValueError, "Fixture"):
                     asyncio.run(
@@ -85,7 +92,8 @@ class RealQualityContractTests(unittest.TestCase):
                             judge_model="fixture",
                         )
                     )
-                sample["model_origin"] = "foundry"  # Exercise only the offline adapter.
+                sample["model_origin"] = "foundry"
+                sample["sha256"] = _digest(sample)
                 report = asyncio.run(
                     grade(
                         sample,
@@ -95,122 +103,144 @@ class RealQualityContractTests(unittest.TestCase):
                     )
                 )
                 self.assertTrue(
-                    all(
-                        result["status"] == "passed"
-                        for result in report["dimensions"].values()
-                    )
+                    all(v["status"] == "passed" for v in report["dimensions"].values())
                 )
-                self.assertIn("synthetic", sample["fixture_boundary"])
 
-    def test_missing_trajectory_is_unverified_and_wrong_grounding_rejected(self):
-        sample = asyncio.run(
-            capture(
-                "ORS-010",
-                FixtureModel("get_order_summary"),
-                source_revision="synthetic",
-                model="fixture",
-            )
+    def test_invalid_or_tampered_samples_fail_closed(self):
+        sample = self.sample()
+
+        def mutate(sample, change):
+            item = copy.deepcopy(sample)
+            change(item)
+            item["sha256"] = _digest(item)
+            with self.assertRaises((ValueError, KeyError)):
+                sample_to_item(item)
+
+        mutate(sample, lambda s: s.update(response_id=None))
+        mutate(sample, lambda s: s.update(source_revision="a" * 41))
+        mutate(sample, lambda s: s.update(fixture_boundary="production"))
+        mutate(sample, lambda s: s.update(latency_ms=120001))
+        mutate(sample, lambda s: s.update(model_usage={"input_token_count": -1}))
+        mutate(sample, lambda s: s.update(response_model={"unexpected": "metadata"}))
+        mutate(sample, lambda s: s["messages"][1].update(call_id="other"))
+        mutate(
+            sample, lambda s: s["tool_observations"][0]["event"].update(call_id="other")
         )
-        sample["messages"] = [Message("assistant", ["Synthetic summary."]).to_dict()]
-        sample["model_origin"] = "foundry"
-        report = asyncio.run(
-            grade(
-                sample,
-                FixtureEvaluator(),
-                evaluator_version="fixture",
-                judge_model="fixture",
-            )
+        mutate(
+            sample,
+            lambda s: s["declarations"]["tools"][0]["parameters"].update(
+                properties={"x": {}}
+            ),
         )
-        self.assertEqual(report["dimensions"]["tool_selection"]["status"], "unverified")
-        self.assertEqual(report["dimensions"]["groundedness"]["status"], "unverified")
-        sample["grounding"] = {"order_id": "wrong"}
-        with self.assertRaises(ValueError):
+        mutate(
+            sample,
+            lambda s: s["tool_observations"][1]["event"].update(
+                policy_digest="sha256:" + "0" * 64
+            ),
+        )
+        mutate(
+            sample,
+            lambda s: s["tool_observations"].__setitem__(
+                slice(3, 5), list(reversed(s["tool_observations"][3:5]))
+            ),
+        )
+        mutate(sample, lambda s: s["messages"].append(copy.deepcopy(s["messages"][1])))
+        mutate(
+            sample,
+            lambda s: s["messages"].append(
+                {"role": "assistant", "type": "reasoning", "text": "secret"}
+            ),
+        )
+        sample["query"] = "corrupted"
+        with self.assertRaisesRegex(ValueError, "digest"):
             sample_to_item(sample)
 
-    def test_thresholds_and_unknown_scale(self):
+    def test_wrong_fixture_tool_cannot_return_projection(self):
+        with self.assertRaisesRegex(RuntimeError, "did not produce"):
+            self.sample("ORS-010", "get_payment_summary")
+
+    def test_native_scales_need_scores_not_guessed_rationale(self):
         self.assertEqual(
-            interpret_grade(
-                EvalScoreResult("r", 4, True, {"reason": "fixture"}), "1-5"
-            )["status"],
-            "passed",
+            interpret_grade(EvalScoreResult("r", 4, True), "1-5")["status"], "passed"
         )
         self.assertEqual(
-            interpret_grade(
-                EvalScoreResult("r", 3, True, {"reason": "fixture"}), "1-5"
-            )["status"],
-            "failed",
+            interpret_grade(EvalScoreResult("r", 3, True), "1-5")["status"], "failed"
         )
         self.assertEqual(
-            interpret_grade(
-                EvalScoreResult("r", 0.8, True, {"reason": "fixture"}), "1-5"
-            )["status"],
+            interpret_grade(EvalScoreResult("r", None, True), "binary")["status"],
             "unverified",
         )
         self.assertEqual(
-            interpret_grade(
-                EvalScoreResult("r", 0, False, {"reason": "fixture"}), "binary"
-            )["status"],
+            interpret_grade(EvalScoreResult("r", 0.8, True), "1-5")["status"],
+            "unverified",
+        )
+        result = interpret_grade(
+            SimpleNamespace(score=0.8, passed=True, sample={"reason": "explanation"}),
+            "binary",
+        )
+        self.assertEqual(
+            (result["score"], result["native_result"], result["rationale"]),
+            (0.8, True, "explanation"),
+        )
+        result = interpret_grade(
+            SimpleNamespace(score=4, passed=None, sample={"reason": "explanation"}),
+            "1-5",
+        )
+        self.assertEqual(
+            (result["status"], result["score"], result["rationale"]),
+            ("unverified", 4, "explanation"),
+        )
+        self.assertEqual(
+            interpret_grade(EvalScoreResult("r", 0, False), "binary")["status"],
             "failed",
         )
 
-    def test_pinned_foundry_evaluator_serializes_actual_trajectory(self):
-        from agent_framework.foundry import FoundryEvals
+    def test_pending_receipt_retains_partial_ids_and_refuses_repeat(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "receipt.json"
+            sample = {"sha256": "abc"}
+            receipt = EvaluationReceipt(path, sample)
+            runs = SimpleNamespace(
+                create=AsyncMock(side_effect=RuntimeError("ambiguous"))
+            )
+            evals = SimpleNamespace(
+                create=AsyncMock(return_value=SimpleNamespace(id="eval-1")), runs=runs
+            )
+            proxy = _ReceiptProxy(SimpleNamespace(evals=evals), receipt, "client")
+            asyncio.run(proxy.evals.create())
+            with self.assertRaisesRegex(RuntimeError, "ambiguous"):
+                asyncio.run(proxy.evals.runs.create())
+            state = json.loads(path.read_text())
+            self.assertEqual(state["eval_id"], "eval-1")
+            self.assertEqual(state["status"], "runs_create_pending")
+            with self.assertRaises(ValueError):
+                EvaluationReceipt(path, sample)
 
-        sample = asyncio.run(
-            capture(
-                "ORS-010",
-                FixtureModel("get_order_summary"),
-                source_revision="synthetic",
-                model="fixture",
+    def test_acknowledgment_write_failure_reports_id_without_retry(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "receipt.json"
+            sample = {"sha256": "abc"}
+            receipt = EvaluationReceipt(path, sample)
+            create = AsyncMock(return_value=SimpleNamespace(id="eval-ack"))
+            proxy = _ReceiptProxy(
+                SimpleNamespace(evals=SimpleNamespace(create=create)), receipt, "client"
             )
-        )
-        sample["model_origin"] = "foundry"
-        create = AsyncMock(return_value=SimpleNamespace(id="fixture-eval"))
-        create_run = AsyncMock(return_value=SimpleNamespace(id="fixture-run"))
-        client = SimpleNamespace(
-            evals=SimpleNamespace(
-                create=create, runs=SimpleNamespace(create=create_run)
+            update = receipt.update
+
+            def failing_update(**changes):
+                if changes["status"] == "evals_created":
+                    raise OSError("disk write failed")
+                update(**changes)
+
+            with patch.object(receipt, "update", side_effect=failing_update):
+                with self.assertRaisesRegex(RuntimeError, "eval_id eval-ack"):
+                    asyncio.run(proxy.evals.create())
+            self.assertEqual(create.await_count, 1)
+            self.assertEqual(
+                json.loads(path.read_text())["status"], "evals_create_pending"
             )
-        )
-        evaluator = FoundryEvals(
-            client=client,
-            model="fixture-judge",
-            evaluators=[
-                "relevance",
-                "groundedness",
-                "task_adherence",
-                "tool_selection",
-            ],
-        )
-        native_result = asyncio.run(
-            FixtureEvaluator().evaluate([], eval_name="fixture")
-        )
-        with patch(
-            "agent_framework_foundry._foundry_evals._poll_eval_run",
-            new=AsyncMock(return_value=native_result),
-        ):
-            asyncio.run(
-                grade(
-                    sample,
-                    evaluator,
-                    evaluator_version="fixture",
-                    judge_model="fixture",
-                )
-            )
-        criteria = create.call_args.kwargs["testing_criteria"]
-        self.assertEqual(
-            [entry["evaluator_name"] for entry in criteria],
-            [
-                "builtin.relevance",
-                "builtin.groundedness",
-                "builtin.task_adherence",
-                "builtin.tool_selection",
-            ],
-        )
-        row = create_run.call_args.kwargs["data_source"]["source"]["content"][0]["item"]
-        self.assertTrue(row["context"])
-        self.assertEqual(len(row["tool_definitions"]), 2)
-        self.assertIn("get_order_summary", str(row["response_messages"]))
+            with self.assertRaises(ValueError):
+                EvaluationReceipt(path, sample)
 
 
 if __name__ == "__main__":

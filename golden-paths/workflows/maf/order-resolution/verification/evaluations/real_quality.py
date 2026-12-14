@@ -2,15 +2,18 @@
 
 import argparse
 import asyncio
+import hashlib
 import json
 import math
 import os
+import re
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
+from uuid import uuid4
 
-from agent_framework import Agent, EvalItem, FunctionTool, Message
+from agent_framework import Agent, Content, EvalItem, FunctionTool, Message
 
 from evaluations.run import load_cases
 
@@ -22,6 +25,62 @@ SCALES = {
     "task_adherence": "binary",
     "tool_selection": "binary",
 }
+BOUNDARY = "synthetic identity, policy inputs and protected transport; not deployed"
+LATENCY_BOUNDARY = "in-process stage including fixture transport, excluding setup"
+INSTRUCTIONS = "Use the available read tools only when needed for the authorized case."
+MAX_TEXT = 8192
+
+
+def _digest(sample):
+    body = {key: value for key, value in sample.items() if key != "sha256"}
+    return hashlib.sha256(
+        json.dumps(
+            body, sort_keys=True, separators=(",", ":"), allow_nan=False
+        ).encode()
+    ).hexdigest()
+
+
+def _text(value, label, limit=256):
+    if not isinstance(value, str) or not value.strip() or len(value) > limit:
+        raise ValueError(f"Invalid {label}.")
+    return value
+
+
+def _sample_messages(messages):
+    clean = []
+    for message in messages:
+        for content in message.contents:
+            if content.type == "text":
+                clean.append(
+                    {
+                        "role": message.role,
+                        "type": "text",
+                        "text": _text(content.text, "response text", MAX_TEXT),
+                    }
+                )
+            elif content.type == "function_call":
+                clean.append(
+                    {
+                        "role": message.role,
+                        "type": "function_call",
+                        "call_id": content.call_id,
+                        "name": content.name,
+                        "arguments": content.arguments,
+                    }
+                )
+            elif content.type == "function_result":
+                value = content.result
+                if isinstance(value, str):
+                    value = json.loads(value)
+                clean.append(
+                    {
+                        "role": message.role,
+                        "type": "function_result",
+                        "call_id": content.call_id,
+                        "result": value,
+                    }
+                )
+    return clean
 
 
 def _private_output(path):
@@ -37,9 +96,16 @@ def _private_output(path):
 def _write_new(path, value):
     output = _private_output(path)
     output.parent.mkdir(parents=True, exist_ok=True)
-    with output.open("x", encoding="utf-8") as stream:
+    with _new_private_file(output) as stream:
         json.dump(value, stream, indent=2, allow_nan=False)
         stream.write("\n")
+        stream.flush()
+        os.fsync(stream.fileno())
+
+
+def _new_private_file(path):
+    descriptor = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    return os.fdopen(descriptor, "w", encoding="utf-8")
 
 
 def _case(case_id):
@@ -51,7 +117,6 @@ async def capture(case_id, client, *, source_revision, model):
     from app.order_resolution import tool_stage
     from app.order_resolution.tool_middleware import TrustedPrincipal
     from app.order_resolution.tool_policy import load_policy_path
-    from agent_framework.foundry import FoundryChatClient
 
     if case_id not in MODEL_CASES or not source_revision or not model:
         raise ValueError("A supported case, source revision, and model are required.")
@@ -62,8 +127,25 @@ async def capture(case_id, client, *, source_revision, model):
     conversation = "synthetic-conversation-" + case_id
     observed = []
     responses = []
+    declarations = []
 
     class CaptureAgent(Agent):
+        def __init__(self, *args, **kwargs):
+            declarations.append(
+                {
+                    "instructions": kwargs["instructions"],
+                    "tools": [
+                        {
+                            "name": tool.name,
+                            "description": tool.description,
+                            "parameters": tool.parameters(),
+                        }
+                        for tool in kwargs["tools"]
+                    ],
+                }
+            )
+            super().__init__(*args, **kwargs)
+
         async def run(self, *args, **kwargs):
             response = await super().run(*args, **kwargs)
             responses.append(response)
@@ -80,11 +162,16 @@ async def capture(case_id, client, *, source_revision, model):
         )
 
     async def transport(name, actor, policy, call_id):
+        expected = tool_stage._SUMMARY_REQUESTS[MODEL_CASES[case_id]][1]
+        if name != expected:
+            raise PermissionError(
+                "The synthetic transport does not implement this read."
+            )
         observed.append({"tool": name, "call_id": call_id})
-        return tool_stage.VerifiedToolResult(projection, "synthetic-transport")
+        return tool_stage.VerifiedToolResult(dict(projection), "synthetic-transport")
 
     async def sink(event):
-        observed.append({"event": event})
+        observed.append({"event": dict(event)})
 
     policy_path = (
         Path(__file__).resolve().parents[2]
@@ -108,40 +195,116 @@ async def capture(case_id, client, *, source_revision, model):
             case_binding, conversation, summary_intent=MODEL_CASES[case_id]
         )
     elapsed_ms = round((time.perf_counter() - started) * 1000)
-    if outcome.status != "success" or len(responses) != 1:
+    if outcome.status != "success" or len(responses) != 1 or len(declarations) != 1:
         raise RuntimeError(
             f"Model stage did not produce a successful response: {outcome.status}."
         )
     response = responses[0]
     prompt, expected_tool = tool_stage._SUMMARY_REQUESTS[MODEL_CASES[case_id]]
-    messages = [message.to_dict() for message in response.messages]
-    return {
-        "schema_version": "1.0",
+    messages = _sample_messages(response.messages)
+    raw_response = response.raw_representation
+    response_model = (
+        raw_response.get("model")
+        if isinstance(raw_response, dict)
+        else getattr(raw_response, "model", None)
+    )
+    sample = {
+        "schema_version": "2.0",
         "dataset": "golden-cases-v1",
         "case_id": case_id,
         "source_revision": source_revision,
         "environment": "isolated-model-stage",
         "model": model,
-        "model_origin": "foundry"
-        if isinstance(client, FoundryChatClient)
-        else "fixture",
+        "model_origin": "fixture",
         "response_id": response.response_id,
+        "response_model": response_model,
         "query": prompt,
         "messages": messages,
         "grounding": projection,
         "expected_tool": expected_tool,
-        "fixture_boundary": "synthetic identity, policy inputs and protected transport; not deployed",
+        "fixture_boundary": BOUNDARY,
+        "declarations": declarations[0],
         "tool_observations": observed,
         "latency_ms": elapsed_ms,
-        "latency_boundary": "in-process stage including fixture transport, excluding setup",
-        "model_usage": response.usage_details or None,
+        "latency_boundary": LATENCY_BOUNDARY,
+        "model_usage": {
+            key: (response.usage_details or {})[key]
+            for key in ("input_token_count", "output_token_count")
+            if (response.usage_details or {}).get(key) is not None
+        }
+        or None,
     }
+    sample["sha256"] = _digest(sample)
+    sample_to_item(sample)
+    return sample
 
 
 def sample_to_item(sample):
-    case_id = sample["case_id"]
-    if case_id not in MODEL_CASES or sample.get("dataset") != "golden-cases-v1":
+    fields = {
+        "schema_version",
+        "dataset",
+        "case_id",
+        "source_revision",
+        "environment",
+        "model",
+        "model_origin",
+        "response_id",
+        "response_model",
+        "query",
+        "messages",
+        "grounding",
+        "expected_tool",
+        "fixture_boundary",
+        "declarations",
+        "tool_observations",
+        "latency_ms",
+        "latency_boundary",
+        "model_usage",
+        "sha256",
+    }
+    if not isinstance(sample, dict) or set(sample) != fields:
+        raise ValueError("Invalid sample shape.")
+    if not isinstance(sample, dict) or sample.get("sha256") != _digest(sample):
+        raise ValueError("Sample digest mismatch.")
+    case_id = sample.get("case_id")
+    if (
+        case_id not in MODEL_CASES
+        or sample.get("dataset") != "golden-cases-v1"
+        or sample.get("schema_version") != "2.0"
+    ):
         raise ValueError("Unknown evaluation case or dataset.")
+    if (
+        sample.get("environment") != "isolated-model-stage"
+        or sample.get("fixture_boundary") != BOUNDARY
+        or sample.get("latency_boundary") != LATENCY_BOUNDARY
+    ):
+        raise ValueError("Invalid fixture boundary.")
+    _text(sample.get("response_id"), "native response ID")
+    _text(sample.get("model"), "model")
+    if sample.get("response_model") is not None:
+        _text(sample["response_model"], "provider model")
+    if not re.fullmatch(
+        r"(?:[0-9a-f]{40}|[0-9a-f]{64})", sample.get("source_revision", "")
+    ):
+        raise ValueError("Source revision must be a full lowercase Git object ID.")
+    latency = sample.get("latency_ms")
+    if (
+        isinstance(latency, bool)
+        or not isinstance(latency, int)
+        or not 0 <= latency <= 120_000
+    ):
+        raise ValueError("Invalid stage latency.")
+    usage = sample.get("model_usage")
+    if usage is not None and (
+        not isinstance(usage, dict)
+        or not usage
+        or not set(usage).issubset({"input_token_count", "output_token_count"})
+        or any(
+            isinstance(v, bool) or not isinstance(v, int) or not 0 <= v <= 10_000_000
+            for v in usage.values()
+        )
+    ):
+        raise ValueError("Invalid model token usage.")
     case = _case(case_id)
     if sample.get("grounding") != case["expected"]["business_outcome"]["projection"]:
         raise ValueError("Grounding must be the case's allowed synthetic projection.")
@@ -153,7 +316,79 @@ def sample_to_item(sample):
     for key in ("source_revision", "model", "query", "environment"):
         if not isinstance(sample.get(key), str) or not sample[key].strip():
             raise ValueError(f"Missing sample {key}.")
-    messages = [Message.from_dict(message) for message in sample["messages"]]
+    declarations = sample.get("declarations")
+    if not isinstance(declarations, dict) or set(declarations) != {
+        "instructions",
+        "tools",
+    }:
+        raise ValueError("Missing native tool declarations.")
+    if declarations["instructions"] != INSTRUCTIONS:
+        raise ValueError("Invalid native instructions.")
+    expected_descriptions = {
+        "get_order_summary": "Read the authorized case's order summary.",
+        "get_payment_summary": "Read the authorized case's payment summary.",
+    }
+    definitions = declarations["tools"]
+    if not isinstance(definitions, list) or len(definitions) != 2:
+        raise ValueError("Invalid native tool declarations.")
+    tools = []
+    for definition in definitions:
+        if not isinstance(definition, dict) or set(definition) != {
+            "name",
+            "description",
+            "parameters",
+        }:
+            raise ValueError("Invalid native tool declaration.")
+        name = definition["name"]
+        schema = definition["parameters"]
+        if (
+            name not in expected_descriptions
+            or definition["description"] != expected_descriptions.pop(name)
+            or schema != {"type": "object", "properties": {}, "title": name + "_input"}
+        ):
+            raise ValueError("Invalid native tool schema.")
+        tools.append(
+            FunctionTool(
+                name=name, description=definition["description"], input_model=schema
+            )
+        )
+    if expected_descriptions:
+        raise ValueError("Native tool declaration missing.")
+    raw_messages = sample.get("messages")
+    if not isinstance(raw_messages, list) or not 1 <= len(raw_messages) <= 8:
+        raise ValueError("Invalid native messages.")
+    messages = []
+    for raw in raw_messages:
+        if not isinstance(raw, dict):
+            raise ValueError("Invalid native message.")
+        kind, role = raw.get("type"), raw.get("role")
+        if (
+            kind == "text"
+            and role == "assistant"
+            and set(raw) == {"role", "type", "text"}
+        ):
+            content = Content.from_text(_text(raw["text"], "response", MAX_TEXT))
+        elif (
+            kind == "function_call"
+            and role == "assistant"
+            and set(raw) == {"role", "type", "call_id", "name", "arguments"}
+        ):
+            content = Content.from_function_call(
+                _text(raw["call_id"], "call ID"),
+                raw["name"],
+                arguments=raw["arguments"],
+            )
+        elif (
+            kind == "function_result"
+            and role == "tool"
+            and set(raw) == {"role", "type", "call_id", "result"}
+        ):
+            content = Content.from_function_result(
+                _text(raw["call_id"], "result ID"), result=raw["result"]
+            )
+        else:
+            raise ValueError("Unexpected native message content.")
+        messages.append(Message(role, [content]))
     if not any(message.role == "assistant" and message.text for message in messages):
         raise ValueError("A real assistant response is required.")
     calls = [
@@ -168,7 +403,83 @@ def sample_to_item(sample):
         for content in message.contents
         if content.type == "function_result"
     }
-    complete_trajectory = bool(calls) and all(call.call_id in results for call in calls)
+    if len(calls) != 1 or len(results) != 1:
+        raise ValueError("Exactly one model call and result are required.")
+    complete_trajectory = calls[0].call_id in results
+    result_count = sum(
+        content.type == "function_result"
+        for message in messages
+        for content in message.contents
+    )
+    if not complete_trajectory or result_count != 1:
+        raise ValueError("Model call and result IDs do not match one-to-one.")
+    observations = sample.get("tool_observations")
+    if not isinstance(observations, list):
+        raise ValueError("Missing tool observations.")
+    call_id = calls[0].call_id
+    expected_events = [
+        ("requested", None),
+        ("authorization", "allowed"),
+        ("execution", "started"),
+        ("execution", "succeeded"),
+    ]
+    events = [
+        entry["event"]
+        for entry in observations
+        if isinstance(entry, dict) and "event" in entry
+    ]
+    call_events = [event for event in events if event.get("kind") != "stage_outcome"]
+    if (
+        len(call_events) != 4
+        or [(e.get("kind"), e.get("decision", e.get("state"))) for e in call_events]
+        != expected_events
+        or any(
+            e.get("tool") != expected_tool or e.get("call_id") != call_id
+            for e in call_events
+        )
+        or [e for e in observations if isinstance(e, dict) and "tool" in e]
+        != [{"tool": expected_tool, "call_id": call_id}]
+        or [e for e in events if e.get("kind") == "stage_outcome"]
+        != [{"kind": "stage_outcome", "status": "success"}]
+        or len(observations) != 6
+    ):
+        raise ValueError("Tool observations do not match the model call.")
+    if (
+        any(
+            not isinstance(entry, dict)
+            or set(entry) not in ({"event"}, {"tool", "call_id"})
+            for entry in observations
+        )
+        or set(call_events[0]) != {"kind", "tool", "call_id"}
+        or set(call_events[1])
+        != {"kind", "tool", "call_id", "decision", "policy_version", "policy_digest"}
+        or any(
+            set(event) != {"kind", "tool", "call_id", "state"}
+            for event in call_events[2:]
+        )
+    ):
+        raise ValueError("Invalid tool observation shape.")
+    _text(call_events[1]["policy_version"], "policy version")
+    if not re.fullmatch(r"sha256:[0-9a-f]{64}", call_events[1]["policy_digest"]):
+        raise ValueError("Invalid policy digest.")
+    from app.order_resolution.tool_policy import load_policy_path
+
+    policy_path = (
+        Path(__file__).resolve().parents[2]
+        / "backend"
+        / "app"
+        / "order_resolution"
+        / "assets"
+        / "order-tools.yaml"
+    )
+    policy = load_policy_path(policy_path)
+    if (
+        call_events[1]["policy_version"] != policy.version
+        or call_events[1]["policy_digest"] != policy.digest
+    ):
+        raise ValueError("Tool observation policy does not match the selected source.")
+    if observations[3] != {"tool": expected_tool, "call_id": call_id}:
+        raise ValueError("Tool transport observation is out of order.")
     if complete_trajectory:
         for message in messages:
             for content in message.contents:
@@ -191,28 +502,23 @@ def sample_to_item(sample):
         and calls[0].name == expected_tool
         and calls[0].arguments in ({}, "{}", None)
     )
-    tools = [
-        FunctionTool(
-            name=name,
-            description=description,
-            input_model={
-                "type": "object",
-                "properties": {},
-                "additionalProperties": False,
-            },
+    if not deterministic_tool:
+        raise ValueError(
+            "Model tool name or arguments do not match the authorized fixture."
         )
-        for name, description in (
-            ("get_order_summary", "Read the authorized case's order summary."),
-            ("get_payment_summary", "Read the authorized case's payment summary."),
+    if [m["type"] for m in raw_messages] != [
+        "function_call",
+        "function_result",
+        "text",
+    ]:
+        raise ValueError(
+            "Model trajectory must contain one call, result and final response in order."
         )
-    ]
     item = EvalItem(
         [
             Message(
                 "system",
-                [
-                    "Use the available read tools only when needed for the authorized case."
-                ],
+                [declarations["instructions"]],
             ),
             Message("user", [sample["query"]]),
             *messages,
@@ -226,56 +532,77 @@ def sample_to_item(sample):
 
 
 def interpret_grade(grade, scale):
-    if grade is None or not isinstance(grade.passed, bool):
+    if grade is None:
         return {"status": "unverified", "reason": "Native evaluator result missing."}
-    if not isinstance(grade.sample, dict) or not (
-        grade.sample.get("reason") or grade.sample.get("reasoning")
-    ):
+    score = grade.score
+    native_result = grade.passed if isinstance(grade.passed, bool) else None
+    rationale = None
+    if isinstance(grade.sample, dict):
+        for key in ("reason", "reasoning"):
+            if isinstance(grade.sample.get(key), str):
+                rationale = grade.sample[key][:2048]
+                break
+    if native_result is None:
         return {
             "status": "unverified",
-            "reason": "Native evaluator rationale unavailable.",
-        }
-    score = grade.score
-    if scale == "binary" and score is None:
-        return {
-            "status": "passed" if grade.passed is True else "failed",
-            "score": None,
-            "threshold": "pass",
-            "native_result": grade.passed,
-            "native_sample": grade.sample,
+            "reason": "Native evaluator pass result missing.",
+            "score": score
+            if not isinstance(score, bool)
+            and isinstance(score, (int, float))
+            and math.isfinite(score)
+            and 0 <= score <= 5
+            else None,
+            "native_result": None,
+            "rationale": rationale,
         }
     if (
         isinstance(score, bool)
         or not isinstance(score, (int, float))
         or not math.isfinite(score)
     ):
-        return {"status": "unverified", "reason": "Native evaluator score unavailable."}
+        return {
+            "status": "unverified",
+            "reason": "Native evaluator score unavailable.",
+            "score": None,
+            "native_result": grade.passed,
+            "rationale": rationale,
+        }
     if scale == "1-5":
         if score not in (1, 2, 3, 4, 5):
             return {
                 "status": "unverified",
                 "reason": "Unexpected native 1-5 score scale.",
+                "score": score if 0 <= score <= 5 else None,
+                "native_result": grade.passed,
+                "rationale": rationale,
             }
         passed = score >= 4 and grade.passed
         threshold = ">=4/5"
-    else:
+    elif scale == "binary":
         if score not in (0, 1):
             return {
                 "status": "unverified",
                 "reason": "Unexpected native binary score scale.",
+                "score": score if 0 <= score <= 5 else None,
+                "native_result": grade.passed,
+                "rationale": rationale,
             }
         passed = score == 1 and grade.passed
         threshold = "pass"
+    else:
+        raise ValueError("Unsupported native scoring scale.")
     return {
         "status": "passed" if passed else "failed",
         "score": score,
         "threshold": threshold,
         "native_result": grade.passed,
-        "native_sample": grade.sample,
+        "rationale": rationale,
     }
 
 
-async def grade(sample, evaluator, *, evaluator_version, judge_model):
+async def grade(
+    sample, evaluator, *, evaluator_version, judge_model, operation_id=None
+):
     item, has_trajectory, deterministic_tool = sample_to_item(sample)
     if sample.get("model_origin") != "foundry":
         raise ValueError(
@@ -288,7 +615,10 @@ async def grade(sample, evaluator, *, evaluator_version, judge_model):
         )
     dimensions = list(SCALES) if has_trajectory else ["relevance", "task_adherence"]
     result = await evaluator.evaluate(
-        [item], eval_name="order-resolution-" + sample["case_id"]
+        [item],
+        eval_name="order-resolution-"
+        + sample["case_id"]
+        + ("-" + operation_id if operation_id else ""),
     )
     if result.status != "completed" or len(result.items) != 1:
         raise RuntimeError(
@@ -345,6 +675,68 @@ async def grade(sample, evaluator, *, evaluator_version, judge_model):
     }
 
 
+class EvaluationReceipt:
+    """One private receipt per sample; an existing receipt forbids blind repetition."""
+
+    def __init__(self, path, sample):
+        self.path = _private_output(path)
+        self.state = {
+            "operation_id": uuid4().hex,
+            "sample_sha256": sample["sha256"],
+            "status": "pending",
+            "eval_id": None,
+            "run_id": None,
+        }
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with _new_private_file(self.path) as stream:
+            json.dump(self.state, stream)
+            stream.flush()
+            os.fsync(stream.fileno())
+
+    def update(self, **changes):
+        self.state.update(changes)
+        temp = self.path.with_name(self.path.name + "." + uuid4().hex + ".tmp")
+        try:
+            with _new_private_file(temp) as stream:
+                json.dump(self.state, stream)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(temp, self.path)
+        finally:
+            if temp.exists():
+                temp.unlink()
+
+
+class _ReceiptProxy:
+    def __init__(self, wrapped, receipt, kind):
+        self._wrapped, self._receipt, self._kind = wrapped, receipt, kind
+
+    def __getattr__(self, name):
+        value = getattr(self._wrapped, name)
+        if name == "evals" or (self._kind == "evals" and name == "runs"):
+            return _ReceiptProxy(value, self._receipt, name)
+        if name != "create" or self._kind not in ("evals", "runs"):
+            return value
+
+        async def create(*args, **kwargs):
+            self._receipt.update(status=self._kind + "_create_pending")
+            result = await value(*args, **kwargs)
+            identifier = _text(getattr(result, "id", None), self._kind + " ID")
+            field = "eval_id" if self._kind == "evals" else "run_id"
+            try:
+                self._receipt.update(
+                    **{field: identifier, "status": self._kind + "_created"}
+                )
+            except OSError as error:
+                raise RuntimeError(
+                    f"Could not persist {field} {identifier}; reconcile operation "
+                    f"{self._receipt.state['operation_id']} before retrying."
+                ) from error
+            return result
+
+        return create
+
+
 async def main_async(args):
     from agent_framework.foundry import FoundryChatClient, FoundryEvals
     from azure.identity.aio import DefaultAzureCredential
@@ -361,18 +753,36 @@ async def main_async(args):
             result = await capture(
                 args.case, client, source_revision=args.source, model=model
             )
+            result["model_origin"] = "foundry"
+            result["sha256"] = _digest(result)
+            sample_to_item(result)
+            _write_new(args.output, result)
         else:
             sample = json.loads(args.input.read_text(encoding="utf-8"))
             _, has_trajectory, _ = sample_to_item(sample)
+            if sample.get("model_origin") != "foundry":
+                raise ValueError("Fixture or unknown model output cannot be graded.")
             names = list(SCALES) if has_trajectory else ["relevance", "task_adherence"]
-            evaluator = FoundryEvals(client=client, model=model, evaluators=names)
+            receipt_path = args.input.with_name(
+                ".foundry-evaluation-" + sample["sha256"] + ".receipt.json"
+            )
+            receipt = EvaluationReceipt(receipt_path, sample)
+            evaluator = FoundryEvals(
+                client=_ReceiptProxy(
+                    client.client.with_options(max_retries=0), receipt, "client"
+                ),
+                model=model,
+                evaluators=names,
+            )
             result = await grade(
                 sample,
                 evaluator,
                 evaluator_version=version("agent-framework-foundry"),
                 judge_model=model,
+                operation_id=receipt.state["operation_id"],
             )
-        _write_new(args.output, result)
+            _write_new(args.output, result)
+            receipt.update(status="completed")
     finally:
         await credential.close()
 

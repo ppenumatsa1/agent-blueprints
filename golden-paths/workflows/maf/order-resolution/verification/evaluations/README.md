@@ -39,7 +39,7 @@ synthetic projection; the response must follow the case-bound read instructions;
 and the model must request only the corresponding zero-argument read tool.
 Relevance and groundedness use the native 1–5 scale with a minimum of 4;
 task adherence and tool selection use native binary pass. Unexpected scales,
-missing output, and missing model trajectories are unverified, not passes.
+missing scores or mismatched model trajectories cannot pass.
 Actual tool name and arguments are also checked separately and deterministically.
 All other cases' quality remains unverified unless separately selected with
 genuine response evidence; deterministic business and technical checks remain
@@ -69,19 +69,33 @@ python -m evaluations.real_quality grade --input <private-payment-sample.json> -
 python -m evaluations.real_quality grade --input <private-order-sample.json> --output <private-order-grade.json> --confirm-live
 ```
 
-Each output must be a new path outside the repository. Capture runs the actual
+Each output must be a new path outside the repository in a directory restricted
+to the operator; on Windows, configure the directory's inherited ACL before
+running. Capture runs the actual
 MAF model stage using a real model, but **fixture identity and fixture transport**.
 It is not a deployed Toolbox, authentication, authorization, effect, or
 end-to-end test. Capture preserves the native assistant messages, actual
 function calls/results if present, fixture observations, allowed projection,
 model usage when returned, and stage wall time including fixture transport.
-The model has zero-argument tools: the case/order binding belongs to the host,
+Only one matched call, result, observation sequence and final answer are
+accepted. The capture requires a provider response ID and a full source commit
+ID; missing evidence stops the sample. The SHA-256 detects accidental changes,
+not tampering or provenance. Reasoning and unrelated provider fields are not
+exported. The model has zero-argument tools: the case/order binding belongs to the host,
 not the model. `model_origin` and revision are labels, not cryptographic proof
 of provenance; protect and inspect the private evidence before accepting it.
 
 Grading sends that synthetic sample to Foundry and creates a remote evaluation
 and run, potentially incurring cost. Keep outputs private and do not enable
-sensitive telemetry. If the operation fails or times out after submission,
-its remote outcome may be unknown: reconcile in Foundry before any retry.
+sensitive telemetry. Before submission it creates a private receipt named
+`.foundry-evaluation-<sample-sha256>.receipt.json` beside the sample. An existing
+receipt blocks another submission from that directory, regardless of report
+path. It records a unique operation name, pending stage and any acknowledged
+evaluation/run IDs. SDK retries are disabled. If submission fails or times out,
+its remote outcome may be unknown: use the operation name and recorded IDs to
+reconcile in Foundry before any authorized retry. If writing an acknowledged ID
+fails, the error includes that ID and operation ID; preserve them for reconciliation.
+Do not copy the sample elsewhere
+to bypass this safeguard; it is not a distributed lock or an attestation.
 Successful reports include any returned evaluation and run IDs. No live model
 evaluation has been run by the fixture tests.
