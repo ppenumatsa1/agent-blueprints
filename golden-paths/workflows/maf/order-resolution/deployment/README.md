@@ -26,7 +26,21 @@ are not evidence that ingress exists. Provisioning can incur ongoing charges.
 **Not an end-to-end bootstrap yet:** image-mode hosted publication requires an
 existing fixed route; initial publication, Blueprint/connection creation,
 reader identity and database permissions, and the complete API/Toolbox/route
-ordering require further implementation and verification. PostgreSQL scripts
+ordering require further implementation and verification.
+
+Foundry [activates an endpoint on agent creation](https://learn.microsoft.com/en-us/azure/foundry/agents/how-to/configure-agent)
+and defaults to the latest version. Before any separately authorized first
+create, verify effective endpoint invocation access, including inherited
+[Azure RBAC](https://learn.microsoft.com/en-us/azure/foundry/concepts/rbac-foundry)
+at the project, account, resource group, subscription and management group
+scopes. An isolated resource group does not remove inherited grants. Do not
+create if principals outside the approved bootstrap boundary can invoke, or if
+the plan requires the endpoint to remain unavailable even to those principals.
+Pinning changes default routing, not invocation authorization. A draft, a
+404 from a versions lookup, or an authorization change after creation is not
+proof that the initial create is isolated.
+
+PostgreSQL scripts
 leave unrelated and stale firewall rules untouched. They create a uniquely
 named operator rule, read it back, and remove only that unchanged acknowledged
 rule. If creation, readback, or deletion is uncertain, reconcile it manually
