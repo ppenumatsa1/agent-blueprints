@@ -56,6 +56,8 @@ class OrderResolutionService(WorkflowService):
         reviewer_id: str | None,
         payload: dict[str, Any],
         idempotency_key: str,
+        *,
+        authenticated_request: AuthenticatedRequest | None = None,
     ) -> Case:
         if (self.store.approval_mode == "app_users") != (reviewer_id is None):
             raise AccessDenied("Submission is not authorized.")
@@ -73,6 +75,16 @@ class OrderResolutionService(WorkflowService):
             or getattr(self.host, "supports_summary_intent", False) is not True
         ):
             raise ToolReadUnavailable("Requested summary is unavailable.")
+        delegated_start = None
+        if self.hosted_mode and source.get("summary_intent") == "payment_summary":
+            delegated_start = getattr(self.host, "start_delegated", None)
+            if (
+                not callable(delegated_start)
+                or not isinstance(authenticated_request, AuthenticatedRequest)
+                or authenticated_request.principal != actor
+                or not authenticated_request.access_token
+            ):
+                raise AccessDenied("Payment reads require the authenticated submitter.")
         initial_payload = source
         if self_review:
             if (preview.get("proposal") or {}).get("approval_required") is not True:
@@ -152,7 +164,10 @@ class OrderResolutionService(WorkflowService):
             ):
                 raise Conflict("The case cannot be bound to the requested order.")
         try:
-            await self.host.start(case.id, actor)
+            if delegated_start is not None:
+                await delegated_start(case.id, authenticated_request)
+            else:
+                await self.host.start(case.id, actor)
         except Conflict:
             pass
         return self.store.get(case.id)

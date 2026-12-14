@@ -27,7 +27,7 @@ from .azure_core_tracing import (
     install_azure_core_tracing_privacy,
     install_foundry_storage_log_privacy,
 )
-from .client import FRESH_REVIEW_OPERATION
+from .client import FRESH_REVIEW_OPERATION, FRESH_START_OPERATION
 from .httpx_logging import (
     assert_httpx_logging_privacy_installed,
     install_httpx_logging_privacy,
@@ -190,10 +190,41 @@ def _fresh_review(request: Any) -> bool:
     return isinstance(metadata, Mapping) and metadata.get("operation") == FRESH_REVIEW_OPERATION
 
 
+def _fresh_start(request: Any) -> dict[str, str] | None:
+    payload = getattr(request, "request", None)
+    metadata = payload.get("metadata") if isinstance(payload, Mapping) else None
+    if not isinstance(metadata, Mapping) or metadata.get("operation") != FRESH_START_OPERATION:
+        return None
+    if (
+        payload.get("store") is not True
+        or payload.get("background") is not False
+        or payload.get("conversation") is not None
+        or request.conversation_id is not None
+        or payload.get("previous_response_id") is not None
+        or not isinstance(payload.get("input"), str)
+    ):
+        raise PermissionError("A delegated start requires a fresh synchronous stored response.")
+    command = json.loads(payload["input"])
+    if not isinstance(command, dict) or set(command) != {"case_id", "conversation_id"}:
+        raise ValueError("A bound delegated start command is required.")
+    _start_case(json.dumps({"case_id": command["case_id"]}))
+    conversation = command["conversation_id"]
+    if not isinstance(conversation, str) or not conversation.strip() or len(conversation) > 256:
+        raise ValueError("A bound conversation ID is required.")
+    return command
+
+
 async def parse_turn(
     application: HostedApplication,
     request: Any,
 ) -> WorkflowTurn[Any]:
+    start = _fresh_start(request)
+    if start is not None:
+        return WorkflowTurn(
+            input=application.authorize_start(
+                _caller(request), start["conversation_id"], UUID(start["case_id"])
+            )
+        )
     if _fresh_review(request):
         payload = request.request
         if (
@@ -290,9 +321,10 @@ def create_responses_server(
     def build_workflow(request: Any) -> Any:
         if _fresh_review(request):
             return resolve_application().build_review_workflow(_caller(request))
+        start = _fresh_start(request)
         return resolve_application().build_workflow(
             _caller(request),
-            _conversation(request),
+            start["conversation_id"] if start is not None else _conversation(request),
         )
 
     checkpoint_types = list(

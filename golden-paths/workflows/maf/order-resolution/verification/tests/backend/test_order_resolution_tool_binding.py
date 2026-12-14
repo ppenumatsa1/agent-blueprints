@@ -8,20 +8,64 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, Mock, patch
 from uuid import UUID, uuid4
 
 import psycopg
 
-from app.domain.errors import Conflict, ToolReadUnavailable
+from app.domain.errors import AccessDenied, Conflict, ToolReadUnavailable
 from app.domain.models import Principal
 from app.domain.policy import CaseAccessPolicy
+from app.infrastructure.identity import AuthenticatedRequest
 from app.order_resolution import migrations, seed_demo_data
 from app.order_resolution.persistence import OrderResolutionStore
 from app.order_resolution.rules import OrderResolutionRules
 from app.order_resolution.service import OrderResolutionService
 from tests.backend.test_order_resolution import payload
 from tests.backend.test_security import scoped_url
+
+
+class DelegatedPaymentSubmissionTests(unittest.IsolatedAsyncioTestCase):
+    async def test_hosted_payment_requires_matching_request_and_never_uses_workload_start(self):
+        actor = Principal(
+            "tenant",
+            "owner",
+            frozenset({"workflow.read", "workflow.write"}),
+            frozenset({"Workflow.User"}),
+        )
+        body = {**payload(), "summary_intent": "payment_summary"}
+        case = SimpleNamespace(
+            id=uuid4(), tenant_id="tenant", owner_id="owner", payload=body, status="created"
+        )
+        store = Mock(approval_mode="assigned_reviewer")
+        store.create.return_value = case
+        store.get.return_value = case
+        host = Mock(supports_summary_intent=True)
+        host.start = AsyncMock()
+        host.start_delegated = AsyncMock()
+        with patch.dict(os.environ, {"ORDER_RESOLUTION_TOOL_MCP_ENABLED": "true"}):
+            service = OrderResolutionService(
+                store, host, OrderResolutionRules(), CaseAccessPolicy(), hosted_mode=True
+            )
+        for identity in (
+            None,
+            AuthenticatedRequest(actor, ""),
+            AuthenticatedRequest(replace(actor, subject="other"), "synthetic-other-token"),
+        ):
+            with self.subTest(identity=identity is None):
+                with self.assertRaises(AccessDenied):
+                    await service.submit(
+                        actor, "reviewer", body, "payment-start", authenticated_request=identity
+                    )
+        store.create.assert_not_called()
+        identity = AuthenticatedRequest(actor, "synthetic-user-token")
+        result = await service.submit(
+            actor, "reviewer", body, "payment-start", authenticated_request=identity
+        )
+        self.assertIs(result, case)
+        host.start_delegated.assert_awaited_once_with(case.id, identity)
+        host.start.assert_not_awaited()
 
 
 class FixtureRunBindingTests(unittest.IsolatedAsyncioTestCase):

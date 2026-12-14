@@ -22,6 +22,7 @@ from .credentials import application_credential, application_credential_prewarm
 
 
 FOUNDRY_SCOPE = "https://ai.azure.com/.default"
+FRESH_START_OPERATION = "fresh_start"
 FRESH_REVIEW_OPERATION = "fresh_review"
 _CONVERSATION_LOCK_WAIT_SECONDS = 10.0
 _CONVERSATION_LOCK_INTERVAL_SECONDS = 0.5
@@ -472,6 +473,31 @@ class ResponsesClient:
             operation_id,
             self._start_payload(operation_id, binding, case_id),
             response_create=True,
+        )
+
+    def start_delegated(
+        self,
+        *,
+        operation_id: str,
+        binding: ConversationBinding,
+        case_id: str,
+        authorization_header: Callable[[], str],
+    ) -> str:
+        return self._post_once(
+            self._endpoint,
+            operation_id,
+            {
+                "background": False,
+                "input": json_module.dumps(
+                    {"case_id": case_id, "conversation_id": binding.conversation_id},
+                    separators=(",", ":"),
+                ),
+                "metadata": {"operation": FRESH_START_OPERATION, "operation_id": operation_id},
+                "store": True,
+            },
+            response_create=True,
+            authorization_header=authorization_header,
+            require_completed=True,
         )
 
     @staticmethod

@@ -59,12 +59,16 @@ async def submit(
     service: Annotated[WorkflowService, Depends(workflow_service)],
     idempotency_key: Annotated[str, Header(alias="Idempotency-Key", min_length=1, max_length=128)],
 ) -> CaseOutput:
-    case = await service.submit(
+    arguments = (
         actor.principal,
         str(body.reviewer_id) if body.reviewer_id is not None else None,
         body.payload,
         idempotency_key,
     )
+    if isinstance(service, OrderResolutionService):
+        case = await service.submit(*arguments, authenticated_request=actor)
+    else:
+        case = await service.submit(*arguments)
     return case_output(
         case, hosted_mode=isinstance(service, OrderResolutionService) and service.hosted_mode
     )

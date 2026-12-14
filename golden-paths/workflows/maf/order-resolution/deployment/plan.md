@@ -207,12 +207,11 @@ data out of the PR.
   contexts before considering any consent or configuration change.
   Do not replay these cases. No additional Alice case was submitted against
   the failing discovery path; her live payment denial remains unverified.
-  The owner profile's existing Foundry portal session requested sign-in
-  again, and the CLI operator's previously attempted Toolbox version read
-  returned `Forbidden`. An authorized project operator must inspect the
-  exact Toolbox binding after restoring their portal session. Do not add a
-  grant or alter consent without identifying the missing permission or
-  configuration.
+  The subsequent CLI inspection succeeded with the existing operator identity;
+  portal sign-in is not required for this operation. The MCP connection used
+  a different principal and returned an explicit missing data-action error.
+  Do not broaden that fallback principal's permissions when CLI already
+  supports the selected operation.
 - **Deployment unchanged.** Azure confirmed the existing API
   `aborsfoundpv2n45-api--golden-33b919d` and SPA
   `aborsfoundpv2n45-web--zod-993ecfc` revisions each serve 100% of traffic
@@ -221,3 +220,71 @@ data out of the PR.
   `Ready`; the existing operator mapping authenticated over verified TLS
   for case-scoped, read-only queries. No application image, route, schema,
   role, or consent changed for this follow-up.
+
+### Replicable payment correction (2026-12-14 CST)
+
+- **Confirmed configuration defect:** Toolbox v1 exposes only
+  `verify_resume_review`, while the payment stage requests
+  `orders___get_payment_summary`. Hosted v24 pins the immutable v1 endpoint.
+  The missing tool and discovery HTTP 500 are separate observations; the
+  allowlist defect alone does not establish the cause of the HTTP 500.
+- **Confirmed invocation difference:** initial workflow starts use the API
+  workload identity; successful fresh review uses the authenticated reviewer's
+  delegated Blueprint token. The Business connection uses
+  `AgentOnBehalfOfUser`. Diagnose this difference before changing consent or
+  accepting a discovery failure as an Alice authorization denial.
+- **Selected implementation:** express the exact Business tool allowlist and
+  version publication in tracked deployment code/configuration, with project,
+  connection and server values supplied per environment. Preserve the review
+  tool, existing server-side authorization and case binding. Reconcile
+  uncertain version creates rather than blindly replaying them. Do not perform
+  a portal-only correction. Use the existing hosted publisher if a dependent
+  pinned environment change is required, and correct confirmed request-context
+  defects in code rather than substituting a privileged identity.
+- Payment starts must carry the authenticated submitter's existing Blueprint
+  delegation. Use a fresh synchronous stored response for native checkpoint
+  support, without attaching the workload-owned Responses conversation.
+  Retain its API-prebound business correlation and the native MAF checkpoint
+  for fresh cross-user review. Do not share a
+  workload-owned Responses conversation with a different token subject or
+  persist user tokens. Ordinary and order-summary starts remain unchanged.
+- **Rollout dependencies and checks:** record the starting API/SPA revisions,
+  hosted fixed route and Toolbox version; inspect active cases before routing.
+  Run focused configuration/identity regression cases and the existing ten
+  evaluations. Publish only affected components, then use fresh Bob-allow and
+  Alice-deny cases and a delegated checkpoint review regression. Verify real
+  protected calls, authoritative database effects and scoped distributed
+  traces. Preserve earlier pending/ambiguous cases; do not replay them.
+- **Recovery:** retain the old immutable Toolbox/hosted versions and image
+  digests. Restore only affected routes/settings/images if needed; no schema
+  change, destructive cleanup or resource deletion is selected.
+- **Follow-up analysis:** compare the resulting implementation with the
+  user-linked Foundry Agent Service best-practices article. Record aligned,
+  missing and deferred capabilities separately; this does not authorize
+  broader optimization, new evaluation gates or a merge of PR #68.
+- **Configuration checkpoint, December 14 08:16 CST:** the tracked native azd
+  service published Toolbox v2. Readback confirmed exactly
+  `verify_resume_review` and `get_payment_summary`, the existing Business
+  connection and endpoint, and the unchanged hosted v24 pin to v1.
+  The supported azd CLI-auth setting selected the already-authorized CLI
+  identity; its original global value was restored. No role was granted to
+  the different default azd/MCP principal.
+- **Runtime preflight:** PostgreSQL is `Ready`; read-only inspectors found
+  existing tooling and checkpoint schemas. Effective writer checkpoint
+  privileges and reader payment-table access passed. The database retains
+  four created cases, eleven pending cases and five unclaimed bound
+  checkpoints. Preserve them: the checkpoint format and existing review path
+  are unchanged; this correction selects only fresh payment starts and does
+  not migrate checkpoints or replay cases. Retain the old hosted version for
+  rollback; do not assume old cases stay on it after a route change. The starting
+  API/SPA images and fixed v24 route were recorded privately for recovery.
+- **Local verification:** 566 backend cases passed against an isolated
+  PostgreSQL 17 fixture after selecting the Windows-compatible asyncio
+  event-loop policy and adding the existing Business source package to the
+  test path. All 202 hosted cases, including real fixture-backed native
+  checkpoints, and 18 publisher cases passed. The ten-case deterministic
+  evaluation passed against the isolated database. The first run's missing
+  package and Proactor-loop errors are local runner issues, not live failures.
+  These results cover the working-tree correction, not a live payment or
+  model-quality result. Exact-head CI/security and affected rollout remain
+  pending.

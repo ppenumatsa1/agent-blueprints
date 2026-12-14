@@ -6,6 +6,23 @@ infra:
   path: ./infra
   module: main
 
+services:
+  order-resolution-delegated-review:
+    host: azure.ai.toolbox
+    description: Case-bound Order Resolution payment reads and reviewer authorization
+    env:
+      BUSINESS_MCP_ENDPOINT: ${ORDER_RESOLUTION_BUSINESS_MCP_ENDPOINT}
+      BUSINESS_CONNECTION: ${ORDER_RESOLUTION_BUSINESS_CONNECTION}
+    tools:
+      - type: mcp
+        server_label: orders
+        server_url: ${BUSINESS_MCP_ENDPOINT}
+        project_connection_id: ${BUSINESS_CONNECTION}
+        allowed_tools:
+          - verify_resume_review
+          - get_payment_summary
+        require_approval: never
+
 hooks:
   preprovision:
     shell: pwsh

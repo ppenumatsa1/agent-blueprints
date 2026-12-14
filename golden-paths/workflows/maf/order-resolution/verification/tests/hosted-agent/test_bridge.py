@@ -126,6 +126,76 @@ class BridgeTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaisesRegex(HostedWorkflowError, "Foundry returned a failed response"):
             await host.resume(self.case_id, self.reviewer, self.command())
 
+    async def test_delegated_start_prebinds_then_sends_fresh_user_request_once(self):
+        events = []
+        requests = []
+        identity = AuthenticatedRequest(
+            Principal(
+                "tenant",
+                "owner",
+                frozenset({"workflow.read", "workflow.write"}),
+                frozenset({"Workflow.User"}),
+            ),
+            "validated-user-token-fixture",
+        )
+        delegate = Mock(return_value="blueprint-user-token-fixture")
+        workload = Mock()
+        conversation_token = Mock()
+        conversation_token.authorization_header.return_value = "Bearer conversation-workload"
+
+        def post(_endpoint, *, json, headers, **_options):
+            requests.append((json, headers["Authorization"]))
+            if len(requests) == 1:
+                return SimpleNamespace(
+                    status_code=200, json=lambda: {"id": "conversation-server-selected"}
+                )
+            self.assertEqual(events[-1][0], "bind-start")
+            return SimpleNamespace(
+                status_code=200, json=lambda: {"id": "response-start", "status": "completed"}
+            )
+
+        client = ResponsesClient(
+            "https://agent.example.test/responses",
+            MemoryOperationJournal(),
+            conversation_endpoint="https://project.example.test/conversations",
+            conversation_token_provider=conversation_token,
+            token_provider=workload,
+            post=post,
+        )
+        host = ResponsesWorkflowHost(
+            client, FakeAuthority(events), delegate_review=delegate
+        )
+        await host.start_delegated(self.case_id, identity)
+        await host.start_delegated(self.case_id, identity)
+
+        self.assertEqual(len(requests), 2)
+        payload, authorization = requests[1]
+        self.assertEqual(authorization, "Bearer blueprint-user-token-fixture")
+        self.assertTrue(payload["store"])
+        self.assertFalse(payload["background"])
+        self.assertNotIn("conversation", payload)
+        self.assertNotIn("previous_response_id", payload)
+        self.assertEqual(payload["metadata"]["operation"], "fresh_start")
+        self.assertEqual(
+            json.loads(payload["input"]),
+            {
+                "case_id": str(self.case_id),
+                "conversation_id": "conversation-server-selected",
+            },
+        )
+        self.assertNotIn(identity.access_token, str(payload))
+        delegate.assert_called_once_with(identity)
+        workload.authorization_header.assert_not_called()
+
+    async def test_delegated_start_without_request_authority_never_creates_state(self):
+        responses = Mock()
+        host = ResponsesWorkflowHost(responses, Mock(), delegate_review=Mock())
+        with self.assertRaises(PermissionError):
+            await host.start_delegated(
+                self.case_id, AuthenticatedRequest(self.reviewer, "user-token-fixture")
+            )
+        responses.create_conversation.assert_not_called()
+
     async def test_resume_loads_and_prebinds_reviewer_intent_before_function_output(self):
         events = []
         authority = FakeAuthority(

@@ -78,6 +78,23 @@ roles. High-risk approval also requires `Order.Supervisor` at the Business
 API. The order-summary start uses the workload identity, so successful
 submission does not establish a reviewer's delegated access.
 
+Payment-summary starts instead use the authenticated submitter's Blueprint
+OBO token so the `AgentOnBehalfOfUser` Business connection receives a human
+authority. The API prebinds the case and business conversation before dispatch.
+The native response is fresh, synchronous and stored, without attaching a
+workload-owned Responses conversation; storage is required for native pause
+and checkpoint publication. Approval continues through the existing fresh
+delegated checkpoint-review path. Credentials remain request-local, and the
+existing durable start operation prevents a second submission after an
+acknowledged start. Ordinary and order-summary submissions retain their
+existing start paths.
+
+The declarative [Business Toolbox](../azure.yaml) exposes the exact review
+and payment tools. Its immutable version must be pinned explicitly by a
+dependent hosted publication; updating a Toolbox default does not update
+an existing hosted version. The [deployment procedure](../deployment/README.md#delegated-business-toolbox)
+describes the reproducible update.
+
 ### Optional generic development reviewer
 
 The current shared-user POC does not need a new reviewer. For a plan that

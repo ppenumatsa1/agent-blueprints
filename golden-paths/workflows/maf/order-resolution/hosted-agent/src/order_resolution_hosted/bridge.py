@@ -150,6 +150,30 @@ class ResponsesWorkflowHost:
             raise HostedWorkflowError(str(exc)) from exc
 
     async def start(self, case_id: UUID, actor: Any) -> None:
+        await self._start(case_id, actor)
+
+    async def start_delegated(self, case_id: UUID, identity: AuthenticatedRequest) -> None:
+        delegate = self._delegate_review
+        if (
+            delegate is None
+            or not isinstance(identity, AuthenticatedRequest)
+            or not identity.access_token
+            or not {"workflow.read", "workflow.write"}.issubset(identity.principal.scopes)
+        ):
+            raise PermissionError("An authenticated delegated submitter is required.")
+        await self._start(
+            case_id,
+            identity.principal,
+            authorization_header=lambda: f"Bearer {delegate(identity)}",
+        )
+
+    async def _start(
+        self,
+        case_id: UUID,
+        actor: Any,
+        *,
+        authorization_header: Callable[[], str] | None = None,
+    ) -> None:
         _require_authenticated_actor(actor)
         binding = await asyncio.to_thread(
             self._responses.create_conversation,
@@ -162,11 +186,17 @@ class ResponsesWorkflowHost:
             conversation_id=binding.conversation_id,
             channel=HOSTED_CHANNEL,
         )
+        create = self._responses.start
+        options = {}
+        if authorization_header is not None:
+            create = self._responses.start_delegated
+            options["authorization_header"] = authorization_header
         await self._dispatch(
-            self._responses.start,
+            create,
             operation_id=f"case:{case_id}:start",
             binding=binding,
             case_id=str(case_id),
+            **options,
         )
 
     async def _bind_resume(

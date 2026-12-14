@@ -5,7 +5,7 @@ import os
 import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from order_resolution_hosted.application import CallerContext
 from order_resolution_hosted.azure_core_tracing import (
@@ -395,6 +395,32 @@ class ProtocolTests(unittest.TestCase):
         self.assertTrue(request.workflow_responses_called)
         self.assertEqual(turn.responses, {"request-1": value})
         self.assertEqual(application.resumed[0][2], "request-1")
+
+    def test_delegated_start_authorizes_prebound_case_without_native_conversation(self):
+        application = FakeApplication()
+        case_id = str(uuid4())
+        request = FakeRequest(items=[])
+        request.conversation_id = None
+        request.request = {
+            "metadata": {"operation": "fresh_start"},
+            "store": True,
+            "background": False,
+            "input": json.dumps({"case_id": case_id, "conversation_id": "business-conversation"}),
+        }
+        turn = asyncio.run(parse_turn(application, request))
+        self.assertEqual(turn.input, {"case_id": case_id})
+        self.assertEqual(application.started[0][1:], ("business-conversation", UUID(case_id)))
+        for field, value in (
+            ("store", False),
+            ("background", True),
+            ("conversation", {"id": "other-conversation"}),
+            ("previous_response_id", "other-response"),
+        ):
+            with self.subTest(field=field):
+                with patch.dict(request.request, {field: value}):
+                    with self.assertRaises(PermissionError):
+                        asyncio.run(parse_turn(application, request))
+        self.assertEqual(len(application.started), 1)
 
     def test_parser_rejects_non_workflow_approval_response(self):
         request = FakeRequest(

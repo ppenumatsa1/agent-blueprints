@@ -4,6 +4,32 @@ This log records significant implementation and deployment corrections together
 with their evidence and remaining validation gaps. An entry does not change a
 plan or release status unless the corresponding validation is complete.
 
+## 2026-12-14 - Reproducible delegated payment correction
+
+CLI inspection resolved the earlier configuration-read limitation without
+new permissions. The default azd/MCP principal differed from the authorized
+Azure CLI principal; native azd's supported CLI-auth selection worked and
+its previous global setting was restored afterward.
+
+Toolbox v1 exposed only `verify_resume_review`. The Golden Path's tracked
+`azure.yaml` now owns a native Toolbox service with exactly that tool and
+`get_payment_summary`, plus private environment references for the Business
+endpoint and existing connection. The native deployment created immutable
+v2 and readback confirmed its allowlist. Hosted v24 still pins v1; this
+configuration result is not proof of a live payment invocation or a complete
+diagnosis of the earlier discovery failure.
+
+The payment-start correction reuses the authenticated submitter's Blueprint
+OBO token and existing case prebinding and durable operation journal.
+Fresh native starts are synchronous and stored so the native workflow can
+publish its checkpoint; no workload-owned native conversation is attached
+and no token is persisted. Ordinary and order-summary starts are unchanged.
+Isolated verification passed 566 backend, 202 hosted and 18 publisher tests,
+plus all ten deterministic evaluations. Native checkpoint persistence used
+a real isolated PostgreSQL fixture. Affected runtime deployment, fresh Bob
+allow/Alice deny acceptance and exact-head CI/security remain outstanding. See the
+[active plan](../../golden-paths/workflows/maf/order-resolution/deployment/plan.md#replicable-payment-correction-2026-12-14-cst).
+
 ## Order Resolution Golden Path cleanup
 
 [#68](https://github.com/ppenumatsa1/agent-blueprints/pull/68) separates reusable

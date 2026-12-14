@@ -38,3 +38,29 @@ the infrastructure template against the existing POC as part of an image roll.
 For recovery, `azure/rollback.ps1` restores images only, not routes, settings, or
 schema. Reconcile uncertain writes, verify compatibility, and never replay a
 business effect just because its acknowledgment was lost.
+
+## Delegated Business Toolbox
+
+The `order-resolution-delegated-review` service in `../azure.yaml` owns the
+exact review/payment tool allowlist. It uses an existing project connection;
+it does not grant users Business roles or consent. Set the selected project's
+Foundry endpoint, `ORDER_RESOLUTION_BUSINESS_MCP_ENDPOINT` and
+`ORDER_RESOLUTION_BUSINESS_CONNECTION` in the private azd environment.
+Verify that connection uses `AgentOnBehalfOfUser` and the selected Business
+MCP endpoint before deploying.
+
+From the Golden Path root, deploy only that service with
+`azd deploy order-resolution-delegated-review --no-prompt`. Do not run
+`azd provision` against an existing POC. Read back the resulting immutable
+version and its exact allowlist before updating a dependent hosted version's
+`TOOLBOX_ENDPOINT`; promotion of a default does not change pinned consumers.
+An interrupted create must be reconciled against the remote version list
+before another deployment. Keep the old pinned versions for rollback.
+
+If azd and Azure CLI resolve different signed-in principals, verify the CLI
+principal has the existing scoped access before using the supported
+`azd config set auth.useAzCliAuth true` setting. Preserve its previous value
+and restore it after the selected command (or unset it if previously absent).
+This selects credentials; it does not grant access. Do not add roles merely
+to make a different cached identity work. See the
+[azd authentication reference](https://github.com/Azure/azure-dev/blob/main/cli/azd/docs/authentication.md).

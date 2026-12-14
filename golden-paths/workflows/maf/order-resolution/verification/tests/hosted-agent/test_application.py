@@ -305,10 +305,15 @@ class ApplicationTests(unittest.IsolatedAsyncioTestCase):
             session_id=self.caller.session_id,
             call_id=self.caller.call_id,
         )
-        for outcome in ("acknowledged", "rejected", "ack_lost"):
-            with self.subTest(outcome=outcome):
+        for outcome, intent in (
+            ("acknowledged", "order_summary"),
+            ("acknowledged", "payment_summary"),
+            ("rejected", "order_summary"),
+            ("ack_lost", "order_summary"),
+        ):
+            with self.subTest(outcome=outcome, intent=intent):
                 store = FakeStore(
-                    replace(self.case, payload={**self.case.payload, "summary_intent": "order_summary"}),
+                    replace(self.case, payload={**self.case.payload, "summary_intent": intent}),
                     self.proposal,
                 )
                 prepared = []
@@ -350,7 +355,10 @@ class ApplicationTests(unittest.IsolatedAsyncioTestCase):
                     return await parse_turn(application, request)
 
                 native = NativeResponsesWorkflow(
-                    lambda request: application.build_workflow(self.caller, request.conversation_id),
+                    lambda request: application.build_workflow(
+                        self.caller,
+                        "conversation-1" if intent == "payment_summary" else request.conversation_id,
+                    ),
                     parse,
                     config=config,
                     checkpoint_store_provider=HostedApprovalCheckpointProvider(
@@ -368,11 +376,24 @@ class ApplicationTests(unittest.IsolatedAsyncioTestCase):
                     "background": True,
                     "conversation": {"id": "conversation-1"},
                 }
+                if intent == "payment_summary":
+                    payload = {
+                        "input": json.dumps(
+                            {"case_id": str(self.case_id), "conversation_id": "conversation-1"}
+                        ),
+                        "metadata": {"operation": "fresh_start"},
+                        "store": True,
+                        "background": False,
+                    }
                 context = ResponseContext(
                     response_id=response_id,
-                    mode_flags=ResponseModeFlags(stream=False, store=True, background=True),
+                    mode_flags=ResponseModeFlags(
+                        stream=False,
+                        store=payload["store"],
+                        background=payload["background"],
+                    ),
                     request=payload,
-                    conversation_id="conversation-1",
+                    conversation_id=None if intent == "payment_summary" else "conversation-1",
                 )
                 with (
                     tempfile.TemporaryDirectory(dir=Path.cwd()) as directory,
@@ -386,7 +407,7 @@ class ApplicationTests(unittest.IsolatedAsyncioTestCase):
                     events = [
                         event async for event in native.response_events(payload, context, asyncio.Event())
                     ]
-                self.assertEqual(len(prepared), 1)
+                self.assertEqual(len(prepared), 1, repr(events))
                 self.assertEqual(callback_bindings[-1], (self.caller, "conversation-1", "owner"))
                 self.assertEqual(store.prepared, [])
                 self.assertEqual(store.applied, [])

@@ -18,10 +18,14 @@ formal readiness assessments.
   live cross-user and same-user approvals each recorded one synthetic effect;
   rejection recorded none. Bob's fresh payment request reproduced the
   Toolbox discovery HTTP 500 without reaching authorization. Alice's live
-  denial remains unverified. The Toolbox version lookup returned `Forbidden`.
-  Use an authorized Foundry operator to inspect the connection per the
+  denial remains unverified. Subsequent CLI inspection succeeded with the
+  existing authorized identity: Toolbox v1 omitted `get_payment_summary`.
+  The tracked native azd Toolbox service now publishes v2 with exactly the
+  review and payment tools; the live hosted v24 still pins v1. A payment-only
+  delegated-start correction is under local verification. Publish the
+  affected API and hosted runtime, pin v2, and run fresh allow/deny cases per the
   [deployment plan](../../golden-paths/workflows/maf/order-resolution/deployment/plan.md)
-  without replaying either case.
+  without replaying earlier cases. No new role grant was needed.
 
 - **Order Resolution SPA dependency ([#68](https://github.com/ppenumatsa1/agent-blueprints/pull/68)): deployed and smoke-tested.**
   Candidate `993ecfc` passed readiness and security, and its Zod `4.6.6` SPA

@@ -522,7 +522,10 @@ class GeneratedOrderResolutionApplication:
             request_id = _approval_request_id(case_id, caller, conversation_id)
             delegated_request_id = f"{DELEGATED_APPROVAL_PREFIX}{request_id}"
             if self._native_resume_review_enabled and (
-                (case.status == "created" and case.payload.get("summary_intent") == "order_summary")
+                (
+                    case.status == "created"
+                    and case.payload.get("summary_intent") in ("order_summary", "payment_summary")
+                )
                 or (case.status == "pending" and case.request_id == delegated_request_id)
             ):
                 request_id = delegated_request_id
