@@ -6,6 +6,13 @@ plan or release status unless the corresponding validation is complete.
 
 ## 2026-12-14 - Order Resolution engineering integration and fresh foundation
 
+The public Container Apps template no longer configures platform authentication.
+Removed the unused Easy Auth client allowlist helper and its tests. FastAPI and
+the cohosted Business service retain their existing Entra token validation and
+authorization; HTTPS ingress is unchanged. The infrastructure contract checks
+that platform authentication is not deployed. The isolated live rollout still
+needs authenticated acceptance evidence.
+
 The existing POC remains intact. PR #68 merged at `794fb11` and passed
 post-merge readiness, including ten deterministic cases. The engineering
 candidate distinguishes caller authorization from downstream service errors

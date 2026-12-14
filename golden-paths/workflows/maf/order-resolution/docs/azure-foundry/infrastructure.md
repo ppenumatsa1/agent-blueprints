@@ -17,9 +17,10 @@ selected, not to every POC operation.
 
 Public networking is an explicit milestone decision. The topology contains no
 virtual network, private endpoint, private DNS zone, or private runner.
-Protected public endpoints still require TLS, authentication, and
-authorization. A later private-network milestone must be separately designed,
-costed, and approved.
+Container Apps provides HTTPS ingress. The Python API validates Entra bearer
+tokens and enforces scopes, roles, and case access without Container Apps Easy
+Auth. `/healthz` is an unauthenticated liveness endpoint. A later
+private-network milestone must be separately designed, costed, and approved.
 
 ## Read-only discovery evidence
 
@@ -144,14 +145,14 @@ individual resources in another region.
 | Application Insights | Traces and metrics | Workspace based; local auth disabled |
 | Container registry | API/frontend image storage | Basic SKU; admin and anonymous access disabled; identity-based pull |
 | Container Apps environment | Public application hosting | Consumption profile; public network; Log Analytics integration |
-| API Container App | Protected application API | TLS-only external ingress; Entra platform auth; one active revision; 0-2 replicas |
+| API Container App | Protected application API | TLS-only external ingress; Entra bearer tokens validated in Python; one active revision; 0-2 replicas |
 | Frontend Container App | Public web UI | TLS-only external ingress; one active revision; 0-2 replicas |
 | PostgreSQL Flexible Server | Business state | PostgreSQL 17; Entra-only; TLS 1.2+; public access with exact-IP firewall rules |
 | Key Vault | Optional application secrets | RBAC; soft delete; purge protection; no secret values in outputs |
 
 Azure Verified Modules are used for stable managed identities, Log Analytics,
 Application Insights, and Container Registry resources. Foundry
-projects/connections, Container Apps auth, Key Vault, and PostgreSQL use
+projects/connections, Container Apps, Key Vault, and PostgreSQL use
 direct resource definitions where the required contract is more precise or a
 suitable stable AVM was not verified.
 
@@ -236,8 +237,9 @@ route fails closed until the final revision binds the authoritative principal.
 - The optional Foundry runtime database connection is off by default and must
   be populated with a reviewed secure value. It is not shared to all project
   consumers.
-- Container Apps auth rejects unauthenticated API traffic with `401`; only
-  `/healthz` is excluded. HTTPS is required and the token store is disabled.
+- Application code rejects unauthenticated protected requests with `401` and
+  enforces authorization after token validation. The liveness endpoint and
+  Business OAuth discovery metadata do not expose business data.
 
 ## Operational procedures
 

@@ -285,45 +285,6 @@ resource api 'Microsoft.App/containerApps@2025-07-01' = {
   }
 }
 
-resource apiAuthentication 'Microsoft.App/containerApps/authConfigs@2025-07-01' = {
-  parent: api
-  name: 'current'
-  properties: {
-    globalValidation: {
-      excludedPaths: [
-        '/healthz'
-      ]
-      unauthenticatedClientAction: 'Return401'
-    }
-    httpSettings: {
-      requireHttps: true
-    }
-    identityProviders: {
-      azureActiveDirectory: {
-        enabled: true
-        registration: {
-          clientId: apiEntraClientId
-          openIdIssuer: '${az.environment().authentication.loginEndpoint}${tenant().tenantId}/v2.0'
-        }
-        validation: {
-          allowedAudiences: [
-            apiEntraClientId
-            apiEntraAppIdUri
-          ]
-        }
-      }
-    }
-    login: {
-      tokenStore: {
-        enabled: false
-      }
-    }
-    platform: {
-      enabled: true
-    }
-  }
-}
-
 resource web 'Microsoft.App/containerApps@2025-07-01' = {
   name: '${namePrefix}-web'
   location: location

@@ -166,7 +166,7 @@ class InfrastructureContractTests(unittest.TestCase):
         self.assertIn("dependsOn: [\n    requireTls\n  ]", source)
         self.assertIn("dependsOn: [\n    minimumTls\n  ]", source)
 
-    def test_container_apps_are_tls_only_bounded_and_api_authenticated(self):
+    def test_container_apps_are_tls_only_and_use_application_auth(self):
         environments = self.of_type("Microsoft.App/managedEnvironments")
         self.assertEqual(len(environments), 1)
         self.assertEqual(environments[0]["properties"]["publicNetworkAccess"], "Enabled")
@@ -235,19 +235,7 @@ class InfrastructureContractTests(unittest.TestCase):
         self.assertIn("sslrootcert=system", api_environment_expression)
         self.assertNotIn("'WORKFLOW_HOST', 'value', 'local'", api_environment_expression)
 
-        auth = self.of_type("Microsoft.App/containerApps/authConfigs")
-        self.assertEqual(len(auth), 1)
-        properties = auth[0]["properties"]
-        self.assertTrue(properties["platform"]["enabled"])
-        self.assertTrue(properties["httpSettings"]["requireHttps"])
-        self.assertEqual(properties["globalValidation"]["unauthenticatedClientAction"], "Return401")
-        self.assertEqual(properties["globalValidation"]["excludedPaths"], ["/healthz"])
-        self.assertIn(
-            "[parameters('apiEntraAppIdUri')]",
-            properties["identityProviders"]["azureActiveDirectory"]["validation"][
-                "allowedAudiences"
-            ],
-        )
+        self.assertEqual(self.of_type("Microsoft.App/containerApps/authConfigs"), [])
 
     def test_registry_key_vault_and_outputs_do_not_enable_secret_bypass(self):
         registries = [

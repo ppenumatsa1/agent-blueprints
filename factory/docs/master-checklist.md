@@ -9,6 +9,13 @@ formal readiness assessments.
 
 ## Current work
 
+- **Order Resolution application-owned authentication ([#69](https://github.com/ppenumatsa1/agent-blueprints/pull/69)):** The public template must not deploy Container Apps Easy Auth.
+  Keep HTTPS and the existing Python token, scope, role and case policies.
+  The compiled infrastructure contracts and 14 focused Python authentication
+  and authorization tests passed with isolated fixtures. Azure confirmed no
+  platform auth configuration on the non-serving API stage.
+  Confirm protected HTTP and Business requests in the isolated live rollout.
+
 - **Canonical Order Resolution Golden Path ([#68](https://github.com/ppenumatsa1/agent-blueprints/pull/68)): merged baseline; not locked.**
   Acceptance: standalone API, SPA and hosted builds; separate database roles;
   ten deterministic evaluations including authorized and denied payment reads;

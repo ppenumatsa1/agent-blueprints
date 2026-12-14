@@ -22,6 +22,13 @@ an authorized owner may perform the reviewed subscription deployment. Verify
 the resulting resource IDs and planned domain privately; the planned app FQDNs
 are not evidence that ingress exists. Provisioning can incur ongoing charges.
 
+Use HTTPS-only API ingress with the existing Entra configuration in FastAPI.
+Do not configure Container Apps Easy Auth. FastAPI and the cohosted Business
+service enforce their existing token and authorization checks. An incremental
+deployment does not remove a previously configured `authConfigs/current`;
+verify its absence on the selected API. Do not remove it from another
+environment as part of this deployment.
+
 If PostgreSQL provisioning stops at a `ServerIsBusy` configuration write,
 inspect the terminal deployment operations rather than replaying provisioning.
 Check the server is `Ready` and has the intended Entra administrator,
