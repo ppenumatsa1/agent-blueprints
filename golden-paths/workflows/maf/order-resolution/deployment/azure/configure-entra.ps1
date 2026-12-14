@@ -30,15 +30,15 @@ function Get-ExactApplication {
     if ($LASTEXITCODE -ne 0) {
         throw "Unable to query Entra application $DisplayName."
     }
-    $matches = @(
+    $applications = @(
         $raw |
             ConvertFrom-Json |
             Where-Object { $_.displayName -ceq $DisplayName }
     )
-    if ($matches.Count -gt 1) {
+    if ($applications.Count -gt 1) {
         throw "More than one Entra application uses display name $DisplayName."
     }
-    return $matches | Select-Object -First 1
+    return $applications | Select-Object -First 1
 }
 
 function Ensure-Application {
@@ -57,9 +57,12 @@ function Ensure-Application {
             --output none `
             --only-show-errors
         if ($LASTEXITCODE -ne 0) {
-            throw "Unable to create Entra application $DisplayName."
+            throw "Entra application create outcome is unconfirmed for $DisplayName; reconcile before retrying."
         }
         $application = Get-ExactApplication -DisplayName $DisplayName
+        if (-not $application) {
+            throw "Entra application create was acknowledged but readback failed for $DisplayName; reconcile before retrying."
+        }
     }
     if ($application.signInAudience -cne 'AzureADMyOrg') {
         throw "Entra application $DisplayName must be single-tenant."
@@ -75,12 +78,12 @@ function Get-StableId {
         [string]$Value,
         [string]$PreferredId
     )
-    $matches = @($Items | Where-Object { $_.value -ceq $Value })
-    if ($matches.Count -gt 1) {
+    $matchingItems = @($Items | Where-Object { $_.value -ceq $Value })
+    if ($matchingItems.Count -gt 1) {
         throw "Duplicate Entra permission value: $Value"
     }
-    if ($matches.Count -eq 1) {
-        return [string]$matches[0].id
+    if ($matchingItems.Count -eq 1) {
+        return [string]$matchingItems[0].id
     }
     if ($PreferredId) {
         if (@($Items | Where-Object { $_.id -ieq $PreferredId }).Count -ne 0) {
@@ -94,13 +97,13 @@ function Get-StableId {
 function Assert-DemoRoles {
     param([AllowNull()][object[]]$Items)
     foreach ($value in @('Order.Support', 'Order.Supervisor')) {
-        $matches = @($Items | Where-Object { $_.value -ceq $value })
-        if ($matches.Count -gt 1) {
+        $matchingRoles = @($Items | Where-Object { $_.value -ceq $value })
+        if ($matchingRoles.Count -gt 1) {
             throw "Duplicate Entra permission value: $value"
         }
-        if ($matches.Count -eq 1) {
-            $memberTypes = @($matches[0].allowedMemberTypes | Where-Object { $null -ne $_ })
-            if ($matches[0].isEnabled -ne $true -or $memberTypes.Count -ne 1 -or $memberTypes[0] -cne 'User') {
+        if ($matchingRoles.Count -eq 1) {
+            $memberTypes = @($matchingRoles[0].allowedMemberTypes | Where-Object { $null -ne $_ })
+            if ($matchingRoles[0].isEnabled -ne $true -or $memberTypes.Count -ne 1 -or $memberTypes[0] -cne 'User') {
                 throw "Existing Entra demo role $value is disabled or not user-only."
             }
         }
@@ -191,18 +194,33 @@ function Ensure-ServicePrincipal {
         [Parameter(Mandatory)]
         [string]$ApplicationId
     )
-    $raw = az ad sp show --id $ApplicationId --output json --only-show-errors 2>$null
+    $applicationGuid = [guid]::Empty
+    if (-not [guid]::TryParse($ApplicationId, [ref]$applicationGuid)) {
+        throw 'Service principal application ID must be a GUID.'
+    }
+    $raw = az ad sp list --filter "appId eq '$applicationGuid'" --output json --only-show-errors
     if ($LASTEXITCODE -ne 0) {
+        throw "Unable to inspect service principals for application $ApplicationId; no create was attempted."
+    }
+    $principals = @($raw | ConvertFrom-Json | Where-Object { $_.appId -ieq $ApplicationId })
+    if ($principals.Count -gt 1) {
+        throw "Multiple service principals match application $ApplicationId."
+    }
+    if ($principals.Count -eq 0) {
         if (-not $Apply) {
             throw "Service principal for application $ApplicationId is not configured."
         }
         az ad sp create --id $ApplicationId --output none --only-show-errors
         if ($LASTEXITCODE -ne 0) {
-            throw "Unable to create service principal for application $ApplicationId."
+            throw "Service principal create outcome is unconfirmed for $ApplicationId; reconcile before retrying."
         }
         $raw = az ad sp show --id $ApplicationId --output json --only-show-errors
+        if ($LASTEXITCODE -ne 0) {
+            throw "Service principal create was acknowledged but readback failed for $ApplicationId; reconcile before retrying."
+        }
+        return $raw | ConvertFrom-Json
     }
-    return $raw | ConvertFrom-Json
+    return $principals[0]
 }
 
 function Set-AzdEnvironmentValue {
@@ -649,21 +667,21 @@ if ($OperatorObjectId) {
     }
     $assigned = @((($assignedPayload | ConvertFrom-Json).value))
     foreach ($role in $operatorRoles) {
-        $matches = @(
+        $assignments = @(
             $assigned |
                 Where-Object {
                     $_.principalId -ceq $OperatorObjectId -and
                     $_.appRoleId -ceq $role.id
                 }
         )
-        if ($matches.Count -gt 1) {
+        if ($assignments.Count -gt 1) {
             throw "Duplicate operator app-role assignments exist for $($role.value)."
         }
-        if ($matches.Count -eq 0) {
+        if ($assignments.Count -eq 0) {
             if (-not $Apply) {
                 throw "Operator app-role assignment is not configured for $($role.value)."
             }
-            $matches = @(
+            $assignments = @(
                 Invoke-GraphPost `
                     -Url "https://graph.microsoft.com/v1.0/servicePrincipals/$($apiServicePrincipal.id)/appRoleAssignedTo" `
                     -Body @{
@@ -675,7 +693,7 @@ if ($OperatorObjectId) {
         }
         $operatorAssignments += [ordered]@{
             role = $role.value
-            assignmentId = $matches[0].id
+            assignmentId = $assignments[0].id
         }
     }
 }

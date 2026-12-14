@@ -1,5 +1,38 @@
 # Deploy Order Resolution
 
+## New isolated environment: foundation checkpoint
+
+The existing-POC procedure below is not a clean-environment runbook. For a
+separately approved new environment, obtain a budget and region/model quota
+assessment, confirm fresh resource and directory names, and use one cloud-write
+owner. Create the API and SPA registrations with unique `-ApiDisplayName` and
+`-SpaDisplayName` values using `azure/configure-entra.ps1`; inspect exact
+identities and permissions before `-Apply`. A directory administrator and
+users complete their own consent and MFA. Do not reuse the script's default
+display names. An interrupted or unconfirmed create requires reconciliation,
+not replay.
+
+Create a private JSON ARM parameter file for `infra/main.bicep` containing
+`environmentName`, `resourceGroupName`, `location`, `apiEntraClientId`,
+`apiEntraAppIdUri`, `spaEntraClientId`, `postgresAdministratorObjectId`,
+`postgresAdministratorPrincipalName`, and the appropriate
+`postgresAdministratorPrincipalType`. Leave `appDeployment` absent for the
+foundation. Check the target and parameter file with
+`azure/what-if.ps1 -Location <region> -ParameterFile <private-file>`, then only
+an authorized owner may perform the reviewed subscription deployment. Verify
+the resulting resource IDs and planned domain privately; the planned app FQDNs
+are not evidence that ingress exists. Provisioning can incur ongoing charges.
+
+**Not an end-to-end bootstrap yet:** image-mode hosted publication requires an
+existing fixed route; initial publication, Blueprint/connection creation,
+reader identity and database permissions, and the complete API/Toolbox/route
+ordering require further implementation and verification. Do not use the
+existing PostgreSQL scripts for this new environment until their temporary and
+stale firewall-rule handling is corrected and reviewed. Local template tests
+are not Azure what-if, deployment, smoke, or security evidence.
+
+## Existing POC
+
 The [active plan](plan.md) selects the components, authority, and evidence for
 the existing POC. [`../azure.yaml`](../azure.yaml) and [`../infra`](../infra)
 describe provisioning for a new environment; do not provision or reconcile

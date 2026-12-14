@@ -4,7 +4,8 @@ targetScope = 'subscription'
 @maxLength(24)
 param environmentName string
 
-param resourceGroupName string = 'rg-agent-blueprints-ors-foundry-e2e'
+@minLength(1)
+param resourceGroupName string
 
 param location string = 'eastus2'
 
@@ -95,10 +96,6 @@ param runtimeDatabaseUrl string = ''
 
 param runtimeConnectionName string = 'runtime-postgres'
 
-@description('Explicit HTTPS adapter endpoint for the published Foundry hosted workflow.')
-@minLength(9)
-param hostedWorkflowEndpoint string
-
 @description('Hosted agent version exposed in privacy-safe telemetry.')
 @minLength(1)
 @maxLength(128)
@@ -112,13 +109,18 @@ param deploymentRevision string = 'infrastructure-unbound'
 @description('Enable bounded, role-protected synthetic acceptance controls.')
 param acceptanceMode bool = false
 
-@description('Explicit API image. Existing deployments must pass the current immutable digest.')
-@minLength(1)
-param apiImage string
+@sealed()
+type AppDeployment = {
+  @minLength(9)
+  hostedWorkflowEndpoint: string
+  @minLength(1)
+  apiImage: string
+  @minLength(1)
+  webImage: string
+}
 
-@description('Explicit web image. Existing deployments must pass the current immutable digest.')
-@minLength(1)
-param webImage string
+@description('Omit for foundation only; supply both images and the verified hosted endpoint to deploy apps.')
+param appDeployment AppDeployment?
 
 var cleanEnvironmentName = take(toLower(replace(environmentName, '-', '')), 8)
 var suffix = take(uniqueString(subscription().id, resourceGroupName), 6)
@@ -220,14 +222,26 @@ module postgres './modules/postgres.bicep' = {
   }
 }
 
-module containerApps './modules/container-apps.bicep' = {
-  name: 'container-apps'
+module containerEnvironment './modules/container-environment.bicep' = {
+  name: 'container-environment'
   scope: resourceGroup
   params: {
     namePrefix: prefix
     location: location
     tags: resourceTags
     workspaceName: observability.outputs.workspaceName
+  }
+}
+
+module containerApps './modules/container-apps.bicep' = if (appDeployment != null) {
+  name: 'container-apps'
+  scope: resourceGroup
+  params: {
+    namePrefix: prefix
+    location: location
+    tags: resourceTags
+    environmentId: containerEnvironment.outputs.id
+    environmentDefaultDomain: containerEnvironment.outputs.defaultDomain
     apiIdentityId: identities.outputs.apiIdentityId
     apiIdentityClientId: identities.outputs.apiClientId
     apiIdentityName: identities.outputs.apiName
@@ -242,14 +256,14 @@ module containerApps './modules/container-apps.bicep' = {
     modelDeploymentName: modelDeploymentName
     postgresHost: postgres.outputs.fqdn
     postgresDatabaseName: postgres.outputs.databaseName
-    hostedWorkflowEndpoint: hostedWorkflowEndpoint
+    hostedWorkflowEndpoint: appDeployment!.hostedWorkflowEndpoint
     agentVersion: agentVersion
     deploymentRevision: deploymentRevision
     acceptanceMode: acceptanceMode
     minReplicas: appMinReplicas
     maxReplicas: appMaxReplicas
-    apiImage: apiImage
-    webImage: webImage
+    apiImage: appDeployment!.apiImage
+    webImage: appDeployment!.webImage
   }
 }
 
@@ -303,11 +317,11 @@ output AZURE_POSTGRESQL_DATABASE string = postgres.outputs.databaseName
 output AZURE_POSTGRES_SERVER_NAME string = postgres.outputs.name
 output AZURE_CONTAINER_REGISTRY_NAME string = registry.outputs.name
 output AZURE_CONTAINER_REGISTRY_ENDPOINT string = registry.outputs.loginServer
-output AZURE_CONTAINER_APPS_ENVIRONMENT_NAME string = containerApps.outputs.environmentName
-output AZURE_API_CONTAINER_APP_NAME string = containerApps.outputs.apiName
-output AZURE_API_FQDN string = containerApps.outputs.apiFqdn
-output AZURE_WEB_CONTAINER_APP_NAME string = containerApps.outputs.webName
-output AZURE_WEB_FQDN string = containerApps.outputs.webFqdn
+output AZURE_CONTAINER_APPS_ENVIRONMENT_NAME string = containerEnvironment.outputs.name
+output AZURE_API_CONTAINER_APP_NAME string = '${prefix}-api'
+output AZURE_API_FQDN string = '${prefix}-api.${containerEnvironment.outputs.defaultDomain}'
+output AZURE_WEB_CONTAINER_APP_NAME string = '${prefix}-web'
+output AZURE_WEB_FQDN string = '${prefix}-web.${containerEnvironment.outputs.defaultDomain}'
 output AZURE_KEY_VAULT_NAME string = secrets.outputs.name
 output APPLICATIONINSIGHTS_RESOURCE_ID string = observability.outputs.applicationInsightsResourceId
 output LOG_ANALYTICS_WORKSPACE_ID string = observability.outputs.workspaceResourceId

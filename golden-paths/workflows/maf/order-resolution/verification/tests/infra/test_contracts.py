@@ -435,27 +435,41 @@ class InfrastructureContractTests(unittest.TestCase):
             {
                 "apiEntraClientId",
                 "apiEntraAppIdUri",
-                "apiImage",
                 "environmentName",
-                "hostedWorkflowEndpoint",
                 "location",
                 "postgresAdministratorObjectId",
                 "postgresAdministratorPrincipalName",
+                "resourceGroupName",
                 "spaEntraClientId",
-                "webImage",
             },
         )
         for item in parameters.values():
             self.assertRegex(item["value"], r"^\$\{[A-Z][A-Z0-9_]*\}$")
 
         source = (INFRA / "main.bicep").read_text(encoding="utf-8")
-        self.assertIn(
-            "resourceGroupName string = 'rg-agent-blueprints-ors-foundry-e2e'",
-            source,
-        )
+        self.assertIn("param resourceGroupName string", source)
+        self.assertNotIn("param resourceGroupName string =", source)
         self.assertIn("uniqueString(subscription().id, resourceGroupName)", source)
-        self.assertIn("param hostedWorkflowEndpoint string", source)
+        self.assertIn("param appDeployment AppDeployment?", source)
         self.assertNotIn("param blueprintApplication", source)
+
+    def test_foundation_is_independent_of_application_images_and_endpoint(self):
+        parameters = self.template["parameters"]
+        self.assertNotIn("defaultValue", parameters["resourceGroupName"])
+        self.assertIsNone(parameters["appDeployment"].get("defaultValue"))
+        app_deployment = next(
+            resource for resource in self.of_type("Microsoft.Resources/deployments")
+            if resource["name"] == "container-apps"
+        )
+        self.assertIn("appDeployment", app_deployment["condition"])
+        environment = next(
+            resource for resource in self.of_type("Microsoft.Resources/deployments")
+            if resource["name"] == "container-environment"
+        )
+        self.assertNotIn("condition", environment)
+        app_parameters = app_deployment["properties"]["parameters"]
+        for name in ("apiImage", "webImage", "hostedWorkflowEndpoint"):
+            self.assertIn("appDeployment", app_parameters[name]["value"])
 
 
 if __name__ == "__main__":

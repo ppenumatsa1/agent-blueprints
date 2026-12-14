@@ -3,7 +3,8 @@ targetScope = 'resourceGroup'
 param namePrefix string
 param location string
 param tags object
-param workspaceName string
+param environmentId string
+param environmentDefaultDomain string
 param apiIdentityId string
 param apiIdentityClientId string
 param apiIdentityName string
@@ -52,33 +53,6 @@ var apiSecrets = concat([
   }
 ], keyVaultSecrets)
 
-resource workspace 'Microsoft.OperationalInsights/workspaces@2025-07-01' existing = {
-  name: workspaceName
-}
-
-resource environment 'Microsoft.App/managedEnvironments@2025-07-01' = {
-  name: '${namePrefix}-cae'
-  location: location
-  tags: tags
-  properties: {
-    appLogsConfiguration: {
-      destination: 'log-analytics'
-      logAnalyticsConfiguration: {
-        customerId: workspace.properties.customerId
-        sharedKey: workspace.listKeys().primarySharedKey
-      }
-    }
-    publicNetworkAccess: 'Enabled'
-    workloadProfiles: [
-      {
-        name: 'Consumption'
-        workloadProfileType: 'Consumption'
-      }
-    ]
-    zoneRedundant: false
-  }
-}
-
 resource api 'Microsoft.App/containerApps@2025-07-01' = {
   name: '${namePrefix}-api'
   location: location
@@ -92,7 +66,7 @@ resource api 'Microsoft.App/containerApps@2025-07-01' = {
     }
   }
   properties: {
-    environmentId: environment.id
+    environmentId: environmentId
     workloadProfileName: 'Consumption'
     configuration: {
       activeRevisionsMode: 'Single'
@@ -303,7 +277,7 @@ resource web 'Microsoft.App/containerApps@2025-07-01' = {
     }
   }
   properties: {
-    environmentId: environment.id
+    environmentId: environmentId
     workloadProfileName: 'Consumption'
     configuration: {
       activeRevisionsMode: 'Single'
@@ -332,7 +306,7 @@ resource web 'Microsoft.App/containerApps@2025-07-01' = {
             }
             {
               name: 'API_UPSTREAM_HOST'
-              value: '${namePrefix}-api.${environment.properties.defaultDomain}'
+              value: '${namePrefix}-api.${environmentDefaultDomain}'
             }
           ]
           resources: {
@@ -349,8 +323,6 @@ resource web 'Microsoft.App/containerApps@2025-07-01' = {
   }
 }
 
-output environmentName string = environment.name
-output environmentId string = environment.id
 output apiName string = api.name
 output apiFqdn string = api.properties.configuration.ingress.fqdn
 output webName string = web.name
