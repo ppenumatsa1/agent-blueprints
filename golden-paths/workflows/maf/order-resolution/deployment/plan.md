@@ -294,3 +294,54 @@ data out of the PR.
   to allow only the selected native Toolbox service while keeping runtime
   image/agent publication separate; do not waive the failed check. Candidate
   runtime rollout has not started.
+- **Qualified rollout, December 14 09:03 CST:** `570bd5b` passed exact-head
+  readiness (`49313913499`) and security (`49313913660`). Both affected images
+  were built from its independent Git export and pushed; registry digests
+  matched readback. The existing publisher acknowledged active hosted v25
+  under one stable operation ID, with the same agent identity and an explicit
+  Toolbox v2 pin. A native selector-only merge-patch moved the fixed route
+  from v24 to v25; readback preserved all other endpoint configuration.
+  The API's new digest-pinned revision became ready at 100% traffic. SPA
+  returned `200`, proxied health `204`, anonymous workflow and Business MCP
+  `401`. No new consent, role grant, database migration or SPA deployment
+  was performed. Fresh live payment acceptance and correlated traces are
+  still unverified.
+- **Fresh live checks:** Bob's new payment case reached pending approval.
+  Its correlated trace confirms successful Toolbox v2 discovery and the
+  actual `orders___get_payment_summary` call. Alice's separate fresh case
+  failed at API OBO before the protected tool, so it is not an authorization
+  denial. Graph inspection found neither per-user delegated hop for Alice;
+  existing grants cover only the earlier selected actors. Select the native
+  per-user consent procedure for Alice's existing roles: API-to-Blueprint
+  `access_agent` and hosted identity-to-Business `Payments.Read` only.
+  No supervisor role, tenant-wide consent or additional Azure role is selected.
+  Verify readback and use a new case after correction; do not replay the
+  failed request. Bob's pending decision can continue independently.
+- **Consent readback and dependency:** both selected Alice grants were
+  acknowledged and read back. A new case passed the first OBO hop but failed
+  Toolbox discovery, still before a protected payment call. Inspection of the
+  actual shared connection confirmed it requests both `workflow.approve` and
+  `Payments.Read`, including discovery. Complete that exact existing
+  per-user second-hop grant, preserving its other fields and all user roles.
+  The earlier `Payments.Read`-only selection was insufficient for the shared
+  connection; it was not a verified denial. Bob's completed payment case
+  has one claimed persisted checkpoint, one approved decision, one verified
+  synthetic effect and one USD 18.50 action in authoritative database reads.
+- **Confirmed response-classification defect:** after the shared consent was
+  completed, Alice's next fresh case reached `get_payment_summary` and the
+  native response explicitly completed with `status=failed` and a response ID.
+  The synchronous client's completion check incorrectly classified that known
+  failure as unknown before the existing failure handler. Select the minimal
+  ordering correction and a content-free Business MCP denial log, with focused
+  native-client and protocol regressions. Build and roll only the affected API;
+  keep hosted v25, Toolbox v2, SPA, identities and schema unchanged.
+  Unknown/nonterminal responses must remain non-replayable; no prior case is
+  selected for retry or state repair.
+- **Correction verification:** all 204 hosted regressions, including native
+  PostgreSQL checkpoints and failed/nonterminal response no-replay cases,
+  passed locally. All 28 Business protocol/authorization cases passed.
+  The changed runtime sources passed lint. The API-only correction does not
+  change workflow topology, checkpoint payloads, database schema, case
+  authorization or effect semantics; preserve active cases across the roll.
+  Exact-head CI/security, API image qualification and fresh live checks
+  remain separate pending results.

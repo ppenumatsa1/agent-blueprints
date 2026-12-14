@@ -39,6 +39,81 @@ For recovery, `azure/rollback.ps1` restores images only, not routes, settings, o
 schema. Reconcile uncertain writes, verify compatibility, and never replay a
 business effect just because its acknowledgment was lost.
 
+### Selected hosted route change
+
+After publication and compatibility checks, a separately selected route change
+can use the native Projects SDK merge-patch below. Supply the verified project,
+agent name, expected starting version and acknowledged active target through
+process environment. This changes only the selector, not endpoint consent,
+authorization schemes, identities or protocol configuration.
+
+```python
+import os
+from azure.ai.projects import AIProjectClient
+from azure.identity import AzureCliCredential
+
+name = os.environ["HOSTED_AGENT_NAME"]
+expected = os.environ["EXPECTED_HOSTED_ROUTE_VERSION"]
+target = os.environ["TARGET_HOSTED_ROUTE_VERSION"]
+selector = {"version_selection_rules": [
+    {"type": "FixedRatio", "agent_version": target, "traffic_percentage": 100}
+]}
+with AIProjectClient(
+    endpoint=os.environ["FOUNDRY_PROJECT_ENDPOINT"], credential=AzureCliCredential()
+) as project:
+    before = project.agents.get(agent_name=name).agent_endpoint.as_dict()
+    rules = before["version_selector"]["version_selection_rules"]
+    if rules != [{"type": "FixedRatio", "agent_version": expected, "traffic_percentage": 100}]:
+        raise RuntimeError("The fixed route changed; reconcile before writing.")
+    if project.agents.get_version(agent_name=name, agent_version=target).status != "active":
+        raise RuntimeError("The selected target is not active.")
+    project.agents.update_details(
+        agent_name=name, body={"agent_endpoint": {"version_selector": selector}}
+    )
+    after = project.agents.get(agent_name=name).agent_endpoint.as_dict()
+    if after != {**before, "version_selector": selector}:
+        raise RuntimeError("Route readback differs; reconcile without repeating the patch.")
+    print("Fixed route and preserved endpoint configuration verified.")
+```
+
+Use one routing owner: the read and patch are not atomic. After interruption or
+an unknown write outcome, read the authoritative agent endpoint first. Do not
+repeat the patch to poll it, or assume restoring an image also restores a route.
+
+### Selected per-user delegated consent
+
+Inspect each client/resource grant first; application permissions and role
+assignments are not delegated consent. For a selected payment actor missing
+both hops, use the native CLI with verified service-principal object IDs and
+the exact user's object ID, supplied privately:
+
+```powershell
+az ad app permission grant --id $ApiServicePrincipalId --api $BlueprintServicePrincipalId --scope access_agent --consent-type Principal --principal-id $UserObjectId
+az ad app permission grant --id $HostedServicePrincipalId --api $ApiServicePrincipalId --scope "workflow.approve Payments.Read" --consent-type Principal --principal-id $UserObjectId
+```
+
+The existing shared review/payment connection requests both second-hop scopes,
+including during discovery. Granting only `Payments.Read` does not satisfy
+that connection. Neither scope assigns `Order.Supervisor`; payment reads and
+high-risk approvals still enforce that role at the Business API.
+For an existing principal grant, inspect its exact scopes and update that grant
+instead of creating another. Preserve unrelated existing scopes:
+
+```powershell
+# VerifiedGrantId identifies this exact client/resource/user Principal grant.
+# VerifiedScopeUnion contains its existing scopes plus the selected required scopes.
+$grantBody = @{ scope = $VerifiedScopeUnion } | ConvertTo-Json -Compress
+az rest --method PATCH --url "https://graph.microsoft.com/v1.0/oauth2PermissionGrants/$VerifiedGrantId" --body $grantBody
+```
+
+Read back the exact client, resource, principal, consent type and scopes after
+each acknowledged change. Reconcile an unknown outcome before another write.
+Do not grant `AllPrincipals`, replace another user's grant, or assign a payment
+role merely to make a negative case pass. A payment scope permits requesting
+the operation; the Business API still requires `Order.Supervisor` and the
+case binding. If the signed-in operator cannot perform scoped consent,
+leave that operation for an authorized administrator and continue other work.
+
 ## Delegated Business Toolbox
 
 The `order-resolution-delegated-review` service in `../azure.yaml` owns the

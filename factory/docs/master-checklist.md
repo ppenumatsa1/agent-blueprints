@@ -21,11 +21,19 @@ formal readiness assessments.
   denial remains unverified. Subsequent CLI inspection succeeded with the
   existing authorized identity: Toolbox v1 omitted `get_payment_summary`.
   The tracked native azd Toolbox service now publishes v2 with exactly the
-  review and payment tools; the live hosted v24 still pins v1. A payment-only
-  delegated-start correction is under local verification. Publish the
-  affected API and hosted runtime, pin v2, and run fresh allow/deny cases per the
+  review and payment tools. Candidate `570bd5b` passed exact-head readiness
+  and security and deployed its API and hosted v25 with a v2 pin. Bob's fresh
+  payment case completed with one claimed native checkpoint, one decision
+  and one verified USD 18.50 synthetic effect. Alice's missing per-user
+  delegated hops were corrected through the documented native CLI; the shared
+  connection requests both second-hop scopes. Her next case reached the
+  protected tool but exposed known failed responses being classified as unknown.
+  Correct that ordering, retain no-replay behavior, and verify an explicit
+  content-free Business denial plus zero effects. Run the remaining fresh
+  delegated review regression per the
   [deployment plan](../../golden-paths/workflows/maf/order-resolution/deployment/plan.md)
-  without replaying earlier cases. No new role grant was needed.
+  without replaying earlier cases. No app-role or Azure-role grant was needed;
+  selected per-user delegated consent did change.
 
 - **Order Resolution SPA dependency ([#68](https://github.com/ppenumatsa1/agent-blueprints/pull/68)): deployed and smoke-tested.**
   Candidate `993ecfc` passed readiness and security, and its Zod `4.6.6` SPA

@@ -943,6 +943,45 @@ class ClientTests(unittest.TestCase):
             client.start(**{**arguments, "case_id": "different-case"})
         self.assertEqual(len(requests), 1)
 
+    def test_delegated_start_retains_known_failure_and_never_replays(self):
+        post = Mock(
+            return_value=FakeResponse(
+                body={"id": "resp-denied", "status": "failed", "error": {"message": "private"}}
+            )
+        )
+        arguments = {
+            "operation_id": "start-delegated-failed",
+            "binding": self.binding,
+            "case_id": "c3dc94c3-7772-4249-bf63-95597591f49c",
+            "authorization_header": Mock(return_value="Bearer private-user-marker"),
+        }
+        client = self.client(post)
+        for _ in range(2):
+            with self.assertRaises(HostedResponseFailed) as captured:
+                client.start_delegated(**arguments)
+            self.assertNotIn("private", str(captured.exception))
+        record = self.journal.get(arguments["operation_id"])
+        self.assertEqual((record.status, record.remote_id), (OperationStatus.FAILED, "resp-denied"))
+        post.assert_called_once()
+        arguments["authorization_header"].assert_called_once()
+        self.assertNotIn("private", repr(self.journal._records))
+
+    def test_delegated_start_nonterminal_response_remains_unknown_without_replay(self):
+        post = Mock(return_value=FakeResponse(body={"id": "resp-running", "status": "in_progress"}))
+        arguments = {
+            "operation_id": "start-delegated-unknown",
+            "binding": self.binding,
+            "case_id": "c3dc94c3-7772-4249-bf63-95597591f49c",
+            "authorization_header": Mock(return_value="Bearer private-user-marker"),
+        }
+        client = self.client(post)
+        for _ in range(2):
+            with self.assertRaises(AmbiguousCreate):
+                client.start_delegated(**arguments)
+        self.assertEqual(self.journal.get(arguments["operation_id"]).status, OperationStatus.UNKNOWN)
+        post.assert_called_once()
+        arguments["authorization_header"].assert_called_once()
+
     def test_resume_rejects_cross_channel_or_conversation(self):
         client = self.client(lambda *_args, **_kwargs: FakeResponse())
         decision = {

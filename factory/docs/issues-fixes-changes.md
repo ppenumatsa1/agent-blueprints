@@ -32,6 +32,24 @@ allow/Alice deny acceptance and exact-head CI/security remain outstanding. See t
 The infrastructure contract now allows the selected native Toolbox service
 instead of forbidding every azd service; runtime publication stays separate.
 
+Candidate `570bd5b` subsequently passed exact-head readiness and security and
+deployed the affected API and hosted v25 with Toolbox v2 pinned. Bob's fresh
+payment call succeeded and his approval recorded one claimed persisted
+checkpoint, one decision and one verified USD 18.50 synthetic effect.
+Alice lacked both delegated hops. Native CLI/Graph procedures now document
+reproducible, per-user consent with no app-role or Azure-role expansion.
+The existing shared connection requests `workflow.approve` and `Payments.Read`
+even during discovery, so a payment-only scope was insufficient.
+
+After completing that exact consent, Alice's fresh request reached the
+protected payment tool and the native response explicitly failed. The
+synchronous client checked for completion before handling a known failure,
+discarding its response ID and incorrectly reporting ambiguity. Handle the
+explicit failure first using the existing durable failed state; keep unknown
+and nonterminal outcomes non-replayable. Add a content-free Business MCP
+denial log and focused native-client/protocol regressions. API-only rollout
+and fresh denial evidence remain pending; old failed cases are not replayed.
+
 ## Order Resolution Golden Path cleanup
 
 [#68](https://github.com/ppenumatsa1/agent-blueprints/pull/68) separates reusable

@@ -517,10 +517,19 @@ class McpTests(McpTestCase):
             self.assertFalse(result.is_error)
             self.assertEqual(result.structured_content["order_id"], ORDER)
             self.fixture.database.calls.clear()
-            denied = await client.call_tool("get_payment_summary", {"request": TARGET})
+            with self.assertLogs(
+                "business_service.mcp_server", level="WARNING"
+            ) as logged:
+                denied = await client.call_tool(
+                    "get_payment_summary", {"request": TARGET}
+                )
             self.assertTrue(denied.is_error)
             self.assertIn("not authorized", denied.content[0].text)
             self.assertEqual(self.fixture.database.calls, [])
+            self.assertEqual(logged.records[0].getMessage(), "business_read_denied")
+            self.assertEqual(logged.records[0].tool_name, "get_payment_summary")
+            self.assertNotIn(ALICE, str(logged.output))
+            self.assertNotIn(TENANT, str(logged.output))
 
     @with_lifespan
     async def test_real_native_protocol_bob_and_strict_arguments(self):

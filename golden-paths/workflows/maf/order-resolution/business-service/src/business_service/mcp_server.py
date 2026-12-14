@@ -71,6 +71,10 @@ def create_mcp(
         except AuthenticationRequired:
             raise ToolError("Authentication required; obtain a fresh business token.") from None
         except AccessDenied:
+            logger.warning(
+                "business_read_denied",
+                extra={"tool_name": "get_payment_summary" if payment else "get_order_summary"},
+            )
             raise ToolError("Read not authorized.") from None
         except Exception as exc:
             logger.error("business_read_failed", extra={"error_type": type(exc).__name__})
