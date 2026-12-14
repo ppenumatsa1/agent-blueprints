@@ -12,11 +12,10 @@ business policy and authorization stay application-owned.
 
 | Owner | Authority |
 | --- | --- |
-| Factory | Universal instructions, shared contracts, maturity catalog, and engineering standards |
-| Platform | Azure architecture, identity, network, and shared platform safeguards |
-| Framework | Native implementation, framework procedures, and verification |
-| Project | Business policy, canonical scenarios, and application acceptance |
-| Execution | Selected operations, scoped authorization, current blockers, and evidence |
+| Factory | Universal instructions and engineering standards, selectable maturity policies, and applicable evidence contracts |
+| Golden Path | Runtime, dependencies, native framework integration, deployment procedure, business policy, executable scenarios, and local checks |
+| Selected task plan | Operations, prerequisites, cases, and checks for this task; not standing authorization |
+| Authorized operator or reviewer | Scope of permitted operations, evidence review, and decisions reserved to humans |
 
 The [POC](../maturity/poc.yaml) and
 [Prototype](../maturity/prototype.yaml) policies define
@@ -47,10 +46,11 @@ authorization.
 - [Azure infrastructure](../../golden-paths/workflows/maf/order-resolution/docs/azure-foundry/infrastructure.md)
   and [application security](../../golden-paths/workflows/maf/order-resolution/docs/azure-foundry/application-security.md)
   describe platform boundaries. The [deployment skill](../../.github/skills/azure-poc-deploy/SKILL.md)
-  owns Azure procedures.
+  supplies conditional Azure procedures; the [deployment guide](../../golden-paths/workflows/maf/order-resolution/deployment/README.md)
+  owns the Golden Path's operator instructions and links to executable interfaces.
 - The [Order Resolution Golden Path](../../golden-paths/workflows/maf/order-resolution/README.md)
   and its [scenarios](../../golden-paths/workflows/maf/order-resolution/verification/scenarios/order-resolution/)
   own project policy and acceptance criteria.
-- The [active deployment plan](../../golden-paths/workflows/maf/order-resolution/deployment/plan.md) selects current
-  operations and checks. The [change history](issues-fixes-changes.md) retains
-  dated evidence; historical results do not describe the current candidate.
+- The [deployment record](../../golden-paths/workflows/maf/order-resolution/deployment/plan.md)
+  and [change history](issues-fixes-changes.md) retain dated evidence.
+  Historical results do not select current work or describe the current candidate.

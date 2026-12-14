@@ -51,7 +51,7 @@ The security baseline remains application-enforced: authenticated protected
 endpoints, server-side record and action authorization, least privilege,
 restrictive CORS, safe secret delivery, privacy-safe telemetry, bounded tools,
 and explicit failure. This proposal does not weaken the repository's
-[engineering standards](engineering-standards.md) or make generated-project
+[engineering standards](../../../../../factory/standards/engineering-standards.md) or make project
 verification a shared runtime dependency.
 
 ## Responsibility and state boundaries
@@ -171,8 +171,9 @@ checkpoint contract.
 
 ### Isolated development POC selection
 
-The [active plan](../.azure/deployment-plan.md) selects the current cases and
-approval mode. It does not change the canonical cases above.
+An approved POC task plan selects cases and approval mode without changing the
+canonical cases above. The [deployment guide](../deployment/README.md) describes
+the current Order Resolution procedure.
 
 ## Stage requirements
 

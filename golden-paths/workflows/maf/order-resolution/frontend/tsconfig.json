@@ -7,8 +7,15 @@
     "jsx": "react-jsx",
     "strict": true,
     "noEmit": true,
+    "allowJs": true,
+    "checkJs": true,
     "skipLibCheck": true,
-    "types": ["vite/client", "vitest/globals"]
+    "types": ["node", "vite/client", "vitest/globals"]
   },
-  "include": ["src", "vite.config.ts"]
+  "include": [
+    "src",
+    "*.config.ts",
+    "../verification/tests/frontend",
+    "../verification/*.mjs"
+  ]
 }

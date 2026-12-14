@@ -4,6 +4,23 @@ This log records significant implementation and deployment corrections together
 with their evidence and remaining validation gaps. An entry does not change a
 plan or release status unless the corresponding validation is complete.
 
+## 2026-12-14 - Order Resolution engineering foundations
+
+Corrected moved local references and separated recorded POC results from
+current procedures. The application-security guide distinguishes delegated
+payment/review from workload starts and the Business database reader from the
+workflow writer. Historical rollout references point to their archived
+records; the original architecture HTML and maturity requirements are unchanged.
+
+Existing CI jobs now invoke pinned Ruff, mypy, ESLint, Prettier, strict
+TypeScript/JavaScript checks and PSScriptAnalyzer. Business remains strict;
+legacy Python type errors and PowerShell warnings remain visible rather than
+being reported as passes. See the [static check coverage](../../golden-paths/workflows/maf/order-resolution/docs/development.md#static-checks).
+The local Markdown path/anchor audit and Factory regressions passed with the
+existing adapter-dependent skip. Mechanical source formatting is verified in
+isolation and belongs on the integrated revision; CI and live readiness for
+that revision have not been established here.
+
 ## 2026-12-14 - Reproducible delegated payment correction
 
 CLI inspection resolved the earlier configuration-read limitation without
@@ -443,7 +460,7 @@ Trajectories matched three fresh traces, but the v23 list label disagreed
 with the v22 detail root; App Insights recorded v23 on both invocation spans
 for each match. Two historical state item 404s remain unclassified. Browser
 export, actual model/tool/token visibility, and evaluation are blocked. See the
-[live verification](../.azure/deployment-plan.md#december-9-live-verification)
+[live verification](https://github.com/ppenumatsa1/agent-blueprints/blob/e9633b982f21df422e649f3702536d5adcb6c779/.azure/deployment-plan.md#december-9-live-verification)
 for results and next actions. No additional deployment, configuration,
 permission changes, or historical replay occurred during verification;
 #62 remains draft.
@@ -456,7 +473,7 @@ the existing trace after an authenticated, successful same-origin submit or
 decision. Its Azure Monitor exporters reuse the configured managed identity.
 No telemetry endpoint or permissions were added. This does not measure
 page views or network round-trip time, and it does not suppress managed
-identity dependencies. See the [browser timing follow-up](../.azure/deployment-plan.md#browser-timing-follow-up)
+identity dependencies. See the [browser timing follow-up](https://github.com/ppenumatsa1/agent-blueprints/blob/e9633b982f21df422e649f3702536d5adcb6c779/.azure/deployment-plan.md#browser-timing-follow-up)
 for the remaining live check.
 
 The approved `ca7b6cd` API/web rollout passed exact-head readiness and
@@ -477,7 +494,7 @@ revision were healthy; public smoke passed. The acceptance driver rejected
 the candidate/deployment revision mismatch before submission. No new cases
 ran, baseline telemetry did not establish benchmark telemetry, and the
 1h28m53s approval wait alone exceeded the 15-minute end-to-end budget.
-See the [benchmark outcome](../.azure/deployment-plan.md#end-of-day-outcome)
+See the [benchmark outcome](https://github.com/ppenumatsa1/agent-blueprints/blob/e9633b982f21df422e649f3702536d5adcb6c779/.azure/deployment-plan.md#end-of-day-outcome)
 for timing, evidence limits and next-session backlog. The private adapter
 and recovery tests remain outside Git; draft #62 is unchanged.
 
@@ -500,14 +517,14 @@ A pinned native GitHub Actions cache stores only dependency downloads, keyed
 by runner platform, shard and manifests. Locked installs and supply-chain
 verification still run on cache hits; no virtual environments or evidence
 are cached. The full isolated root suite and applicable local checks are
-recorded in the [deployment plan](../.azure/deployment-plan.md).
+recorded in the [archived deployment plan](https://github.com/ppenumatsa1/agent-blueprints/blob/e9633b982f21df422e649f3702536d5adcb6c779/.azure/deployment-plan.md#phase-4-implementation-and-ci-qualification-history).
 
 At `04b5040`, matched dependency-cold and dependency-warm runs both passed
 all 14 readiness and 16 security jobs. Cold readiness/security were
 3m53s/4m16s; warm were 3m18s/3m45s, or 3m53s combined including the 8s
 rerun handoff. Exact-key cache misses/saves and later hits were verified on
 the same head and hosted-runner image. This single pair does not attribute
-the full time difference to caching. See the [deployment plan](../.azure/deployment-plan.md)
+the full time difference to caching. See the [archived deployment plan](https://github.com/ppenumatsa1/agent-blueprints/blob/e9633b982f21df422e649f3702536d5adcb6c779/.azure/deployment-plan.md#phase-4-implementation-and-ci-qualification-history)
 for queue, critical-path and cache-overhead details. Live concurrency,
 telemetry ingestion and the 15-minute end-to-end target require a separately
 approved rollout.
@@ -535,7 +552,7 @@ Application Insights verified sanitized HTTP names and path data, visible
 404s, native workflow parentage and the HITL resume link. Foundry UI trace
 retrieval was blocked by tab discovery cancellation. The model/tool probe
 and evaluation were not run because Alice's usable session and the live
-synthetic order binding were not established. See the [deployment plan](../.azure/deployment-plan.md)
+synthetic order binding were not established. See the [archived deployment plan](https://github.com/ppenumatsa1/agent-blueprints/blob/e9633b982f21df422e649f3702536d5adcb6c779/.azure/deployment-plan.md#historical-package-1-qualification-and-rollout)
 and [draft #62](https://github.com/ppenumatsa1/agent-blueprints/pull/62).
 
 ## 2026-12-08 — ORS observability qualification and scan fixtures
@@ -555,7 +572,7 @@ The local Foundry relevance input selects one authorized synthetic order
 summary and excludes order data and authored responses. The project data plane
 listed the existing judge; the evaluation still requires explicit approval
 and a real bounded observation. Browser export still needs approved
-same-origin ingestion. See the [deployment plan](../.azure/deployment-plan.md)
+same-origin ingestion. See the [archived deployment plan](https://github.com/ppenumatsa1/agent-blueprints/blob/e9633b982f21df422e649f3702536d5adcb6c779/.azure/deployment-plan.md#historical-package-1-qualification-and-rollout)
 for qualification and intermediate versus final acceptance on [draft #62](https://github.com/ppenumatsa1/agent-blueprints/pull/62).
 
 ## 2026-12-08 — ORS dependency export and model trace privacy
@@ -723,7 +740,7 @@ code, gates, maturity policy, or Azure resources changed.
 Reviewed all seven schemas, twelve examples, maturity policies, validators,
 producers, generator copies, consumers, and dependent tests. The detailed
 per-contract audit is preserved at `b82aff2:contracts/README.md`; the current
-[inventory](../contracts/README.md) summarizes applicability and consumers.
+[inventory](../verification/contracts/README.md) summarizes applicability and consumers.
 Clarified that POC 1 does not inherit prototype, production, signed readiness,
 or release-diagnostic gates merely because those assets exist. Preserved
 applicable component provenance, independent outcome checking, protected-tool
@@ -801,7 +818,7 @@ Separated universal safeguards, selected operations, application procedures
 and execution evidence. Reused scoped authorization without repeated
 approval; made migrations, reviewer preparation, publication and verification
 conditional on the plan and its dependencies. The concise
-[active plan](../.azure/deployment-plan.md) distinguishes authorized
+[then-active plan](https://github.com/ppenumatsa1/agent-blueprints/blob/e9633b982f21df422e649f3702536d5adcb6c779/.azure/deployment-plan.md) distinguishes authorized
 application-mediated synthetic writes from excluded schema and infrastructure
 changes. The [prior plan](https://github.com/ppenumatsa1/agent-blueprints/blob/f5d6be6cc37930169388d401f2a309b4bd65730f/.azure/deployment-plan.md)
 preserves the historical record without making its status or instructions current.
@@ -911,7 +928,7 @@ deployed. Next: exact-head CI and live verification.
 ### Browser profile exception
 
 The owner authorized a scoped exception for dedicated Edge test profiles in
-the [deployment skill](../.github/skills/azure-poc-deploy/SKILL.md#live-browser-authentication).
+the [deployment skill at the historical baseline](https://github.com/ppenumatsa1/agent-blueprints/blob/e9633b982f21df422e649f3702536d5adcb6c779/.github/skills/azure-poc-deploy/SKILL.md#live-browser-authentication).
 The exception retains browser approvals, user-handled authentication,
 credential and storage privacy, separate actor contexts, and strict-mode
 authorization. Local Playwright remains isolated. Acceptance requires a
@@ -1658,7 +1675,7 @@ authorized retry.
 
 - **Decision:** approved local implementation and verification of two
   permissioned read tools and four demo actors; design and measurable
-  acceptance are in the [profile design](../profiles/order-resolution/overlay/docs/order-resolution.md#permissioned-read-tool-increment).
+  acceptance are in the [archived profile design](https://github.com/ppenumatsa1/agent-blueprints/blob/e9633b982f21df422e649f3702536d5adcb6c779/profiles/order-resolution/overlay/docs/order-resolution.md#permissioned-read-tool-increment).
   Preserve existing deterministic resolution and approval behavior. No
   provider-side tool execution may bypass the application interceptor.
 - **Status:** in progress; source remains uncommitted on baseline `8166f213`.
@@ -1867,7 +1884,7 @@ MFA, and verify exact-head CI before the scoped rollout.
 
 - The user selected GitHub Advanced Security capabilities plus application
   security tests and human finding triage as the future
-  [security gate](azure-foundry/application-security.md#github-and-application-security-gate);
+  [archived security gate description](https://github.com/ppenumatsa1/agent-blueprints/blob/e9633b982f21df422e649f3702536d5adcb6c779/docs/azure-foundry/application-security.md#github-and-application-security-gate);
   an AI-model assessment is not required. The earlier model-review attempt
   was blocked and returned no verdict, not a clean result.
 - The new gate is backlog for the iteration after the synthetic development
@@ -2145,8 +2162,8 @@ Insights trace showing 0 duplicate spans and 0 unresolved internal hops):
 
 ## PR #62 - Root `AGENTS.md` playbook and Wave 1 local verification triage
 
-Added root [`AGENTS.md`](../AGENTS.md) and linked it from
-[`README.md`](../README.md) to document the end-to-end Software Factory
+Added root [`AGENTS.md`](../../AGENTS.md) and linked it from
+[`README.md`](../../README.md) to document the end-to-end Software Factory
 contributor flow (spec intake, full local-stack testing, validation/security
 review, separately authorized POC deployment/observation, and automation-ready
 reuse of existing CI and readiness contracts), emphasizing out-of-the-box

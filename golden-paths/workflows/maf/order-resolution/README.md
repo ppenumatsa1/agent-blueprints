@@ -37,20 +37,23 @@ Azure credentials.
 
 ```text
 npm ci
+npm run lint
+npm run format:check
 npm test --workspace frontend
 npm run build --workspace frontend
 npm run check-csp --workspace frontend
 ```
 
-CI defines the pinned Python installs, lint/type checks, PostgreSQL fixture,
-browser tests, and independent hosted and Compose builds. Run the
+[Development and debugging](docs/development.md#static-checks) describes the
+pinned tools and their coverage in existing CI jobs. Run the
 [POC evaluation](verification/evaluations/README.md) against an isolated
 database, never the deployed POC. Factory contracts are separate from the
 application build.
 
 ## Deploy the POC
 
-Start with the [deployment plan](deployment/plan.md). Azure uses the hosted
+Select operations and checks in an approved task plan. The
+[deployment record](deployment/plan.md) retains past outcomes. Azure uses the hosted
 Responses runtime and Entra; Business REST and MCP share one authorization
 implementation. The API writer and Business reader use separate managed
 identities and login roles in the same PostgreSQL database. Migrations and

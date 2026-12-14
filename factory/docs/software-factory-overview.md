@@ -18,7 +18,7 @@ Customer requirements
   -> Business value: demonstration, customer feedback, and production handoff
 ```
 
-The [interactive architecture](software-factory.html) is the original supplied
+The [interactive architecture](../../docs/software-factory.html) is the original supplied
 design source, preserved unchanged. It predates the repository and may
 describe proposed work or historical status; use the
 [master checklist](master-checklist.md) for current progress.

@@ -20,13 +20,22 @@ jobs:
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.12"
+      - name: Install Factory verification tools
+        run: python -m pip install -r factory/verification/requirements-dev.txt
+      - name: Lint, format-check and type-check Factory evidence tooling
+        run: |
+          python -m ruff check factory/scripts factory/verification
+          python -m ruff format --check factory/scripts factory/verification
+          python -m mypy --config-file factory/verification/mypy.ini \
+            factory/verification/readiness/release.py factory/verification/scripts
+      - name: Report Factory Python type debt
+        continue-on-error: true
+        run: python -m mypy --config-file factory/verification/mypy.ini factory/scripts factory/verification
       - name: Run Factory contract and readiness regressions
         working-directory: factory/verification
         env:
           PYTHONPATH: ..
-        run: |
-          python -m pip install -r requirements-dev.txt
-          python -m unittest discover -s tests -v
+        run: python -m unittest discover -s tests -v
 
   maf-infrastructure:
     runs-on: ubuntu-latest
@@ -70,13 +79,24 @@ jobs:
           python -m pip install uv==0.9.26
           uv sync --locked --project backend
           uv sync --locked --project business-service --extra dev
-          uv run --no-sync --project business-service ruff check business-service verification/tests/business-service
-          uv run --no-sync --project business-service ruff format --check business-service verification/tests/business-service
           (cd business-service && uv run --no-sync mypy)
           uv build --wheel business-service --out-dir "$RUNNER_TEMP/business-wheel"
           uv pip install --python backend/.venv/bin/python --no-deps "$RUNNER_TEMP/business-wheel/"*.whl
-          uv run --no-sync --project backend ruff check backend verification/evaluations
-          uv run --no-sync --project backend ruff format --check backend
+          uv pip install --python backend/.venv/bin/python -r requirements-dev.txt
+      - name: Lint, format-check and type-check Golden Path Python boundaries
+        working-directory: ${{ env.ORDER_RESOLUTION }}
+        run: |
+          backend/.venv/bin/python -m ruff check backend business-service hosted-agent verification deployment
+          backend/.venv/bin/python -m ruff format --check backend business-service hosted-agent verification deployment
+          backend/.venv/bin/python -m mypy backend/app/domain verification/verify_framework_supply_chain.py
+      - name: Report backend, deployment and verification Python type debt
+        continue-on-error: true
+        working-directory: ${{ env.ORDER_RESOLUTION }}
+        run: |
+          result=0
+          backend/.venv/bin/python -m mypy backend deployment || result=1
+          (cd verification && ../backend/.venv/bin/python -m mypy --config-file ../mypy.ini .) || result=1
+          exit "$result"
       - name: Run application, database, business and publisher regression tests
         working-directory: ${{ env.ORDER_RESOLUTION }}
         env:
@@ -116,6 +136,26 @@ jobs:
           cd "$RUNNER_TEMP/order-resolution"
           python -m unittest discover -s verification/tests -p test_synthetic_manual_test.py -v
           python -m unittest discover -s verification/tests/deployment -v
+      - name: Analyze and format-check PowerShell scripts
+        working-directory: ${{ env.ORDER_RESOLUTION }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Install-Module PSScriptAnalyzer -RequiredVersion 1.24.0 -Repository PSGallery -Scope CurrentUser -Force
+          Import-Module PSScriptAnalyzer -RequiredVersion 1.24.0
+          $scripts = Get-ChildItem deployment,verification -Recurse -Filter *.ps1 -File
+          $findings = @($scripts | ForEach-Object { Invoke-ScriptAnalyzer -Path $_.FullName })
+          $findings | Format-Table ScriptName, Line, RuleName, Severity, Message -Wrap
+          $unformatted = @($scripts | Where-Object {
+            $content = Get-Content -LiteralPath $_.FullName -Raw
+            (Invoke-Formatter -ScriptDefinition $content) -cne $content
+          })
+          if ($unformatted.Count) {
+            throw "PSScriptAnalyzer formatting required: $($unformatted.FullName -join ', ')"
+          }
+          if ($findings | Where-Object { $_.Severity -in 'Error', 'ParseError' }) {
+            throw 'PowerShell has blocking static-analysis findings.'
+          }
 
   maf-frontend:
     runs-on: ubuntu-latest
@@ -124,10 +164,12 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "22"
-      - name: Run frontend tests, TypeScript build and CSP check
+      - name: Run frontend lint, format, unit, strict TypeScript build and CSP checks
         working-directory: ${{ env.ORDER_RESOLUTION }}
         run: |
           npm ci --no-audit --no-fund
+          npm run lint
+          npm run format:check
           npm test --workspace frontend
           npm run build --workspace frontend
           npm run check-csp --workspace frontend
@@ -207,6 +249,12 @@ jobs:
           app.prewarm.assert_called_once()
           assert os.geteuid() != 0
           '
+      - name: Report hosted runtime Python 3.13 type debt
+        continue-on-error: true
+        run: |
+          cd "$RUNNER_TEMP/order-resolution"
+          python -m pip install -r requirements-dev.txt
+          python -m mypy hosted-agent/src
 
   maf-browser:
     runs-on: ubuntu-latest

@@ -5,14 +5,10 @@ description: Carry out selected Azure POC operations on existing resources, incl
 
 # Azure POC operations
 
-The selected [POC](../../../factory/maturity/poc.yaml) or
-[Prototype](../../../factory/maturity/prototype.yaml) policy governs
-maturity-specific flows and gates. The active plan selects operations and
-checks; these procedures apply only to selected operations and their required
-implementation dependencies. Add a newly required operation to the plan and
-verify its authorization before performing it. Enforce applicable contracts
-without importing unselected maturity controls. Use the project's scripts and
-their documented interfaces; inspect their side effects before use.
+Follow the [contributor workflow](../../../AGENTS.md). Use these procedures
+only for operations and dependencies selected by an approved task plan.
+Use the project's scripts and their documented interfaces; inspect their side
+effects before use.
 Follow the [Order Resolution deployment procedure](../../../golden-paths/workflows/maf/order-resolution/deployment/README.md)
 for this Golden Path. Its [migration command](../../../golden-paths/workflows/maf/order-resolution/deployment/azure/migrate.ps1)
 can change firewall rules, schema, and grants; do not use it as a read-only check.

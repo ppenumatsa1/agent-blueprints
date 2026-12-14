@@ -1,33 +1,31 @@
 # Azure/Foundry application security
 
-This document defines the cloud application boundary for the generated MAF
-FastAPI and Order Resolution profile. It does not provision Azure resources,
-grant roles, deploy a hosted agent, or establish live readiness.
+This document describes the cloud security boundary of the standalone Order
+Resolution Golden Path. It does not grant authorization or establish readiness.
 
 ## GitHub and application security gate
 
-The [GitHub security workflow](../../.github/workflows/security-gate.yml)
-implements pull-request scans and application-security evidence checks. Its
-thresholds and application safeguards are unchanged. The
-[POC](../../factory/maturity/poc.yaml) and
-[Prototype](../../factory/maturity/prototype.yaml) policies own maturity flows
+The [GitHub security workflow](../../../../../../.github/workflows/security-gate.yml)
+implements pull-request scans and application-security evidence checks. The
+[POC](../../../../../../factory/maturity/poc.yaml) and
+[Prototype](../../../../../../factory/maturity/prototype.yaml) policies own maturity flows
 and gates; the workflow's existence does not make its aggregate result a
 prerequisite for every POC operation. The
-[active plan](../../.azure/deployment-plan.md) records selected operations,
-checks, and evidence; it does not grant authorization or waive safeguards.
+approved task plan records selected operations, checks, and evidence; the
+[deployment guide](../../deployment/README.md) describes the procedure.
 Formal production readiness rules remain unchanged where applicable.
 
 The workflow and related CI provide:
 
 - CodeQL scanning for supported Python, JavaScript/TypeScript, and workflow
-  sources, including generated-profile extraction checks. Actual extraction
+  sources in the Factory and Golden Path. Actual extraction
   coverage may differ from the intended source scope.
 - Dependency review with a critical threshold for PR-introduced changes and
-  OSV scanning of supported checked-in and generated-profile lockfiles.
+  OSV scanning of supported checked-in lockfiles.
   Dependabot alerts and updates are not enabled; unsupported lockfiles,
   generated artifacts, and image layers may leave coverage gaps.
-- Checksum-pinned Gitleaks scanning of the checked-out source and generated
-  profile with a redacted report, but not full Git history. GitHub secret
+- Checksum-pinned Gitleaks scanning of the checked-out source with a redacted
+  report, but not full Git history. GitHub secret
   scanning and push protection are separate repository controls.
 - Exact-head CI evidence including application security tests for authenticated
   access, case and actor authorization, strict-mode self-decision denial,
@@ -45,7 +43,7 @@ and applicable security-critical requirements and authorization safeguards
 remain in force. Exact-head and merge-ref results are distinct; a completed
 scan or upload alone is not a findings verdict or release authorization.
 
-The [change log](../issues-fixes-changes.md) retains the earlier synthetic
+The [change log](../../../../../../factory/docs/issues-fixes-changes.md) retains the earlier synthetic
 development POC finding disposition and historical checks. These records do not
 change the current policy or authorize operations.
 
@@ -60,15 +58,18 @@ remain open. An authorized POC test is not a production release.
 
 ## Identity and authorization matrix
 
-The matrix describes the strict-mode boundary. Shared mode changes only
-shared-case admission and decision authorization; it has no verified live
-evidence and does not alter legacy cases.
+The [runtime permissions guide](../order-resolution.md) owns the scope, role,
+and per-case rules for the assigned-reviewer and `app_users` lanes. Shared mode
+can authorize same-user and cross-user decisions, but does not bypass delegated
+scopes or case binding.
 
 | Identity | Credential boundary | Authorized purpose | Validation and binding |
 | --- | --- | --- | --- |
-| Authenticated end user | Delegated Entra v2 bearer token presented only to FastAPI | Submit, read, or decide a case | Validate RS256 signature, tenant, v2 issuer, API audience, lifetime, `tid`, UUID `oid`, non-empty `sub`, delegated scopes, and string roles. Then enforce case tenant, owner/reviewer assignment, `workflow.read`/`write`/`approve`, and `Workflow.Approver`. |
-| API managed identity | Explicit `ManagedIdentityCredential` for Foundry calls and the configured API UAMI for PostgreSQL token acquisition | Call the hosted workflow and acquire the Azure PostgreSQL token | It is the only runtime PostgreSQL principal. It requests only the Foundry caller or PostgreSQL scope, never substitutes for end-user authorization, and never forwards the user bearer token. |
-| Hosted execution identity | Agent A-owned hosted runtime identity | Execute the native workflow and call the protected FastAPI hosted-state API | FastAPI validates an app-only token for the API audience, exact hosted service-principal object ID, and the fixed `Hosted.Workflow.Invoke` app role. The token must not contain delegated `scp`. The hosted runtime receives no PostgreSQL URL, TLS setting, password, or database role. |
+| Authenticated end user | Delegated Entra v2 bearer token validated by FastAPI; request-local Blueprint OBO for payment-summary starts and checkpoint-backed review | Submit, read, or decide a case under the selected policy | Validate issuer, audience, tenant, lifetime, principal, scopes and roles; enforce case and decision bindings. The API does not relay its incoming bearer token to Foundry. |
+| API managed identity | Explicit managed-identity tokens for the workload Foundry path and the workflow database writer | Call the hosted workflow for workload starts; persist application state and effects | Workload authority is not delegated human authority or authorization to read payment data. |
+| Business service database identity | Separate passwordless database principal | Read named order, payment and case-binding tables | Independently authorize REST/MCP requests before projection. The reader does not own the schema, use the workflow writer's credentials, or write case state. |
+| Hosted execution identity | Dedicated hosted runtime identity | Execute the native workflow and call the protected FastAPI hosted-state API | FastAPI validates an app-only token for the API audience, exact hosted service-principal object ID, and the fixed `Hosted.Workflow.Invoke` app role. The token must not contain delegated `scp`. The hosted runtime receives no PostgreSQL URL, TLS setting, password, or database role. |
+| Toolbox delegated connection | User token for the Business resource | Perform an explicitly allowlisted, case-bound Business read or review intended for that user | Business validates its own tenant, audience, client, scopes, roles and case binding. Consent for Blueprint OBO is not consent for the Toolbox connection. |
 | Synthetic downstream tool identity | `order-resolution-synthetic-tool-v1`, with proposal destination identity | Apply and reconcile PostgreSQL-only synthetic effects | Bind case, proposal version, action, destination, effect key, request digest, and body. It receives no user token, API managed-identity token, or hosted execution credential. |
 
 Authorization is fail-closed. A valid API token is not sufficient by itself:
@@ -80,17 +81,16 @@ decisions fail without applying an effect.
 
 ## Agent A compatibility ports
 
-The generated FastAPI backend imports the API-only Agent A
-`order_resolution_hosted.bridge` and `client` modules copied into that backend.
-It does not import the sibling hosted-agent runtime or hosting SDK. Missing
-bridge packaging fails closed. The aligned adapter uses the Foundry Responses contract
-directly: create a conversation as a separate durable operation,
-submit the exact `{"case_id": "<uuid>"}` start input with explicit
-conversation and no caller-selected agent session ID, and submit resume input as structured
-`function_call_output`. Both start and resume set `store=true` and
-`background=true`; resume uses the fixed `foundry-responses` channel. The API
-UAMI requests `https://ai.azure.com/.default` and requires `Foundry Agent
-Consumer` on the specific hosted agent. No user bearer token is forwarded.
+The FastAPI image packages the API-only `order_resolution_hosted.bridge` and
+`client` modules from the same Golden Path without taking a dependency on the
+hosted runtime SDK. The workload path uses its scoped `Foundry Agent Consumer`
+grant and can create a Responses conversation as a separate durable operation.
+The delegated payment start instead submits a fresh synchronous stored response
+without attaching a workload-owned conversation. In both paths FastAPI binds
+the case before dispatch; the caller cannot select an agent session ID.
+Checkpoint review uses separate delegated authority and resumes with structured
+`function_call_output` on the fixed `foundry-responses` channel. See
+[decisions and recovery](../order-resolution.md#decisions-and-recovery).
 
 Workstream C supplies two narrow integration adapters:
 
@@ -222,7 +222,7 @@ Runtime and migration identities are separate configuration surfaces:
   `system` or the generated container CA bundle at
   `/etc/ssl/certs/ca-certificates.crt`; TLS `require` without host verification
   is rejected.
-- The canonical and generated API images export
+- The canonical API image exports
   `SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt`. Psycopg's bundled
   libpq/OpenSSL does not reliably discover Debian's CA bundle from
   `PGSSLROOTCERT=system` alone. This environment variable points OpenSSL at the
@@ -294,6 +294,13 @@ for:
 
 ## Evidence and remaining live checks
 
+The [December 14 rollout record](../../deployment/plan.md#replicable-payment-correction-2026-12-14-cst)
+records live synthetic same-user approval, cross-user approval and rejection,
+native checkpoint continuation, and actual protected payment allow/deny
+behavior on the recorded API, SPA, hosted, and Toolbox revisions. That sample
+does not establish independent human review, live restart/replay, or model
+quality. It is not proof that a later candidate was deployed.
+
 Local evidence covers token validation, identity separation, explicit host
 selection, managed-identity token acquisition boundaries, hosted client
 adapter absence failing closed, claim-before-send, restart reconciliation without replay,
@@ -314,9 +321,9 @@ restart, while a changed decision command conflicts. Exact approved and
 rejected post-terminal human retries return through Agent A's acknowledged
 journal without a second `/responses` call; unauthorized and conflicting
 retries fail. It also covers all ORS-001..009 scenarios,
-frontend tests/build, and generated-project independence.
+frontend tests/build, and standalone project independence.
 
-The canonical generated API image was also exercised with its normal Docker
+The API image was also exercised with its normal Docker
 command and actual application lifespan against isolated PostgreSQL 17 using
 `verify-full&sslrootcert=system`. The container inherited `SSL_CERT_FILE` from
 the image, startup reached health `204`, the protected API returned `401`, and
@@ -326,10 +333,7 @@ mismatch, and a correct-host certificate signed by an untrusted CA failed
 certificate verification. The fixture changed only test trust material; it did
 not weaken TLS or represent Azure deployment evidence.
 
-Live-only checks remain unverified: API UAMI token issuance, `Foundry Agent
-Consumer`, the exact caller identity exposed to AgentServer, Agent A
-status/result adaptation, hosted API app-role issuance, Azure PostgreSQL
-Entra login and TLS certificate verification, migration/runtime grants,
-networking, Foundry pause/resume semantics, actual restart/revision behavior,
-Application Insights ingestion, backup/restore, failover, quota, cost, and
-deployed browser/evaluation evidence.
+Current checks must bind evidence to the selected source and environment.
+Local fixtures do not independently prove deployed app-role and database
+grants, live restart/revision recovery, full exported-payload privacy,
+backup/restore, failover, capacity, or cost.

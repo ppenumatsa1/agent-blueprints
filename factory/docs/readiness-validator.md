@@ -37,7 +37,7 @@ or the digest will not match.
 ## Trust and review boundary
 
 An administrator independent of the builder must provision and protect the
-[trust store](../contracts/readiness-trust.schema.json), its referenced PEM
+[trust store](../verification/contracts/readiness-trust.schema.json), its referenced PEM
 public keys, and the approved baseline bytes. `baseline_sha256` pins the exact
 baseline file. Key IDs have a reviewer identity, authorized roles, and optional
 `revoked_at`; key paths are relative to the trust-store directory. Use distinct
@@ -48,7 +48,7 @@ or protect a trust store that the builder can edit. Update revocations promptly
 and protect the trust store outside the assessed project and PR.
 
 Each decision is a signed payload and base64 signature in the
-[input](../contracts/readiness-input.schema.json). The signature is
+[input](../verification/contracts/readiness-input.schema.json). The signature is
 RSA/ECDSA-SHA256 as verified by `openssl dgst -sha256 -verify`. Sign the
 UTF-8 bytes of the payload serialized as
 `json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)`
@@ -132,8 +132,10 @@ runner logs, trace IDs, errors, and privacy-safe supporting artifacts for
 debugging. Do not use a builder-controlled key to attest its own unreviewed
 claims. These integration and operational controls remain future work.
 
-### Generated synthetic project
+### Historical generated-project example
 
+The retired generator's fixture used the following procedure. It is reference
+material, not an instruction to generate a project or a POC requirement.
 From a generated project's root, after installing both test requirements and
 setting `MAF_TEST_DATABASE_URL`, run `tests.evidence_runner` as shown in the
 project README. Use the generated project's actual source revision and a new

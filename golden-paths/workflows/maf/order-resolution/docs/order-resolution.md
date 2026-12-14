@@ -1,8 +1,8 @@
 # Order Resolution runtime and permissions
 
 The [Golden Path](../README.md) owns the API, SPA, hosted runtime, and Business
-service. The [deployment plan](../deployment/plan.md) selects the current POC
-lane; this document explains its boundaries without selecting more operations.
+service. This document explains the available approval lanes without selecting
+operations; use an approved task plan for the cases and checks in scope.
 
 | Boundary | Responsibility |
 | --- | --- |

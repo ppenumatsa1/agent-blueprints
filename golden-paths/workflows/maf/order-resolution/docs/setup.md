@@ -22,7 +22,8 @@ also includes the generated verifier's dependencies. For restricted package
 downloads, see the approved-mirror instructions in the [README](../README.md).
 Alembic migrations run explicitly before startup; the API validates but does
 not migrate the schema. See
-[migration operations](../README.md#business-database-migrations).
+the [local startup procedure](../README.md#run-locally) and the
+[Azure deployment guide](../deployment/README.md) for their respective migrations.
 
 ## Compose inputs
 

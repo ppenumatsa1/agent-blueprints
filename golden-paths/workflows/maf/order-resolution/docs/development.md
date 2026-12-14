@@ -46,3 +46,38 @@ local process or Compose service logs. See [operations](operations.md).
 
 The tests use isolated identities, not an interactive login bypass. Use the
 [test guide](testing.md) to validate extensions, including recovery.
+
+## Static checks
+
+From the Golden Path root, use Python 3.12 for backend and Business, Python
+3.13 for the independent hosted check, and Node 22 for the frontend.
+Use the locked component dependencies and install `requirements-dev.txt` in
+the corresponding development environment, not in the runtime image. The
+[existing CI workflow](../../../../../.github/workflows/ci.yml) supplies the
+exact installation and invocation commands.
+
+| Scope | Enforcing checks in the existing jobs | Diagnostic scope |
+| --- | --- | --- |
+| Backend, Business, hosted, deployment, verification Python | Ruff lint and format across all five paths. Business retains its stricter Ruff rules and strict mypy. Backend domain and framework supply-chain verifier have a clean mypy check. | Backend and deployment, verification (including fixtures), and hosted `src` each have package-aware mypy runs. The owning maintainers must resolve reported legacy type debt before making those steps enforcing. |
+| Frontend and verification JavaScript | ESLint and Prettier on maintained TS/TSX and the CSP JavaScript. Strict TypeScript checks source, Vitest/Playwright tests and configs, and CSP JavaScript via `checkJs`; compiled JS from dependencies is not checked. | ESLint uses its supported TypeScript parser compiler from the workspace root; the frontend's separate locked compiler remains authoritative for type checking. |
+| Deployment and verification PowerShell | PSScriptAnalyzer 1.24.0 parser, error-severity analysis, and formatter. | Warnings remain visible for operator-script owners to triage, including existing naming and `ShouldProcess` conventions; this is not static type checking. |
+
+Use `python -m ruff format backend business-service hosted-agent verification deployment`
+and `npm run format` to apply the respective formatters to the integrated
+source. Confirm with `npm run format:check`; if Prettier 3.8.1 reports residual
+formatting after the first write, repeat the write and verify again.
+After importing PSScriptAnalyzer 1.24.0 in PowerShell, its formatter
+can be applied to the maintained scripts using:
+
+```powershell
+Get-ChildItem deployment,verification -Recurse -Filter *.ps1 -File |
+  ForEach-Object {
+    $scriptText = Get-Content -LiteralPath $_.FullName -Raw
+    $formatted = Invoke-Formatter -ScriptDefinition $scriptText
+    if ($formatted -cne $scriptText) {
+      Set-Content -LiteralPath $_.FullName -Value $formatted -NoNewline -Encoding utf8
+    }
+  }
+```
+
+These are engineering checks, not new approval, maturity, or live deployment gates.

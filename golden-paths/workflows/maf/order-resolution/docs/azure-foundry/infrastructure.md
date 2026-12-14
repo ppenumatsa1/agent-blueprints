@@ -10,7 +10,8 @@ The work started from exact repository revision
 `886b628fdea02f9089c385b4ed0fc46d90f375e8`. Tenant, subscription, and user
 identifiers remain execution-time inputs because this is a public repository.
 The user grants authorization. The
-[active plan](../../.azure/deployment-plan.md) selects operations.
+approved task plan selects operations; see the [deployment guide](../../deployment/README.md)
+for the reusable procedure.
 The deployment prerequisites below apply when this infrastructure work is
 selected, not to every POC operation.
 
@@ -240,7 +241,7 @@ route fails closed until the final revision binds the authoritative principal.
 
 ## Operational procedures
 
-The [Azure POC skill](../../.github/skills/azure-poc-deploy/SKILL.md) provides
+The [Azure POC skill](../../../../../../.github/skills/azure-poc-deploy/SKILL.md) provides
 operational procedures. The plan selects operations; the user grants
 authorization. This document describes the infrastructure boundary.
 
@@ -275,9 +276,8 @@ telemetry ingestion, and Container Apps active time. The template bounds
 replicas, log retention/daily quota, database size/backup, and ACR tier, but it
 does not manufacture a fixed workload estimate.
 
-The [active plan](../../.azure/deployment-plan.md) selects current operations
-and checks. Applicable security, correctness, and authorization controls remain
-with their authoritative owners.
+Cost estimates are historical planning inputs; the approved task plan selects
+current operations and checks.
 
 ## Integration outputs
 

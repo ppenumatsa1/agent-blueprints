@@ -27,3 +27,5 @@ Do not grade synthetic fixture output as a model response. Model quality is
 unverified until a real provider response and tool-call evidence are observed.
 The fixture reports elapsed wall time, including setup and simulated restart,
 not live latency or human wait. Unavailable token counts are `null`.
+The [development checks](../../docs/development.md#static-checks) lint, format
+and analyze this runner separately from the evaluation outcomes.

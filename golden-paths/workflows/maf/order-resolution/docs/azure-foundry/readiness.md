@@ -1,7 +1,8 @@
 # Order Resolution verification and readiness
 
-The [deployment plan](../../deployment/plan.md) selects the current synthetic
-POC scenarios, operations, and evidence. Follow the
+The approved task plan selects synthetic POC scenarios, operations, and
+evidence. The [deployment record](../../deployment/plan.md) retains historical
+results but does not select new work. Follow the
 [deployment procedure](../../deployment/README.md) for the existing Azure
 environment. The POC policy applies; a formal production assessment or
 Prototype-only controls are not automatically selected.

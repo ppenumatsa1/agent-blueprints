@@ -13,4 +13,18 @@ synthetic and do not attest to deployed behavior. Formal
 [readiness validation](../docs/readiness-validator.md) applies only when the
 selected policy, plan, or applicable contract requires it.
 
+With the same environment active, from the repository root:
+
+```text
+python -m ruff check factory/scripts factory/verification
+python -m ruff format --check factory/scripts factory/verification
+python -m mypy --config-file factory/verification/mypy.ini factory/verification/readiness/release.py factory/verification/scripts
+```
+
+The existing `contracts` job also reports mypy diagnostics for the remaining
+Factory verification code and tests. The Factory verification owner should
+address that legacy debt before making the full-scope step enforcing. The
+diagnostic job step runs real type analysis and can report failures; it is not
+a pass or a formal readiness assessment.
+
 Application tests, fixtures, and evaluations live with their Golden Path.

@@ -35,7 +35,7 @@ unverified` means the claim has not been independently established here.
 ### MAF Order Resolution reference details
 
 The cross-framework [Order Resolution specification
-proposal](order-resolution-specification-proposal.md) was informed by the
+proposal](../../golden-paths/workflows/maf/order-resolution/docs/order-resolution-specification-proposal.md) was informed by the
 pinned reference's [architecture](https://github.com/ppenumatsa1/maf-monorepo/blob/45430753c5f3e75716ea3822d2b2b52fbb4f1c34/agents/order-resolution/foundry-public/docs/design/architecture.md),
 [approval conditions](https://github.com/ppenumatsa1/maf-monorepo/blob/45430753c5f3e75716ea3822d2b2b52fbb4f1c34/agents/order-resolution/foundry-public/docs/design/hitl-approval-conditions.md),
 [workflow tests](https://github.com/ppenumatsa1/maf-monorepo/blob/45430753c5f3e75716ea3822d2b2b52fbb4f1c34/agents/order-resolution/foundry-public/backend/tests/test_workflow.py),

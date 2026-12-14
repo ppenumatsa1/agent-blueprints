@@ -49,7 +49,7 @@ cloud signal delivery or privacy-safe application instrumentation.
 | Telemetry startup fails | Check the selected mode and connection string without exposing the secret; initialization errors are deliberately sanitized. |
 | Telemetry export failure signal | Inspect the hosted export path using approved operational access; failures do not imply workflow failure, and lost telemetry may not be recoverable. Cloud ingestion is unverified. |
 | Telemetry instrumentation failure signal | Check SDK health without logging exception details; missing diagnostic context does not imply the operation was retried. |
-| Schema validation fails | Run a reviewed migration using the schema-owner identity; investigate drift or an unknown revision rather than stamping or deleting state. See [migration operations](../README.md#business-database-migrations). |
+| Schema validation fails | Run a reviewed migration using the schema-owner identity; investigate drift or an unknown revision rather than stamping or deleting state. See the [deployment guide](../deployment/README.md) for authorized Azure migrations. |
 | Browser configuration or sign-in fails | Rebuild after public configuration changes; check UUIDs, API URI, redirect origin, registration permissions and consent. Live sign-in remains unverified. |
 | Protected request returns 401 or 403 | Check token audience, tenant, delegated scope, approver role, and case authorization; never paste tokens into logs. |
 | Recovery or action returns 503 | Inspect privacy-safe API logs and checkpoint/database health. Do not delete state or retry external effects blindly; investigate reconciliation and downstream idempotency first. |

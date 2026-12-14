@@ -58,20 +58,20 @@ graph and hashes in [`backend/uv.lock`](../../backend/uv.lock); the
 approved `agent-framework-core==1.26.0` wheel digest is recorded in
 [`backend/agent-framework-core.sha256`](../../backend/agent-framework-core.sha256)
 and checked against both the downloaded wheel and its canonical lock entry by
-[`backend/scripts/verify_framework_supply_chain.py`](../../backend/scripts/verify_framework_supply_chain.py).
+[`verification/verify_framework_supply_chain.py`](../../verification/verify_framework_supply_chain.py).
 The one `uv.lock` remains the dependency graph used for installation.
-frontend's direct dependency manifest and lock are
+The frontend's direct dependency manifest and workspace lock are
 [`frontend/package.json`](../../frontend/package.json) and
-[`frontend/package-lock.json`](../../frontend/package-lock.json).
+[`package-lock.json`](../../package-lock.json).
 Compose declares the PostgreSQL image in
 [`compose.yaml`](../../compose.yaml). The source repository's
 `.github/workflows/ci.yml` pins GitHub Actions revisions; that CI file is
 not copied into a generated project.
 
-The staged server's API/version evidence, local 16.15 migration result and
-remaining 16/17 mismatch are recorded in the
-[infrastructure guide](../../infra/README.md#open-postgresql-version-gap).
-Neither local tests nor Bicep compilation establish Azure compatibility.
+The [historical infrastructure guide](https://github.com/ppenumatsa1/agent-blueprints/blob/e9633b982f21df422e649f3702536d5adcb6c779/blueprints/maf/workflow/infra/README.md#open-postgresql-version-gap)
+records the then-staged server and local 16.15 check. Both the current
+Compose image and Bicep template target PostgreSQL 17; neither local tests
+nor Bicep compilation establishes compatibility with a deployed server.
 
 ## State and identity choices
 
@@ -90,7 +90,7 @@ Neither local tests nor Bicep compilation establish Azure compatibility.
 
 Compose reads values from the process environment; there is no checked-in
 `.env` file and no secret-bearing configuration template. The sample
-[README setup](../../README.md#local-stack) is the runnable entry point.
+[README setup](../../README.md#run-locally) is the runnable entry point.
 
 | Variable | Consumer and effect | Classification / validation |
 | --- | --- | --- |
