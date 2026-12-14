@@ -39,15 +39,15 @@ function Get-ExactApplication {
     if ($LASTEXITCODE -ne 0) {
         throw "Unable to query Entra application $DisplayName."
     }
-    $matches = @(
+    $applications = @(
         $raw |
             ConvertFrom-Json |
             Where-Object { $_.displayName -ceq $DisplayName }
     )
-    if ($matches.Count -ne 1) {
+    if ($applications.Count -ne 1) {
         throw "Expected exactly one Entra application named $DisplayName."
     }
-    return $matches[0]
+    return $applications[0]
 }
 
 $apiApplication = Get-ExactApplication -DisplayName $ApiDisplayName

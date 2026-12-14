@@ -9,6 +9,37 @@ ROOT = Path(__file__).resolve().parents[3]
 
 
 class FirewallOwnershipTests(unittest.TestCase):
+    def test_stopped_or_unknown_postgres_never_passes_readiness(self):
+        executable = os.environ.get("PWSH") or shutil.which("pwsh")
+        if not executable:
+            self.skipTest("PowerShell unavailable")
+        script = r"""
+$ErrorActionPreference = 'Stop'
+. $env:COMMON_SCRIPT
+$script:state = 'Stopped'
+function az { $global:LASTEXITCODE = 0; return $script:state }
+$params = @{SubscriptionId='s'; ResourceGroup='r'; ServerName='p'}
+foreach ($state in @('Stopped', 'Updating', '')) {
+    $script:state = $state
+    $blocked = $false
+    try { Assert-PostgresServerReady @params } catch { $blocked = $true }
+    if (-not $blocked) { throw "state '$state' was accepted" }
+}
+$script:state = 'Ready'
+Assert-PostgresServerReady @params
+"""
+        environment = dict(os.environ)
+        environment["COMMON_SCRIPT"] = str(ROOT / "deployment" / "azure" / "common.ps1")
+        result = subprocess.run(
+            [executable, "-NoProfile", "-NonInteractive", "-Command", script],
+            capture_output=True,
+            text=True,
+            env=environment,
+            timeout=30,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_only_acknowledged_unchanged_temporary_rule_is_removed(self):
         executable = os.environ.get("PWSH") or shutil.which("pwsh")
         if not executable:

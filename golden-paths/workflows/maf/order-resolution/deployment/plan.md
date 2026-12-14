@@ -1,5 +1,11 @@
 # Order Resolution POC deployment plan
 
+> **Target selection:** The sections below document the prior existing-POC
+> rollout. They do not select or authorize a new deployment. For an approved
+> isolated clean-environment operation, use the currently approved plan and
+> the foundation checkpoint in [README.md](README.md); never apply this
+> historical target or its app configuration to the new environment.
+
 ## Scope
 
 Use the existing Order Resolution Azure POC and synthetic data only. The

@@ -306,6 +306,15 @@ class InfrastructureContractTests(unittest.TestCase):
             "deployment/azure/preflight.ps1 -DeploymentMode Azd -FromAzdEnvironment",
             text,
         )
+        allowlist = re.search(
+            r"(?m)^\s+allowed_tools:\s*\n((?:\s+- [a-z_]+\s*\n)+)",
+            text,
+        )
+        self.assertIsNotNone(allowlist)
+        self.assertEqual(
+            re.findall(r"(?m)^\s+- ([a-z_]+)\s*$", allowlist.group(1)),
+            ["verify_resume_review", "get_payment_summary"],
+        )
 
     def test_operations_fail_closed_and_teardown_is_explicit(self):
         scripts = {

@@ -110,6 +110,30 @@ function Assert-PostgresClientSupportsSystemRoot {
     }
 }
 
+function Assert-PostgresServerReady {
+    param(
+        [Parameter(Mandatory)]
+        [string]$SubscriptionId,
+        [Parameter(Mandatory)]
+        [string]$ResourceGroup,
+        [Parameter(Mandatory)]
+        [string]$ServerName
+    )
+    $state = az postgres flexible-server show `
+        --subscription $SubscriptionId `
+        --resource-group $ResourceGroup `
+        --name $ServerName `
+        --query state `
+        --output tsv `
+        --only-show-errors
+    if ($LASTEXITCODE -ne 0 -or -not $state) {
+        throw 'Unable to verify PostgreSQL server state; no database changes attempted.'
+    }
+    if ($state.Trim() -cne 'Ready') {
+        throw "PostgreSQL server is not ready (state: $state); no database changes attempted."
+    }
+}
+
 function Add-PostgresOperatorFirewallRule {
     param(
         [Parameter(Mandatory)]

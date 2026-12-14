@@ -42,6 +42,13 @@ if (
 ) {
     throw 'Writer and reader must be distinct managed-identity names and object IDs.'
 }
+if (-not $OperatorIp) {
+    throw 'OperatorIp is required to create the PostgreSQL managed-identity principals.'
+}
+Assert-PublicIpv4 -Address $OperatorIp
+Assert-PostgresClientSupportsSystemRoot
+Assert-PostgresServerReady -SubscriptionId $subscriptionId -ResourceGroup $resourceGroup -ServerName $postgresName
+
 $outbound = az containerapp show `
     --subscription $subscriptionId `
     --resource-group $resourceGroup `
@@ -100,13 +107,12 @@ foreach ($ruleName in $desiredRules.Keys) {
         --end-ip-address $address `
         --only-show-errors | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "PostgreSQL firewall rule $ruleName create outcome is unconfirmed; reconcile before retrying." }
+    $created = @(Get-PostgresFirewallRules -SubscriptionId $subscriptionId -ResourceGroup $resourceGroup -ServerName $postgresName |
+        Where-Object { $_.name -ceq $ruleName })
+    if ($created.Count -ne 1 -or $created[0].startIpAddress -cne $address -or $created[0].endIpAddress -cne $address) {
+        throw "PostgreSQL firewall rule $ruleName readback differs; reconcile before retrying."
+    }
 }
-
-if (-not $OperatorIp) {
-    throw 'OperatorIp is required to create the PostgreSQL managed-identity principal.'
-}
-
-Assert-PostgresClientSupportsSystemRoot
 
 $token = az account get-access-token `
     --subscription $subscriptionId `

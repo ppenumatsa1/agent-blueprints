@@ -7,8 +7,12 @@ param(
     [string]$TenantId = $env:AZURE_TENANT_ID,
     [string]$ExpectedUser = $env:AZURE_EXPECTED_USER,
     [string]$Location = $env:AZURE_LOCATION,
-    [string]$ApiDisplayName = 'agent-blueprints-order-resolution-api',
-    [string]$SpaDisplayName = 'agent-blueprints-order-resolution-spa',
+    [Parameter(Mandatory)]
+    [ValidateNotNullOrEmpty()]
+    [string]$ApiDisplayName,
+    [Parameter(Mandatory)]
+    [ValidateNotNullOrEmpty()]
+    [string]$SpaDisplayName,
     [string]$ApiAppIdUri,
     [string]$FrontendRedirectUri,
     [string]$HostedServicePrincipalObjectId,
@@ -20,6 +24,10 @@ param(
 
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\common.ps1"
+
+if ($ApiDisplayName -ieq $SpaDisplayName) {
+    throw 'API and SPA application display names must be distinct.'
+}
 
 function Get-ExactApplication {
     param(

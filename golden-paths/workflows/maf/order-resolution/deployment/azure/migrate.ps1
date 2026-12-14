@@ -33,6 +33,10 @@ if ($adminName -notmatch '^[A-Za-z0-9._#@-]+$' -or
     throw 'Database principal name contains unsupported characters.'
 }
 
+Assert-PublicIpv4 -Address $OperatorIp
+Assert-PostgresClientSupportsSystemRoot
+Assert-PostgresServerReady -SubscriptionId $subscriptionId -ResourceGroup $resourceGroup -ServerName $postgresName
+
 $token = az account get-access-token `
     --subscription $subscriptionId `
     --resource-type oss-rdbms `
@@ -77,7 +81,6 @@ $previousRuntimeRole = $env:ORDER_RESOLUTION_RUNTIME_DATABASE_ROLE
 $previousPgSslRootCert = $env:PGSSLROOTCERT
 $previousPassword = $env:PGPASSWORD
 $operatorRuleName = $null
-Assert-PostgresClientSupportsSystemRoot
 try {
     $operatorRuleName = Add-PostgresOperatorFirewallRule `
         -SubscriptionId $subscriptionId `
