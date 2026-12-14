@@ -1,0 +1,14 @@
+.env
+.venv/
+.uv-cache/
+.ruff_cache/
+__pycache__/
+*.py[cod]
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+
+verification/evidence/
+verification/readiness-report.json

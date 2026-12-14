@@ -1,0 +1,640 @@
+{
+  "schema_version": "workflow-isolated-tests/1",
+  "status": "available",
+  "scope": "proposal_rules",
+  "scenario_set": "order-resolution-spec/0.1.0",
+  "cases": [
+    {
+      "id": "ORS-001",
+      "title": "low-risk auto-resolution",
+      "payload": {
+        "order": {
+          "id": "ORDER-LOW",
+          "amount": "79.00",
+          "currency": "USD",
+          "issue": "late_delivery",
+          "delay_days": 4
+        },
+        "policy_evidence": [
+          {
+            "policy": "POLICY-LATE@1",
+            "current": true,
+            "applicable": true,
+            "digest_valid": true
+          }
+        ]
+      },
+      "fields": [
+        {
+          "label": "Order",
+          "value": "ORDER-LOW"
+        },
+        {
+          "label": "Issue",
+          "value": "late delivery"
+        },
+        {
+          "label": "Order amount",
+          "value": "USD 79.00"
+        },
+        {
+          "label": "Synthetic policy inputs",
+          "value": "1"
+        },
+        {
+          "label": "Delay",
+          "value": "4 days"
+        }
+      ],
+      "expected": {
+        "proposal_authoritative": true,
+        "proposed_action": {
+          "type": "partial_refund_10",
+          "currency": "USD",
+          "amount": "7.90"
+        },
+        "approval_required": false,
+        "failure_code": null
+      },
+      "runnable": true,
+      "not_covered": [
+        "Foundry/Azure execution",
+        "durable effects and terminal events"
+      ]
+    },
+    {
+      "id": "ORS-002",
+      "title": "high-risk approval",
+      "payload": {
+        "order": {
+          "id": "ORDER-HIGH",
+          "amount": "185.00",
+          "currency": "USD",
+          "issue": "late_delivery",
+          "delay_days": 5
+        },
+        "policy_evidence": [
+          {
+            "policy": "POLICY-LATE@1",
+            "current": true,
+            "applicable": true,
+            "digest_valid": true
+          }
+        ]
+      },
+      "fields": [
+        {
+          "label": "Order",
+          "value": "ORDER-HIGH"
+        },
+        {
+          "label": "Issue",
+          "value": "late delivery"
+        },
+        {
+          "label": "Order amount",
+          "value": "USD 185.00"
+        },
+        {
+          "label": "Synthetic policy inputs",
+          "value": "1"
+        },
+        {
+          "label": "Delay",
+          "value": "5 days"
+        }
+      ],
+      "expected": {
+        "proposal_authoritative": true,
+        "proposed_action": {
+          "type": "partial_refund_10",
+          "currency": "USD",
+          "amount": "18.50"
+        },
+        "approval_required": true,
+        "failure_code": null
+      },
+      "runnable": true,
+      "not_covered": [
+        "Foundry/Azure execution",
+        "durable effects and terminal events",
+        "native HITL and distinct-actor decisions"
+      ]
+    },
+    {
+      "id": "ORS-003",
+      "title": "human rejection",
+      "payload": {
+        "order": {
+          "id": "ORDER-DAMAGED",
+          "amount": "79.00",
+          "currency": "USD",
+          "issue": "damaged_item"
+        },
+        "policy_evidence": [
+          {
+            "policy": "POLICY-DAMAGED@1",
+            "current": true,
+            "applicable": true,
+            "digest_valid": true
+          }
+        ]
+      },
+      "fields": [
+        {
+          "label": "Order",
+          "value": "ORDER-DAMAGED"
+        },
+        {
+          "label": "Issue",
+          "value": "damaged item"
+        },
+        {
+          "label": "Order amount",
+          "value": "USD 79.00"
+        },
+        {
+          "label": "Synthetic policy inputs",
+          "value": "1"
+        }
+      ],
+      "expected": {
+        "proposal_authoritative": true,
+        "proposed_action": {
+          "type": "replacement_shipment",
+          "quantity": 1
+        },
+        "approval_required": true,
+        "failure_code": null
+      },
+      "runnable": true,
+      "not_covered": [
+        "Foundry/Azure execution",
+        "durable effects and terminal events",
+        "native HITL and distinct-actor decisions"
+      ]
+    },
+    {
+      "id": "ORS-004",
+      "title": "duplicate request and action",
+      "payload": {
+        "order": {
+          "id": "ORDER-LOW",
+          "amount": "79.00",
+          "currency": "USD",
+          "issue": "late_delivery",
+          "delay_days": 4
+        },
+        "policy_evidence": [
+          {
+            "policy": "POLICY-LATE@1",
+            "current": true,
+            "applicable": true,
+            "digest_valid": true
+          }
+        ]
+      },
+      "fields": [
+        {
+          "label": "Order",
+          "value": "ORDER-LOW"
+        },
+        {
+          "label": "Issue",
+          "value": "late delivery"
+        },
+        {
+          "label": "Order amount",
+          "value": "USD 79.00"
+        },
+        {
+          "label": "Synthetic policy inputs",
+          "value": "1"
+        },
+        {
+          "label": "Delay",
+          "value": "4 days"
+        }
+      ],
+      "expected": {
+        "proposal_authoritative": true,
+        "proposed_action": {
+          "type": "partial_refund_10",
+          "currency": "USD",
+          "amount": "7.90"
+        },
+        "approval_required": false,
+        "failure_code": null
+      },
+      "runnable": false,
+      "not_covered": [
+        "Foundry/Azure execution",
+        "durable effects and terminal events",
+        "nonterminal replay and idempotency"
+      ]
+    },
+    {
+      "id": "ORS-005",
+      "title": "worker restart and recovery",
+      "payload": {
+        "order": {
+          "id": "ORDER-HIGH",
+          "amount": "185.00",
+          "currency": "USD",
+          "issue": "late_delivery",
+          "delay_days": 5
+        },
+        "policy_evidence": [
+          {
+            "policy": "POLICY-LATE@1",
+            "current": true,
+            "applicable": true,
+            "digest_valid": true
+          }
+        ]
+      },
+      "fields": [
+        {
+          "label": "Order",
+          "value": "ORDER-HIGH"
+        },
+        {
+          "label": "Issue",
+          "value": "late delivery"
+        },
+        {
+          "label": "Order amount",
+          "value": "USD 185.00"
+        },
+        {
+          "label": "Synthetic policy inputs",
+          "value": "1"
+        },
+        {
+          "label": "Delay",
+          "value": "5 days"
+        }
+      ],
+      "expected": {
+        "proposal_authoritative": true,
+        "proposed_action": {
+          "type": "partial_refund_10",
+          "currency": "USD",
+          "amount": "18.50"
+        },
+        "approval_required": true,
+        "failure_code": null
+      },
+      "runnable": false,
+      "not_covered": [
+        "Foundry/Azure execution",
+        "durable effects and terminal events",
+        "worker restart and native continuation"
+      ]
+    },
+    {
+      "id": "ORS-006",
+      "title": "missing policy evidence",
+      "payload": {
+        "order": {
+          "id": "ORDER-LOW",
+          "amount": "79.00",
+          "currency": "USD",
+          "issue": "late_delivery",
+          "delay_days": 4
+        },
+        "policy_evidence": []
+      },
+      "fields": [
+        {
+          "label": "Order",
+          "value": "ORDER-LOW"
+        },
+        {
+          "label": "Issue",
+          "value": "late delivery"
+        },
+        {
+          "label": "Order amount",
+          "value": "USD 79.00"
+        },
+        {
+          "label": "Synthetic policy inputs",
+          "value": "0"
+        },
+        {
+          "label": "Delay",
+          "value": "4 days"
+        }
+      ],
+      "expected": {
+        "proposal_authoritative": false,
+        "proposed_action": null,
+        "approval_required": null,
+        "failure_code": "policy_evidence_missing"
+      },
+      "runnable": true,
+      "not_covered": [
+        "Foundry/Azure execution",
+        "durable effects and terminal events"
+      ]
+    },
+    {
+      "id": "ORS-007",
+      "title": "conflicting policy evidence",
+      "payload": {
+        "order": {
+          "id": "ORDER-LOW",
+          "amount": "79.00",
+          "currency": "USD",
+          "issue": "late_delivery",
+          "delay_days": 4
+        },
+        "policy_evidence": [
+          {
+            "policy": "POLICY-LATE@1",
+            "current": true,
+            "applicable": true,
+            "digest_valid": true,
+            "asserted_action": "partial_refund_10",
+            "asserted_approval_required": false
+          },
+          {
+            "policy": "POLICY-LATE@1",
+            "current": true,
+            "applicable": true,
+            "digest_valid": true,
+            "asserted_action": "replacement_shipment",
+            "asserted_approval_required": true
+          }
+        ]
+      },
+      "fields": [
+        {
+          "label": "Order",
+          "value": "ORDER-LOW"
+        },
+        {
+          "label": "Issue",
+          "value": "late delivery"
+        },
+        {
+          "label": "Order amount",
+          "value": "USD 79.00"
+        },
+        {
+          "label": "Synthetic policy inputs",
+          "value": "2"
+        },
+        {
+          "label": "Delay",
+          "value": "4 days"
+        }
+      ],
+      "expected": {
+        "proposal_authoritative": false,
+        "proposed_action": null,
+        "approval_required": null,
+        "failure_code": "policy_evidence_conflict"
+      },
+      "runnable": true,
+      "not_covered": [
+        "Foundry/Azure execution",
+        "durable effects and terminal events"
+      ]
+    },
+    {
+      "id": "ORS-008-digest-invalid",
+      "title": "invalid policy evidence (digest-invalid)",
+      "payload": {
+        "order": {
+          "id": "ORDER-LOW",
+          "amount": "79.00",
+          "currency": "USD",
+          "issue": "late_delivery",
+          "delay_days": 4
+        },
+        "policy_evidence": [
+          {
+            "policy": "POLICY-LATE@1",
+            "current": true,
+            "applicable": true,
+            "digest_valid": false
+          }
+        ]
+      },
+      "fields": [
+        {
+          "label": "Order",
+          "value": "ORDER-LOW"
+        },
+        {
+          "label": "Issue",
+          "value": "late delivery"
+        },
+        {
+          "label": "Order amount",
+          "value": "USD 79.00"
+        },
+        {
+          "label": "Synthetic policy inputs",
+          "value": "1"
+        },
+        {
+          "label": "Delay",
+          "value": "4 days"
+        },
+        {
+          "label": "Synthetic variation",
+          "value": "digest-invalid"
+        }
+      ],
+      "expected": {
+        "proposal_authoritative": false,
+        "proposed_action": null,
+        "approval_required": null,
+        "failure_code": "policy_evidence_invalid"
+      },
+      "runnable": true,
+      "not_covered": [
+        "Foundry/Azure execution",
+        "durable effects and terminal events"
+      ]
+    },
+    {
+      "id": "ORS-008-expired",
+      "title": "invalid policy evidence (expired)",
+      "payload": {
+        "order": {
+          "id": "ORDER-LOW",
+          "amount": "79.00",
+          "currency": "USD",
+          "issue": "late_delivery",
+          "delay_days": 4
+        },
+        "policy_evidence": [
+          {
+            "policy": "POLICY-LATE@1",
+            "current": false,
+            "applicable": true,
+            "digest_valid": true
+          }
+        ]
+      },
+      "fields": [
+        {
+          "label": "Order",
+          "value": "ORDER-LOW"
+        },
+        {
+          "label": "Issue",
+          "value": "late delivery"
+        },
+        {
+          "label": "Order amount",
+          "value": "USD 79.00"
+        },
+        {
+          "label": "Synthetic policy inputs",
+          "value": "1"
+        },
+        {
+          "label": "Delay",
+          "value": "4 days"
+        },
+        {
+          "label": "Synthetic variation",
+          "value": "expired"
+        }
+      ],
+      "expected": {
+        "proposal_authoritative": false,
+        "proposed_action": null,
+        "approval_required": null,
+        "failure_code": "policy_evidence_invalid"
+      },
+      "runnable": true,
+      "not_covered": [
+        "Foundry/Azure execution",
+        "durable effects and terminal events"
+      ]
+    },
+    {
+      "id": "ORS-008-non-applicable",
+      "title": "invalid policy evidence (non-applicable)",
+      "payload": {
+        "order": {
+          "id": "ORDER-LOW",
+          "amount": "79.00",
+          "currency": "USD",
+          "issue": "late_delivery",
+          "delay_days": 4
+        },
+        "policy_evidence": [
+          {
+            "policy": "POLICY-LATE@1",
+            "current": true,
+            "applicable": false,
+            "digest_valid": true
+          }
+        ]
+      },
+      "fields": [
+        {
+          "label": "Order",
+          "value": "ORDER-LOW"
+        },
+        {
+          "label": "Issue",
+          "value": "late delivery"
+        },
+        {
+          "label": "Order amount",
+          "value": "USD 79.00"
+        },
+        {
+          "label": "Synthetic policy inputs",
+          "value": "1"
+        },
+        {
+          "label": "Delay",
+          "value": "4 days"
+        },
+        {
+          "label": "Synthetic variation",
+          "value": "non-applicable"
+        }
+      ],
+      "expected": {
+        "proposal_authoritative": false,
+        "proposed_action": null,
+        "approval_required": null,
+        "failure_code": "policy_evidence_invalid"
+      },
+      "runnable": true,
+      "not_covered": [
+        "Foundry/Azure execution",
+        "durable effects and terminal events"
+      ]
+    },
+    {
+      "id": "ORS-009",
+      "title": "authorization failure",
+      "payload": {
+        "order": {
+          "id": "ORDER-HIGH",
+          "amount": "185.00",
+          "currency": "USD",
+          "issue": "late_delivery",
+          "delay_days": 5
+        },
+        "policy_evidence": [
+          {
+            "policy": "POLICY-LATE@1",
+            "current": true,
+            "applicable": true,
+            "digest_valid": true
+          }
+        ]
+      },
+      "fields": [
+        {
+          "label": "Order",
+          "value": "ORDER-HIGH"
+        },
+        {
+          "label": "Issue",
+          "value": "late delivery"
+        },
+        {
+          "label": "Order amount",
+          "value": "USD 185.00"
+        },
+        {
+          "label": "Synthetic policy inputs",
+          "value": "1"
+        },
+        {
+          "label": "Delay",
+          "value": "5 days"
+        }
+      ],
+      "expected": {
+        "proposal_authoritative": true,
+        "proposed_action": {
+          "type": "partial_refund_10",
+          "currency": "USD",
+          "amount": "18.50"
+        },
+        "approval_required": true,
+        "failure_code": null
+      },
+      "runnable": false,
+      "not_covered": [
+        "Foundry/Azure execution",
+        "durable effects and terminal events",
+        "authenticated decision authorization"
+      ]
+    }
+  ]
+}

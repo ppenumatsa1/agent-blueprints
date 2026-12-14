@@ -1,14 +1,14 @@
 # Contributor workflow
 
 Follow applicable instructions, including the
-[engineering standards](docs/engineering-standards.md). Instructions define
+[engineering standards](factory/standards/engineering-standards.md). Instructions define
 universal behavior and security; selected skills describe conditional
 procedures and implementation dependencies. The active plan selects scope,
 operations, and checks, and a selected case can require its own checks.
 The selected [POC](factory/maturity/poc.yaml) or
 [Prototype](factory/maturity/prototype.yaml) policy is the sole authority for
 maturity-specific flows and gates. Enforce applicable contracts, including the
-[readiness contract](docs/readiness-contract.md) when applicable, without
+[readiness contract](factory/docs/readiness-contract.md) when applicable, without
 importing unselected maturity controls through contracts, skills, reference
 documents, historical plans, or inherited session context. Other documentation
 and history are references, not extra gates.
@@ -38,11 +38,8 @@ references only when needed for a selected operation.
 
 ## Implement and verify
 
-- For blueprint or generator changes, verify independent default and applicable
-  profile builds outside this checkout. Follow the applicable framework
-  procedures and CI. Use isolated fixtures for local browser tests.
-- After contract changes, run `python -m unittest discover -s tests -v` in an
-  isolated environment with `requirements-dev.txt` installed.
+- Follow the [verification commands](factory/verification/README.md). Use isolated
+  fixtures for local browser tests and verify affected Golden Paths independently.
 - Run selected and otherwise required checks. Record tests, evaluations,
   security checks, and telemetry separately when performed or required. State
   coverage, `passed`, `failed`, `blocked`, or `unverified` results, and
@@ -50,8 +47,8 @@ references only when needed for a selected operation.
   revision or image digest when required or observed; do not claim stronger
   provenance than the evidence establishes.
 - For each meaningful PR, update affected documentation, the
-  [master checklist](docs/master-checklist.md), and
-  [change history](docs/issues-fixes-changes.md). Record acceptance criteria,
+  [master checklist](factory/docs/master-checklist.md), and
+  [change history](factory/docs/issues-fixes-changes.md). Record acceptance criteria,
   evidence or a PR link, and next action in the checklist. Mark completion
   only when evidence supports it; these records do not add gates.
 - Preserve the [original architecture HTML](docs/software-factory.html) unless

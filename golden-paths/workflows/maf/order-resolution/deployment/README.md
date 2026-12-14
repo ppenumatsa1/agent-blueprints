@@ -1,0 +1,174 @@
+# Deploy Order Resolution
+
+The [active plan](plan.md) selects the components, authority, and evidence for
+the existing POC. [`../azure.yaml`](../azure.yaml) and [`../infra`](../infra)
+describe provisioning for a new environment; do not provision or reconcile
+the infrastructure template against the existing POC as part of an image roll.
+
+1. Select and verify the existing subscription, resource group, apps, registry
+   and Foundry project with `azure/preflight.ps1` and Azure CLI. Record each
+   affected starting revision and image digest and the fixed Foundry route.
+   Assess unresolved cases and mixed revisions before changing traffic.
+2. Build only affected images from the Golden Path root. API uses
+   `backend/Dockerfile`; SPA uses `frontend/Dockerfile` with the approved public
+   Entra build inputs. Set `API_UPSTREAM_SCHEME=https` and `API_UPSTREAM_HOST`
+   to the existing API ingress hostname when rolling the SPA. Nginx uses
+   that hostname for TLS verification and preserves the API request path.
+   Verify the images, push to the approved registry, and record the digests.
+3. Check that PostgreSQL is running. Confirm the two passwordless runtime
+   logins and their effective permissions. Attach a separately authorized
+   reader managed identity and create its Entra-mapped role if missing. Run
+   `azure/migrate.ps1 -Apply` only when selected, with the schema owner and a
+   private values file containing `AZURE_BUSINESS_DATABASE_READER_ROLE`.
+   [`azure/database-grants.sql`](azure/database-grants.sql) grants only named
+   tables; it does not revoke permissions from existing workloads. Resolve
+   broader legacy grants separately after identifying their consumers. Set
+   `BUSINESS_DATABASE_DSN` and `BUSINESS_DATABASE_MI_CLIENT_ID` using the verified
+   reader role and identity; do not substitute the API writer.
+4. Publish a hosted update only if selected, using
+   `foundry/publish_order_resolution_hosted.py --help`. Use a stable operation
+   ID and a digest-pinned candidate with the expected fixed route. Publication
+   is not a route change. Reconcile an ambiguous create with `--reconcile-only`
+   and the same original inputs; never repeat the create to poll it.
+5. Update only the selected Container App's image and authorized settings
+   using Azure CLI; verify the active revision and image before accepting it.
+   Do not pass secrets or private evidence through build args or tracked files.
+   Smoke and verify approved synthetic scenarios with their intended identities.
+
+For recovery, `azure/rollback.ps1` restores images only, not routes, settings, or
+schema. Reconcile uncertain writes, verify compatibility, and never replay a
+business effect just because its acknowledgment was lost.
+
+### Selected hosted route change
+
+After publication and compatibility checks, a separately selected route change
+can use the native Projects SDK merge-patch below. Supply the verified project,
+agent name, expected starting version and acknowledged active target through
+process environment. This changes only the selector, not endpoint consent,
+authorization schemes, identities or protocol configuration.
+
+```python
+import os
+from azure.ai.projects import AIProjectClient
+from azure.identity import AzureCliCredential
+
+name = os.environ["HOSTED_AGENT_NAME"]
+expected = os.environ["EXPECTED_HOSTED_ROUTE_VERSION"]
+target = os.environ["TARGET_HOSTED_ROUTE_VERSION"]
+selector = {"version_selection_rules": [
+    {"type": "FixedRatio", "agent_version": target, "traffic_percentage": 100}
+]}
+with AIProjectClient(
+    endpoint=os.environ["FOUNDRY_PROJECT_ENDPOINT"], credential=AzureCliCredential()
+) as project:
+    before = project.agents.get(agent_name=name).agent_endpoint.as_dict()
+    rules = before["version_selector"]["version_selection_rules"]
+    if rules != [{"type": "FixedRatio", "agent_version": expected, "traffic_percentage": 100}]:
+        raise RuntimeError("The fixed route changed; reconcile before writing.")
+    if project.agents.get_version(agent_name=name, agent_version=target).status != "active":
+        raise RuntimeError("The selected target is not active.")
+    project.agents.update_details(
+        agent_name=name, body={"agent_endpoint": {"version_selector": selector}}
+    )
+    after = project.agents.get(agent_name=name).agent_endpoint.as_dict()
+    if after != {**before, "version_selector": selector}:
+        raise RuntimeError("Route readback differs; reconcile without repeating the patch.")
+    print("Fixed route and preserved endpoint configuration verified.")
+```
+
+Use one routing owner: the read and patch are not atomic. After interruption or
+an unknown write outcome, read the authoritative agent endpoint first. Do not
+repeat the patch to poll it, or assume restoring an image also restores a route.
+
+### Selected per-user delegated consent
+
+Inspect grants by client, resource, **consent type and principal**; application
+permissions and role assignments are not delegated consent. Use Microsoft
+Graph through the authenticated CLI with verified service-principal object
+IDs and the exact user's object ID, supplied privately. For a missing grant:
+
+```powershell
+$filter = "clientId eq '$ClientServicePrincipalId' and resourceId eq '$ResourceServicePrincipalId' and consentType eq 'Principal' and principalId eq '$UserObjectId'"
+$grantUrl = 'https://graph.microsoft.com/v1.0/oauth2PermissionGrants'
+$lookup = $grantUrl + '?$filter=' + [uri]::EscapeDataString($filter)
+$raw = az rest --method GET --url $lookup --output json --only-show-errors
+if ($LASTEXITCODE -ne 0) { throw 'Grant inspection failed.' }
+$existing = @(($raw | ConvertFrom-Json).value)
+if ($existing.Count -ne 0) { throw 'Inspect the existing exact-principal grant before updating.' }
+$grantBody = @{
+    clientId = $ClientServicePrincipalId
+    resourceId = $ResourceServicePrincipalId
+    consentType = 'Principal'
+    principalId = $UserObjectId
+    scope = $RequiredScopes
+}
+$bodyPath = Join-Path ([System.IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString() + '.json')
+try {
+    $grantBody | ConvertTo-Json -Compress | Set-Content -LiteralPath $bodyPath -Encoding utf8NoBOM
+    az rest --method POST --url $grantUrl --headers 'Content-Type=application/json' --body "@$bodyPath" --output none --only-show-errors
+    if ($LASTEXITCODE -ne 0) { throw 'Grant outcome not confirmed; inspect before retrying.' }
+}
+finally {
+    Remove-Item -LiteralPath $bodyPath -Force
+}
+az rest --method GET --url $lookup --output json --only-show-errors
+```
+
+For the first hop, the client is `$ApiServicePrincipalId`, the resource is
+`$BlueprintServicePrincipalId`, and `$RequiredScopes` is `access_agent`.
+For the second, the client is `$HostedServicePrincipalId`, the resource is
+`$ApiServicePrincipalId`, and scopes are `workflow.approve Payments.Read`.
+Directory audit confirmed that the observed `az ad app permission grant`
+helper removed existing client/resource grants before adding its selected
+principal. Do not use that helper to
+add another user to these shared clients; an acknowledged grant alone does
+not prove other users' grants were preserved. Record the starting grant set
+and compare all unrelated principal/scope pairs after each change.
+
+The existing shared review/payment connection requests both second-hop scopes,
+including during discovery. Granting only `Payments.Read` does not satisfy
+that connection. Neither scope assigns `Order.Supervisor`; payment reads and
+high-risk approvals still enforce that role at the Business API.
+For an existing principal grant, inspect its exact scopes and update that grant
+instead of creating another. Preserve unrelated existing scopes:
+
+```powershell
+# VerifiedGrantId identifies this exact client/resource/user Principal grant.
+# VerifiedScopeUnion contains its existing scopes plus the selected required scopes.
+$grantBody = @{ scope = $VerifiedScopeUnion } | ConvertTo-Json -Compress
+az rest --method PATCH --url "https://graph.microsoft.com/v1.0/oauth2PermissionGrants/$VerifiedGrantId" --body $grantBody
+```
+
+Read back the exact client, resource, principal, consent type and scopes after
+each acknowledged change. Reconcile an unknown outcome before another write.
+Do not grant `AllPrincipals`, replace another user's grant, or assign a payment
+role merely to make a negative case pass. A payment scope permits requesting
+the operation; the Business API still requires `Order.Supervisor` and the
+case binding. If the signed-in operator cannot perform scoped consent,
+leave that operation for an authorized administrator and continue other work.
+
+## Delegated Business Toolbox
+
+The `order-resolution-delegated-review` service in `../azure.yaml` owns the
+exact review/payment tool allowlist. It uses an existing project connection;
+it does not grant users Business roles or consent. Set the selected project's
+Foundry endpoint, `ORDER_RESOLUTION_BUSINESS_MCP_ENDPOINT` and
+`ORDER_RESOLUTION_BUSINESS_CONNECTION` in the private azd environment.
+Verify that connection uses `AgentOnBehalfOfUser` and the selected Business
+MCP endpoint before deploying.
+
+From the Golden Path root, deploy only that service with
+`azd deploy order-resolution-delegated-review --no-prompt`. Do not run
+`azd provision` against an existing POC. Read back the resulting immutable
+version and its exact allowlist before updating a dependent hosted version's
+`TOOLBOX_ENDPOINT`; promotion of a default does not change pinned consumers.
+An interrupted create must be reconciled against the remote version list
+before another deployment. Keep the old pinned versions for rollback.
+
+If azd and Azure CLI resolve different signed-in principals, verify the CLI
+principal has the existing scoped access before using the supported
+`azd config set auth.useAzCliAuth true` setting. Preserve its previous value
+and restore it after the selected command (or unset it if previously absent).
+This selects credentials; it does not grant access. Do not add roles merely
+to make a different cached identity work. See the
+[azd authentication reference](https://github.com/Azure/azure-dev/blob/main/cli/azd/docs/authentication.md).

@@ -7,39 +7,8 @@ permissions:
   contents: read
 
 jobs:
-  generate:
-    name: Generate ${{ matrix.scope }} sources
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        scope: [merge, head]
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with:
-          ref: ${{ matrix.scope == 'head' && github.event.pull_request.head.sha || github.sha }}
-          persist-credentials: false
-      - name: Verify source revision
-        env:
-          EXPECTED_SHA: ${{ matrix.scope == 'head' && github.event.pull_request.head.sha || github.sha }}
-        run: python scripts/security_gate.py revision --expected "$EXPECTED_SHA"
-      - name: Assemble effective profile without privileged credentials
-        run: |
-          python scripts/instantiate_maf.py "$RUNNER_TEMP/security-profile" --profile order-resolution
-          cp -a "$RUNNER_TEMP/security-profile" security-generated
-          printf '%s\n' "$EXPECTED_SHA" > security-generated/source-sha.txt
-        env:
-          EXPECTED_SHA: ${{ matrix.scope == 'head' && github.event.pull_request.head.sha || github.sha }}
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: security-generated-${{ matrix.scope }}
-          path: security-generated/
-          if-no-files-found: error
-          retention-days: 1
-
   codeql:
     name: CodeQL ${{ matrix.language }} ${{ matrix.scope }}
-    needs: generate
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -55,14 +24,10 @@ jobs:
         with:
           ref: ${{ matrix.scope == 'head' && github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: security-generated-${{ matrix.scope }}
-          path: security-generated
-      - name: Verify source and generated profile revision
+      - name: Verify source revision
         env:
           EXPECTED_SHA: ${{ matrix.scope == 'head' && github.event.pull_request.head.sha || github.sha }}
-        run: python scripts/security_gate.py revision --expected "$EXPECTED_SHA" --generated security-generated
+        run: python factory/scripts/security_gate.py revision --expected "$EXPECTED_SHA"
       - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           languages: ${{ matrix.language }}
@@ -85,7 +50,7 @@ jobs:
           output: ${{ runner.temp }}/sarif
           upload: never
           upload-database: false
-      - name: Verify generated profile was extracted
+      - name: Verify the canonical Golden Path was extracted
         if: matrix.language != 'actions'
         env:
           DB_LOCATIONS: ${{ matrix.scope == 'merge' && steps.merge.outputs.db-locations || steps.head.outputs.db-locations }}
@@ -100,12 +65,13 @@ jobs:
               names = archive.namelist()
           required = {
               "python": (
-                  "security-generated/backend/app/order_resolution/application.py",
-                  "security-generated/backend/order_resolution_hosted/bridge.py",
-                  "security-generated/hosted-agent/src/order_resolution_hosted/application.py",
+                  "golden-paths/workflows/maf/order-resolution/backend/app/order_resolution/application.py",
+                  "golden-paths/workflows/maf/order-resolution/hosted-agent/src/order_resolution_hosted/bridge.py",
+                  "golden-paths/workflows/maf/order-resolution/hosted-agent/src/order_resolution_hosted/application.py",
+                  "golden-paths/workflows/maf/order-resolution/business-service/src/business_service/business_api.py",
               ),
               "javascript-typescript": (
-                  "security-generated/frontend/src/main.tsx",
+                  "golden-paths/workflows/maf/order-resolution/frontend/src/main.tsx",
               ),
           }[os.environ["LANGUAGE"]]
           for suffix in required:
@@ -143,13 +109,12 @@ jobs:
               files=("$directory"/*.sarif)
               test "${#files[@]}" -eq 1
               echo "Evaluating $language $scope"
-              python scripts/security_gate.py sarif "${files[0]}"
+              python factory/scripts/security_gate.py sarif "${files[0]}"
             done
           done
 
   secret-scan:
-    name: Gitleaks source and generated profile ${{ matrix.scope }}
-    needs: generate
+    name: Gitleaks source ${{ matrix.scope }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -160,14 +125,10 @@ jobs:
         with:
           ref: ${{ matrix.scope == 'head' && github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: security-generated-${{ matrix.scope }}
-          path: security-generated
-      - name: Verify source and generated profile revision
+      - name: Verify source revision
         env:
           EXPECTED_SHA: ${{ matrix.scope == 'head' && github.event.pull_request.head.sha || github.sha }}
-        run: python scripts/security_gate.py revision --expected "$EXPECTED_SHA" --generated security-generated
+        run: python factory/scripts/security_gate.py revision --expected "$EXPECTED_SHA"
       - name: Install checksum-pinned Gitleaks CLI
         env:
           TOOL_DIR: ${{ runner.temp }}/gitleaks
@@ -187,7 +148,7 @@ jobs:
           echo 'e163e53b9e7e8a8511e77271e2b323ed057759542a6d988258afe3a1fa329caf  '"$CONFIG" \
             | sha256sum --check --status
           "$TOOL_DIR/gitleaks" version
-      - name: Scan checked-out source and generated profile
+      - name: Scan checked-out source
         working-directory: ${{ runner.temp }}
         env:
           TOOL_DIR: ${{ runner.temp }}/gitleaks
@@ -200,9 +161,8 @@ jobs:
           set -euo pipefail
           mkdir -p "$SOURCE_DIR"
           tar -C "$WORKSPACE" --exclude=.git -cf - . | tar -C "$SOURCE_DIR" -xf -
-          test -f "$SOURCE_DIR/scripts/security_gate.py"
-          test -f "$SOURCE_DIR/security-generated/backend/app/order_resolution/application.py"
-          test "$(cat "$SOURCE_DIR/security-generated/source-sha.txt")" = "$EXPECTED_SHA"
+          test -f "$SOURCE_DIR/factory/scripts/security_gate.py"
+          test -f "$SOURCE_DIR/golden-paths/workflows/maf/order-resolution/backend/app/order_resolution/application.py"
           : > "$RUNNER_TEMP/no-gitleaks-ignore"
           while IFS= read -r -d '' config_file; do
             mv "$config_file" "$config_file.candidate"
@@ -227,11 +187,10 @@ jobs:
       - name: Fail on any secret finding or invalid report
         env:
           REPORT: ${{ runner.temp }}/gitleaks-report.json
-        run: python scripts/security_gate.py secrets "$REPORT"
+        run: python factory/scripts/security_gate.py secrets "$REPORT"
 
   dependency-scan:
     name: OSV exact-source dependencies ${{ matrix.scope }}
-    needs: generate
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -242,14 +201,10 @@ jobs:
         with:
           ref: ${{ matrix.scope == 'head' && github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: security-generated-${{ matrix.scope }}
-          path: security-generated
-      - name: Verify source and generated profile revision
+      - name: Verify source revision
         env:
           EXPECTED_SHA: ${{ matrix.scope == 'head' && github.event.pull_request.head.sha || github.sha }}
-        run: python scripts/security_gate.py revision --expected "$EXPECTED_SHA" --generated security-generated
+        run: python factory/scripts/security_gate.py revision --expected "$EXPECTED_SHA"
       - name: Install checksum-pinned OSV-Scanner
         env:
           TOOL_DIR: ${{ runner.temp }}/osv-scanner
@@ -296,7 +251,7 @@ jobs:
         env:
           REPORT: ${{ runner.temp }}/osv-report.json
           SCANNER_EXIT_CODE: ${{ steps.scan.outputs.exit_code }}
-        run: python scripts/security_gate.py osv "$REPORT" --root . --scanner-exit-code "$SCANNER_EXIT_CODE"
+        run: python factory/scripts/security_gate.py osv "$REPORT" --root . --scanner-exit-code "$SCANNER_EXIT_CODE"
 
   dependency-review:
     name: Dependency review PR delta
@@ -328,12 +283,12 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: python scripts/security_gate.py ci
+        run: python factory/scripts/security_gate.py ci
 
   security-gate:
     name: Security gate
     if: always()
-    needs: [generate, codeql, findings, secret-scan, dependency-scan, dependency-review, application-security]
+    needs: [codeql, findings, secret-scan, dependency-scan, dependency-review, application-security]
     runs-on: ubuntu-latest
     steps:
       - name: Require every evidence job to succeed

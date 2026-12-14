@@ -13,9 +13,9 @@ implementation dependencies. Add a newly required operation to the plan and
 verify its authorization before performing it. Enforce applicable contracts
 without importing unselected maturity controls. Use the project's scripts and
 their documented interfaces; inspect their side effects before use.
-[deploy.ps1](../../../scripts/azure/deploy.ps1) can provision and change
-Entra/RBAC; [migrate.ps1](../../../scripts/azure/migrate.ps1) can change
-firewall rules and grants. Neither is an existing-resource-only adapter.
+Follow the [Order Resolution deployment procedure](../../../golden-paths/workflows/maf/order-resolution/deployment/README.md)
+for this Golden Path. Its [migration command](../../../golden-paths/workflows/maf/order-resolution/deployment/azure/migrate.ps1)
+can change firewall rules, schema, and grants; do not use it as a read-only check.
 
 ## Preflight
 
@@ -36,7 +36,7 @@ selected mode and case permit the same authorized person and identity to
 submit and review, do not require a separate reviewer.
 
 Prepare a reviewer only when selected and authorized. Use the project's
-[reviewer procedure](../../../profiles/order-resolution/overlay/docs/order-resolution.md#optional-generic-development-reviewer)
+[reviewer procedure](../../../golden-paths/workflows/maf/order-resolution/docs/order-resolution.md#optional-generic-development-reviewer)
 where applicable. Two accounts controlled by one person do not prove
 independent human review. The user completes credentials and MFA in a trusted
 interface.
@@ -45,7 +45,7 @@ interface.
 
 When database inspection is selected or required by the implementation, use
 the project's read-only inspection procedure, such as its
-[migration inspector](../../../profiles/order-resolution/backend/app/order_resolution/migrations.py).
+[migration inspector](../../../golden-paths/workflows/maf/order-resolution/backend/app/order_resolution/migrations.py).
 Compare the schemas, enabled features, and actual runtime role privileges
 required by that inspection. Administrator access or successful TLS alone
 does not prove runtime privileges. Stop dependent operations when an actual
@@ -68,7 +68,7 @@ compatibility checks when reusing an artifact.
 
 ### Publish a hosted agent
 
-When the [hosted publisher](../../../scripts/foundry/publish_order_resolution_hosted.py)
+When the [hosted publisher](../../../golden-paths/workflows/maf/order-resolution/deployment/foundry/publish_order_resolution_hosted.py)
 is selected, use its documented arguments. Its publication command uses an
 operation ID in Foundry metadata and requires one publication owner; it does
 not coordinate concurrent publishers. Keep archives and contexts free of
@@ -113,7 +113,7 @@ fabricate checkpoints or replay effects.
 
 For a selected, authorized rollback, follow the project's recovery procedure
 and account for known incompatibilities and data-loss risks. The existing
-[rollback script](../../../scripts/azure/rollback.ps1) restores images only,
+[rollback script](../../../golden-paths/workflows/maf/order-resolution/deployment/azure/rollback.ps1) restores images only,
 not routes, application settings, or the database. If recovery is unsafe, stop
 dependent operations and report authorized recovery options; destructive
 recovery requires authorization and a data-loss assessment.
