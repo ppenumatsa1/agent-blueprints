@@ -54,6 +54,10 @@ class HostedOutcomeUnknown(HostedWorkflowError):
     pass
 
 
+class HostedOperationPreviouslyRejected(HostedWorkflowError):
+    pass
+
+
 class ToolReadUnavailable(BlueprintError):
     pass
 

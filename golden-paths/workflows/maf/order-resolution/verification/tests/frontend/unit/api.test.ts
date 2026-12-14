@@ -86,17 +86,35 @@ it("reports an unavailable requested summary without reflecting other server fai
     .rejects.toThrow("outcome is unknown");
 });
 
+it("reports a canonical write 422 as invalid input, not an unknown outcome", async () => {
+  const fetcher = vi.fn()
+    .mockResolvedValueOnce(Response.json({ detail: "Invalid request." }, { status: 422 }))
+    .mockResolvedValueOnce(Response.json({ detail: "Invalid request." }, { status: 422 }))
+    .mockResolvedValueOnce(Response.json({ detail: "private-server-detail" }, { status: 422 }));
+  vi.stubGlobal("fetch", fetcher);
+  const client = new HttpWorkflowClient(async () => "synthetic-token");
+  await expect(client.submit("reviewer", {}, "key")).rejects.toMatchObject({
+    message: "The request was rejected as invalid. Review the input.", accessUnverified: false,
+  });
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  await expect(client.decide("id", "approved")).rejects.toThrow("The request was rejected as invalid.");
+  expect(fetcher).toHaveBeenCalledTimes(2);
+  await expect(client.decide("id", "approved")).rejects.toThrow("outcome is unknown");
+  expect(fetcher).toHaveBeenCalledTimes(3);
+});
+
 it.each([
   ["hosted_authentication_failed", "could not authenticate"],
   ["hosted_access_denied", "hosted service denied"],
   ["hosted_execution_failed", "workflow reported a failure"],
   ["hosted_outcome_unknown", "outcome is unknown"],
+  ["hosted_previously_rejected", "previously rejected and was not re-sent"],
 ])("shows the safe %s category without exposing server details", async (code, message) => {
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(
     Response.json({ code, detail: "private-server-detail" }, { status: 503 }),
   ));
   await expect(new HttpWorkflowClient(async () => "synthetic-token").submit("reviewer", {}, "key"))
-    .rejects.toMatchObject({ message: expect.stringContaining(message), authorizationFailure: false });
+    .rejects.toMatchObject({ message: expect.stringContaining(message), accessUnverified: false });
 });
 
 it("does not infer permission failures from token or transport errors", async () => {
@@ -106,7 +124,10 @@ it("does not infer permission failures from token or transport errors", async ()
   await expect(client.submit("reviewer", {}, "key")).rejects.toThrow("outcome is unknown");
   expect(fetcher).toHaveBeenCalledTimes(1);
   await expect(new HttpWorkflowClient(async () => { throw new Error("private"); }).read("id"))
-    .rejects.toThrow("Unable to obtain a session token.");
+    .rejects.toMatchObject({
+      message: "Unable to obtain a session token. Check your sign-in and try again.",
+      accessUnverified: true,
+    });
   expect(fetcher).toHaveBeenCalledTimes(1);
 });
 

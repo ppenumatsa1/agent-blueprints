@@ -9,6 +9,7 @@ from app.domain.errors import (
     HostedAccessDenied,
     HostedAuthenticationFailed,
     HostedExecutionFailed,
+    HostedOperationPreviouslyRejected,
     HostedOutcomeUnknown,
     HostedWorkflowError,
 )
@@ -161,7 +162,9 @@ class ResponsesWorkflowHost:
             raise HostedExecutionFailed(str(exc)) from exc
         except AmbiguousCreate as exc:
             raise HostedOutcomeUnknown(str(exc)) from exc
-        except (HostedContinuationUnavailable, HostedPreviouslyRejected) as exc:
+        except HostedPreviouslyRejected as exc:
+            raise HostedOperationPreviouslyRejected(str(exc)) from exc
+        except HostedContinuationUnavailable as exc:
             raise HostedWorkflowError(str(exc)) from exc
 
     async def start(self, case_id: UUID, actor: Any) -> None:
@@ -226,7 +229,7 @@ class ResponsesWorkflowHost:
         except AmbiguousCreate as exc:
             raise HostedOutcomeUnknown(str(exc)) from exc
         except HostedPreviouslyRejected as exc:
-            raise HostedWorkflowError(str(exc)) from exc
+            raise HostedOperationPreviouslyRejected(str(exc)) from exc
 
     async def _bind_resume(
         self, case_id: UUID, actor: Any, decision_command: Any

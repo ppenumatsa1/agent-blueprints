@@ -192,8 +192,13 @@ export interface WorkflowClient {
 }
 
 export class WorkflowClientError extends Error {
-  constructor(message: string, readonly authorizationFailure = false) {
+  constructor(message: string, readonly accessUnverified = false) {
     super(message);
+  }
+
+  // Existing stream and timeline consumers use this alias to fail closed, not to infer denial.
+  get authorizationFailure(): boolean {
+    return this.accessUnverified;
   }
 }
 
@@ -574,21 +579,26 @@ export class HttpWorkflowClient implements WorkflowClient {
         throw new WorkflowEventCursorError();
       }
       if (response.status === 409) throw new WorkflowClientError("The request conflicts with the current record.");
-      if (response.status === 503 && options.body !== undefined) {
+      if ((response.status === 422 || response.status === 503) && options.body !== undefined) {
         let body: unknown;
         try { body = await response.json(); } catch { /* Unrecognized errors remain generic. */ }
-        if (isRecord(body) && hasExactKeys(body, ["code", "detail"])) {
+        if (response.status === 422 && isRecord(body) && hasExactKeys(body, ["detail"])
+          && body.detail === "Invalid request.") {
+          throw new WorkflowClientError("The request was rejected as invalid. Review the input.");
+        }
+        if (response.status === 503 && isRecord(body) && hasExactKeys(body, ["code", "detail"])) {
           const messages: Record<string, string> = {
             hosted_authentication_failed: "The hosted service could not authenticate. Contact your administrator.",
             hosted_access_denied: "The hosted service denied the request. Contact your administrator to check service access.",
             hosted_execution_failed: "The hosted workflow reported a failure. Review the case before taking further action.",
             hosted_outcome_unknown: "The hosted workflow outcome is unknown. Check the case before taking further action; do not resubmit blindly.",
+            hosted_previously_rejected: "The hosted request was previously rejected and was not re-sent. Review the case before taking further action.",
           };
           if (typeof body.code === "string" && Object.hasOwn(messages, body.code)) {
             throw new WorkflowClientError(messages[body.code]);
           }
         }
-        if (path === "/api/cases" && isRecord(body) && hasExactKeys(body, ["detail"])
+        if (response.status === 503 && path === "/api/cases" && isRecord(body) && hasExactKeys(body, ["detail"])
           && body.detail === "Requested summary is unavailable.") {
           throw new WorkflowClientError("Requested summary is unavailable.");
         }

@@ -13,6 +13,7 @@ from app.domain.errors import (
     HostedAccessDenied,
     HostedAuthenticationFailed,
     HostedExecutionFailed,
+    HostedOperationPreviouslyRejected,
     HostedOutcomeUnknown,
     HostedWorkflowError,
     InvalidInput,
@@ -60,6 +61,11 @@ def install_exception_handlers(app: FastAPI) -> None:
     )
     register_hosted(
         HostedOutcomeUnknown, "hosted_outcome_unknown", "The hosted workflow outcome is unknown."
+    )
+    register_hosted(
+        HostedOperationPreviouslyRejected,
+        "hosted_previously_rejected",
+        "The hosted request was previously rejected and was not re-sent.",
     )
     register(HostedWorkflowError, 503, "Hosted workflow execution is unavailable.")
     register(ToolReadUnavailable, 503, "Requested summary is unavailable.")

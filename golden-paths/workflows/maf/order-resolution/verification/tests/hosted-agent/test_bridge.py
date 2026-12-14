@@ -96,9 +96,17 @@ class HostedErrorEnvelopeTests(unittest.TestCase):
                 self.assertNotIn("private-canary", response.text)
 
     def test_client_bridge_api_preserve_bounded_failure_without_replaying(self):
+        for operation in ("conversation", "start"):
+            with self.subTest(operation=operation):
+                self.assert_rejected_operation_not_resent(operation)
+
+    def assert_rejected_operation_not_resent(self, operation):
         app = FastAPI()
         install_exception_handlers(app)
-        post = Mock(return_value=SimpleNamespace(status_code=403))
+        denied = SimpleNamespace(status_code=403)
+        accepted = SimpleNamespace(status_code=200, json=lambda: {"id": "conversation"})
+        replies = [denied] if operation == "conversation" else [accepted, denied]
+        post = Mock(side_effect=replies)
         token = TokenProvider(Mock(get_token=Mock(return_value=SimpleNamespace(token="synthetic"))))
         responses = ResponsesClient(
             "https://example.test/responses", MemoryOperationJournal(),
@@ -107,17 +115,23 @@ class HostedErrorEnvelopeTests(unittest.TestCase):
         host = ResponsesWorkflowHost(responses, FakeAuthority([]))
         case_id = uuid4()
 
-        @app.get("/start")
+        @app.post("/start")
         async def start():
             await host.start(case_id, SimpleNamespace(subject="owner"))
 
         with TestClient(app) as client:
-            first = client.get("/start")
-            second = client.get("/start")
+            first = client.post("/start")
+            second = client.post("/start")
         self.assertEqual((first.status_code, first.json()["code"]), (503, "hosted_access_denied"))
         self.assertEqual(second.status_code, 503)
-        self.assertEqual(second.json(), {"detail": "Hosted workflow execution is unavailable."})
-        post.assert_called_once()
+        self.assertEqual(
+            second.json(),
+            {
+                "code": "hosted_previously_rejected",
+                "detail": "The hosted request was previously rejected and was not re-sent.",
+            },
+        )
+        self.assertEqual(post.call_count, len(replies))
 
 
 class BridgeTests(unittest.IsolatedAsyncioTestCase):

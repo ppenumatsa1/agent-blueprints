@@ -155,7 +155,7 @@ export function StudioShell({
         if (active && projectionGeneration.current === requestGeneration) {
           setStudio(null);
           setStudioError(message(reason));
-          if (reason instanceof WorkflowClientError && reason.authorizationFailure) {
+          if (reason instanceof WorkflowClientError && reason.accessUnverified) {
             setRefreshError(message(reason));
             setRecord(null);
             return;
@@ -194,7 +194,7 @@ export function StudioShell({
       setRefreshError("");
     }).catch((reason: unknown) => {
       if (!active || recordRequest.current !== requestNumber) return;
-      if (reason instanceof WorkflowClientError && reason.authorizationFailure) setRecord(null);
+      if (reason instanceof WorkflowClientError && reason.accessUnverified) setRecord(null);
       setRefreshError(request.signal.aborted ? "Case refresh timed out." : message(reason));
     }).finally(() => clearTimeout(timeout));
     return () => {
@@ -235,7 +235,7 @@ export function StudioShell({
           }
         }).catch((reason: unknown) => {
           if (active && recordRequest.current === requestNumber) {
-            if (reason instanceof WorkflowClientError && reason.authorizationFailure) {
+            if (reason instanceof WorkflowClientError && reason.accessUnverified) {
               setRecord(null);
             } else {
               schedule();
@@ -341,8 +341,8 @@ export function StudioShell({
           ? await client.decide(record.id, decision, binding)
           : await client.decide(record.id, decision);
       } catch (reason) {
-        // Revocation must remove stale eligible controls, not merely display an alert.
-        if (reason instanceof WorkflowClientError && reason.authorizationFailure) setRecord(null);
+        // Unverified access must remove stale decision controls.
+        if (reason instanceof WorkflowClientError && reason.accessUnverified) setRecord(null);
         throw reason;
       }
       setRecord(updated);
