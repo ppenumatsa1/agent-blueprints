@@ -9,31 +9,29 @@ formal readiness assessments.
 
 ## Current work
 
-- **Canonical Order Resolution Golden Path ([#68](https://github.com/ppenumatsa1/agent-blueprints/pull/68)): deployed; approvals and rejection verified, live payment acceptance incomplete.**
+- **Canonical Order Resolution Golden Path ([#68](https://github.com/ppenumatsa1/agent-blueprints/pull/68)): selected functional baseline verified; final review required.**
   Acceptance: standalone API, SPA and hosted builds; separate database roles;
   ten deterministic evaluations including authorized and denied payment reads;
-  unchanged POC security behavior and live acceptance. Candidate `33b919d`
-  passed readiness and security, including ten evaluations, and its API
-  serves the POC; the SPA was subsequently updated as noted below. Fresh
-  live cross-user and same-user approvals each recorded one synthetic effect;
-  rejection recorded none. Bob's fresh payment request reproduced the
-  Toolbox discovery HTTP 500 without reaching authorization. Alice's live
-  denial remains unverified. Subsequent CLI inspection succeeded with the
-  existing authorized identity: Toolbox v1 omitted `get_payment_summary`.
-  The tracked native azd Toolbox service now publishes v2 with exactly the
-  review and payment tools. Candidate `570bd5b` passed exact-head readiness
-  and security and deployed its API and hosted v25 with a v2 pin. Bob's fresh
-  payment case completed with one claimed native checkpoint, one decision
-  and one verified USD 18.50 synthetic effect. Alice's missing per-user
-  delegated hops were corrected through the documented native CLI; the shared
-  connection requests both second-hop scopes. Her next case reached the
-  protected tool but exposed known failed responses being classified as unknown.
-  Correct that ordering, retain no-replay behavior, and verify an explicit
-  content-free Business denial plus zero effects. Run the remaining fresh
-  delegated review regression per the
-  [deployment plan](../../golden-paths/workflows/maf/order-resolution/deployment/plan.md)
-  without replaying earlier cases. No app-role or Azure-role grant was needed;
-  selected per-user delegated consent did change.
+  unchanged POC security behavior and live acceptance. API candidate `305520c`
+  passed readiness and security, including all ten isolated deterministic
+  evaluations, and serves the POC by digest. Hosted v25 remains at `570bd5b`
+  with Toolbox v2; SPA remains at `993ecfc`. Fresh signed-in checks on that
+  combination verified Alice-to-Bob Order-summary approval, Bob's permitted
+  payment read and same-user approval, and Alice-to-Bob rejection. Each
+  approval recorded one claimed native checkpoint, one decision and one
+  verified USD 18.50 synthetic effect; rejection recorded one claimed
+  checkpoint and decision with zero effects. Alice's actual protected payment
+  call explicitly returned `Read not authorized.` with zero effects; its
+  failed response ID is now retained without replay. Directory audit exposed
+  the CLI consent helper replacing other users' grants. Exact-principal Graph
+  creates restored the owner's and Bob's audited grants while preserving
+  Alice's; the tracked procedure now preserves unrelated grants. No app-role
+  or Azure-role expansion was needed. See the
+  [deployment evidence and limits](../../golden-paths/workflows/maf/order-resolution/deployment/plan.md#replicable-payment-correction-2026-12-14-cst).
+  Interruption/idempotency and ten-case results are isolated, not fresh live
+  restart/replay or model-quality claims. Review latest PR-head checks and
+  private evidence before merge approval; do not merge automatically. Broader
+  engineering cleanup and production telemetry hardening remain deferred.
 
 - **Order Resolution SPA dependency ([#68](https://github.com/ppenumatsa1/agent-blueprints/pull/68)): deployed and smoke-tested.**
   Candidate `993ecfc` passed readiness and security, and its Zod `4.6.6` SPA

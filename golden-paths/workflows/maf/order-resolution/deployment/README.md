@@ -82,15 +82,48 @@ repeat the patch to poll it, or assume restoring an image also restores a route.
 
 ### Selected per-user delegated consent
 
-Inspect each client/resource grant first; application permissions and role
-assignments are not delegated consent. For a selected payment actor missing
-both hops, use the native CLI with verified service-principal object IDs and
-the exact user's object ID, supplied privately:
+Inspect grants by client, resource, **consent type and principal**; application
+permissions and role assignments are not delegated consent. Use Microsoft
+Graph through the authenticated CLI with verified service-principal object
+IDs and the exact user's object ID, supplied privately. For a missing grant:
 
 ```powershell
-az ad app permission grant --id $ApiServicePrincipalId --api $BlueprintServicePrincipalId --scope access_agent --consent-type Principal --principal-id $UserObjectId
-az ad app permission grant --id $HostedServicePrincipalId --api $ApiServicePrincipalId --scope "workflow.approve Payments.Read" --consent-type Principal --principal-id $UserObjectId
+$filter = "clientId eq '$ClientServicePrincipalId' and resourceId eq '$ResourceServicePrincipalId' and consentType eq 'Principal' and principalId eq '$UserObjectId'"
+$grantUrl = 'https://graph.microsoft.com/v1.0/oauth2PermissionGrants'
+$lookup = $grantUrl + '?$filter=' + [uri]::EscapeDataString($filter)
+$raw = az rest --method GET --url $lookup --output json --only-show-errors
+if ($LASTEXITCODE -ne 0) { throw 'Grant inspection failed.' }
+$existing = @(($raw | ConvertFrom-Json).value)
+if ($existing.Count -ne 0) { throw 'Inspect the existing exact-principal grant before updating.' }
+$grantBody = @{
+    clientId = $ClientServicePrincipalId
+    resourceId = $ResourceServicePrincipalId
+    consentType = 'Principal'
+    principalId = $UserObjectId
+    scope = $RequiredScopes
+}
+$bodyPath = Join-Path ([System.IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString() + '.json')
+try {
+    $grantBody | ConvertTo-Json -Compress | Set-Content -LiteralPath $bodyPath -Encoding utf8NoBOM
+    az rest --method POST --url $grantUrl --headers 'Content-Type=application/json' --body "@$bodyPath" --output none --only-show-errors
+    if ($LASTEXITCODE -ne 0) { throw 'Grant outcome not confirmed; inspect before retrying.' }
+}
+finally {
+    Remove-Item -LiteralPath $bodyPath -Force
+}
+az rest --method GET --url $lookup --output json --only-show-errors
 ```
+
+For the first hop, the client is `$ApiServicePrincipalId`, the resource is
+`$BlueprintServicePrincipalId`, and `$RequiredScopes` is `access_agent`.
+For the second, the client is `$HostedServicePrincipalId`, the resource is
+`$ApiServicePrincipalId`, and scopes are `workflow.approve Payments.Read`.
+Directory audit confirmed that the observed `az ad app permission grant`
+helper removed existing client/resource grants before adding its selected
+principal. Do not use that helper to
+add another user to these shared clients; an acknowledged grant alone does
+not prove other users' grants were preserved. Record the starting grant set
+and compare all unrelated principal/scope pairs after each change.
 
 The existing shared review/payment connection requests both second-hop scopes,
 including during discovery. Granting only `Payments.Read` does not satisfy

@@ -345,3 +345,83 @@ data out of the PR.
   authorization or effect semantics; preserve active cases across the roll.
   Exact-head CI/security, API image qualification and fresh live checks
   remain separate pending results.
+- **API-only rollout, December 14 09:33 CST:** `305520c` passed readiness
+  (`49321626383`) and security (`49321625573`). Its independently built API
+  image passed offline packaged checks and registry digest readback. The
+  digest-pinned revision became healthy at 100% traffic. Readback preserved
+  all unselected environment, identity, ingress and template settings.
+  Hosted v25, Toolbox v2, SPA and schema remain unchanged. The fresh Alice
+  payment invocation now records a known failed response with its remote ID,
+  rather than an ambiguous create; it has no decision or effect.
+- **Fresh cross-user review dependency:** the new Alice Order-summary case
+  persisted one bound, unclaimed checkpoint. Bob's decision request failed
+  at API OBO before any hosted resume operation or decision was recorded.
+  Graph readback found no API-to-Blueprint Principal grant for the exact Bob
+  directory user. Select the same documented, least-privilege per-user
+  `access_agent` consent for Bob, inspect the existing second hop, and preserve
+  his roles. Reconcile readback before continuing this selected fresh case;
+  its failed review did not submit a hosted operation or effect. Do not retry
+  any earlier ambiguous create or historical pending case.
+- **Consent procedure defect confirmed:** adding Bob with the native
+  permission-grant helper replaced Alice's first-hop principal; the shared
+  second-hop grant likewise retained only Alice after her earlier grant.
+  Correct the tracked procedure to use explicit Graph POST for a missing
+  exact-principal grant and scope-only PATCH for an existing exact grant.
+  Reconcile the original selected actors' consent from directory audit
+  history, restore affected grants without replacing another principal, and
+  verify the complete unrelated grant set. This changes neither application
+  roles nor tenant-wide consent and requires no runtime image rebuild.
+- **Consent recovery and checkpoint review, 09:44-09:45 CST:** directory
+  audit confirmed the CLI helper removed both original selected actors'
+  grants when adding Alice. Exact Graph creates restored the owner's and
+  Bob's audited grants and retained Alice's grants. All three users now have
+  separate Principal grants for both hops, with existing grant records
+  preserved on readback. The selected fresh Alice-to-Bob Order-summary case
+  then completed: one persisted/bound/claimed checkpoint, one decision from
+  a different actor, and one verified USD 18.50 synthetic effect. The earlier
+  failed review stopped before hosted submission; no ambiguous create was
+  replayed.
+- **Explicit negative payment result:** the fresh Alice invocation on
+  `305520c` reached Toolbox v2 and the actual Business payment tool.
+  Correlated native telemetry recorded `fastmcp.exceptions.ToolError` with
+  `Read not authorized.`, not an authentication or unavailable error.
+  PostgreSQL recorded a failed start with its response ID retained and zero
+  checkpoints, decisions, effects or actions. The SPA displayed its existing
+  generic failure message, not a successful summary. The new Business warning
+  was not found in App Insights; the denial claim uses the explicit
+  correlated native exception rather than claiming that warning was exported.
+- **Final selected live cases, 09:45-09:48 CST:** a separate fresh Bob payment
+  request succeeded through OBO, Toolbox v2 and the actual protected payment
+  tool. His authorized same-user approval claimed one persisted checkpoint
+  and committed one decision and one verified USD 18.50 synthetic refund.
+  A fresh Alice-to-Bob Order-summary rejection claimed one checkpoint,
+  recorded one rejected decision from a different actor, and committed zero
+  effects or actions. UI showed applied receipts for the approved cases and
+  rejected/no execution receipt for rejection. Native span layers are not
+  duplicate business effects.
+- **Deployment provenance:** API source `305520cb2988a2d918eb508925badbbc6d02eb2f`,
+  image digest `sha256:969561a910d3d49b27953a04228022c166522c9d73ae581876d4ebfde1c20799`;
+  hosted v25 source `570bd5b29fbb86d0ae5881131adeedb828deda1a`, digest
+  `sha256:a7fc909412ddcfc4b065c3ed615dd6617dabf68ba1e34676ace201b6b07e91fd`;
+  unchanged SPA source `993ecfc`, digest
+  `sha256:d20a7a47fdb890419ef19def1d723fc43665efa18f04ebcf22e0cb634945353b`.
+  The API revision is healthy at 100%; SPA `/` returned `200`, proxied
+  `/healthz` returned `204`, and anonymous studio/Business MCP returned `401`.
+  Private evidence retains starting/updated configuration, scoped consent
+  reconciliation, case/effect counts and correlated native calls.
+- **Bounded telemetry sample:** 3,159 correlated rows across API/native
+  requests, dependencies, traces and exceptions contained zero tested
+  bearer/JWT markers. This includes read-only UI polling operations, not just
+  agent invocations; it is not an all-export privacy guarantee. Existing
+  synthetic model/tool-argument capture remains the documented
+  production-readiness backlog, not permission to log credentials or use
+  real sensitive data.
+- **Evaluation and limits:** the downloaded readiness artifact names exact
+  source `305520c` and `isolated-fixture`, with 10/10 cases passed. Live
+  checkpoint pause/restore and decision/effect counts passed; current
+  interruption, concurrent replay and duplicate-effect failure scenarios
+  remain isolated regression evidence, not fresh live worker interruption or
+  same-key replay. Formal live model-quality, model comparison and token/cost
+  baselines remain unqualified. The Foundry article comparison is a separate
+  private review artifact, not new POC gates. Keep PR #68 open and unmerged
+  for the user's final review; broader Golden Path optimization follows later.

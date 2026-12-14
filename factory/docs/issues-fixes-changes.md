@@ -47,8 +47,38 @@ synchronous client checked for completion before handling a known failure,
 discarding its response ID and incorrectly reporting ambiguity. Handle the
 explicit failure first using the existing durable failed state; keep unknown
 and nonterminal outcomes non-replayable. Add a content-free Business MCP
-denial log and focused native-client/protocol regressions. API-only rollout
-and fresh denial evidence remain pending; old failed cases are not replayed.
+denial log and focused native-client/protocol regressions. All 204 hosted
+and 28 Business tests passed locally. Candidate `305520c` passed exact-head
+readiness and security and deployed only the API by qualified digest.
+
+The fresh Alice request reached the actual protected payment tool.
+Correlated native telemetry explicitly recorded `Read not authorized.`,
+and authoritative state showed zero decisions, effects or actions. Its start
+is now durably failed with the response ID retained. The existing SPA still
+shows a generic failed-request message; no successful summary is fabricated.
+The new warning's App Insights export was not observed, so the denial claim
+uses the native exception rather than an unobserved log.
+
+A fresh cross-user review then exposed the native CLI permission helper
+removing existing client/resource consent grants before adding its selected
+principal. Directory audit confirmed the affected owner and Bob grants.
+The reproducible procedure now uses explicit Graph POST for a missing
+client/resource/Principal/user grant and scope-only PATCH of an exact existing
+grant. Readback verified separate grants for owner, Alice and Bob on both
+hops and preservation of existing records. No app role, Azure role, tenant-wide
+consent, identity, database schema or further runtime image changed.
+
+Fresh signed-in acceptance on API `305520c`, hosted v25 at `570bd5b`, Toolbox
+v2 and SPA `993ecfc` verified Alice-to-Bob Order-summary approval, Bob's payment
+read with authorized same-user approval, and Alice-to-Bob rejection. Each
+approved case claimed one persisted native checkpoint and recorded one
+decision and one verified USD 18.50 synthetic refund. Rejection claimed one
+checkpoint and recorded one decision with zero effects. The cross-user
+review's first consent failure occurred before hosted submission; only that
+known-not-submitted review continued after reconciliation. Earlier ambiguous
+cases were not replayed. Candidate CI also passed all ten isolated
+deterministic evaluations; this is not live model-quality or live
+interruption/replay evidence. PR #68 remains unmerged for final review.
 
 ## Order Resolution Golden Path cleanup
 
