@@ -7,9 +7,9 @@ the database, reconcile directory objects, or switch a Foundry route.
 
 The template requires an explicit resource group name. Omit `appDeployment` to
 create the foundation without app images or a hosted endpoint. The foundation
-includes the Container Apps environment, not the apps. The API and web FQDN
-outputs in this stage are **planned names**, derived from the environment
-domain; verify actual ingress after app creation. Supplying `appDeployment`
+includes the Container Apps environment, not the apps. The `*_PLANNED_FQDN`
+outputs are derived names, not observed ingress; the ordinary FQDN outputs are
+empty until app deployment. Verify actual ingress afterward. Supplying `appDeployment`
 deploys both apps and requires its `apiImage`, `webImage`, and
 `hostedWorkflowEndpoint` fields. Supply reviewed immutable image references and
 the verified HTTPS endpoint; the Bicep type checks presence, not their meaning.

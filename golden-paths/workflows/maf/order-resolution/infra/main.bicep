@@ -319,9 +319,11 @@ output AZURE_CONTAINER_REGISTRY_NAME string = registry.outputs.name
 output AZURE_CONTAINER_REGISTRY_ENDPOINT string = registry.outputs.loginServer
 output AZURE_CONTAINER_APPS_ENVIRONMENT_NAME string = containerEnvironment.outputs.name
 output AZURE_API_CONTAINER_APP_NAME string = '${prefix}-api'
-output AZURE_API_FQDN string = '${prefix}-api.${containerEnvironment.outputs.defaultDomain}'
+output AZURE_API_PLANNED_FQDN string = '${prefix}-api.${containerEnvironment.outputs.defaultDomain}'
+output AZURE_API_FQDN string = appDeployment != null ? containerApps!.outputs.apiFqdn : ''
 output AZURE_WEB_CONTAINER_APP_NAME string = '${prefix}-web'
-output AZURE_WEB_FQDN string = '${prefix}-web.${containerEnvironment.outputs.defaultDomain}'
+output AZURE_WEB_PLANNED_FQDN string = '${prefix}-web.${containerEnvironment.outputs.defaultDomain}'
+output AZURE_WEB_FQDN string = appDeployment != null ? containerApps!.outputs.webFqdn : ''
 output AZURE_KEY_VAULT_NAME string = secrets.outputs.name
 output APPLICATIONINSIGHTS_RESOURCE_ID string = observability.outputs.applicationInsightsResourceId
 output LOG_ANALYTICS_WORKSPACE_ID string = observability.outputs.workspaceResourceId

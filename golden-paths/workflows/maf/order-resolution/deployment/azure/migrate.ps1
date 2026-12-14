@@ -76,15 +76,14 @@ $previousDatabaseTlsRootCert = $env:DATABASE_TLS_ROOT_CERT
 $previousRuntimeRole = $env:ORDER_RESOLUTION_RUNTIME_DATABASE_ROLE
 $previousPgSslRootCert = $env:PGSSLROOTCERT
 $previousPassword = $env:PGPASSWORD
-$operatorRuleCreated = $false
+$operatorRuleName = $null
 Assert-PostgresClientSupportsSystemRoot
 try {
-    Add-PostgresOperatorFirewallRule `
+    $operatorRuleName = Add-PostgresOperatorFirewallRule `
         -SubscriptionId $subscriptionId `
         -ResourceGroup $resourceGroup `
         -ServerName $postgresName `
         -OperatorIp $OperatorIp
-    $operatorRuleCreated = $true
     $env:DATABASE_URL = $databaseUrl
     $env:MIGRATION_DATABASE_URL = $databaseUrl
     $env:DATABASE_AUTH_MODE = 'password'
@@ -125,10 +124,12 @@ finally {
     $env:ORDER_RESOLUTION_RUNTIME_DATABASE_ROLE = $previousRuntimeRole
     $env:PGSSLROOTCERT = $previousPgSslRootCert
     $env:PGPASSWORD = $previousPassword
-    if ($operatorRuleCreated) {
+    if ($operatorRuleName) {
         Remove-PostgresOperatorFirewallRule `
             -SubscriptionId $subscriptionId `
             -ResourceGroup $resourceGroup `
-            -ServerName $postgresName
+            -ServerName $postgresName `
+            -RuleName $operatorRuleName `
+            -OperatorIp $OperatorIp
     }
 }

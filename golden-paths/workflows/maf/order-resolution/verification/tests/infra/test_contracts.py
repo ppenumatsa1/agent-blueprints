@@ -310,7 +310,7 @@ class InfrastructureContractTests(unittest.TestCase):
         self.assertIn('"azure-cli"', scripts["preflight.py"])
         self.assertIn("azd mode must stop", scripts["preflight.py"])
         self.assertIn('("agentsV2", "responses")', scripts["preflight.py"])
-        self.assertIn("firewall-rule delete", scripts["configure-postgres.ps1"])
+        self.assertNotIn("firewall-rule delete", scripts["configure-postgres.ps1"])
         self.assertIn("--server-name $postgresName", scripts["configure-postgres.ps1"])
         self.assertNotIn("--rule-name", scripts["configure-postgres.ps1"])
         self.assertIn(
@@ -470,6 +470,10 @@ class InfrastructureContractTests(unittest.TestCase):
         app_parameters = app_deployment["properties"]["parameters"]
         for name in ("apiImage", "webImage", "hostedWorkflowEndpoint"):
             self.assertIn("appDeployment", app_parameters[name]["value"])
+        for component in ("API", "WEB"):
+            outputs = self.template["outputs"]
+            self.assertIn(f"AZURE_{component}_PLANNED_FQDN", outputs)
+            self.assertIn("appDeployment", outputs[f"AZURE_{component}_FQDN"]["value"])
 
 
 if __name__ == "__main__":

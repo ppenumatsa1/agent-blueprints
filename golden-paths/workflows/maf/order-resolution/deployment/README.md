@@ -26,10 +26,12 @@ are not evidence that ingress exists. Provisioning can incur ongoing charges.
 **Not an end-to-end bootstrap yet:** image-mode hosted publication requires an
 existing fixed route; initial publication, Blueprint/connection creation,
 reader identity and database permissions, and the complete API/Toolbox/route
-ordering require further implementation and verification. Do not use the
-existing PostgreSQL scripts for this new environment until their temporary and
-stale firewall-rule handling is corrected and reviewed. Local template tests
-are not Azure what-if, deployment, smoke, or security evidence.
+ordering require further implementation and verification. PostgreSQL scripts
+leave unrelated and stale firewall rules untouched. They create a uniquely
+named operator rule, read it back, and remove only that unchanged acknowledged
+rule. If creation, readback, or deletion is uncertain, reconcile it manually
+before retrying. These local safeguards are not Azure what-if, deployment,
+smoke, or security evidence.
 
 ## Existing POC
 

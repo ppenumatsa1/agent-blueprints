@@ -78,6 +78,9 @@ foreach ($ruleName in $desiredRules.Keys) {
     ) {
         continue
     }
+    if ($existingRule) {
+        throw "PostgreSQL firewall rule $ruleName differs from the intended address; reconcile without overwriting it."
+    }
     az postgres flexible-server firewall-rule create `
         --subscription $subscriptionId `
         --resource-group $resourceGroup `
@@ -86,28 +89,7 @@ foreach ($ruleName in $desiredRules.Keys) {
         --start-ip-address $address `
         --end-ip-address $address `
         --only-show-errors | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw "Unable to configure PostgreSQL firewall for $address." }
-}
-
-foreach ($ruleName in $existingRules.Keys) {
-    if (
-        $ruleName -and
-        (
-            $ruleName.StartsWith('container-apps-')
-        ) -and
-        -not $desiredRules.Contains($ruleName)
-    ) {
-        az postgres flexible-server firewall-rule delete `
-            --subscription $subscriptionId `
-            --resource-group $resourceGroup `
-            --server-name $postgresName `
-            --name $ruleName `
-            --yes `
-            --only-show-errors | Out-Null
-        if ($LASTEXITCODE -ne 0) {
-            throw "Unable to remove stale PostgreSQL firewall rule $ruleName."
-        }
-    }
+    if ($LASTEXITCODE -ne 0) { throw "PostgreSQL firewall rule $ruleName create outcome is unconfirmed; reconcile before retrying." }
 }
 
 if (-not $OperatorIp) {
@@ -126,14 +108,13 @@ if ($LASTEXITCODE -ne 0 -or -not $token) {
 }
 
 $previousPassword = $env:PGPASSWORD
-$operatorRuleCreated = $false
+$operatorRuleName = $null
 try {
-    Add-PostgresOperatorFirewallRule `
+    $operatorRuleName = Add-PostgresOperatorFirewallRule `
         -SubscriptionId $subscriptionId `
         -ResourceGroup $resourceGroup `
         -ServerName $postgresName `
         -OperatorIp $OperatorIp
-    $operatorRuleCreated = $true
     $env:PGPASSWORD = $token
     $sql = @"
 DO `$body`$
@@ -157,10 +138,12 @@ END
 }
 finally {
     $env:PGPASSWORD = $previousPassword
-    if ($operatorRuleCreated) {
+    if ($operatorRuleName) {
         Remove-PostgresOperatorFirewallRule `
             -SubscriptionId $subscriptionId `
             -ResourceGroup $resourceGroup `
-            -ServerName $postgresName
+            -ServerName $postgresName `
+            -RuleName $operatorRuleName `
+            -OperatorIp $OperatorIp
     }
 }

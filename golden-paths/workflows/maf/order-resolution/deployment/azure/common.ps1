@@ -122,17 +122,50 @@ function Add-PostgresOperatorFirewallRule {
         [string]$OperatorIp
     )
     Assert-PublicIpv4 -Address $OperatorIp
+    $ruleName = 'deployment-operator-' + [guid]::NewGuid().ToString('N')
+    $existing = @(Get-PostgresFirewallRules -SubscriptionId $SubscriptionId -ResourceGroup $ResourceGroup -ServerName $ServerName |
+        Where-Object { $_.name -ceq $ruleName })
+    if ($existing.Count -ne 0) {
+        throw "Temporary PostgreSQL firewall rule $ruleName already exists; no write attempted."
+    }
     az postgres flexible-server firewall-rule create `
         --subscription $SubscriptionId `
         --resource-group $ResourceGroup `
         --server-name $ServerName `
-        --name 'deployment-operator' `
+        --name $ruleName `
         --start-ip-address $OperatorIp `
         --end-ip-address $OperatorIp `
         --only-show-errors | Out-Null
     if ($LASTEXITCODE -ne 0) {
-        throw 'Unable to configure the temporary PostgreSQL operator firewall rule.'
+        throw "Temporary PostgreSQL firewall rule $ruleName create outcome is unconfirmed; reconcile before retrying or cleanup."
     }
+    $created = @(Get-PostgresFirewallRules -SubscriptionId $SubscriptionId -ResourceGroup $ResourceGroup -ServerName $ServerName |
+        Where-Object { $_.name -ceq $ruleName })
+    if ($created.Count -ne 1 -or $created[0].startIpAddress -cne $OperatorIp -or $created[0].endIpAddress -cne $OperatorIp) {
+        throw "Temporary PostgreSQL firewall rule $ruleName readback differs; reconcile before cleanup."
+    }
+    return $ruleName
+}
+
+function Get-PostgresFirewallRules {
+    param(
+        [Parameter(Mandatory)]
+        [string]$SubscriptionId,
+        [Parameter(Mandatory)]
+        [string]$ResourceGroup,
+        [Parameter(Mandatory)]
+        [string]$ServerName
+    )
+    $raw = az postgres flexible-server firewall-rule list `
+        --subscription $SubscriptionId `
+        --resource-group $ResourceGroup `
+        --server-name $ServerName `
+        --output json `
+        --only-show-errors
+    if ($LASTEXITCODE -ne 0) {
+        throw 'Unable to inspect PostgreSQL firewall rules.'
+    }
+    return @($raw | ConvertFrom-Json)
 }
 
 function Remove-PostgresOperatorFirewallRule {
@@ -142,27 +175,28 @@ function Remove-PostgresOperatorFirewallRule {
         [Parameter(Mandatory)]
         [string]$ResourceGroup,
         [Parameter(Mandatory)]
-        [string]$ServerName
+        [string]$ServerName,
+        [Parameter(Mandatory)]
+        [string]$RuleName,
+        [Parameter(Mandatory)]
+        [string]$OperatorIp
     )
-    $rule = az postgres flexible-server firewall-rule list `
+    if ($RuleName -cnotmatch '^deployment-operator-[0-9a-f]{32}$') {
+        throw 'Invalid temporary PostgreSQL firewall rule name.'
+    }
+    $rules = @(Get-PostgresFirewallRules -SubscriptionId $SubscriptionId -ResourceGroup $ResourceGroup -ServerName $ServerName |
+        Where-Object { $_.name -ceq $RuleName })
+    if ($rules.Count -ne 1 -or $rules[0].startIpAddress -cne $OperatorIp -or $rules[0].endIpAddress -cne $OperatorIp) {
+        throw "Temporary PostgreSQL firewall rule $RuleName changed or is absent; reconcile before cleanup."
+    }
+    az postgres flexible-server firewall-rule delete `
         --subscription $SubscriptionId `
         --resource-group $ResourceGroup `
         --server-name $ServerName `
-        --query "[?name == 'deployment-operator'].name | [0]" `
-        --output tsv
+        --name $RuleName `
+        --yes `
+        --only-show-errors | Out-Null
     if ($LASTEXITCODE -ne 0) {
-        throw 'Unable to inspect the temporary PostgreSQL operator firewall rule.'
-    }
-    if ($rule) {
-        az postgres flexible-server firewall-rule delete `
-            --subscription $SubscriptionId `
-            --resource-group $ResourceGroup `
-            --server-name $ServerName `
-            --name 'deployment-operator' `
-            --yes `
-            --only-show-errors | Out-Null
-        if ($LASTEXITCODE -ne 0) {
-            throw 'Unable to remove the temporary PostgreSQL operator firewall rule.'
-        }
+        throw "Temporary PostgreSQL firewall rule $RuleName deletion outcome is unconfirmed; reconcile before retrying."
     }
 }
