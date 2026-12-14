@@ -40,11 +40,11 @@ try {
         --entrypoint python `
         $ImageTag `
         -c (
-            'from order_resolution_hosted.bridge import build_workflow_host; ' +
-            'from business_service.app import create_app; ' +
-            'assert callable(build_workflow_host) and callable(create_app); ' +
-            'print(build_workflow_host.__module__, create_app.__module__)'
-        )
+        'from order_resolution_hosted.bridge import build_workflow_host; ' +
+        'from business_service.app import create_app; ' +
+        'assert callable(build_workflow_host) and callable(create_app); ' +
+        'print(build_workflow_host.__module__, create_app.__module__)'
+    )
     if ($LASTEXITCODE -ne 0) {
         throw 'API image cannot import the hosted bridge factory.'
     }
@@ -56,9 +56,9 @@ try {
         --entrypoint python `
         $ImageTag `
         -c (
-            "import runpy; " +
-            "runpy.run_path('/tmp/smoke-api-image.py', run_name='__main__')"
-        )
+        "import runpy; " +
+        "runpy.run_path('/tmp/smoke-api-image.py', run_name='__main__')"
+    )
     if ($LASTEXITCODE -ne 0) {
         throw 'API image failed hosted composition and wire parity.'
     }

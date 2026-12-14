@@ -38,9 +38,7 @@ class MafSupplyChainTests(unittest.TestCase):
                     '--index-url "$PYTHON_PACKAGE_INDEX"',
                 ):
                     self.assertIn(flag, bootstrap)
-                dependencies = (
-                    "uv==0.9.26" if "uv==0.9.26" in dockerfile else "-r requirements.txt"
-                )
+                dependencies = "uv==0.9.26" if "uv==0.9.26" in dockerfile else "-r requirements.txt"
                 self.assertLess(
                     dockerfile.index("-r pip-bootstrap.txt"), dockerfile.index(dependencies)
                 )
@@ -100,7 +98,9 @@ class MafSupplyChainTests(unittest.TestCase):
         self.assertIn("ca-certificates", dockerfile)
         self.assertIn("test -r /etc/ssl/certs/ca-certificates.crt", dockerfile)
         self.assertIn("SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt", dockerfile)
-        self.assertIn("COPY --chown=blueprint:blueprint backend/migrations/ migrations/", dockerfile)
+        self.assertIn(
+            "COPY --chown=blueprint:blueprint backend/migrations/ migrations/", dockerfile
+        )
 
     @staticmethod
     def write_manifests(

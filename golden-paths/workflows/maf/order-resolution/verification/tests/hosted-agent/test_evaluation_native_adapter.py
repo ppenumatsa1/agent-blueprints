@@ -16,9 +16,7 @@ class NativeEvaluationAdapterTests(unittest.TestCase):
         create = AsyncMock(return_value=SimpleNamespace(id="eval-1"))
         create_run = AsyncMock(return_value=SimpleNamespace(id="run-1"))
         client = SimpleNamespace(
-            evals=SimpleNamespace(
-                create=create, runs=SimpleNamespace(create=create_run)
-            )
+            evals=SimpleNamespace(create=create, runs=SimpleNamespace(create=create_run))
         )
         item = EvalItem(
             [
@@ -26,19 +24,11 @@ class NativeEvaluationAdapterTests(unittest.TestCase):
                 Message("user", ["Read the order."]),
                 Message(
                     "assistant",
-                    [
-                        Content.from_function_call(
-                            "call-1", "get_order_summary", arguments={}
-                        )
-                    ],
+                    [Content.from_function_call("call-1", "get_order_summary", arguments={})],
                 ),
                 Message(
                     "tool",
-                    [
-                        Content.from_function_result(
-                            "call-1", result={"order_id": "synthetic"}
-                        )
-                    ],
+                    [Content.from_function_result("call-1", result={"order_id": "synthetic"})],
                 ),
                 Message("assistant", ["Synthetic order."]),
             ],
@@ -52,9 +42,7 @@ class NativeEvaluationAdapterTests(unittest.TestCase):
             context='{"order_id":"synthetic"}',
         )
         with tempfile.TemporaryDirectory() as directory:
-            receipt = EvaluationReceipt(
-                Path(directory) / "receipt.json", {"sha256": "fixture"}
-            )
+            receipt = EvaluationReceipt(Path(directory) / "receipt.json", {"sha256": "fixture"})
             evaluator = FoundryEvals(
                 client=_ReceiptProxy(client, receipt, "client"),
                 model="fixture",

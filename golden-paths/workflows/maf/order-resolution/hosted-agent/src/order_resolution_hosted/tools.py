@@ -113,8 +113,10 @@ async def verify_delegated_review(caller: CallerContext, decision: OrderResoluti
         if result.is_error:
             return "Delegated review was not verified."
         content = result.structured_content
-        if not isinstance(content, dict) or set(content) != {"authorized"} or (
-            content["authorized"] is not True
+        if (
+            not isinstance(content, dict)
+            or set(content) != {"authorized"}
+            or (content["authorized"] is not True)
         ):
             raise ValueError("The native Toolbox did not verify delegated review.")
         return '{"authorized":true}'

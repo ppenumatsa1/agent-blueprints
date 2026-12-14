@@ -150,9 +150,7 @@ class ReleaseEvidenceTests(unittest.TestCase):
         self.assertEqual(report["dimensions"]["azure_runtime"]["status"], "passed")
 
         tampered = copy.deepcopy(manifest)
-        tampered["dimensions"]["azure_runtime"]["evidence"][0][
-            "deployment_revision"
-        ] = "different"
+        tampered["dimensions"]["azure_runtime"]["evidence"][0]["deployment_revision"] = "different"
         downgraded = self.validate(tampered)
         self.assertEqual(
             downgraded["dimensions"]["azure_runtime"]["status"],
@@ -246,9 +244,9 @@ class ReleaseEvidenceTests(unittest.TestCase):
         failed = json.loads(artifact.read_text(encoding="utf-8"))
         failed["outcome"] = "failed"
         write_json(artifact, failed)
-        manifest["dimensions"]["implementation"]["evidence"][0]["sha256"] = (
-            hashlib.sha256(artifact.read_bytes()).hexdigest()
-        )
+        manifest["dimensions"]["implementation"]["evidence"][0]["sha256"] = hashlib.sha256(
+            artifact.read_bytes()
+        ).hexdigest()
         report = self.validate(manifest)
         self.assertEqual(report["dimensions"]["implementation"]["status"], "unverified")
         self.assertIn(

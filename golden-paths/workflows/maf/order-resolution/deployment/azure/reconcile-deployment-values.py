@@ -91,15 +91,10 @@ def reconcile(
     if len(source_revision) != 40 or any(
         character not in "0123456789abcdef" for character in source_revision
     ):
-        raise ReconciliationError(
-            "Source revision must be one lowercase 40-character SHA."
-        )
+        raise ReconciliationError("Source revision must be one lowercase 40-character SHA.")
     if not deployment_revision or len(deployment_revision) > 128:
         raise ReconciliationError("Deployment revision must be a bounded identifier.")
-    if (
-        journal.get("status") != "acknowledged"
-        or journal.get("provisioning_status") != "active"
-    ):
+    if journal.get("status") != "acknowledged" or journal.get("provisioning_status") != "active":
         raise ReconciliationError("Hosted publication is not acknowledged and active.")
     for name in (
         "agent_version",
@@ -110,9 +105,7 @@ def reconcile(
     ):
         _required(journal, name)
     responses_endpoint = _endpoint(responses_endpoint, agent_name, "responses")
-    conversation_endpoint = _endpoint(
-        conversation_endpoint, agent_name, "conversations"
-    )
+    conversation_endpoint = _endpoint(conversation_endpoint, agent_name, "conversations")
     if len(agent_role_assignments) != 1:
         raise ReconciliationError("Expected one exact Agent Consumer role assignment.")
     if len(hosted_monitoring_role_assignments) != 1:
@@ -127,20 +120,13 @@ def reconcile(
     normalized = {str(name).upper(): value for name, value in values.items()}
     project_id = _required(normalized, "AZURE_AI_PROJECT_ID").rstrip("/")
     expected_scope = f"{project_id}/agents/{agent_name}"
-    if (
-        str(agent_role_assignments[0].get("scope", "")).casefold()
-        != expected_scope.casefold()
-    ):
-        raise ReconciliationError(
-            "Agent Consumer assignment is not exact-agent scoped."
-        )
+    if str(agent_role_assignments[0].get("scope", "")).casefold() != expected_scope.casefold():
+        raise ReconciliationError("Agent Consumer assignment is not exact-agent scoped.")
     if api_environment.get("HOSTED_AGENT_VERSION") != journal["agent_version"]:
         raise ReconciliationError(
             "API HOSTED_AGENT_VERSION does not match the active hosted version."
         )
-    application_insights_scope = _required(
-        normalized, "APPLICATIONINSIGHTS_RESOURCE_ID"
-    )
+    application_insights_scope = _required(normalized, "APPLICATIONINSIGHTS_RESOURCE_ID")
     expected_monitoring_role = (
         f"/subscriptions/{_required(normalized, 'AZURE_SUBSCRIPTION_ID')}/providers/"
         "Microsoft.Authorization/roleDefinitions/"
@@ -187,17 +173,11 @@ def reconcile(
             "AZURE_HOSTED_AGENT_ADAPTER_ENDPOINT": responses_endpoint,
             "AZURE_HOSTED_AGENT_RBAC_SCOPE": expected_scope,
             "AZURE_HOSTED_AGENT_RBAC_SCOPE_SOURCE": "official-foundry-agent-scope",
-            "AZURE_API_HOSTED_AGENT_ROLE_ASSIGNMENT_ID": agent_role_assignments[0][
-                "id"
-            ],
+            "AZURE_API_HOSTED_AGENT_ROLE_ASSIGNMENT_ID": agent_role_assignments[0]["id"],
             "AZURE_HOSTED_APPINSIGHTS_ROLE_ASSIGNMENT_ID": monitoring_assignment["id"],
             "AZURE_HOSTED_APPINSIGHTS_RBAC_SCOPE": application_insights_scope,
-            "AZURE_HOSTED_APPINSIGHTS_RBAC_ROLE_ID": (
-                MONITORING_METRICS_PUBLISHER_ROLE_ID
-            ),
-            "AZURE_HOSTED_API_APP_ROLE_ASSIGNMENT_ID": hosted_app_role_assignments[0][
-                "id"
-            ],
+            "AZURE_HOSTED_APPINSIGHTS_RBAC_ROLE_ID": (MONITORING_METRICS_PUBLISHER_ROLE_ID),
+            "AZURE_HOSTED_API_APP_ROLE_ASSIGNMENT_ID": hosted_app_role_assignments[0]["id"],
             "ORDER_RESOLUTION_API_ENDPOINT": f"https://{api_fqdn}/api/internal/hosted/v1",
             "ORDER_RESOLUTION_API_SCOPE": f"{app_id_uri}/.default",
             "HOSTED_WORKFLOW_ENDPOINT": responses_endpoint,
@@ -258,9 +238,7 @@ def main() -> int:
     parser.add_argument("--acceptance-mode", choices=("true", "false"), required=True)
     args = parser.parse_args()
     try:
-        values = {
-            str(name).upper(): value for name, value in _read(args.values_file).items()
-        }
+        values = {str(name).upper(): value for name, value in _read(args.values_file).items()}
         journal = _read(args.journal)
         subscription = _required(values, "AZURE_SUBSCRIPTION_ID")
         resource_group = _required(values, "AZURE_RESOURCE_GROUP")
@@ -326,9 +304,7 @@ def main() -> int:
             for item in assignments_payload.get("value", [])
             if item.get("resourceId") == api_sp and item.get("appRoleId") == app_role_id
         ]
-        application_insights_scope = _required(
-            values, "APPLICATIONINSIGHTS_RESOURCE_ID"
-        )
+        application_insights_scope = _required(values, "APPLICATIONINSIGHTS_RESOURCE_ID")
         monitoring_assignments = _az_json(
             [
                 "role",

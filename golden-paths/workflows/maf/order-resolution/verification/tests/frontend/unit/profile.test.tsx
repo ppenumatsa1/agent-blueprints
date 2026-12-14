@@ -39,9 +39,7 @@ describe("workflow studio profiles", () => {
     expect(defaultWorkflowStudioProfile.description).not.toMatch(/order|refund|shipment|customer/i);
     expect(projection).toEqual({
       summary: "Synthetic profile request",
-      fields: [
-        { label: "category", value: "sample" },
-      ],
+      fields: [{ label: "category", value: "sample" }],
     });
   });
 

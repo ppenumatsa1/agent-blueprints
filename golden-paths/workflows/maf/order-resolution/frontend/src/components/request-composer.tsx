@@ -83,10 +83,14 @@ export function RequestComposer({
 
   return (
     <section className="card request-composer" aria-labelledby="request-heading">
-      <h2 id="request-heading" tabIndex={-1} ref={heading}>{profile.labels.newRequest}</h2>
-      <p>{sharedSubmission
-        ? "Review the input before submitting. Decision eligibility is determined separately for each case."
-        : profile.labels.requestGuidance}</p>
+      <h2 id="request-heading" tabIndex={-1} ref={heading}>
+        {profile.labels.newRequest}
+      </h2>
+      <p>
+        {sharedSubmission
+          ? "Review the input before submitting. Decision eligibility is determined separately for each case."
+          : profile.labels.requestGuidance}
+      </p>
       <form onSubmit={onSubmit}>
         {catalog?.status === "available" && (
           <div className="use-case-picker">
@@ -98,33 +102,56 @@ export function RequestComposer({
               onChange={(event) => setSelectedId(event.target.value)}
             >
               <option value="">Choose a use case</option>
-              {cases.map((item) => <option value={item.id} key={item.id}>{item.id}: {item.title}</option>)}
+              {cases.map((item) => (
+                <option value={item.id} key={item.id}>
+                  {item.id}: {item.title}
+                </option>
+              ))}
             </select>
-            <button type="button" className="secondary" disabled={busy || !selected} onClick={loadUseCase}>
+            <button
+              type="button"
+              className="secondary"
+              disabled={busy || !selected}
+              onClick={loadUseCase}
+            >
               Load use case
             </button>
-            <p className="hint">Loading only prepares input; it does not run a test or submit a case.</p>
+            <p className="hint">
+              Loading only prepares input; it does not run a test or submit a case.
+            </p>
             {loaded && (
               <div className="use-case-preview">
-                <p role="status"><strong>Loaded: {loaded.id}</strong> — {loaded.title}</p>
-                <p className="hint">Synthetic policy inputs are not independently verified evidence.</p>
+                <p role="status">
+                  <strong>Loaded: {loaded.id}</strong> — {loaded.title}
+                </p>
+                <p className="hint">
+                  Synthetic policy inputs are not independently verified evidence.
+                </p>
                 <h3>Request inputs</h3>
-                <UseCaseEditor template={loaded.payload} value={editorValue} disabled={busy}
+                <UseCaseEditor
+                  template={loaded.payload}
+                  value={editorValue}
+                  disabled={busy}
                   onChange={(value) => {
                     setEditorValue(value);
                     updateStructuredPayload(value);
-                  }} />
+                  }}
+                />
               </div>
             )}
           </div>
         )}
         {catalog?.status === "unavailable" && (
-          <p className="alert" role="status">Synthetic use cases are unavailable for the selected assets.</p>
+          <p className="alert" role="status">
+            Synthetic use cases are unavailable for the selected assets.
+          </p>
         )}
         {intent && (
           <>
             <label htmlFor="request-intent">{intent.label}</label>
-            <select id="request-intent" value={selectedIntent?.value ?? ""}
+            <select
+              id="request-intent"
+              value={selectedIntent?.value ?? ""}
               disabled={busy || (!draft && payload.trim() !== "")}
               onChange={(event) => {
                 const next = { ...draft };
@@ -136,9 +163,15 @@ export function RequestComposer({
               aria-describedby="request-intent-help"
             >
               <option value="">No summary requested</option>
-              {intent.options.map(({ label, value }) => <option key={value} value={value}>{label}</option>)}
+              {intent.options.map(({ label, value }) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
             </select>
-            <p id="request-intent-help" className="hint">This preference does not grant access or change approval rules.</p>
+            <p id="request-intent-help" className="hint">
+              This preference does not grant access or change approval rules.
+            </p>
           </>
         )}
         {reviewerRequired && (
@@ -153,17 +186,22 @@ export function RequestComposer({
               disabled={busy}
               aria-describedby="reviewer-help"
             />
-            <p id="reviewer-help" className="hint">The reviewer is authorized separately by the service.</p>
+            <p id="reviewer-help" className="hint">
+              The reviewer is authorized separately by the service.
+            </p>
           </>
         )}
         {payloadControl}
         <div className="actions">
-          <button type="submit" disabled={busy || !submissionReady}>{profile.labels.submit}</button>
-          <button type="button" className="secondary" disabled={busy} onClick={onClear}>Clear</button>
+          <button type="submit" disabled={busy || !submissionReady}>
+            {profile.labels.submit}
+          </button>
+          <button type="button" className="secondary" disabled={busy} onClick={onClear}>
+            Clear
+          </button>
         </div>
         {busy && <p role="status">Working…</p>}
       </form>
     </section>
   );
 }
-

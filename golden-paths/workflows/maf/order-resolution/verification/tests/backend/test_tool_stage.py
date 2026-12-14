@@ -90,7 +90,9 @@ def principal(roles, *, case="case", conversation="conversation", subject="subje
 class ToolStageTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.policy = load_policy_path(
-            Path(__file__).resolve().parents[3] / "backend" / "app/order_resolution/assets/order-tools.yaml"
+            Path(__file__).resolve().parents[3]
+            / "backend"
+            / "app/order_resolution/assets/order-tools.yaml"
         )
         self.dispatched = []
         self.dispatch_subjects = []
@@ -847,7 +849,9 @@ class DurableToolEventSinkTests(unittest.IsolatedAsyncioTestCase):
 
         stage = ToolStage(
             policy=load_policy_path(
-                Path(__file__).resolve().parents[3] / "backend" / "app/order_resolution/assets/order-tools.yaml"
+                Path(__file__).resolve().parents[3]
+                / "backend"
+                / "app/order_resolution/assets/order-tools.yaml"
             ),
             principal_resolver=resolve,
             transport=transport,
@@ -885,7 +889,9 @@ class DurableToolEventSinkTests(unittest.IsolatedAsyncioTestCase):
         case_id = uuid4()
         actor = principal(("Order.Supervisor",), case=str(case_id))
         policy = load_policy_path(
-            Path(__file__).resolve().parents[3] / "backend" / "app/order_resolution/assets/order-tools.yaml"
+            Path(__file__).resolve().parents[3]
+            / "backend"
+            / "app/order_resolution/assets/order-tools.yaml"
         )
 
         async def resolve(case, conversation):
@@ -967,7 +973,9 @@ class DurableToolEventSinkTests(unittest.IsolatedAsyncioTestCase):
     async def test_native_failures_project_distinct_durable_outcomes(self):
         case_id = uuid4()
         policy = load_policy_path(
-            Path(__file__).resolve().parents[3] / "backend" / "app/order_resolution/assets/order-tools.yaml"
+            Path(__file__).resolve().parents[3]
+            / "backend"
+            / "app/order_resolution/assets/order-tools.yaml"
         )
         observed = []
 
@@ -1060,7 +1068,9 @@ class DurableToolEventSinkTests(unittest.IsolatedAsyncioTestCase):
 
         stage = ToolStage(
             policy=load_policy_path(
-                Path(__file__).resolve().parents[3] / "backend" / "app/order_resolution/assets/order-tools.yaml"
+                Path(__file__).resolve().parents[3]
+                / "backend"
+                / "app/order_resolution/assets/order-tools.yaml"
             ),
             principal_resolver=resolve,
             transport=transport,

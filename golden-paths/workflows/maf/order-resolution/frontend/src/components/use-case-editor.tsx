@@ -10,7 +10,9 @@ function replaceValue(value: unknown, path: readonly PathPart[], replacement: un
   if (path.length === 0) return replacement;
   const [key, ...rest] = path;
   if (Array.isArray(value) && typeof key === "number") {
-    return value.map((item, index) => index === key ? replaceValue(item, rest, replacement) : item);
+    return value.map((item, index) =>
+      index === key ? replaceValue(item, rest, replacement) : item,
+    );
   }
   if (isObject(value) && typeof key === "string" && Object.hasOwn(value, key)) {
     return { ...value, [key]: replaceValue(value[key], rest, replacement) };
@@ -45,8 +47,12 @@ export function UseCaseEditor({
       return (
         <fieldset key={path.join(".")}>
           <legend>{label}</legend>
-          {shape.length === 0 ? <p>No inputs.</p> : shape.map((item, index) =>
-            fields(item, currentItems[index], [...path, index], `${label} ${index + 1}`),
+          {shape.length === 0 ? (
+            <p>No inputs.</p>
+          ) : (
+            shape.map((item, index) =>
+              fields(item, currentItems[index], [...path, index], `${label} ${index + 1}`),
+            )
           )}
         </fieldset>
       );
@@ -66,8 +72,13 @@ export function UseCaseEditor({
     if (typeof shape === "boolean") {
       return (
         <label className="use-case-checkbox" key={id} htmlFor={id}>
-          <input id={id} type="checkbox" checked={current === true} disabled={disabled}
-            onChange={(event) => update(path, event.target.checked)} />
+          <input
+            id={id}
+            type="checkbox"
+            checked={current === true}
+            disabled={disabled}
+            onChange={(event) => update(path, event.target.checked)}
+          />
           {label}
         </label>
       );
@@ -76,13 +87,24 @@ export function UseCaseEditor({
       return (
         <div className="use-case-field" key={id}>
           <label htmlFor={id}>{label}</label>
-          <input id={id} type={typeof shape === "number" ? "number" : "text"}
+          <input
+            id={id}
+            type={typeof shape === "number" ? "number" : "text"}
             step={typeof shape === "number" ? "any" : undefined}
             value={typeof current === "string" || typeof current === "number" ? current : ""}
-            required disabled={disabled}
-            onChange={(event) => update(path, typeof shape === "number"
-              ? (event.target.value === "" ? null : event.target.valueAsNumber)
-              : event.target.value)} />
+            required
+            disabled={disabled}
+            onChange={(event) =>
+              update(
+                path,
+                typeof shape === "number"
+                  ? event.target.value === ""
+                    ? null
+                    : event.target.valueAsNumber
+                  : event.target.value,
+              )
+            }
+          />
         </div>
       );
     }
@@ -91,7 +113,9 @@ export function UseCaseEditor({
 
   return (
     <div className="use-case-fields">
-      {Object.entries(template).map(([key, item]) => fields(item, value[key], [key], labelFor(key)))}
+      {Object.entries(template).map(([key, item]) =>
+        fields(item, value[key], [key], labelFor(key)),
+      )}
     </div>
   );
 }

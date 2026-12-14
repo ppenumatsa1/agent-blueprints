@@ -148,7 +148,7 @@ function Add-PostgresOperatorFirewallRule {
     Assert-PublicIpv4 -Address $OperatorIp
     $ruleName = 'deployment-operator-' + [guid]::NewGuid().ToString('N')
     $existing = @(Get-PostgresFirewallRules -SubscriptionId $SubscriptionId -ResourceGroup $ResourceGroup -ServerName $ServerName |
-        Where-Object { $_.name -ceq $ruleName })
+            Where-Object { $_.name -ceq $ruleName })
     if ($existing.Count -ne 0) {
         throw "Temporary PostgreSQL firewall rule $ruleName already exists; no write attempted."
     }
@@ -164,7 +164,7 @@ function Add-PostgresOperatorFirewallRule {
         throw "Temporary PostgreSQL firewall rule $ruleName create outcome is unconfirmed; reconcile before retrying or cleanup."
     }
     $created = @(Get-PostgresFirewallRules -SubscriptionId $SubscriptionId -ResourceGroup $ResourceGroup -ServerName $ServerName |
-        Where-Object { $_.name -ceq $ruleName })
+            Where-Object { $_.name -ceq $ruleName })
     if ($created.Count -ne 1 -or $created[0].startIpAddress -cne $OperatorIp -or $created[0].endIpAddress -cne $OperatorIp) {
         throw "Temporary PostgreSQL firewall rule $ruleName readback differs; reconcile before cleanup."
     }
@@ -209,7 +209,7 @@ function Remove-PostgresOperatorFirewallRule {
         throw 'Invalid temporary PostgreSQL firewall rule name.'
     }
     $rules = @(Get-PostgresFirewallRules -SubscriptionId $SubscriptionId -ResourceGroup $ResourceGroup -ServerName $ServerName |
-        Where-Object { $_.name -ceq $RuleName })
+            Where-Object { $_.name -ceq $RuleName })
     if ($rules.Count -ne 1 -or $rules[0].startIpAddress -cne $OperatorIp -or $rules[0].endIpAddress -cne $OperatorIp) {
         throw "Temporary PostgreSQL firewall rule $RuleName changed or is absent; reconcile before cleanup."
     }

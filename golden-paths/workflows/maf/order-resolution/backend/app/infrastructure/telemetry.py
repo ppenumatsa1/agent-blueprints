@@ -484,10 +484,7 @@ class _Operation:
                 isinstance(value, bool) or not isinstance(value, int) or value < 0
                 for value in counts
             )
-            or (
-                cached_tokens is not None
-                and (type(cached_tokens) is not int or cached_tokens < 0)
-            )
+            or (cached_tokens is not None and (type(cached_tokens) is not int or cached_tokens < 0))
         ):
             raise ValueError("Model usage must contain allowlisted identifiers and token counts.")
         self.set_attribute("blueprint.model.provider", provider)

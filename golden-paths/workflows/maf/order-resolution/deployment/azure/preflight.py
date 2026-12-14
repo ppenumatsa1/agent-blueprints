@@ -127,9 +127,7 @@ def inspect_azd_identity(active_user: str, tenant_id: str) -> dict[str, Any]:
         azd_status = run_text(AZD, "auth", "login", "--check-status")
         match = re.search(r"Logged in to Azure as\s+(\S+)", azd_status)
         azd_user = match.group(1) if match else ""
-        azd_claims = decode_azd_token_claims(
-            run_text(AZD, "auth", "token", "--no-prompt")
-        )
+        azd_claims = decode_azd_token_claims(run_text(AZD, "auth", "token", "--no-prompt"))
     except PreflightError as error:
         return {
             "status": "unavailable",
@@ -172,9 +170,7 @@ def verify_identity(config: Configuration, identity_mode: str) -> dict[str, Any]
 
     azd_identity = inspect_azd_identity(active_user, config.tenant_id)
     if identity_mode == "azd" and not azd_identity["matched"]:
-        raise PreflightError(
-            "Azure CLI and azd account or tenant differ; azd mode must stop."
-        )
+        raise PreflightError("Azure CLI and azd account or tenant differ; azd mode must stop.")
     return {
         "deploymentMode": identity_mode,
         "azureCliUser": active_user,
@@ -206,9 +202,7 @@ def verify_permissions(config: Configuration) -> list[str]:
     )
     can_manage_resources = "Owner" in roles or "Contributor" in roles
     can_manage_role_assignments = "Owner" in roles or bool(
-        {"Role Based Access Control Administrator", "User Access Administrator"}.intersection(
-            roles
-        )
+        {"Role Based Access Control Administrator", "User Access Administrator"}.intersection(roles)
     )
     if not can_manage_resources or not can_manage_role_assignments:
         raise PreflightError(
@@ -262,11 +256,13 @@ def postgres_sku_available(payload: Any, sku_name: str, tier: str) -> bool:
         if not isinstance(editions, list):
             continue
         for edition in editions:
-            if not isinstance(edition, dict) or str(edition.get("name", "")).casefold() != tier.casefold():
+            if (
+                not isinstance(edition, dict)
+                or str(edition.get("name", "")).casefold() != tier.casefold()
+            ):
                 continue
             if any(
-                isinstance(sku, dict)
-                and str(sku.get("name", "")).casefold() == sku_name.casefold()
+                isinstance(sku, dict) and str(sku.get("name", "")).casefold() == sku_name.casefold()
                 for sku in edition.get("supportedServerSkus", [])
             ):
                 return True
@@ -413,8 +409,7 @@ def verify_region(
         None,
     )
     app_environment_available = (
-        int(environment_quota.get("limit", 0))
-        - int(environment_quota.get("currentValue", 0))
+        int(environment_quota.get("limit", 0)) - int(environment_quota.get("currentValue", 0))
         if environment_quota
         else 0
     )
@@ -486,9 +481,7 @@ def main() -> int:
         identity = verify_identity(config, identity_mode)
         roles = verify_permissions(config)
         providers = provider_metadata(config)
-        regions = {
-            region: verify_region(config, providers, region) for region in config.regions
-        }
+        regions = {region: verify_region(config, providers, region) for region in config.regions}
         selected = next(
             (region for region in config.regions if regions[region].get("eligible")),
             None,

@@ -20,14 +20,21 @@ it("polls with authorization after stream 503s and clears activity on revocation
       }
       reads += 1;
       if (revoked) return Promise.resolve(new Response("", { status: 403 }));
-      return Promise.resolve(new Response(JSON.stringify({
-        schema_version: "workflow-activity/1",
-        items: [
-          { type: "created", created_at: "2026-01-02T03:04:05+00:00" },
-          ...(updated ? [{ type: "action_failed", created_at: "2026-01-01T03:04:05+00:00" }] : []),
-        ],
-        next_cursor: null,
-      }), { headers: { "Content-Type": "application/json" } }));
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            schema_version: "workflow-activity/1",
+            items: [
+              { type: "created", created_at: "2026-01-02T03:04:05+00:00" },
+              ...(updated
+                ? [{ type: "action_failed", created_at: "2026-01-01T03:04:05+00:00" }]
+                : []),
+            ],
+            next_cursor: null,
+          }),
+          { headers: { "Content-Type": "application/json" } },
+        ),
+      );
     });
     vi.stubGlobal("fetch", fetcher);
     const tokenFor = vi.fn().mockResolvedValue("synthetic-token");
@@ -38,7 +45,9 @@ it("polls with authorization after stream 503s and clears activity on revocation
         profile={defaultWorkflowStudioProfile}
       />,
     );
-    await act(async () => { await vi.advanceTimersByTimeAsync(7_000); });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(7_000);
+    });
     expect(streams).toBe(3);
     expect(reads).toBeGreaterThan(1);
     expect(screen.getByText("Workflow created")).toBeVisible();
@@ -46,17 +55,23 @@ it("polls with authorization after stream 503s and clears activity on revocation
     expect(tokenFor.mock.calls.every(([scope]) => scope === "read")).toBe(true);
 
     updated = true;
-    await act(async () => { await vi.advanceTimersByTimeAsync(20_000); });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(20_000);
+    });
     expect(screen.getByText("Action failed")).toBeVisible();
 
     revoked = true;
-    await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(30_000);
+    });
     expect(screen.getByRole("alert")).toBeVisible();
     expect(screen.getByText("Activity: Unavailable")).toBeVisible();
     expect(screen.queryByText("Workflow created")).not.toBeInTheDocument();
     expect(screen.queryByText("Action failed")).not.toBeInTheDocument();
     const stoppedAt = reads;
-    await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(30_000);
+    });
     expect(reads).toBe(stoppedAt);
     expect(streams).toBe(3);
     unmount();

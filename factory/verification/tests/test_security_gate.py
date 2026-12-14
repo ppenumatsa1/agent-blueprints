@@ -14,12 +14,8 @@ def report(score=None, results=None):
         "version": "2.1.0",
         "runs": [
             {
-                "tool": {
-                    "driver": {"rules": [{"id": "test/rule", "properties": properties}]}
-                },
-                "results": results
-                if results is not None
-                else [{"ruleId": "test/rule"}],
+                "tool": {"driver": {"rules": [{"id": "test/rule", "properties": properties}]}},
+                "results": results if results is not None else [{"ruleId": "test/rule"}],
             }
         ],
     }
@@ -30,9 +26,7 @@ def osv_report(results):
 
 
 def osv_lock_result(path, vulnerabilities=None):
-    package = {
-        "package": {"name": "example", "version": "1.0.0", "ecosystem": "PyPI"}
-    }
+    package = {"package": {"name": "example", "version": "1.0.0", "ecosystem": "PyPI"}}
     if vulnerabilities is not None:
         package["vulnerabilities"] = vulnerabilities
     return {
@@ -247,10 +241,7 @@ class SecurityGateTests(unittest.TestCase):
             "maf-independent",
             "maf-browser",
         )
-        jobs = [
-            {"name": name, "status": "completed", "conclusion": "success"}
-            for name in names
-        ]
+        jobs = [{"name": name, "status": "completed", "conclusion": "success"} for name in names]
         with patch.object(
             security_gate,
             "api",

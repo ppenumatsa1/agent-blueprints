@@ -37,8 +37,10 @@ export function compareStepEvents(a: StepEvent, b: StepEvent): number {
 export function observationElapsedMilliseconds(start: string, end: string): number {
   const a = parts(start);
   const b = parts(end);
-  const elapsed = b.wholeMilliseconds - a.wholeMilliseconds
-    + (Number(`0.${b.fraction || "0"}`) - Number(`0.${a.fraction || "0"}`)) * 1000;
+  const elapsed =
+    b.wholeMilliseconds -
+    a.wholeMilliseconds +
+    (Number(`0.${b.fraction || "0"}`) - Number(`0.${a.fraction || "0"}`)) * 1000;
   // Display rounding only; ordering above preserves every fractional digit.
   return Number(elapsed.toFixed(6));
 }

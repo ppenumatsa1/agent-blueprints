@@ -141,20 +141,14 @@ def build_source_archive(project_root: Path, output: Path) -> str:
     return hashlib.sha256(output.read_bytes()).hexdigest()
 
 
-def build_container_context(
-    project_root: Path, archive: Path, destination: Path
-) -> None:
+def build_container_context(project_root: Path, archive: Path, destination: Path) -> None:
     project_root = project_root.resolve()
     destination = destination.resolve()
     if destination.exists() or destination.is_relative_to(project_root):
-        raise ValueError(
-            "The container context must be a new directory outside the project."
-        )
+        raise ValueError("The container context must be a new directory outside the project.")
     if not destination.parent.is_dir():
         raise ValueError("The container context parent directory must already exist.")
-    assets = [
-        project_root / "hosted-agent" / name for name in ("Dockerfile", ".dockerignore")
-    ]
+    assets = [project_root / "hosted-agent" / name for name in ("Dockerfile", ".dockerignore")]
     if any(not asset.is_file() for asset in assets):
         raise ValueError("The generated hosted container build assets are missing.")
     destination.mkdir()
@@ -176,15 +170,10 @@ def build_container_context(
                     or any(part in ("", ".", "..") for part in parts)
                     or (
                         name not in ("main.py", "requirements.txt")
-                        and (
-                            len(parts) < 2
-                            or parts[0] not in ("app", "order_resolution_hosted")
-                        )
+                        and (len(parts) < 2 or parts[0] not in ("app", "order_resolution_hosted"))
                     )
                 ):
-                    raise ValueError(
-                        "The hosted source archive contains an invalid path."
-                    )
+                    raise ValueError("The hosted source archive contains an invalid path.")
                 names.add(name)
                 target = destination.joinpath(*parts)
                 target.parent.mkdir(parents=True, exist_ok=True)
@@ -192,9 +181,7 @@ def build_container_context(
             if (
                 not {"main.py", "requirements.txt"}.issubset(names)
                 or not any(name.startswith("app/") for name in names)
-                or not any(
-                    name.startswith("order_resolution_hosted/") for name in names
-                )
+                or not any(name.startswith("order_resolution_hosted/") for name in names)
             ):
                 raise ValueError("The hosted source archive is incomplete.")
         for asset in assets:
@@ -209,9 +196,7 @@ def _validate_image_reference(image_reference: str) -> None:
         raise ValueError("The hosted image must be a bounded digest-pinned reference.")
     match = IMAGE_REFERENCE.fullmatch(image_reference)
     if not match:
-        raise ValueError(
-            "The hosted image must be a fully qualified sha256 digest reference."
-        )
+        raise ValueError("The hosted image must be a fully qualified sha256 digest reference.")
     host, separator, port = match.group("registry").partition(":")
     if ("." not in host and host != "localhost" and not separator) or (
         separator and not 1 <= int(port) <= 65535
@@ -221,9 +206,7 @@ def _validate_image_reference(image_reference: str) -> None:
 
 def _validate_route_version(version: str | None) -> None:
     if not isinstance(version, str) or not re.fullmatch(r"[1-9][0-9]*", version):
-        raise ValueError(
-            "The expected route must identify a concrete released version."
-        )
+        raise ValueError("The expected route must identify a concrete released version.")
 
 
 def _field(value: Any, name: str) -> Any:
@@ -236,18 +219,14 @@ def _field(value: Any, name: str) -> Any:
     return None
 
 
-def _require_fixed_route(
-    agents: Any, agent_name: str, expected_version: str | None
-) -> None:
+def _require_fixed_route(agents: Any, agent_name: str, expected_version: str | None) -> None:
     _validate_route_version(expected_version)
     agent = agents.get(agent_name=agent_name)
     endpoint = _field(agent, "agent_endpoint")
     selector = _field(endpoint, "version_selector")
     rules = _field(selector, "version_selection_rules")
     if not isinstance(rules, (list, tuple)) or len(rules) != 1:
-        raise ValueError(
-            "The hosted endpoint must have one explicit fixed-version route."
-        )
+        raise ValueError("The hosted endpoint must have one explicit fixed-version route.")
     rule = rules[0]
     percentage = _field(rule, "traffic_percentage")
     if (
@@ -256,14 +235,10 @@ def _require_fixed_route(
         or type(percentage) is not int
         or percentage != 100
     ):
-        raise ValueError(
-            "The hosted endpoint must route 100% to the expected fixed version."
-        )
+        raise ValueError("The hosted endpoint must route 100% to the expected fixed version.")
 
 
-def _require_configured_image(
-    details: Any, expected_version: str, expected_image: str
-) -> str:
+def _require_configured_image(details: Any, expected_version: str, expected_image: str) -> str:
     if _field(details, "version") != expected_version:
         raise ValueError("The hosted version GET did not return the expected version.")
     definition = _field(details, "definition")
@@ -303,10 +278,7 @@ def hosted_runtime_environment(source: Mapping[str, str]) -> dict[str, str]:
         if (
             len(revision) > 128
             or not revision.isascii()
-            or any(
-                not (character.isalnum() or character in "._:-")
-                for character in revision
-            )
+            or any(not (character.isalnum() or character in "._:-") for character in revision)
         ):
             raise ValueError(f"{name} must be a privacy-safe identifier.")
     project = urlsplit(environment["FOUNDRY_PROJECT_ENDPOINT"])
@@ -328,8 +300,7 @@ def hosted_runtime_environment(source: Mapping[str, str]) -> dict[str, str]:
         or api.path.rstrip("/") != HOSTED_API_BASE_PATH
     ):
         raise ValueError(
-            "ORDER_RESOLUTION_API_ENDPOINT must be an HTTPS URL ending in "
-            f"{HOSTED_API_BASE_PATH}."
+            f"ORDER_RESOLUTION_API_ENDPOINT must be an HTTPS URL ending in {HOSTED_API_BASE_PATH}."
         )
     scope = environment["ORDER_RESOLUTION_API_SCOPE"]
     if (
@@ -341,9 +312,7 @@ def hosted_runtime_environment(source: Mapping[str, str]) -> dict[str, str]:
     try:
         timeout = float(environment["ORDER_RESOLUTION_API_TIMEOUT_SECONDS"])
     except ValueError as exc:
-        raise ValueError(
-            "ORDER_RESOLUTION_API_TIMEOUT_SECONDS must be numeric."
-        ) from exc
+        raise ValueError("ORDER_RESOLUTION_API_TIMEOUT_SECONDS must be numeric.") from exc
     if timeout <= 0 or timeout > 300:
         raise ValueError("ORDER_RESOLUTION_API_TIMEOUT_SECONDS must be in (0, 300].")
     poc_enabled = source.get("ORDER_RESOLUTION_POC_SELF_DECISION", "false")
@@ -359,13 +328,9 @@ def hosted_runtime_environment(source: Mapping[str, str]) -> dict[str, str]:
         raise ValueError("ORDER_RESOLUTION_HOSTED_TOOLS_ENABLED must be true or false.")
     if hosted_tools_enabled == "true":
         environment["ORDER_RESOLUTION_HOSTED_TOOLS_ENABLED"] = "true"
-    review_enabled = source.get(
-        "ORDER_RESOLUTION_NATIVE_RESUME_REVIEW_ENABLED", "false"
-    )
+    review_enabled = source.get("ORDER_RESOLUTION_NATIVE_RESUME_REVIEW_ENABLED", "false")
     if review_enabled not in ("true", "false"):
-        raise ValueError(
-            "ORDER_RESOLUTION_NATIVE_RESUME_REVIEW_ENABLED must be true or false."
-        )
+        raise ValueError("ORDER_RESOLUTION_NATIVE_RESUME_REVIEW_ENABLED must be true or false.")
     if review_enabled == "true":
         if hosted_tools_enabled != "true":
             raise ValueError("Delegated review requires hosted tools.")
@@ -440,16 +405,12 @@ def build_definition(
         }
     else:
         _validate_image_reference(image_reference)
-        configuration = {
-            "container_configuration": ContainerConfiguration(image=image_reference)
-        }
+        configuration = {"container_configuration": ContainerConfiguration(image=image_reference)}
         environment = image_runtime_environment(runtime_environment)
     return HostedAgentDefinition(
         cpu=CPU,
         memory=MEMORY,
-        protocol_versions=[
-            ProtocolVersionRecord(protocol="responses", version=PROTOCOL_VERSION)
-        ],
+        protocol_versions=[ProtocolVersionRecord(protocol="responses", version=PROTOCOL_VERSION)],
         environment_variables=environment,
         **configuration,
     )
@@ -478,9 +439,7 @@ def publication_identity(
         raise ValueError("The Foundry project endpoint must use HTTPS.")
     environment = hosted_runtime_environment(runtime_environment)
     if environment["FOUNDRY_PROJECT_ENDPOINT"].rstrip("/") != endpoint:
-        raise ValueError(
-            "The hosted runtime project endpoint must match the publication target."
-        )
+        raise ValueError("The hosted runtime project endpoint must match the publication target.")
     if (image_reference is None) != (expected_route_version is None):
         raise ValueError("Image publication requires an expected fixed route version.")
     identity = {
@@ -520,9 +479,7 @@ def publication_digest(identity: dict[str, Any]) -> str:
     return hashlib.sha256(encoded).hexdigest()
 
 
-def _matching_version(
-    agents: Any, agent_name: str, record: PublishRecord
-) -> str | None:
+def _matching_version(agents: Any, agent_name: str, record: PublishRecord) -> str | None:
     matches = []
     for item in agents.list_versions(agent_name=agent_name):
         metadata = _field(item, "metadata") or {}
@@ -542,20 +499,14 @@ def _matching_version(
             )
         version = _text(_field(item, "version"))
         if not version:
-            raise AmbiguousPublish(
-                "A matching publication has no version; do not create."
-            )
+            raise AmbiguousPublish("A matching publication has no version; do not create.")
         matches.append(version)
     if len(matches) > 1:
-        raise AmbiguousPublish(
-            "Multiple versions match this operation; resolve manually."
-        )
+        raise AmbiguousPublish("Multiple versions match this operation; resolve manually.")
     return matches[0] if matches else None
 
 
-def reconcile_publish(
-    *, agents: Any, agent_name: str, record: PublishRecord
-) -> PublishRecord:
+def reconcile_publish(*, agents: Any, agent_name: str, record: PublishRecord) -> PublishRecord:
     """Read Foundry state only; an absent version does not prove a create failed."""
     try:
         version = _matching_version(agents, agent_name, record)
@@ -570,14 +521,10 @@ def reconcile_publish(
             )
         metadata = _field(details, "metadata") or {}
         artifact_key = (
-            "source_archive_sha256"
-            if record.image_reference is None
-            else "image_reference"
+            "source_archive_sha256" if record.image_reference is None else "image_reference"
         )
         artifact = (
-            record.archive_sha256
-            if record.image_reference is None
-            else record.image_reference
+            record.archive_sha256 if record.image_reference is None else record.image_reference
         )
         if (
             _field(metadata, "publish_operation_id") != record.operation_id
@@ -640,9 +587,7 @@ def publish_once(
     if image_reference is not None:
         _require_fixed_route(agents, agent_name, expected_route_version)
     if _matching_version(agents, agent_name, record) is not None:
-        raise AmbiguousPublish(
-            "Operation ID already exists; use reconciliation, not create."
-        )
+        raise AmbiguousPublish("Operation ID already exists; use reconciliation, not create.")
     definition = (
         build_definition(runtime_environment)
         if image_reference is None
@@ -664,9 +609,7 @@ def publish_once(
         "metadata": metadata,
         "retry_total": 0,
     }
-    source = (
-        archive.open("rb") if image_reference is None else contextlib.nullcontext(None)
-    )
+    source = archive.open("rb") if image_reference is None else contextlib.nullcontext(None)
     with source as code:
         try:
             if image_reference is None:
@@ -680,9 +623,7 @@ def publish_once(
                 raise AmbiguousPublish("Create response has no version.")
         except Exception as exc:
             try:
-                return reconcile_publish(
-                    agents=agents, agent_name=agent_name, record=record
-                )
+                return reconcile_publish(agents=agents, agent_name=agent_name, record=record)
             except Exception as reconciliation_error:
                 reason = (
                     str(reconciliation_error)
@@ -758,13 +699,9 @@ def resolve_publish_identity(
     while True:
         if record.image_reference is not None:
             _require_fixed_route(agents, agent_name, record.expected_route_version)
-        details = agents.get_version(
-            agent_name=agent_name, agent_version=record.agent_version
-        )
+        details = agents.get_version(agent_name=agent_name, agent_version=record.agent_version)
         if _field(details, "version") != record.agent_version:
-            raise ValueError(
-                "The hosted version GET did not return the expected version."
-            )
+            raise ValueError("The hosted version GET did not return the expected version.")
         resolved = _version_details(details)
         if record.image_reference is not None:
             resolved["observed_image_reference"] = _require_configured_image(
@@ -818,9 +755,7 @@ def main() -> int:
     if args.container_context is not None and args.publish:
         parser.error("--container-context cannot be combined with --publish")
     if (args.image_reference is None) != (args.expected_route_version is None):
-        parser.error(
-            "--image-reference and --expected-route-version must be supplied together"
-        )
+        parser.error("--image-reference and --expected-route-version must be supplied together")
     if args.reconcile_only and not args.publish:
         parser.error("--reconcile-only requires --publish")
     if args.image_reference is not None and not args.publish:
@@ -841,16 +776,12 @@ def main() -> int:
     endpoint = os.environ.get("FOUNDRY_PROJECT_ENDPOINT", "").strip()
     project_id = os.environ.get("FOUNDRY_PROJECT_ID", "").strip()
     if not endpoint or not project_id:
-        raise ValueError(
-            "FOUNDRY_PROJECT_ENDPOINT and FOUNDRY_PROJECT_ID are required."
-        )
+        raise ValueError("FOUNDRY_PROJECT_ENDPOINT and FOUNDRY_PROJECT_ID are required.")
     runtime_environment = hosted_runtime_environment(os.environ)
     from azure.ai.projects import AIProjectClient
     from azure.identity import DefaultAzureCredential
 
-    with AIProjectClient(
-        endpoint=endpoint, credential=DefaultAzureCredential()
-    ) as project:
+    with AIProjectClient(endpoint=endpoint, credential=DefaultAzureCredential()) as project:
         record = publish_once(
             agents=project.agents,
             project_endpoint=endpoint,

@@ -15,9 +15,7 @@ from app.order_resolution.persistence import OrderResolutionStore
 package_root = Path(bridge.__file__).resolve().parent
 for module in (client, credentials):
     if Path(module.__file__).resolve().parent != package_root:
-        raise RuntimeError(
-            "API bridge dependencies did not resolve from one image package."
-        )
+        raise RuntimeError("API bridge dependencies did not resolve from one image package.")
 
 settings = Settings(
     tenant_id="10000000-0000-4000-8000-000000000001",

@@ -32,9 +32,7 @@ def derive_scope(project_id: str, agent_name: str) -> str:
 def verify_exact_scope(candidate: str, project_id: str, agent_name: str) -> str:
     expected = derive_scope(project_id, agent_name)
     if candidate.rstrip("/").lower() != expected.lower():
-        raise ScopeEvidenceError(
-            "RBAC scope is not the documented exact Foundry agent scope."
-        )
+        raise ScopeEvidenceError("RBAC scope is not the documented exact Foundry agent scope.")
     return expected
 
 

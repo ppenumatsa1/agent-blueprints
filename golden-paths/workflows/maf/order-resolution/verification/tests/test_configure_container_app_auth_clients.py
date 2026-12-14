@@ -47,9 +47,7 @@ class ConfigureContainerAppAuthClientsTests(unittest.TestCase):
                 **current["properties"],
                 "identityProviders": {
                     "azureActiveDirectory": {
-                        **current["properties"]["identityProviders"][
-                            "azureActiveDirectory"
-                        ],
+                        **current["properties"]["identityProviders"]["azureActiveDirectory"],
                         "validation": {
                             "allowedAudiences": ["api://api-client"],
                             "defaultAuthorizationPolicy": {
@@ -68,17 +66,15 @@ class ConfigureContainerAppAuthClientsTests(unittest.TestCase):
         body = run.call_args_list[1].kwargs["body"]
         self.assertTrue(body["properties"]["platform"]["enabled"])
         self.assertEqual(
-            body["properties"]["identityProviders"]["azureActiveDirectory"][
-                "validation"
-            ]["allowedAudiences"],
+            body["properties"]["identityProviders"]["azureActiveDirectory"]["validation"][
+                "allowedAudiences"
+            ],
             ["api://api-client"],
         )
 
     def test_configure_rejects_non_uuid_client(self):
         with self.assertRaises(module.AuthConfigurationError):
-            module.configure(
-                "https://management.example.test/auth", ["not-a-client-id"]
-            )
+            module.configure("https://management.example.test/auth", ["not-a-client-id"])
 
 
 if __name__ == "__main__":

@@ -7,8 +7,14 @@ import { describe, expect, it, vi } from "vitest";
 import type { WorkflowCase, WorkflowClient } from "../../../../frontend/src/api";
 import { defaultWorkflowStudioProfile } from "../../../../frontend/src/default-profile";
 import { reportStudioCaughtError } from "../../../../frontend/src/components/protocol-context-panel";
-import { createAgUiContextAdapter, createCopilotKitContextAdapter } from "../../../../frontend/src/protocol-adapters";
-import type { StudioProtocolContext, WorkflowStudioProfile } from "../../../../frontend/src/studio-profile";
+import {
+  createAgUiContextAdapter,
+  createCopilotKitContextAdapter,
+} from "../../../../frontend/src/protocol-adapters";
+import type {
+  StudioProtocolContext,
+  WorkflowStudioProfile,
+} from "../../../../frontend/src/studio-profile";
 import { WorkflowWorkspace } from "../../../../frontend/src/workspace";
 
 const record: WorkflowCase = {
@@ -31,7 +37,13 @@ function setup(profile: WorkflowStudioProfile) {
     activity: vi.fn().mockResolvedValue({ items: [], next_cursor: null }),
   };
   const result = render(
-    <WorkflowWorkspace profile={profile} signedIn client={client} signIn={vi.fn()} signOut={vi.fn()} />,
+    <WorkflowWorkspace
+      profile={profile}
+      signedIn
+      client={client}
+      signIn={vi.fn()}
+      signOut={vi.fn()}
+    />,
     { onCaughtError: reportStudioCaughtError },
   );
   return { client, ...result };
@@ -86,13 +98,18 @@ describe("read-only protocol context", () => {
     expect(contexts).toEqual([]);
     await userEvent.click(screen.getByRole("button", { name: "Share status with AG-UI" }));
     await userEvent.click(screen.getByRole("button", { name: "Share status with CopilotKit" }));
-    const expected = { description: "Selected authorized case status", value: '{"status":"pending"}' };
+    const expected = {
+      description: "Selected authorized case status",
+      value: '{"status":"pending"}',
+    };
     expect(register).toHaveBeenCalledWith(expected);
     expect(contexts).toEqual([expected]);
     expect(JSON.stringify(register.mock.calls)).not.toMatch(/PRIVATE|80000000|90000000/);
     expect(client.submit).not.toHaveBeenCalled();
     expect(client.decide).not.toHaveBeenCalled();
-    expect((await axe.run(container, { rules: { "color-contrast": { enabled: false } } })).violations).toEqual([]);
+    expect(
+      (await axe.run(container, { rules: { "color-contrast": { enabled: false } } })).violations,
+    ).toEqual([]);
     await userEvent.click(screen.getByRole("button", { name: "Stop sharing with AG-UI" }));
     expect(unregister).toHaveBeenCalledOnce();
     unmount();
@@ -103,7 +120,11 @@ describe("read-only protocol context", () => {
     const { client } = setup({
       ...defaultWorkflowStudioProfile,
       capabilities: { ...defaultWorkflowStudioProfile.capabilities, agUi: true },
-      protocolAdapters: { agUi: createAgUiContextAdapter(() => { throw new Error("PRIVATE ERROR"); }) },
+      protocolAdapters: {
+        agUi: createAgUiContextAdapter(() => {
+          throw new Error("PRIVATE ERROR");
+        }),
+      },
     });
     vi.mocked(client.read).mockResolvedValueOnce({ ...record, failure_code: null });
     await selectCase();
@@ -121,16 +142,22 @@ describe("read-only protocol context", () => {
       capabilities: { ...defaultWorkflowStudioProfile.capabilities, agUi: true },
       protocolAdapters: { agUi: createAgUiContextAdapter(register) },
     });
-    const invalid: WorkflowCase = JSON.parse(JSON.stringify({ ...record, status: "PRIVATE STATUS" }));
+    const invalid: WorkflowCase = JSON.parse(
+      JSON.stringify({ ...record, status: "PRIVATE STATUS" }),
+    );
     vi.mocked(client.read).mockResolvedValueOnce(invalid);
     const disclosure = document.querySelector<HTMLDetailsElement>(".case-lookup");
     const summary = disclosure?.querySelector("summary");
     if (summary) fireEvent.click(summary);
     await userEvent.type(screen.getByLabelText("Case ID"), record.id);
     await userEvent.click(screen.getByRole("button", { name: /^Open$/ }));
-    expect(await screen.findByText("Protocol context is unavailable for this status.")).toBeVisible();
+    expect(
+      await screen.findByText("Protocol context is unavailable for this status."),
+    ).toBeVisible();
     expect(register).not.toHaveBeenCalled();
-    expect(screen.queryByRole("button", { name: "Share status with AG-UI" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Share status with AG-UI" }),
+    ).not.toBeInTheDocument();
   });
 
   it("revokes sharing when the selected case is reloaded", async () => {
@@ -158,7 +185,11 @@ describe("read-only protocol context", () => {
       const { client } = setup({
         ...defaultWorkflowStudioProfile,
         capabilities: { ...defaultWorkflowStudioProfile.capabilities, copilotKit: true },
-        protocolAdapters: { copilotKit: createCopilotKitContextAdapter(() => { throw new Error("PRIVATE ERROR"); }) },
+        protocolAdapters: {
+          copilotKit: createCopilotKitContextAdapter(() => {
+            throw new Error("PRIVATE ERROR");
+          }),
+        },
       });
       vi.mocked(client.read).mockResolvedValueOnce({ ...record, failure_code: null });
       await selectCase();
@@ -177,7 +208,9 @@ describe("read-only protocol context", () => {
     try {
       reportStudioCaughtError(new Error("PRIVATE EXCEPTION"), { componentStack: "PRIVATE STACK" });
       expect(consoleError).toHaveBeenCalledWith("An application component could not be displayed.");
-      expect(JSON.stringify(consoleError.mock.calls)).not.toMatch(/PRIVATE EXCEPTION|PRIVATE STACK/);
+      expect(JSON.stringify(consoleError.mock.calls)).not.toMatch(
+        /PRIVATE EXCEPTION|PRIVATE STACK/,
+      );
     } finally {
       consoleError.mockRestore();
     }

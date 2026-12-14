@@ -27,7 +27,9 @@ async function start() {
     if (redirect?.account) instance.setActiveAccount(redirect.account);
     root.render(
       <StrictMode>
-        <MsalProvider instance={instance}><AuthenticatedApplication config={config} /></MsalProvider>
+        <MsalProvider instance={instance}>
+          <AuthenticatedApplication config={config} />
+        </MsalProvider>
       </StrictMode>,
     );
   } catch {
@@ -35,7 +37,9 @@ async function start() {
       <main className="shell">
         <section className="card">
           <h1>Configuration required</h1>
-          <p role="alert">Configure the Entra tenant, SPA client, and API application URI before signing in.</p>
+          <p role="alert">
+            Configure the Entra tenant, SPA client, and API application URI before signing in.
+          </p>
         </section>
       </main>,
     );

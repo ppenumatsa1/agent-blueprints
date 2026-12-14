@@ -108,7 +108,7 @@ foreach ($ruleName in $desiredRules.Keys) {
         --only-show-errors | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "PostgreSQL firewall rule $ruleName create outcome is unconfirmed; reconcile before retrying." }
     $created = @(Get-PostgresFirewallRules -SubscriptionId $subscriptionId -ResourceGroup $resourceGroup -ServerName $postgresName |
-        Where-Object { $_.name -ceq $ruleName })
+            Where-Object { $_.name -ceq $ruleName })
     if ($created.Count -ne 1 -or $created[0].startIpAddress -cne $address -or $created[0].endIpAddress -cne $address) {
         throw "PostgreSQL firewall rule $ruleName readback differs; reconcile before retrying."
     }

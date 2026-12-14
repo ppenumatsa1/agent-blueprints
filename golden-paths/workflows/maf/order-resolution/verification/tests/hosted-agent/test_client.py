@@ -970,16 +970,24 @@ class ClientTests(unittest.TestCase):
     def test_authentication_and_authorization_rejections_are_distinct_and_not_replayed(self):
         for status in (401, 403):
             with self.subTest(status=status):
-                post = Mock(return_value=FakeResponse(status_code=status, body={"private": "secret"}))
+                post = Mock(
+                    return_value=FakeResponse(status_code=status, body={"private": "secret"})
+                )
                 client = self.client(post)
-                arguments = {"operation_id": f"start-{status}", "binding": self.binding, "case_id": "case"}
+                arguments = {
+                    "operation_id": f"start-{status}",
+                    "binding": self.binding,
+                    "case_id": "case",
+                }
                 with self.assertRaises(HostedRequestRejected) as captured:
                     client.start(**arguments)
                 self.assertEqual(captured.exception.status_code, status)
                 self.assertNotIn("secret", str(captured.exception))
                 with self.assertRaisesRegex(RuntimeError, "previously rejected"):
                     client.start(**arguments)
-                self.assertEqual(self.journal.get(arguments["operation_id"]).status, OperationStatus.REJECTED)
+                self.assertEqual(
+                    self.journal.get(arguments["operation_id"]).status, OperationStatus.REJECTED
+                )
                 post.assert_called_once()
 
     def test_delegated_start_nonterminal_response_remains_unknown_without_replay(self):
@@ -994,7 +1002,9 @@ class ClientTests(unittest.TestCase):
         for _ in range(2):
             with self.assertRaises(AmbiguousCreate):
                 client.start_delegated(**arguments)
-        self.assertEqual(self.journal.get(arguments["operation_id"]).status, OperationStatus.UNKNOWN)
+        self.assertEqual(
+            self.journal.get(arguments["operation_id"]).status, OperationStatus.UNKNOWN
+        )
         post.assert_called_once()
         arguments["authorization_header"].assert_called_once()
 

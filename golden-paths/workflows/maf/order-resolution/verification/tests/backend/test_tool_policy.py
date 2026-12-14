@@ -9,7 +9,9 @@ from app.order_resolution.tool_policy import (
     load_policy_path,
 )
 
-ASSET = Path(__file__).resolve().parents[3] / "backend" / "app/order_resolution/assets/order-tools.yaml"
+ASSET = (
+    Path(__file__).resolve().parents[3] / "backend" / "app/order_resolution/assets/order-tools.yaml"
+)
 
 
 class ToolPolicyTests(unittest.TestCase):

@@ -58,7 +58,9 @@ class TelemetryTests(unittest.TestCase):
         for name, expected in (("valid", True), ("invalid", False)):
             with self.subTest(example=name):
                 source = contracts / "examples" / f"telemetry-event.{name}.json"
-                self.assertEqual(validator.is_valid(json.loads(source.read_text(encoding="utf-8"))), expected)
+                self.assertEqual(
+                    validator.is_valid(json.loads(source.read_text(encoding="utf-8"))), expected
+                )
 
     def test_browser_preparation_is_bounded_and_correlated_only_for_authenticated_writes(self):
         from fastapi import Depends

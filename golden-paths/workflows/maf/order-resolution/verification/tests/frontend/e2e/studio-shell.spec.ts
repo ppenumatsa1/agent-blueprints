@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
 
-test("production-built Order Resolution studio renders the signed-out experience", async ({ page }) => {
+test("production-built Order Resolution studio renders the signed-out experience", async ({
+  page,
+}) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Order Resolution" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Sign in to continue" })).toBeVisible();

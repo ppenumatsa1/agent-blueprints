@@ -1,37 +1,70 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { WorkflowClientError, type StudioSubmissionCapabilities, type WorkflowCase, type WorkflowClient } from "../../../../frontend/src/api";
+import {
+  WorkflowClientError,
+  type StudioSubmissionCapabilities,
+  type WorkflowCase,
+  type WorkflowClient,
+} from "../../../../frontend/src/api";
 import { orderResolutionProfile } from "../../../../frontend/src/order-resolution";
 import { WorkflowWorkspace } from "../../../../frontend/src/workspace";
 
 const reviewer = "40000000-0000-4000-8000-000000000004";
 const record: WorkflowCase = {
-  id: "80000000-0000-4000-8000-000000000008", correlation_id: "80000000-0000-4000-8000-000000000008",
-  status: "created", decision: "pending", payload: {}, execution_complete: false, failure_code: null,
+  id: "80000000-0000-4000-8000-000000000008",
+  correlation_id: "80000000-0000-4000-8000-000000000008",
+  status: "created",
+  decision: "pending",
+  payload: {},
+  execution_complete: false,
+  failure_code: null,
 };
-const capability = (approval_mode: StudioSubmissionCapabilities["approval_mode"]): StudioSubmissionCapabilities =>
-  ({ schema_version: "workflow-studio-capabilities/1", approval_mode });
+const capability = (
+  approval_mode: StudioSubmissionCapabilities["approval_mode"],
+): StudioSubmissionCapabilities => ({
+  schema_version: "workflow-studio-capabilities/1",
+  approval_mode,
+});
 function client(overrides: Partial<WorkflowClient> = {}): WorkflowClient {
   return {
-    submit: vi.fn().mockResolvedValue(record), read: vi.fn().mockResolvedValue(record), decide: vi.fn(),
-    listHistory: vi.fn().mockResolvedValue({ schema_version: "workflow-history/1", items: [], next_cursor: null }),
-    activity: vi.fn().mockResolvedValue({ schema_version: "workflow-activity/1", items: [], next_cursor: null }),
+    submit: vi.fn().mockResolvedValue(record),
+    read: vi.fn().mockResolvedValue(record),
+    decide: vi.fn(),
+    listHistory: vi
+      .fn()
+      .mockResolvedValue({ schema_version: "workflow-history/1", items: [], next_cursor: null }),
+    activity: vi
+      .fn()
+      .mockResolvedValue({ schema_version: "workflow-activity/1", items: [], next_cursor: null }),
     ...overrides,
   };
 }
 function workspace(api: WorkflowClient) {
-  return <WorkflowWorkspace signedIn profile={orderResolutionProfile} client={api} signIn={vi.fn()} signOut={vi.fn()} />;
+  return (
+    <WorkflowWorkspace
+      signedIn
+      profile={orderResolutionProfile}
+      client={api}
+      signIn={vi.fn()}
+      signOut={vi.fn()}
+    />
+  );
 }
 
 describe("server-selected submission policy", () => {
   it("uses shared mode without a reviewer and reuses an ambiguous submission key", async () => {
     const submit = vi.fn().mockRejectedValue(new WorkflowClientError("Try again."));
-    const api = client({ studioSubmissionCapabilities: vi.fn().mockResolvedValue(capability("app_users")), submit });
+    const api = client({
+      studioSubmissionCapabilities: vi.fn().mockResolvedValue(capability("app_users")),
+      submit,
+    });
     render(workspace(api));
     await waitFor(() => expect(screen.getByRole("button", { name: "Submit issue" })).toBeEnabled());
     expect(screen.queryByLabelText("Reviewer object ID")).not.toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("Order issue data (JSON)"), { target: { value: '{"order":"synthetic"}' } });
+    fireEvent.change(screen.getByLabelText("Order issue data (JSON)"), {
+      target: { value: '{"order":"synthetic"}' },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Submit issue" }));
     await screen.findByText("Try again.");
     fireEvent.click(screen.getByRole("button", { name: "Submit issue" }));
@@ -41,7 +74,9 @@ describe("server-selected submission policy", () => {
   });
 
   it("requires and sends the reviewer in strict mode", async () => {
-    const api = client({ studioSubmissionCapabilities: vi.fn().mockResolvedValue(capability("assigned_reviewer")) });
+    const api = client({
+      studioSubmissionCapabilities: vi.fn().mockResolvedValue(capability("assigned_reviewer")),
+    });
     render(workspace(api));
     const input = await screen.findByLabelText("Reviewer object ID");
     expect(input).toBeRequired();
@@ -50,39 +85,62 @@ describe("server-selected submission policy", () => {
     await waitFor(() => expect(api.submit).toHaveBeenCalledWith(reviewer, {}, expect.any(String)));
   });
 
-  it.each(["missing", "failed", "invalid"] as const)("fails closed and preserves drafts when capability is %s", async (failure) => {
-    const read = failure === "failed" ? vi.fn().mockRejectedValue(new Error("network"))
-      : failure === "invalid" ? vi.fn().mockResolvedValue({ schema_version: "workflow-studio-capabilities/1", approval_mode: "unknown" })
-        : undefined;
-    const api = client({ studioSubmissionCapabilities: read });
-    render(workspace(api));
-    await screen.findByText(/Submission policy is unavailable or invalid/);
-    fireEvent.change(screen.getByLabelText("Order issue data (JSON)"), { target: { value: '{"draft":true}' } });
-    expect(screen.getByRole("button", { name: "Submit issue" })).toBeDisabled();
-    expect(api.submit).not.toHaveBeenCalled();
-    api.studioSubmissionCapabilities = vi.fn().mockResolvedValue(capability("app_users"));
-    fireEvent.click(screen.getByRole("button", { name: "Retry submission policy" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Submit issue" })).toBeEnabled());
-    expect(screen.getByLabelText("Order issue data (JSON)")).toHaveValue('{"draft":true}');
-  });
+  it.each(["missing", "failed", "invalid"] as const)(
+    "fails closed and preserves drafts when capability is %s",
+    async (failure) => {
+      const read =
+        failure === "failed"
+          ? vi.fn().mockRejectedValue(new Error("network"))
+          : failure === "invalid"
+            ? vi.fn().mockResolvedValue({
+                schema_version: "workflow-studio-capabilities/1",
+                approval_mode: "unknown",
+              })
+            : undefined;
+      const api = client({ studioSubmissionCapabilities: read });
+      render(workspace(api));
+      await screen.findByText(/Submission policy is unavailable or invalid/);
+      fireEvent.change(screen.getByLabelText("Order issue data (JSON)"), {
+        target: { value: '{"draft":true}' },
+      });
+      expect(screen.getByRole("button", { name: "Submit issue" })).toBeDisabled();
+      expect(api.submit).not.toHaveBeenCalled();
+      api.studioSubmissionCapabilities = vi.fn().mockResolvedValue(capability("app_users"));
+      fireEvent.click(screen.getByRole("button", { name: "Retry submission policy" }));
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: "Submit issue" })).toBeEnabled(),
+      );
+      expect(screen.getByLabelText("Order issue data (JSON)")).toHaveValue('{"draft":true}');
+    },
+  );
 
   it("ignores an older client's late capability after a client switch", async () => {
     let resolve!: (value: StudioSubmissionCapabilities) => void;
-    const old = client({ studioSubmissionCapabilities: vi.fn().mockReturnValue(new Promise((done) => { resolve = done; })) });
-    const next = client({ studioSubmissionCapabilities: vi.fn().mockResolvedValue(capability("assigned_reviewer")) });
+    const old = client({
+      studioSubmissionCapabilities: vi.fn().mockReturnValue(
+        new Promise((done) => {
+          resolve = done;
+        }),
+      ),
+    });
+    const next = client({
+      studioSubmissionCapabilities: vi.fn().mockResolvedValue(capability("assigned_reviewer")),
+    });
     const { rerender } = render(workspace(old));
     rerender(workspace(next));
     expect(await screen.findByLabelText("Reviewer object ID")).toBeRequired();
-    await act(async () => { resolve(capability("app_users")); });
+    await act(async () => {
+      resolve(capability("app_users"));
+    });
     expect(screen.getByLabelText("Reviewer object ID")).toBeRequired();
     expect(screen.getByRole("button", { name: "Submit issue" })).toBeEnabled();
   });
 
   it("reports a safe authentication reason while keeping submissions disabled", async () => {
     const api = client({
-      studioSubmissionCapabilities: vi.fn().mockRejectedValue(
-        new WorkflowClientError("Your session is invalid or expired.", true),
-      ),
+      studioSubmissionCapabilities: vi
+        .fn()
+        .mockRejectedValue(new WorkflowClientError("Your session is invalid or expired.", true)),
     });
     render(workspace(api));
     expect(await screen.findByText("Your session is invalid or expired.")).toBeVisible();
@@ -91,16 +149,23 @@ describe("server-selected submission policy", () => {
   });
 
   it("refreshes policy without changing the retry key for the same draft", async () => {
-    const read = vi.fn().mockResolvedValueOnce(capability("assigned_reviewer")).mockResolvedValue(capability("app_users"));
+    const read = vi
+      .fn()
+      .mockResolvedValueOnce(capability("assigned_reviewer"))
+      .mockResolvedValue(capability("app_users"));
     const submit = vi.fn().mockRejectedValue(new WorkflowClientError("Try again."));
     const api = client({ studioSubmissionCapabilities: read, submit });
     render(workspace(api));
-    fireEvent.change(await screen.findByLabelText("Reviewer object ID"), { target: { value: reviewer } });
+    fireEvent.change(await screen.findByLabelText("Reviewer object ID"), {
+      target: { value: reviewer },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Submit issue" }));
     await screen.findByText("Try again.");
     fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
     await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect(screen.queryByLabelText("Reviewer object ID")).not.toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.queryByLabelText("Reviewer object ID")).not.toBeInTheDocument(),
+    );
     fireEvent.click(screen.getByRole("button", { name: "Submit issue" }));
     await waitFor(() => expect(submit).toHaveBeenCalledTimes(2));
     expect(submit.mock.calls[0][0]).toBe(reviewer);
@@ -111,13 +176,19 @@ describe("server-selected submission policy", () => {
   it("times out an unresponsive capability adapter", async () => {
     vi.useFakeTimers();
     try {
-      const api = client({ studioSubmissionCapabilities: vi.fn().mockReturnValue(new Promise(() => {})) });
+      const api = client({
+        studioSubmissionCapabilities: vi.fn().mockReturnValue(new Promise(() => {})),
+      });
       render(workspace(api));
       expect(screen.getByRole("button", { name: "Submit issue" })).toBeDisabled();
-      await act(async () => { await vi.advanceTimersByTimeAsync(15_000); });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(15_000);
+      });
       expect(screen.getByText(/Submission policy is unavailable or invalid/)).toBeVisible();
       expect(screen.getByText("Submission policy request timed out.")).toBeVisible();
       expect(api.submit).not.toHaveBeenCalled();
-    } finally { vi.useRealTimers(); }
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

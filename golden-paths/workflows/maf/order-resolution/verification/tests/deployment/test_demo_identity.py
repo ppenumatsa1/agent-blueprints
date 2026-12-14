@@ -194,27 +194,19 @@ class DemoIdentityTests(unittest.TestCase):
         )
 
     def test_offline_plan_and_mutation_guards_are_network_free(self):
-        with patch.object(
-            reconciler, "graph_client", side_effect=AssertionError("network")
-        ):
+        with patch.object(reconciler, "graph_client", side_effect=AssertionError("network")):
             with contextlib.redirect_stdout(io.StringIO()) as output:
                 self.assertEqual(reconciler.main(["demo"]), 0)
             plan = json.loads(output.getvalue())
-            self.assertEqual(
-                [u["alias"] for u in plan["users"]], list(reconciler.DEMO_MATRIX)
-            )
+            self.assertEqual([u["alias"] for u in plan["users"]], list(reconciler.DEMO_MATRIX))
             self.assertEqual(plan["users"][-1]["roles"], [])
             self.assertFalse(plan["users"][-1]["account_enabled"])
             with contextlib.redirect_stderr(io.StringIO()):
                 self.assertEqual(reconciler.main(["demo", "--apply"]), 1)
                 self.assertEqual(reconciler.main(["demo", "--cleanup"]), 1)
+                self.assertEqual(reconciler.main(["demo", "--discard-generated-passwords"]), 1)
                 self.assertEqual(
-                    reconciler.main(["demo", "--discard-generated-passwords"]), 1
-                )
-                self.assertEqual(
-                    reconciler.main(
-                        ["demo", "--inspect", "--discard-generated-passwords"]
-                    ),
+                    reconciler.main(["demo", "--inspect", "--discard-generated-passwords"]),
                     1,
                 )
                 self.assertEqual(
@@ -239,9 +231,7 @@ class DemoIdentityTests(unittest.TestCase):
         self.assertNotIn(dana["id"], graph.grants)
         for path, body in graph.writes:
             if path == "/users":
-                self.assertTrue(
-                    body["passwordProfile"]["forceChangePasswordNextSignIn"]
-                )
+                self.assertTrue(body["passwordProfile"]["forceChangePasswordNextSignIn"])
         self.assertNotIn("synthetic-secret", json.dumps(journal.data))
         prior = len(graph.writes)
         self.apply(graph, journal)
@@ -301,9 +291,7 @@ class DemoIdentityTests(unittest.TestCase):
             apply=False,
         )
         self.assertEqual(len(plan), 2)
-        self.assertTrue(
-            all(action["action"] == "remove owned assignment" for action in plan)
-        )
+        self.assertTrue(all(action["action"] == "remove owned assignment" for action in plan))
         reconciler.demo_cleanup(
             graph,
             journal,
@@ -390,8 +378,7 @@ class DemoIdentityTests(unittest.TestCase):
         self.assertEqual(journal.data["users"]["alice"]["status"], "adopted")
         self.assertEqual(
             sum(
-                path == "/users"
-                and body["userPrincipalName"] == "alice@example.invalid"
+                path == "/users" and body["userPrincipalName"] == "alice@example.invalid"
                 for path, body in graph.writes
             ),
             1,
@@ -399,17 +386,11 @@ class DemoIdentityTests(unittest.TestCase):
 
     def test_generic_and_prefixed_journal_bindings_are_distinct(self):
         path = Path("/private/nonexistent-demo-journal.json")
-        prefixed = reconciler.DemoJournal(
-            path, TENANT, API, SERVICE, "example.invalid", "demo-env"
-        )
-        generic = reconciler.DemoJournal(
-            path, TENANT, API, SERVICE, "example.invalid", ""
-        )
+        prefixed = reconciler.DemoJournal(path, TENANT, API, SERVICE, "example.invalid", "demo-env")
+        generic = reconciler.DemoJournal(path, TENANT, API, SERVICE, "example.invalid", "")
         self.assertEqual(
             prefixed.target_hash,
-            reconciler.fingerprint(
-                "demo-1", TENANT, API, SERVICE, "example.invalid", "demo-env"
-            ),
+            reconciler.fingerprint("demo-1", TENANT, API, SERVICE, "example.invalid", "demo-env"),
         )
         self.assertNotEqual(prefixed.target_hash, generic.target_hash)
         generic.data = prefixed._initial_data()
@@ -430,15 +411,10 @@ class DemoIdentityTests(unittest.TestCase):
         self.assertEqual(len(graph.users), 4)
         self.assertEqual(sum(map(len, graph.grants.values())), 5)
         self.assertTrue(
-            all(
-                record["status"] == "created"
-                for record in journal.data["assignments"].values()
-            )
+            all(record["status"] == "created" for record in journal.data["assignments"].values())
         )
         receipt_reads = [
-            call.args[0]
-            for call in get.call_args_list
-            if "/appRoleAssignedTo/" in call.args[0]
+            call.args[0] for call in get.call_args_list if "/appRoleAssignedTo/" in call.args[0]
         ]
         self.assertEqual(len(receipt_reads), 10)
         self.assertTrue(
@@ -475,9 +451,7 @@ class DemoIdentityTests(unittest.TestCase):
                             self.apply(graph, journal)
                         record = journal.data["assignments"]["alice:Workflow.User"]
                         self.assertEqual(record["status"], status)
-                        self.assertEqual(
-                            len(graph.writes), 2 if writes == 0 else writes
-                        )
+                        self.assertEqual(len(graph.writes), 2 if writes == 0 else writes)
                 self.apply(graph, journal)
         self.assertEqual(len(graph.writes), 9)
         self.assertEqual(sum(map(len, graph.grants.values())), 5)
@@ -512,9 +486,7 @@ class DemoIdentityTests(unittest.TestCase):
                                 self.apply(graph, journal)
                             self.assertEqual(len(graph.writes), 2)
                             self.assertEqual(
-                                journal.data["assignments"]["alice:Workflow.User"][
-                                    "status"
-                                ],
+                                journal.data["assignments"]["alice:Workflow.User"]["status"],
                                 "received",
                             )
                     self.apply(graph, journal)
@@ -525,9 +497,7 @@ class DemoIdentityTests(unittest.TestCase):
         graph.stale_assignments = graph.lost_assignment = True
         with self.assertRaises(reconciler.GraphError):
             self.apply(graph, journal)
-        self.assertEqual(
-            journal.data["assignments"]["alice:Workflow.User"]["status"], "pending"
-        )
+        self.assertEqual(journal.data["assignments"]["alice:Workflow.User"]["status"], "pending")
         with self.assertRaisesRegex(reconciler.ReviewerError, "missing or unresolved"):
             self.apply(graph, journal)
         self.assertEqual(len(graph.writes), 2)
@@ -547,9 +517,7 @@ class DemoIdentityTests(unittest.TestCase):
                 def invalid_response(path, body):
                     response = post(path, body)
                     return (
-                        {**response, **changes}
-                        if path.endswith("/appRoleAssignedTo")
-                        else response
+                        {**response, **changes} if path.endswith("/appRoleAssignedTo") else response
                     )
 
                 with patch.object(graph, "post", side_effect=invalid_response):
@@ -562,9 +530,7 @@ class DemoIdentityTests(unittest.TestCase):
                     journal.data["assignments"]["alice:Workflow.User"]["status"],
                     "pending",
                 )
-                with self.assertRaisesRegex(
-                    reconciler.ReviewerError, "missing or unresolved"
-                ):
+                with self.assertRaisesRegex(reconciler.ReviewerError, "missing or unresolved"):
                     self.apply(graph, journal)
                 self.assertEqual(len(graph.writes), 2)
 
@@ -581,9 +547,7 @@ class DemoIdentityTests(unittest.TestCase):
         self.apply(graph, journal, {"alice": identifier})
         self.assertEqual(journal.data["users"]["alice"]["status"], "adopted")
         planned = self.cleanup(graph, journal, ["alice"])
-        self.assertFalse(
-            any(action["action"] == "disable owned account" for action in planned)
-        )
+        self.assertFalse(any(action["action"] == "disable owned account" for action in planned))
         self.cleanup(graph, journal, ["alice"], apply=True)
         self.assertTrue(graph.users["demo-env-alice@example.invalid"]["accountEnabled"])
 
@@ -592,9 +556,7 @@ class DemoIdentityTests(unittest.TestCase):
         graph.reject_user = True
         with self.assertRaises(reconciler.GraphError):
             self.apply(graph, journal)
-        self.assertEqual(
-            journal.data["users"]["alice"], {"status": "rejected", "id": None}
-        )
+        self.assertEqual(journal.data["users"]["alice"], {"status": "rejected", "id": None})
         self.assertFalse(graph.users)
         self.apply(graph, journal)
         self.assertEqual(journal.data["users"]["alice"]["status"], "created")
@@ -618,26 +580,18 @@ class DemoIdentityTests(unittest.TestCase):
 
     def test_forbidden_create_can_retry_but_server_error_stays_pending(self):
         graph, journal = FakeGraph(), memory_journal()
-        with patch.object(
-            graph, "post", side_effect=reconciler.GraphError("forbidden", 403)
-        ):
+        with patch.object(graph, "post", side_effect=reconciler.GraphError("forbidden", 403)):
             with self.assertRaises(reconciler.GraphError):
                 self.apply(graph, journal)
-        self.assertEqual(
-            journal.data["users"]["alice"], {"status": "rejected", "id": None}
-        )
+        self.assertEqual(journal.data["users"]["alice"], {"status": "rejected", "id": None})
         self.apply(graph, journal)
         self.assertEqual(journal.data["users"]["alice"]["status"], "created")
 
         graph, journal = FakeGraph(), memory_journal()
-        with patch.object(
-            graph, "post", side_effect=reconciler.GraphError("server error", 500)
-        ):
+        with patch.object(graph, "post", side_effect=reconciler.GraphError("server error", 500)):
             with self.assertRaises(reconciler.GraphError):
                 self.apply(graph, journal)
-        self.assertEqual(
-            journal.data["users"]["alice"], {"status": "pending", "id": None}
-        )
+        self.assertEqual(journal.data["users"]["alice"], {"status": "pending", "id": None})
         with self.assertRaisesRegex(reconciler.ReviewerError, "unresolved outcome"):
             self.apply(graph, journal)
         self.assertEqual(graph.writes, [])
@@ -650,9 +604,7 @@ class DemoIdentityTests(unittest.TestCase):
         count = len(graph.writes)
         self.apply(graph, journal)
         alice = graph.users["demo-env-alice@example.invalid"]["id"]
-        self.assertEqual(
-            journal.data["assignments"]["alice:Workflow.User"]["status"], "observed"
-        )
+        self.assertEqual(journal.data["assignments"]["alice:Workflow.User"]["status"], "observed")
         self.assertEqual(
             sum(1 for path, _ in graph.writes if path.endswith("appRoleAssignedTo")), 5
         )
@@ -719,9 +671,7 @@ class DemoIdentityTests(unittest.TestCase):
         graph.users["demo-env-alice@example.invalid"]["accountEnabled"] = True
         writes = len(graph.writes)
         for apply in (False, True):
-            with self.assertRaisesRegex(
-                reconciler.ReviewerError, "Previously disabled"
-            ):
+            with self.assertRaisesRegex(reconciler.ReviewerError, "Previously disabled"):
                 self.cleanup(graph, journal, ["alice"], apply=apply)
         self.assertEqual(writes, len(graph.writes))
 
@@ -832,12 +782,8 @@ class DemoIdentityTests(unittest.TestCase):
         ]
         with (
             patch.object(reconciler, "graph_client", return_value=graph),
-            patch.object(
-                reconciler, "DemoJournal", return_value=contextlib.nullcontext(journal)
-            ),
-            patch.object(
-                reconciler, "prompt_password", return_value="never-print-this-secret"
-            ),
+            patch.object(reconciler, "DemoJournal", return_value=contextlib.nullcontext(journal)),
+            patch.object(reconciler, "prompt_password", return_value="never-print-this-secret"),
             contextlib.redirect_stdout(io.StringIO()) as output,
         ):
             self.assertEqual(reconciler.main(arguments), 0)
@@ -868,9 +814,7 @@ class DemoIdentityTests(unittest.TestCase):
         generated = [f"synthetic-random-{index}" for index in range(4)]
         with (
             patch.object(reconciler, "graph_client", return_value=graph),
-            patch.object(
-                reconciler, "DemoJournal", return_value=contextlib.nullcontext(journal)
-            ),
+            patch.object(reconciler, "DemoJournal", return_value=contextlib.nullcontext(journal)),
             patch.object(reconciler, "prompt_password", side_effect=AssertionError),
             patch.object(reconciler.secrets, "token_urlsafe", side_effect=generated),
             contextlib.redirect_stdout(io.StringIO()) as output,
@@ -884,10 +828,7 @@ class DemoIdentityTests(unittest.TestCase):
             [f"Aa9!{value}" for value in generated],
         )
         self.assertTrue(
-            all(
-                item["passwordProfile"]["forceChangePasswordNextSignIn"]
-                for item in requests
-            )
+            all(item["passwordProfile"]["forceChangePasswordNextSignIn"] for item in requests)
         )
         for value in generated:
             self.assertNotIn(value, output.getvalue())
@@ -919,23 +860,17 @@ class DemoIdentityTests(unittest.TestCase):
                 reconciler, "DemoJournal", return_value=contextlib.nullcontext(journal)
             ) as journal_class,
             patch.object(reconciler, "prompt_password", side_effect=AssertionError),
-            patch.object(
-                reconciler.secrets, "token_urlsafe", return_value="fake-password"
-            ),
+            patch.object(reconciler.secrets, "token_urlsafe", return_value="fake-password"),
             contextlib.redirect_stdout(io.StringIO()) as output,
         ):
             self.assertEqual(reconciler.main(arguments), 0)
         self.assertEqual(journal_class.call_args.args[-1], "")
-        self.assertIn(
-            "administrator reset", json.loads(output.getvalue())["credential_setup"]
-        )
+        self.assertIn("administrator reset", json.loads(output.getvalue())["credential_setup"])
         self.assertNotIn("fake-password", output.getvalue())
         self.assertNotIn("fake-password", json.dumps(journal.data))
         self.assertIn("alice@example.invalid", graph.users)
         with (
-            patch.object(
-                reconciler, "graph_client", side_effect=AssertionError("network")
-            ),
+            patch.object(reconciler, "graph_client", side_effect=AssertionError("network")),
             contextlib.redirect_stderr(io.StringIO()),
         ):
             self.assertEqual(reconciler.main([*arguments, "--prefix", "demo-env"]), 1)

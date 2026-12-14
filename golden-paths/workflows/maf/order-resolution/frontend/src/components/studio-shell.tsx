@@ -1,6 +1,15 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
-import { isStudioSubmissionCapabilities, isStudioView, WorkflowClientError, type ApprovalMode, type DecisionOutcome, type StudioView, type WorkflowCase, type WorkflowClient } from "../api";
+import {
+  isStudioSubmissionCapabilities,
+  isStudioView,
+  WorkflowClientError,
+  type ApprovalMode,
+  type DecisionOutcome,
+  type StudioView,
+  type WorkflowCase,
+  type WorkflowClient,
+} from "../api";
 import { abortableRead } from "../abortable-read";
 import { decisionLabel } from "../decision-label";
 import { parseRequestDraft, withSelectedRequestIntent } from "../request-intent";
@@ -29,7 +38,9 @@ export interface StudioShellProps {
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function message(error: unknown): string {
-  return error instanceof WorkflowClientError ? error.message : "The request could not be completed.";
+  return error instanceof WorkflowClientError
+    ? error.message
+    : "The request could not be completed.";
 }
 
 export function StudioShell({
@@ -70,9 +81,14 @@ export function StudioShell({
     error: string;
   } | null>(null);
   const policyEnabled = !!profile.studioSubmissionPolicy;
-  const currentPolicy = signedIn && policyEnabled && submissionPolicy?.client === client
-    && submissionPolicy.retry === capabilityRetry ? submissionPolicy : null;
-  const submissionMode = policyEnabled ? currentPolicy?.mode ?? null : "assigned_reviewer";
+  const currentPolicy =
+    signedIn &&
+    policyEnabled &&
+    submissionPolicy?.client === client &&
+    submissionPolicy.retry === capabilityRetry
+      ? submissionPolicy
+      : null;
+  const submissionMode = policyEnabled ? (currentPolicy?.mode ?? null) : "assigned_reviewer";
   const studioViewVersion = profile.studioViewVersion;
   const studioEnabled = !!profile.studio && (!!client.studioView || studioViewVersion === 2);
   const selectedCaseId = record?.id;
@@ -88,17 +104,32 @@ export function StudioShell({
     const timeout = setTimeout(() => request.abort(), 15_000);
     async function readPolicy() {
       try {
-        if (!client.studioSubmissionCapabilities) throw new WorkflowClientError("Submission policy is not available in this client.");
-        const result = await abortableRead(client.studioSubmissionCapabilities({ signal: request.signal }), request.signal);
-        if (!isStudioSubmissionCapabilities(result)) throw new WorkflowClientError("The service returned an invalid submission policy.");
+        if (!client.studioSubmissionCapabilities)
+          throw new WorkflowClientError("Submission policy is not available in this client.");
+        const result = await abortableRead(
+          client.studioSubmissionCapabilities({ signal: request.signal }),
+          request.signal,
+        );
+        if (!isStudioSubmissionCapabilities(result))
+          throw new WorkflowClientError("The service returned an invalid submission policy.");
         if (active && !request.signal.aborted) {
-          setSubmissionPolicy({ client, retry: capabilityRetry, mode: result.approval_mode, error: "" });
+          setSubmissionPolicy({
+            client,
+            retry: capabilityRetry,
+            mode: result.approval_mode,
+            error: "",
+          });
         }
       } catch (reason) {
-        if (active) setSubmissionPolicy({
-          client, retry: capabilityRetry, mode: null,
-          error: request.signal.aborted ? "Submission policy request timed out." : message(reason),
-        });
+        if (active)
+          setSubmissionPolicy({
+            client,
+            retry: capabilityRetry,
+            mode: null,
+            error: request.signal.aborted
+              ? "Submission policy request timed out."
+              : message(reason),
+          });
       } finally {
         clearTimeout(timeout);
       }
@@ -139,11 +170,18 @@ export function StudioShell({
         }, 15_000);
       });
       try {
-        const result = await Promise.race([client.studioView!(selectedCaseId!, {
-          signal: request.signal, ...(studioViewVersion === 2 ? { schemaVersion: 2 as const } : {}),
-        }), expired]);
-        if (!isStudioView(result) || result.case_id !== selectedCaseId
-          || (studioViewVersion !== 2 && result.schema_version !== "workflow-studio/1")) {
+        const result = await Promise.race([
+          client.studioView!(selectedCaseId!, {
+            signal: request.signal,
+            ...(studioViewVersion === 2 ? { schemaVersion: 2 as const } : {}),
+          }),
+          expired,
+        ]);
+        if (
+          !isStudioView(result) ||
+          result.case_id !== selectedCaseId ||
+          (studioViewVersion !== 2 && result.schema_version !== "workflow-studio/1")
+        ) {
           throw new WorkflowClientError("The service returned an invalid Studio response.");
         }
         if (active && projectionGeneration.current === requestGeneration) {
@@ -174,12 +212,23 @@ export function StudioShell({
       clearTimeout(timeout);
       controller?.abort();
     };
-  }, [selectedCaseId, signedIn, studioEnabled, studioViewVersion, client, activityRefresh, eventRefresh]);
+  }, [
+    selectedCaseId,
+    signedIn,
+    studioEnabled,
+    studioViewVersion,
+    client,
+    activityRefresh,
+    eventRefresh,
+  ]);
 
-  useEffect(() => () => {
-    clearTimeout(eventRefreshTimer.current);
-    eventRefreshTimer.current = undefined;
-  }, [selectedCaseId, signedIn, client]);
+  useEffect(
+    () => () => {
+      clearTimeout(eventRefreshTimer.current);
+      eventRefreshTimer.current = undefined;
+    },
+    [selectedCaseId, signedIn, client],
+  );
 
   useEffect(() => {
     if (!eventRefresh || !signedIn || !selectedCaseId) return;
@@ -187,16 +236,20 @@ export function StudioShell({
     const requestNumber = recordRequest.current;
     let active = true;
     const timeout = setTimeout(() => request.abort(), 15_000);
-    void abortableRead(client.read(selectedCaseId, { signal: request.signal }), request.signal).then((updated) => {
-      if (!active || request.signal.aborted || recordRequest.current !== requestNumber) return;
-      if (updated.id !== selectedCaseId) throw new WorkflowClientError("The service returned a mismatched case.");
-      setRecord(updated);
-      setRefreshError("");
-    }).catch((reason: unknown) => {
-      if (!active || recordRequest.current !== requestNumber) return;
-      if (reason instanceof WorkflowClientError && reason.accessUnverified) setRecord(null);
-      setRefreshError(request.signal.aborted ? "Case refresh timed out." : message(reason));
-    }).finally(() => clearTimeout(timeout));
+    void abortableRead(client.read(selectedCaseId, { signal: request.signal }), request.signal)
+      .then((updated) => {
+        if (!active || request.signal.aborted || recordRequest.current !== requestNumber) return;
+        if (updated.id !== selectedCaseId)
+          throw new WorkflowClientError("The service returned a mismatched case.");
+        setRecord(updated);
+        setRefreshError("");
+      })
+      .catch((reason: unknown) => {
+        if (!active || recordRequest.current !== requestNumber) return;
+        if (reason instanceof WorkflowClientError && reason.accessUnverified) setRecord(null);
+        setRefreshError(request.signal.aborted ? "Case refresh timed out." : message(reason));
+      })
+      .finally(() => clearTimeout(timeout));
     return () => {
       active = false;
       clearTimeout(timeout);
@@ -222,29 +275,38 @@ export function StudioShell({
             reject(new WorkflowClientError("Case refresh timed out."));
           }, 15_000);
         });
-        const read = Promise.resolve().then(() => client.read(current.id, { signal: request.signal }));
-        void Promise.race([read, expired]).then((updated) => {
-          if (active && recordRequest.current === requestNumber) {
-            setRefreshError("");
-            setRecord(updated);
-            if (updated.status !== current.status || updated.decision !== current.decision || updated.execution_complete !== current.execution_complete) {
-              setHistoryRefresh((value) => value + 1);
-              setActivityRefresh((value) => value + 1);
-            }
-            schedule();
-          }
-        }).catch((reason: unknown) => {
-          if (active && recordRequest.current === requestNumber) {
-            if (reason instanceof WorkflowClientError && reason.accessUnverified) {
-              setRecord(null);
-            } else {
+        const read = Promise.resolve().then(() =>
+          client.read(current.id, { signal: request.signal }),
+        );
+        void Promise.race([read, expired])
+          .then((updated) => {
+            if (active && recordRequest.current === requestNumber) {
+              setRefreshError("");
+              setRecord(updated);
+              if (
+                updated.status !== current.status ||
+                updated.decision !== current.decision ||
+                updated.execution_complete !== current.execution_complete
+              ) {
+                setHistoryRefresh((value) => value + 1);
+                setActivityRefresh((value) => value + 1);
+              }
               schedule();
             }
-            setRefreshError(message(reason));
-          }
-        }).finally(() => {
-          clearTimeout(timeout);
-        });
+          })
+          .catch((reason: unknown) => {
+            if (active && recordRequest.current === requestNumber) {
+              if (reason instanceof WorkflowClientError && reason.accessUnverified) {
+                setRecord(null);
+              } else {
+                schedule();
+              }
+              setRefreshError(message(reason));
+            }
+          })
+          .finally(() => {
+            clearTimeout(timeout);
+          });
       }, 5_000);
     }
     schedule();
@@ -272,8 +334,10 @@ export function StudioShell({
   async function create(event: FormEvent) {
     event.preventDefault();
     await run(async () => {
-      if (!submissionMode) throw new WorkflowClientError("Submission policy is unavailable. Retry before submitting.");
-      if (submissionMode === "assigned_reviewer" && !uuid.test(reviewer)) throw new WorkflowClientError("Enter a reviewer object ID.");
+      if (!submissionMode)
+        throw new WorkflowClientError("Submission policy is unavailable. Retry before submitting.");
+      if (submissionMode === "assigned_reviewer" && !uuid.test(reviewer))
+        throw new WorkflowClientError("Enter a reviewer object ID.");
       let data: unknown;
       try {
         data = JSON.parse(payload);
@@ -285,10 +349,15 @@ export function StudioShell({
       }
       const fingerprint = JSON.stringify({ reviewer, data });
       if (submission.current?.fingerprint !== fingerprint) {
-        if (!globalThis.crypto?.randomUUID) throw new WorkflowClientError("Secure request IDs are unavailable.");
+        if (!globalThis.crypto?.randomUUID)
+          throw new WorkflowClientError("Secure request IDs are unavailable.");
         submission.current = { fingerprint, key: globalThis.crypto.randomUUID() };
       }
-      const result = await client.submit(submissionMode === "app_users" ? null : reviewer, data as Record<string, unknown>, submission.current.key);
+      const result = await client.submit(
+        submissionMode === "app_users" ? null : reviewer,
+        data as Record<string, unknown>,
+        submission.current.key,
+      );
       recordRequest.current += 1;
       setRecord(result);
       setRecordId(result.id);
@@ -330,8 +399,13 @@ export function StudioShell({
   }
 
   async function decide(decision: "approved" | "rejected") {
-    if (!record || !authorizedToDecide || !allowedDecisions.includes(decision)
-      || (studioEnabled && verifiedProjectionGeneration.current !== projectionGeneration.current)) return;
+    if (
+      !record ||
+      !authorizedToDecide ||
+      !allowedDecisions.includes(decision) ||
+      (studioEnabled && verifiedProjectionGeneration.current !== projectionGeneration.current)
+    )
+      return;
     recordRequest.current += 1;
     const binding = profile.decisionBinding?.(record);
     await run(async () => {
@@ -372,9 +446,13 @@ export function StudioShell({
 
   function loadTestInput(input: StudioUseCase) {
     submission.current = null;
-    setPayload(JSON.stringify(
-      withSelectedRequestIntent(input.payload, parseRequestDraft(payload), profile.requestIntent), null, 2,
-    ));
+    setPayload(
+      JSON.stringify(
+        withSelectedRequestIntent(input.payload, parseRequestDraft(payload), profile.requestIntent),
+        null,
+        2,
+      ),
+    );
     setExampleId(input.id);
     setComposerRevision((value) => value + 1);
     setError("");
@@ -406,35 +484,54 @@ export function StudioShell({
     }, 200);
   }
 
-  const status = record?.status === "completed" && !record.execution_complete ? "recovering" : record?.status;
-  const approvalRequired = studioEnabled ? view?.approval_required ?? undefined : record ? profile.approvalRequired?.(record) : undefined;
+  const status =
+    record?.status === "completed" && !record.execution_complete ? "recovering" : record?.status;
+  const approvalRequired = studioEnabled
+    ? (view?.approval_required ?? undefined)
+    : record
+      ? profile.approvalRequired?.(record)
+      : undefined;
   const decision = record ? decisionLabel(record, approvalRequired, studioEnabled) : "";
   const currentBinding = record ? profile.decisionBinding?.(record) : undefined;
-  const proposalMatchesBinding = !studioEnabled || !profile.decisionBinding || (!!view?.latest_output.proposal
-    && currentBinding?.proposal_version === view.latest_output.proposal.version
-    && currentBinding.action === view.latest_output.proposal.action);
-  const canDecide = !!record && record.status === "pending" && record.decision === "pending"
-    && !record.failure_code && (!profile.decisionBinding || !!currentBinding) && proposalMatchesBinding
-    && (!profile.approvalRequired || approvalRequired === true);
-  const authorizedToDecide = canDecide && (!studioEnabled || (
-    !studioLoading && !!view?.decision_availability.allowed && view.decision_availability.reason === "eligible"
-  ));
-  const allowedDecisions: readonly DecisionOutcome[] = !authorizedToDecide ? []
-    : view?.schema_version === "workflow-studio/2" ? view.decision_availability.allowed_decisions
+  const proposalMatchesBinding =
+    !studioEnabled ||
+    !profile.decisionBinding ||
+    (!!view?.latest_output.proposal &&
+      currentBinding?.proposal_version === view.latest_output.proposal.version &&
+      currentBinding.action === view.latest_output.proposal.action);
+  const canDecide =
+    !!record &&
+    record.status === "pending" &&
+    record.decision === "pending" &&
+    !record.failure_code &&
+    (!profile.decisionBinding || !!currentBinding) &&
+    proposalMatchesBinding &&
+    (!profile.approvalRequired || approvalRequired === true);
+  const authorizedToDecide =
+    canDecide &&
+    (!studioEnabled ||
+      (!studioLoading &&
+        !!view?.decision_availability.allowed &&
+        view.decision_availability.reason === "eligible"));
+  const allowedDecisions: readonly DecisionOutcome[] = !authorizedToDecide
+    ? []
+    : view?.schema_version === "workflow-studio/2"
+      ? view.decision_availability.allowed_decisions
       : ["approved", "rejected"];
-  const outcome = record?.failure_code || status === "failed"
-    ? "The workflow reported a failure. Review the case before retrying."
-    : status === "recovering"
-      ? "Completion is recorded, but execution is not yet confirmed."
-      : status === "rejected" || decision === "rejected"
-        ? "The review decision was rejected."
-        : status === "completed" && record?.execution_complete
-          ? "The case record confirms workflow completion."
-          : decision === "pending"
-            ? "The workflow is waiting for its configured review decision."
-            : decision === "approved"
-              ? "Approval is recorded; execution is not yet confirmed."
-              : "The workflow has not reported a final outcome.";
+  const outcome =
+    record?.failure_code || status === "failed"
+      ? "The workflow reported a failure. Review the case before retrying."
+      : status === "recovering"
+        ? "Completion is recorded, but execution is not yet confirmed."
+        : status === "rejected" || decision === "rejected"
+          ? "The review decision was rejected."
+          : status === "completed" && record?.execution_complete
+            ? "The case record confirms workflow completion."
+            : decision === "pending"
+              ? "The workflow is waiting for its configured review decision."
+              : decision === "approved"
+                ? "Approval is recorded; execution is not yet confirmed."
+                : "The workflow has not reported a final outcome.";
   return (
     <main className="shell">
       <header className="header">
@@ -442,14 +539,28 @@ export function StudioShell({
           <p className="eyebrow">{profile.eyebrow}</p>
           <h1>{profile.title}</h1>
           <p className="header-description">{profile.description}</p>
-          {signedIn && signedInUser && <p className="signed-in-user">Signed in as {signedInUser}</p>}
+          {signedIn && signedInUser && (
+            <p className="signed-in-user">Signed in as {signedInUser}</p>
+          )}
         </div>
         {signedIn && (
           <div className="header-actions" role="group" aria-label="Workflow actions">
-            <button type="button" onClick={startNewRun} disabled={busy}>New Run</button>
-            <button type="button" className="secondary" disabled={busy || authBusy}
-              onClick={() => void refreshWorkspace()}>Refresh</button>
-            <button className="secondary" disabled={busy || authBusy} onClick={() => void run(signOut)}>
+            <button type="button" onClick={startNewRun} disabled={busy}>
+              New Run
+            </button>
+            <button
+              type="button"
+              className="secondary"
+              disabled={busy || authBusy}
+              onClick={() => void refreshWorkspace()}
+            >
+              Refresh
+            </button>
+            <button
+              className="secondary"
+              disabled={busy || authBusy}
+              onClick={() => void run(signOut)}
+            >
               Sign out
             </button>
           </div>
@@ -463,13 +574,19 @@ export function StudioShell({
           {record && <a href="#review-panel">Review details</a>}
         </nav>
       )}
-      {(error || refreshError) && <p className="alert" role="alert">{error || refreshError}</p>}
+      {(error || refreshError) && (
+        <p className="alert" role="alert">
+          {error || refreshError}
+        </p>
+      )}
       {authBusy && <p role="status">Completing sign-in…</p>}
       {!signedIn ? (
         <section className="card">
           <h2>Sign in to continue</h2>
           <p>Use an authorized Microsoft Entra account for this application.</p>
-          <button disabled={busy || authBusy} onClick={() => void run(signIn)}>Sign in</button>
+          <button disabled={busy || authBusy} onClick={() => void run(signIn)}>
+            Sign in
+          </button>
         </section>
       ) : (
         <div className={`layout${profile.capabilities.history ? "" : " without-history"}`}>
@@ -483,19 +600,32 @@ export function StudioShell({
               onSelect={(id) => void selectHistoryRecord(id)}
             />
           )}
-          <section className="workflow-main" id="workflow-panel" aria-label="Request workspace" tabIndex={-1}>
+          <section
+            className="workflow-main"
+            id="workflow-panel"
+            aria-label="Request workspace"
+            tabIndex={-1}
+          >
             <div className="composer-dock">
               <div id="composer-content">
-                {policyEnabled && !submissionMode && (
-                  currentPolicy?.error ? (
+                {policyEnabled &&
+                  !submissionMode &&
+                  (currentPolicy?.error ? (
                     <div className="alert" role="alert">
                       Submission policy is unavailable or invalid. New requests are disabled.
                       <p>{currentPolicy.error}</p>
-                      <button type="button" className="secondary" disabled={busy}
-                        onClick={() => setCapabilityRetry((value) => value + 1)}>Retry submission policy</button>
+                      <button
+                        type="button"
+                        className="secondary"
+                        disabled={busy}
+                        onClick={() => setCapabilityRetry((value) => value + 1)}
+                      >
+                        Retry submission policy
+                      </button>
                     </div>
-                  ) : <p role="status">Loading submission policy…</p>
-                )}
+                  ) : (
+                    <p role="status">Loading submission policy…</p>
+                  ))}
                 <RequestComposer
                   key={composerRevision}
                   profile={profile}
@@ -521,13 +651,20 @@ export function StudioShell({
                 {!profile.panels?.testTools && profile.capabilities.manualTests ? (
                   <section className="card" aria-label="Synthetic manual tests">
                     <h2>Synthetic manual tests</h2>
-                    <p>Unavailable: application-supplied test code is not isolated from real systems.</p>
+                    <p>
+                      Unavailable: application-supplied test code is not isolated from real systems.
+                    </p>
                   </section>
                 ) : null}
               </div>
             </div>
             {profile.panels?.testTools && (
-              <TestTools catalog={profile.useCaseCatalog} client={client} disabled={busy} onLoad={loadTestInput} />
+              <TestTools
+                catalog={profile.useCaseCatalog}
+                client={client}
+                disabled={busy}
+                onLoad={loadTestInput}
+              />
             )}
             {newRun ? (
               <details className="card case-lookup">
@@ -535,9 +672,14 @@ export function StudioShell({
                 <form onSubmit={open}>
                   <label htmlFor="record-id">{profile.labels.caseId}</label>
                   <div className="inline">
-                    <input id="record-id" value={recordId}
-                      onChange={(event) => setRecordId(event.target.value)} />
-                    <button className="secondary" type="submit" disabled={busy}>{profile.labels.open}</button>
+                    <input
+                      id="record-id"
+                      value={recordId}
+                      onChange={(event) => setRecordId(event.target.value)}
+                    />
+                    <button className="secondary" type="submit" disabled={busy}>
+                      {profile.labels.open}
+                    </button>
                   </div>
                 </form>
               </details>
@@ -545,17 +687,34 @@ export function StudioShell({
               <section className="card run-workspace" aria-labelledby="run-heading">
                 <div className="run-heading">
                   <h2 id="run-heading">Selected run</h2>
-                  <span className={`status-badge status-${status}`} role="status" aria-label={`Case status: ${status}`}>
+                  <span
+                    className={`status-badge status-${status}`}
+                    role="status"
+                    aria-label={`Case status: ${status}`}
+                  >
                     {status}
                   </span>
                 </div>
                 <dl className="run-overview" aria-label="Run overview">
-                  <div><dt>Case ID</dt><dd className="identifier" translate="no">{record.id}</dd></div>
-                  <div><dt>Decision</dt><dd>{decision}</dd></div>
-                  <div><dt>Execution record</dt><dd>{record.execution_complete ? "Complete" : "Not confirmed"}</dd></div>
+                  <div>
+                    <dt>Case ID</dt>
+                    <dd className="identifier" translate="no">
+                      {record.id}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Decision</dt>
+                    <dd>{decision}</dd>
+                  </div>
+                  <div>
+                    <dt>Execution record</dt>
+                    <dd>{record.execution_complete ? "Complete" : "Not confirmed"}</dd>
+                  </div>
                 </dl>
                 {record.failure_code && (
-                  <p className="alert">Recovery or action failed. Check the case before retrying.</p>
+                  <p className="alert">
+                    Recovery or action failed. Check the case before retrying.
+                  </p>
                 )}
                 {profile.capabilities.history && (
                   <ActivityTimeline
@@ -570,15 +729,22 @@ export function StudioShell({
                     }}
                   />
                 )}
-                {profile.panels?.protocol !== false && <ProtocolContextPanel key={record.id} record={record} profile={profile} />}
+                {profile.panels?.protocol !== false && (
+                  <ProtocolContextPanel key={record.id} record={record} profile={profile} />
+                )}
                 <details className="case-lookup">
                   <summary>Open another case by ID</summary>
                   <form onSubmit={open}>
                     <label htmlFor="record-id">{profile.labels.caseId}</label>
                     <div className="inline">
-                      <input id="record-id" value={recordId}
-                        onChange={(event) => setRecordId(event.target.value)} />
-                      <button className="secondary" type="submit" disabled={busy}>{profile.labels.open}</button>
+                      <input
+                        id="record-id"
+                        value={recordId}
+                        onChange={(event) => setRecordId(event.target.value)}
+                      />
+                      <button className="secondary" type="submit" disabled={busy}>
+                        {profile.labels.open}
+                      </button>
                     </div>
                   </form>
                 </details>
@@ -591,7 +757,12 @@ export function StudioShell({
               </section>
             )}
           </section>
-          <aside className="review-rail" id="review-panel" aria-label="Workflow review" tabIndex={-1}>
+          <aside
+            className="review-rail"
+            id="review-panel"
+            aria-label="Workflow review"
+            tabIndex={-1}
+          >
             {record && status ? (
               <>
                 <section className="card">
@@ -607,19 +778,31 @@ export function StudioShell({
                     onDecide={(value) => void decide(value)}
                   />
                   {studioEnabled && view && !view.decision_availability.allowed && (
-                    <p className="hint">Decision availability: {view.decision_availability.reason.replaceAll("_", " ")}.</p>
+                    <p className="hint">
+                      Decision availability:{" "}
+                      {view.decision_availability.reason.replaceAll("_", " ")}.
+                    </p>
                   )}
                 </section>
                 <LatestOutput view={view} loading={studioLoading} legacySummary={outcome} />
-                {studioError && <p role="alert" className="alert">{studioError}</p>}
+                {studioError && (
+                  <p role="alert" className="alert">
+                    {studioError}
+                  </p>
+                )}
                 <section className="card">
                   <CaseSummaryPanel record={record} profile={profile} />
                 </section>
-                {profile.panels?.metadata !== false && <section className="card">
-                  <CaseMetadataPanel record={record} status={status} decision={decision} />
-                </section>}
-                {profile.panels?.evidence === false ? null : profile.capabilities.evidence && profile.projectEvidence ? (
-                  <section className="card"><EvidencePanel record={record} project={profile.projectEvidence} /></section>
+                {profile.panels?.metadata !== false && (
+                  <section className="card">
+                    <CaseMetadataPanel record={record} status={status} decision={decision} />
+                  </section>
+                )}
+                {profile.panels?.evidence === false ? null : profile.capabilities.evidence &&
+                  profile.projectEvidence ? (
+                  <section className="card">
+                    <EvidencePanel record={record} project={profile.projectEvidence} />
+                  </section>
                 ) : (
                   <section className="card evidence-unavailable">
                     <h2>Evidence</h2>
@@ -629,14 +812,14 @@ export function StudioShell({
               </>
             ) : (
               <>
-              <section className="card approval-empty">
-                <h2>Human-in-the-loop</h2>
-                <p>Select a workflow to view its approval state.</p>
-              </section>
-              <section className="card">
-                <h2>Latest Output</h2>
-                <p>Select a workflow to inspect its output. No execution receipt is available.</p>
-              </section>
+                <section className="card approval-empty">
+                  <h2>Human-in-the-loop</h2>
+                  <p>Select a workflow to view its approval state.</p>
+                </section>
+                <section className="card">
+                  <h2>Latest Output</h2>
+                  <p>Select a workflow to inspect its output. No execution receipt is available.</p>
+                </section>
               </>
             )}
           </aside>
@@ -645,4 +828,3 @@ export function StudioShell({
     </main>
   );
 }
-

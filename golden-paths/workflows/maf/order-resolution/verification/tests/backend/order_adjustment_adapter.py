@@ -26,7 +26,15 @@ from app.infrastructure.identity import EntraIdentity
 from app.domain.policy import CaseAccessPolicy, JsonObjectRules
 from app.infrastructure.store import PostgresStore
 from tests.backend.fixture_application import FixtureAction, action_count, initialize_fixture
-from tests.backend.test_security import API, OWNER, REVIEWER, STRANGER, TENANT, TokenFixture, scoped_url
+from tests.backend.test_security import (
+    API,
+    OWNER,
+    REVIEWER,
+    STRANGER,
+    TENANT,
+    TokenFixture,
+    scoped_url,
+)
 
 
 class OrderFixtureRules(JsonObjectRules):

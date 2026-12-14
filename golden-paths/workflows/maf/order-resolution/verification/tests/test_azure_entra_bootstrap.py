@@ -32,9 +32,7 @@ try { Ensure-ServicePrincipal -ApplicationId '11111111-1111-4111-8111-1111111111
 if (-not $blocked -or $script:creates -ne 0) { throw 'failed lookup must not trigger create' }
 """
         environment = dict(os.environ)
-        environment["ENTRA_SCRIPT"] = str(
-            ROOT / "deployment" / "azure" / "configure-entra.ps1"
-        )
+        environment["ENTRA_SCRIPT"] = str(ROOT / "deployment" / "azure" / "configure-entra.ps1")
         result = subprocess.run(
             [executable, "-NoProfile", "-NonInteractive", "-Command", script],
             capture_output=True,
@@ -125,9 +123,7 @@ foreach ($bad in @(
 }
 """
         environment = dict(os.environ)
-        environment["ENTRA_SCRIPT"] = str(
-            ROOT / "deployment" / "azure" / "configure-entra.ps1"
-        )
+        environment["ENTRA_SCRIPT"] = str(ROOT / "deployment" / "azure" / "configure-entra.ps1")
         result = subprocess.run(
             [executable, "-NoProfile", "-NonInteractive", "-Command", script],
             capture_output=True,

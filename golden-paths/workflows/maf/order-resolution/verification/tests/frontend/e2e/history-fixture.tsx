@@ -10,18 +10,26 @@ import "../../../../frontend/src/styles.css";
 const recordId = "80000000-0000-4000-8000-000000000008";
 
 const client: WorkflowClient = {
-  submit: async () => { throw new Error("Not implemented in the browser fixture."); },
-  read: async () => { throw new Error("Not implemented in the browser fixture."); },
-  decide: async () => { throw new Error("Not implemented in the browser fixture."); },
+  submit: async () => {
+    throw new Error("Not implemented in the browser fixture.");
+  },
+  read: async () => {
+    throw new Error("Not implemented in the browser fixture.");
+  },
+  decide: async () => {
+    throw new Error("Not implemented in the browser fixture.");
+  },
   listHistory: async () => ({
     schema_version: "workflow-history/1",
-    items: [{
-      id: recordId,
-      status: "pending",
-      decision: "pending",
-      created_at: "2026-01-01T00:00:00+00:00",
-      updated_at: "2026-01-01T00:00:00+00:00",
-    }],
+    items: [
+      {
+        id: recordId,
+        status: "pending",
+        decision: "pending",
+        created_at: "2026-01-01T00:00:00+00:00",
+        updated_at: "2026-01-01T00:00:00+00:00",
+      },
+    ],
     next_cursor: null,
   }),
   activity: async () => ({

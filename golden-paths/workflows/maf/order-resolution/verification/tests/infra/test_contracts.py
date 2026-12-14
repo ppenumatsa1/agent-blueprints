@@ -57,15 +57,10 @@ class InfrastructureContractTests(unittest.TestCase):
         cls.serialized = json.dumps(cls.template)
 
     def of_type(self, resource_type):
-        return [
-            resource for resource in self.resources if resource.get("type") == resource_type
-        ]
+        return [resource for resource in self.resources if resource.get("type") == resource_type]
 
     def test_public_topology_has_no_private_network_resources(self):
-        source = "\n".join(
-            path.read_text(encoding="utf-8")
-            for path in INFRA.rglob("*.bicep")
-        )
+        source = "\n".join(path.read_text(encoding="utf-8") for path in INFRA.rglob("*.bicep"))
         for marker in (
             "Microsoft.Network/privateEndpoints",
             "Microsoft.Network/privateDnsZones",
@@ -93,9 +88,7 @@ class InfrastructureContractTests(unittest.TestCase):
         self.assertEqual(deployments[0]["sku"]["capacity"], "[parameters('modelCapacity')]")
 
     def test_foundry_trace_ingestion_uses_project_managed_identity(self):
-        connections = self.of_type(
-            "Microsoft.CognitiveServices/accounts/projects/connections"
-        )
+        connections = self.of_type("Microsoft.CognitiveServices/accounts/projects/connections")
         application_insights = next(
             connection
             for connection in connections
@@ -141,8 +134,7 @@ class InfrastructureContractTests(unittest.TestCase):
         )
         self.assertEqual(
             assignment["scope"],
-            "[resourceId('Microsoft.Insights/components', "
-            "parameters('applicationInsightsName'))]",
+            "[resourceId('Microsoft.Insights/components', parameters('applicationInsightsName'))]",
         )
 
     def test_postgres_is_entra_only_public_and_tls_enforced(self):
@@ -156,15 +148,19 @@ class InfrastructureContractTests(unittest.TestCase):
         self.assertNotIn("administratorLogin", self.serialized)
         self.assertNotIn("administratorLoginPassword", self.serialized)
 
-        configurations = self.of_type(
-            "Microsoft.DBforPostgreSQL/flexibleServers/configurations"
-        )
+        configurations = self.of_type("Microsoft.DBforPostgreSQL/flexibleServers/configurations")
         values = {resource["name"]: resource["properties"]["value"] for resource in configurations}
         self.assertTrue(
-            any("require_secure_transport" in name and value == "ON" for name, value in values.items())
+            any(
+                "require_secure_transport" in name and value == "ON"
+                for name, value in values.items()
+            )
         )
         self.assertTrue(
-            any("ssl_min_protocol_version" in name and value == "TLSv1.2" for name, value in values.items())
+            any(
+                "ssl_min_protocol_version" in name and value == "TLSv1.2"
+                for name, value in values.items()
+            )
         )
         self.assertIn("dependsOn: [\n    administrator\n  ]", source)
         self.assertIn("dependsOn: [\n    requireTls\n  ]", source)
@@ -187,9 +183,7 @@ class InfrastructureContractTests(unittest.TestCase):
             self.assertEqual(scale["maxReplicas"], "[parameters('maxReplicas')]")
 
         api_app = next(
-            app
-            for app in apps
-            if app["properties"]["template"]["containers"][0]["name"] == "api"
+            app for app in apps if app["properties"]["template"]["containers"][0]["name"] == "api"
         )
         api_environment = environment_names(
             api_app["properties"]["template"]["containers"][0]["env"]
@@ -235,9 +229,7 @@ class InfrastructureContractTests(unittest.TestCase):
         self.assertNotIn("BLUEPRINT_APPLICATION", api_environment)
         self.assertNotIn("CHECKPOINT_ROOT", api_environment)
         self.assertNotIn("SSL_CERT_FILE", api_environment)
-        api_environment_expression = api_app["properties"]["template"]["containers"][0][
-            "env"
-        ]
+        api_environment_expression = api_app["properties"]["template"]["containers"][0]["env"]
         self.assertIn("'WORKFLOW_HOST', 'value', 'hosted'", api_environment_expression)
         self.assertIn("'PGSSLROOTCERT', 'value', 'system'", api_environment_expression)
         self.assertIn("sslrootcert=system", api_environment_expression)
@@ -248,9 +240,7 @@ class InfrastructureContractTests(unittest.TestCase):
         properties = auth[0]["properties"]
         self.assertTrue(properties["platform"]["enabled"])
         self.assertTrue(properties["httpSettings"]["requireHttps"])
-        self.assertEqual(
-            properties["globalValidation"]["unauthenticatedClientAction"], "Return401"
-        )
+        self.assertEqual(properties["globalValidation"]["unauthenticatedClientAction"], "Return401")
         self.assertEqual(properties["globalValidation"]["excludedPaths"], ["/healthz"])
         self.assertIn(
             "[parameters('apiEntraAppIdUri')]",
@@ -268,12 +258,8 @@ class InfrastructureContractTests(unittest.TestCase):
         self.assertEqual(len(registries), 1)
         properties = registries[0]["properties"]
         self.assertEqual(properties["adminUserEnabled"], "[parameters('acrAdminUserEnabled')]")
-        self.assertEqual(
-            properties["anonymousPullEnabled"], "[parameters('anonymousPullEnabled')]"
-        )
-        registry_source = (INFRA / "modules" / "registry.bicep").read_text(
-            encoding="utf-8"
-        )
+        self.assertEqual(properties["anonymousPullEnabled"], "[parameters('anonymousPullEnabled')]")
+        registry_source = (INFRA / "modules" / "registry.bicep").read_text(encoding="utf-8")
         self.assertIn("acrAdminUserEnabled: false", registry_source)
         self.assertIn("anonymousPullEnabled: false", registry_source)
 
@@ -324,9 +310,7 @@ class InfrastructureContractTests(unittest.TestCase):
         }
         combined = "\n".join(scripts.values())
         self.assertNotIn("az account set", combined)
-        self.assertIn(
-            "Azure CLI and azd account or tenant differ", scripts["preflight.py"]
-        )
+        self.assertIn("Azure CLI and azd account or tenant differ", scripts["preflight.py"])
         self.assertIn('"auth", "token", "--no-prompt"', scripts["preflight.py"])
         self.assertIn('azd_claims.get("tid"', scripts["preflight.py"])
         self.assertIn('"azure-cli"', scripts["preflight.py"])
@@ -366,9 +350,7 @@ class InfrastructureContractTests(unittest.TestCase):
         )
         self.assertIn(
             "networkRuleSetDefaultAction: 'Allow'",
-            (ROOT / "infra" / "modules" / "registry.bicep").read_text(
-                encoding="utf-8"
-            ),
+            (ROOT / "infra" / "modules" / "registry.bicep").read_text(encoding="utf-8"),
         )
         self.assertIn(
             '"AZURE_HOSTED_AGENT_PROVISIONING_STATUS"',
@@ -379,11 +361,11 @@ class InfrastructureContractTests(unittest.TestCase):
             scripts["health-check.py"],
         )
         self.assertIn(
-            'request_status(f"https://{api[\'fqdn\']}/healthz", {204})',
+            "request_status(f\"https://{api['fqdn']}/healthz\", {204})",
             scripts["health-check.py"],
         )
         self.assertIn(
-            'request_status(f"https://{api[\'fqdn\']}/api/cases", {401})',
+            "request_status(f\"https://{api['fqdn']}/api/cases\", {401})",
             scripts["health-check.py"],
         )
         self.assertNotIn("{200, 204}", scripts["health-check.py"])
@@ -392,9 +374,7 @@ class InfrastructureContractTests(unittest.TestCase):
         self.assertNotIn("hosted-agent-", scripts["configure-postgres.ps1"])
         self.assertNotIn("AdditionalPrincipal", scripts["configure-postgres.ps1"])
         self.assertEqual(
-            scripts["configure-postgres.ps1"].count(
-                "pgaadauth_create_principal_with_oid"
-            ),
+            scripts["configure-postgres.ps1"].count("pgaadauth_create_principal_with_oid"),
             1,
         )
         self.assertIn("Hosted.Workflow.Invoke", scripts["configure-entra.ps1"])
@@ -422,9 +402,7 @@ class InfrastructureContractTests(unittest.TestCase):
             scripts["migrate.ps1"],
         )
         self.assertIn("Remove-PostgresOperatorFirewallRule", scripts["migrate.ps1"])
-        self.assertIn(
-            "Remove-PostgresOperatorFirewallRule", scripts["configure-postgres.ps1"]
-        )
+        self.assertIn("Remove-PostgresOperatorFirewallRule", scripts["configure-postgres.ps1"])
         self.assertNotIn("0.0.0.0", combined)
         self.assertNotIn("sslmode=require", combined)
         self.assertIn("sslmode=verify-full", combined)
@@ -438,9 +416,9 @@ class InfrastructureContractTests(unittest.TestCase):
         self.assertIn("az group delete", scripts["teardown.ps1"])
 
     def test_hosted_api_uses_the_canonical_bridge_and_system_ca(self):
-        container_apps = (
-            ROOT / "infra" / "modules" / "container-apps.bicep"
-        ).read_text(encoding="utf-8")
+        container_apps = (ROOT / "infra" / "modules" / "container-apps.bicep").read_text(
+            encoding="utf-8"
+        )
         self.assertIn("name: 'HOSTED_AGENT_VERSION'", container_apps)
         dockerfile = (ROOT / "backend" / "Dockerfile").read_text(encoding="utf-8")
         self.assertIn("SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt", dockerfile)
@@ -480,20 +458,26 @@ class InfrastructureContractTests(unittest.TestCase):
         self.assertNotIn("defaultValue", parameters["resourceGroupName"])
         self.assertIsNone(parameters["appDeployment"].get("defaultValue"))
         app_deployment = next(
-            resource for resource in self.of_type("Microsoft.Resources/deployments")
+            resource
+            for resource in self.of_type("Microsoft.Resources/deployments")
             if resource["name"] == "container-apps"
         )
         self.assertIn("appDeployment", app_deployment["condition"])
         environment = next(
-            resource for resource in self.of_type("Microsoft.Resources/deployments")
+            resource
+            for resource in self.of_type("Microsoft.Resources/deployments")
             if resource["name"] == "container-environment"
         )
         self.assertNotIn("condition", environment)
         app_parameters = app_deployment["properties"]["parameters"]
         for name in (
-            "apiImage", "webImage", "hostedWorkflowEndpoint",
-            "hostedConversationEndpoint", "hostedServicePrincipalId",
-            "businessAllowedClientIds", "oboAllowedScopes",
+            "apiImage",
+            "webImage",
+            "hostedWorkflowEndpoint",
+            "hostedConversationEndpoint",
+            "hostedServicePrincipalId",
+            "businessAllowedClientIds",
+            "oboAllowedScopes",
         ):
             self.assertIn("appDeployment", app_parameters[name]["value"])
         for component in ("API", "WEB"):

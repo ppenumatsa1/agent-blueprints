@@ -231,11 +231,7 @@ class ObservabilityTests(unittest.TestCase):
                 pass
 
         spans = self.exporter.get_finished_spans()
-        span = next(
-            item
-            for item in spans
-            if item.name == "order_resolution.workflow.resume"
-        )
+        span = next(item for item in spans if item.name == "order_resolution.workflow.resume")
         self.assertEqual(span.context.trace_id, resume_trace_id)
         self.assertNotEqual(span.context.trace_id, start_trace_id)
         self.assertEqual(span.parent.span_id, resume_root.get_span_context().span_id)
@@ -329,9 +325,7 @@ class ObservabilityTests(unittest.TestCase):
         self.assertEqual(span.attributes["blueprint.workflow.outcome"], "approved")
 
     def test_authoritative_outcome_enriches_existing_spans_without_duplicate_spans(self):
-        with patch(
-            "app.order_resolution.observability.trace.get_tracer", return_value=self.tracer
-        ):
+        with patch("app.order_resolution.observability.trace.get_tracer", return_value=self.tracer):
             with self.tracer.start_as_current_span("executor.process hitl"):
                 with workflow_stage_span(
                     "resume", case_id=self.case_id, conversation_id="conversation-1"

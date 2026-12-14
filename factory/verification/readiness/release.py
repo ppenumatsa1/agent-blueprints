@@ -104,8 +104,7 @@ def _artifact_issues(manifest, item, root, dimension):
             if (
                 dimension != "implementation"
                 and manifest["deployment_revision"] is not None
-                and artifact.get("deployment_revision")
-                != manifest["deployment_revision"]
+                and artifact.get("deployment_revision") != manifest["deployment_revision"]
             ):
                 issues.append(
                     f"{item['reference']}: artifact deployment_revision does not corroborate the manifest"
@@ -114,9 +113,7 @@ def _artifact_issues(manifest, item, root, dimension):
             if success_issue:
                 issues.append(f"{item['reference']}: {success_issue}")
         else:
-            issues.append(
-                f"{item['reference']}: passing evidence must be a JSON object"
-            )
+            issues.append(f"{item['reference']}: passing evidence must be a JSON object")
     except InputError as error:
         issues.append(str(error))
     return issues
@@ -155,14 +152,11 @@ def validate_release_evidence(manifest_path, evidence_root):
             missing_checks = set(dimension["required_checks"]) - valid_checks
             if missing_checks:
                 issues.append(
-                    "Missing valid evidence for checks: "
-                    + ", ".join(sorted(missing_checks))
+                    "Missing valid evidence for checks: " + ", ".join(sorted(missing_checks))
                 )
             if name == "azure_runtime":
                 if manifest["deployment_revision"] is None:
-                    issues.append(
-                        "Azure runtime evidence requires an exact deployment revision."
-                    )
+                    issues.append("Azure runtime evidence requires an exact deployment revision.")
                 missing_kinds = AZURE_REQUIRED_KINDS - valid_kinds
                 if missing_kinds:
                     issues.append(
@@ -202,9 +196,7 @@ def validate_release_evidence(manifest_path, evidence_root):
         }
 
     statuses = {dimension["status"] for dimension in report["dimensions"].values()}
-    report["overall_status"] = next(
-        state for state in STATE_PRECEDENCE if state in statuses
-    )
+    report["overall_status"] = next(state for state in STATE_PRECEDENCE if state in statuses)
     return report
 
 
@@ -228,9 +220,7 @@ def main():
         try:
             args.output.write_text(text, encoding="utf-8")
         except OSError as error:
-            print(
-                json.dumps({"error": f"Cannot write report: {error}"}), file=sys.stderr
-            )
+            print(json.dumps({"error": f"Cannot write report: {error}"}), file=sys.stderr)
             return 2
     else:
         print(text, end="")

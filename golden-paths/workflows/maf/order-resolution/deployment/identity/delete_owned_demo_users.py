@@ -31,10 +31,8 @@ class DeleteClient(r.GraphClient):
         if (
             alias not in self.aliases
             or alias not in r.DEMO_MATRIX
-            or self.source.data["users"].get(alias)
-            != {"status": "created", "id": identifier}
-            or self.deletion.data["users"].get(alias)
-            != {"status": "pending", "id": identifier}
+            or self.source.data["users"].get(alias) != {"status": "created", "id": identifier}
+            or self.deletion.data["users"].get(alias) != {"status": "pending", "id": identifier}
         ):
             raise r.ReviewerError("Deletion is outside the selected journal binding.")
         request = Request(
@@ -54,9 +52,7 @@ class DeleteClient(r.GraphClient):
                 status,
             ) from None
         except (URLError, TimeoutError, OSError):
-            raise r.GraphError(
-                "Graph deletion outcome is unknown; do not retry."
-            ) from None
+            raise r.GraphError("Graph deletion outcome is unknown; do not retry.") from None
         if status != 204 or body:
             raise r.GraphError("Graph deletion outcome is unconfirmed; do not retry.")
 
@@ -65,9 +61,7 @@ def verify_scopes(token: str) -> None:
     # This only rejects insufficient tokens; Graph itself authenticates the token.
     try:
         payload = token.split(".")[1]
-        claims = json.loads(
-            base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4))
-        )
+        claims = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
         scopes = set(claims["scp"].split())
     except (IndexError, KeyError, TypeError, ValueError, AttributeError):
         raise r.ReviewerError("Cannot verify delegated deletion permission.") from None
@@ -76,15 +70,9 @@ def verify_scopes(token: str) -> None:
 
 
 class DeleteJournal(r.ReviewerJournal):
-    def __init__(
-        self, path: Path, tenant: str, api: str, service: str, domain: str, prefix: str
-    ):
-        super().__init__(
-            path, r.Target(tenant, api, tenant, f"{prefix}@{domain}", None)
-        )
-        self.target_hash = r.fingerprint(
-            "demo-delete-1", tenant, api, service, domain, prefix
-        )
+    def __init__(self, path: Path, tenant: str, api: str, service: str, domain: str, prefix: str):
+        super().__init__(path, r.Target(tenant, api, tenant, f"{prefix}@{domain}", None))
+        self.target_hash = r.fingerprint("demo-delete-1", tenant, api, service, domain, prefix)
 
     def _initial_data(self):
         return {
@@ -137,9 +125,7 @@ def inspect_target(client, tenant, api, service_id, domain):
         )
     ):
         raise r.ReviewerError("Tenant or managed domain does not match.")
-    app = client.get(
-        r.selected_path(f"/applications(appId='{api}')", "appId", "signInAudience")
-    )
+    app = client.get(r.selected_path(f"/applications(appId='{api}')", "appId", "signInAudience"))
     service = client.get(
         r.selected_path(
             f"/servicePrincipals(appId='{api}')",
@@ -164,11 +150,7 @@ def inspect_target(client, tenant, api, service_id, domain):
         raise r.ReviewerError("API target does not match.")
     roles = {}
     for name in ("Workflow.User", "Order.Support", "Order.Supervisor"):
-        matches = [
-            v
-            for v in service["appRoles"]
-            if isinstance(v, dict) and v.get("value") == name
-        ]
+        matches = [v for v in service["appRoles"] if isinstance(v, dict) and v.get("value") == name]
         if (
             len(matches) != 1
             or matches[0].get("isEnabled") is not True
@@ -223,9 +205,7 @@ def confirmed_deleted(client, identifier, upn):
         if when > datetime.now(timezone.utc) + timedelta(minutes=5):
             raise ValueError
     except (ValueError, OverflowError):
-        raise r.ReviewerError(
-            "Deleted identity timestamp cannot be verified."
-        ) from None
+        raise r.ReviewerError("Deleted identity timestamp cannot be verified.") from None
     if (
         str(deleted.get("id", "")).casefold() != identifier
         or deleted.get("@odata.type") != "#microsoft.graph.user"
@@ -257,9 +237,7 @@ def inspect_user(client, source, alias, identifier, upn, service, roles):
             )
             or user.get("assignedLicenses") != []
         ):
-            raise r.ReviewerError(
-                "User binding, account properties or licenses do not match."
-            )
+            raise r.ReviewerError("User binding, account properties or licenses do not match.")
     if client.collection(f"/users/{identifier}/transitiveMemberOf"):
         raise r.ReviewerError("User has directory memberships.")
     if client.collection(f"/users/{identifier}/ownedObjects"):
@@ -269,10 +247,7 @@ def inspect_user(client, source, alias, identifier, upn, service, roles):
     for record in source.data["assignments"].values():
         if record["alias"] != alias:
             continue
-        if (
-            record["principal"] != identifier
-            or record["role_id"] != roles[record["role"]]
-        ):
+        if record["principal"] != identifier or record["role_id"] != roles[record["role"]]:
             raise r.ReviewerError("Assignment journal binding does not match.")
         if record["status"] not in ("created", "deleted"):
             raise r.ReviewerError("Assignment ownership or outcome is unresolved.")
@@ -286,19 +261,13 @@ def inspect_user(client, source, alias, identifier, upn, service, roles):
         if not isinstance(receipt, str) or receipt not in expected or receipt in seen:
             raise r.ReviewerError("Unexpected assignment detected.")
         record = expected[receipt]
-        r.checked_assignment_receipt(
-            grant, identifier, service, record["role_id"], receipt
-        )
+        r.checked_assignment_receipt(grant, identifier, service, record["role_id"], receipt)
         direct = client.get(f"/servicePrincipals/{service}/appRoleAssignedTo/{receipt}")
-        r.checked_assignment_receipt(
-            direct, identifier, service, record["role_id"], receipt
-        )
+        r.checked_assignment_receipt(direct, identifier, service, record["role_id"], receipt)
         seen.add(receipt)
 
 
-def execute(
-    client, source, deletion, tenant, api, service, domain, prefix, aliases, *, apply
-):
+def execute(client, source, deletion, tenant, api, service, domain, prefix, aliases, *, apply):
     if (
         not aliases
         or len(set(aliases)) != len(aliases)
@@ -313,9 +282,7 @@ def execute(
         identifier = r.guid(user["id"], "Journal user ID")
         record = deletion.data["users"].get(alias)
         if record and (record["id"] != identifier or record["status"] == "pending"):
-            raise r.ReviewerError(
-                "Deletion binding or prior outcome requires reconciliation."
-            )
+            raise r.ReviewerError("Deletion binding or prior outcome requires reconciliation.")
         upn = f"{prefix}-{alias}@{domain}"
         if record:
             confirmed_deleted(client, identifier, upn)
@@ -328,9 +295,7 @@ def execute(
         if alias in deletion.data["users"]:
             actions.append({"alias": alias, "action": "already-confirmed"})
             continue
-        actions.append(
-            {"alias": alias, "action": "soft-delete" if apply else "would-soft-delete"}
-        )
+        actions.append({"alias": alias, "action": "soft-delete" if apply else "would-soft-delete"})
         if apply:
             # Refresh all safety checks immediately before each irreversible request.
             roles = inspect_target(client, tenant, api, service, domain)
@@ -410,9 +375,7 @@ def main(argv=None):
     try:
         args = parser.parse_args(argv)
         if not args.confirm_isolated_development:
-            raise r.ReviewerError(
-                "Explicit isolated-development confirmation is required."
-            )
+            raise r.ReviewerError("Explicit isolated-development confirmation is required.")
         if not args.confirm_personal_single_writer:
             raise r.ReviewerError(
                 "Explicit personal single-writer tenant confirmation is required."
@@ -431,12 +394,8 @@ def main(argv=None):
             raise r.ReviewerError("Existing ownership journal required.")
         if args.reconcile and not args.deletion_journal.is_file():
             raise r.ReviewerError("Existing deletion journal required.")
-        source = r.DemoJournal(
-            args.source_journal, tenant, api, service, domain, prefix
-        )
-        deletion = DeleteJournal(
-            args.deletion_journal, tenant, api, service, domain, prefix
-        )
+        source = r.DemoJournal(args.source_journal, tenant, api, service, domain, prefix)
+        deletion = DeleteJournal(args.deletion_journal, tenant, api, service, domain, prefix)
         if source.path == deletion.path:
             raise r.ReviewerError("Ownership and deletion journals must be distinct.")
         if (
@@ -446,9 +405,7 @@ def main(argv=None):
         ):
             raise r.ReviewerError("Select distinct explicit demo aliases.")
         with source, deletion:
-            base = r.graph_client(
-                r.Target(tenant, api, tenant, f"{prefix}@{domain}", None)
-            )
+            base = r.graph_client(r.Target(tenant, api, tenant, f"{prefix}@{domain}", None))
             verify_scopes(base._token)
             client = DeleteClient(base._token, source, deletion, args.alias)
             if args.reconcile:
@@ -479,11 +436,7 @@ def main(argv=None):
         print(
             json.dumps(
                 {
-                    "mode": "reconciled"
-                    if args.reconcile
-                    else "applied"
-                    if args.apply
-                    else "plan",
+                    "mode": "reconciled" if args.reconcile else "applied" if args.apply else "plan",
                     "actions": actions,
                     "limitations": [
                         "PIM eligible and future assignments were not checked.",

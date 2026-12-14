@@ -277,7 +277,8 @@ if ($DeploymentMode -ceq 'Azd') {
     $values = Get-AzdEnvironmentValues
     $SubscriptionId = Get-RequiredValue $values 'AZURE_SUBSCRIPTION_ID'
     $TenantId = Get-RequiredValue $values 'AZURE_TENANT_ID'
-} else {
+}
+else {
     & "$PSScriptRoot\preflight.ps1" `
         -DeploymentMode AzureCli `
         -SubscriptionId $SubscriptionId `
@@ -323,38 +324,38 @@ $redirectUris = @($redirectUris | Sort-Object -Unique)
 $existingScopes = @($apiApplication.api.oauth2PermissionScopes)
 $scopeDefinitions = @(
     @{
-        value = 'workflow.read'
+        value                   = 'workflow.read'
         adminConsentDisplayName = 'Read workflow cases'
         adminConsentDescription = 'Read workflow cases available to the signed-in user.'
-        userConsentDisplayName = 'Read workflow cases'
-        userConsentDescription = 'Read workflow cases available to you.'
+        userConsentDisplayName  = 'Read workflow cases'
+        userConsentDescription  = 'Read workflow cases available to you.'
     }
     @{
-        value = 'workflow.write'
+        value                   = 'workflow.write'
         adminConsentDisplayName = 'Create workflow cases'
         adminConsentDescription = 'Create workflow cases for the signed-in user.'
-        userConsentDisplayName = 'Create workflow cases'
-        userConsentDescription = 'Create workflow cases for you.'
+        userConsentDisplayName  = 'Create workflow cases'
+        userConsentDescription  = 'Create workflow cases for you.'
     }
     @{
-        value = 'workflow.approve'
+        value                   = 'workflow.approve'
         adminConsentDisplayName = 'Decide authorized workflow cases'
         adminConsentDescription = 'Approve or reject workflow cases permitted by application policy.'
-        userConsentDisplayName = 'Decide authorized workflow cases'
-        userConsentDescription = 'Approve or reject workflow cases permitted by application policy.'
+        userConsentDisplayName  = 'Decide authorized workflow cases'
+        userConsentDescription  = 'Approve or reject workflow cases permitted by application policy.'
     }
 )
 $scopes = @(
     foreach ($definition in $scopeDefinitions) {
         @{
-            id = Get-StableId -Items $existingScopes -Value $definition.value
-            isEnabled = $true
-            type = 'User'
-            value = $definition.value
+            id                      = Get-StableId -Items $existingScopes -Value $definition.value
+            isEnabled               = $true
+            type                    = 'User'
+            value                   = $definition.value
             adminConsentDisplayName = $definition.adminConsentDisplayName
             adminConsentDescription = $definition.adminConsentDescription
-            userConsentDisplayName = $definition.userConsentDisplayName
-            userConsentDescription = $definition.userConsentDescription
+            userConsentDisplayName  = $definition.userConsentDisplayName
+            userConsentDescription  = $definition.userConsentDescription
         }
     }
 )
@@ -362,41 +363,41 @@ $scopes = @(
 $existingRoles = @($apiApplication.appRoles)
 $roleDefinitions = @(
     @{
-        value = 'Workflow.User'
-        displayName = 'Workflow user'
-        description = 'Access workflow cases permitted by the application authorization policy.'
+        value              = 'Workflow.User'
+        displayName        = 'Workflow user'
+        description        = 'Access workflow cases permitted by the application authorization policy.'
         allowedMemberTypes = @('User')
     }
     @{
-        value = 'Workflow.Approver'
-        displayName = 'Workflow approver'
-        description = 'Approve or reject assigned workflow cases.'
+        value              = 'Workflow.Approver'
+        displayName        = 'Workflow approver'
+        description        = 'Approve or reject assigned workflow cases.'
         allowedMemberTypes = @('User')
     }
     @{
-        value = 'Order.Support'
-        preferredId = 'c0f1c53e-4e16-54bc-908c-92a05d57a6ca'
-        displayName = 'Order support'
-        description = 'Access permitted order information.'
+        value              = 'Order.Support'
+        preferredId        = 'c0f1c53e-4e16-54bc-908c-92a05d57a6ca'
+        displayName        = 'Order support'
+        description        = 'Access permitted order information.'
         allowedMemberTypes = @('User')
     }
     @{
-        value = 'Order.Supervisor'
-        preferredId = 'b7556710-1b1b-50b9-a887-6ef76a20253c'
-        displayName = 'Order supervisor'
-        description = 'Access permitted order and payment information.'
+        value              = 'Order.Supervisor'
+        preferredId        = 'b7556710-1b1b-50b9-a887-6ef76a20253c'
+        displayName        = 'Order supervisor'
+        description        = 'Access permitted order and payment information.'
         allowedMemberTypes = @('User')
     }
     @{
-        value = 'Acceptance.Operator'
-        displayName = 'Acceptance operator'
-        description = 'Run bounded synthetic acceptance controls in an explicitly enabled environment.'
+        value              = 'Acceptance.Operator'
+        displayName        = 'Acceptance operator'
+        description        = 'Run bounded synthetic acceptance controls in an explicitly enabled environment.'
         allowedMemberTypes = @('User')
     }
     @{
-        value = 'Hosted.Workflow.Invoke'
-        displayName = 'Hosted workflow service'
-        description = 'Use internal hosted-workflow business-state operations.'
+        value              = 'Hosted.Workflow.Invoke'
+        displayName        = 'Hosted workflow service'
+        description        = 'Use internal hosted-workflow business-state operations.'
         allowedMemberTypes = @('Application')
     }
 )
@@ -404,19 +405,19 @@ $roles = @(
     foreach ($definition in $roleDefinitions) {
         $id = Get-StableId -Items $existingRoles -Value $definition.value -PreferredId $definition.preferredId
         $existingDemoRole = @($existingRoles | Where-Object {
-            $_.value -ceq $definition.value -and $_.value -cin @('Order.Support', 'Order.Supervisor')
-        })
+                $_.value -ceq $definition.value -and $_.value -cin @('Order.Support', 'Order.Supervisor')
+            })
         if ($existingDemoRole.Count -eq 1) {
             $existingDemoRole[0]
             continue
         }
         @{
-            id = $id
+            id                 = $id
             allowedMemberTypes = $definition.allowedMemberTypes
-            description = $definition.description
-            displayName = $definition.displayName
-            isEnabled = $true
-            value = $definition.value
+            description        = $definition.description
+            displayName        = $definition.displayName
+            isEnabled          = $true
+            value              = $definition.value
         }
     }
     $existingRoles | Where-Object { $null -ne $_ -and $_.value -cnotin @($roleDefinitions.value) }
@@ -440,10 +441,11 @@ $preauthorizations = @(
     foreach ($entry in @($apiApplication.api.preAuthorizedApplications | Where-Object { $null -ne $_ })) {
         if ($entry.appId -cin (@($spaApplication.appId) + $operatorClientIds)) {
             @{
-                appId = $entry.appId
+                appId                  = $entry.appId
                 delegatedPermissionIds = @(@($entry.delegatedPermissionIds) + $bootstrapScopeIds | Sort-Object -Unique)
             }
-        } else { $entry }
+        }
+        else { $entry }
     }
     foreach ($clientId in @(@($spaApplication.appId) + $operatorClientIds | Sort-Object -Unique)) {
         if ($clientId -cnotin @($apiApplication.api.preAuthorizedApplications.appId)) {
@@ -456,7 +458,7 @@ $spaResourceAccess = @(
         if ($entry.resourceAppId -cne $apiApplication.appId) { $entry }
     }
     @{
-        resourceAppId = $apiApplication.appId
+        resourceAppId  = $apiApplication.appId
         resourceAccess = @(
             foreach ($entry in @($spaApplication.requiredResourceAccess | Where-Object { $_.resourceAppId -ceq $apiApplication.appId })) {
                 $entry.resourceAccess
@@ -474,11 +476,11 @@ if ($Apply) {
     Invoke-GraphPatch -ObjectId $apiApplication.id -Body @{
         signInAudience = 'AzureADMyOrg'
         identifierUris = $identifierUris
-        appRoles = $roles
-        api = @{
+        appRoles       = $roles
+        api            = @{
             requestedAccessTokenVersion = 2
-            oauth2PermissionScopes = $scopes
-            preAuthorizedApplications = @($apiApplication.api.preAuthorizedApplications | Where-Object { $null -ne $_ })
+            oauth2PermissionScopes      = $scopes
+            preAuthorizedApplications   = @($apiApplication.api.preAuthorizedApplications | Where-Object { $null -ne $_ })
         }
     }
     $scopeIds = @($scopes.id | Sort-Object)
@@ -505,16 +507,16 @@ if ($Apply) {
     Invoke-GraphPatch -ObjectId $apiApplication.id -Body @{
         signInAudience = 'AzureADMyOrg'
         identifierUris = $identifierUris
-        appRoles = $roles
-        api = @{
+        appRoles       = $roles
+        api            = @{
             requestedAccessTokenVersion = 2
-            oauth2PermissionScopes = $scopes
-            preAuthorizedApplications = $preauthorizations
+            oauth2PermissionScopes      = $scopes
+            preAuthorizedApplications   = $preauthorizations
         }
     }
     Invoke-GraphPatch -ObjectId $spaApplication.id -Body @{
-        signInAudience = 'AzureADMyOrg'
-        spa = @{
+        signInAudience         = 'AzureADMyOrg'
+        spa                    = @{
             redirectUris = $redirectUris
         }
         requiredResourceAccess = $spaResourceAccess
@@ -581,7 +583,7 @@ $valid = (
     @($requiredRoleValues | Where-Object { $_ -cnotin $configuredRoleValues }).Count -eq 0 -and
     $configuredHostedServiceRoles.Count -eq 1 -and
     @($redirectUris | Where-Object { $_ -notin @($spaApplication.spa.redirectUris) }).Count -eq 0 -and
-        -not (Compare-Object $requiredClientIds $configuredClientIds) -and
+    -not (Compare-Object $requiredClientIds $configuredClientIds) -and
     $configuredClientsHaveScopes -and
     @($requiredScopeIds | Where-Object { $_ -notin $configuredResourceScopeIds }).Count -eq 0
 )
@@ -593,7 +595,7 @@ $hostedServiceRole = $configuredRoles |
     Where-Object { $_.value -ceq 'Hosted.Workflow.Invoke' } |
     Select-Object -First 1
 $apiAssignmentUrl =
-    "https://graph.microsoft.com/v1.0/servicePrincipals/$($apiServicePrincipal.id)/appRoleAssignments"
+"https://graph.microsoft.com/v1.0/servicePrincipals/$($apiServicePrincipal.id)/appRoleAssignments"
 $apiAssignmentPayload = az rest `
     --method get `
     --url $apiAssignmentUrl `
@@ -619,7 +621,7 @@ if ($HostedServicePrincipalObjectId) {
         throw 'HostedServicePrincipalObjectId must be one Entra object GUID.'
     }
     $assignmentUrl =
-        "https://graph.microsoft.com/v1.0/servicePrincipals/$HostedServicePrincipalObjectId/appRoleAssignments"
+    "https://graph.microsoft.com/v1.0/servicePrincipals/$HostedServicePrincipalObjectId/appRoleAssignments"
     $assignmentPayload = az rest `
         --method get `
         --url $assignmentUrl `
@@ -644,10 +646,11 @@ if ($HostedServicePrincipalObjectId) {
         }
         $hostedServiceAssignment = Invoke-GraphPost -Url $assignmentUrl -Body @{
             principalId = $HostedServicePrincipalObjectId
-            resourceId = $apiServicePrincipal.id
-            appRoleId = $hostedServiceRole.id
+            resourceId  = $apiServicePrincipal.id
+            appRoleId   = $hostedServiceRole.id
         }
-    } else {
+    }
+    else {
         $hostedServiceAssignment = $hostedServiceAssignments[0]
     }
 }
@@ -693,34 +696,34 @@ if ($OperatorObjectId) {
                 Invoke-GraphPost `
                     -Url "https://graph.microsoft.com/v1.0/servicePrincipals/$($apiServicePrincipal.id)/appRoleAssignedTo" `
                     -Body @{
-                        principalId = $OperatorObjectId
-                        resourceId = $apiServicePrincipal.id
-                        appRoleId = $role.id
-                    }
+                    principalId = $OperatorObjectId
+                    resourceId  = $apiServicePrincipal.id
+                    appRoleId   = $role.id
+                }
             )
         }
         $operatorAssignments += [ordered]@{
-            role = $role.value
+            role         = $role.value
             assignmentId = $assignments[0].id
         }
     }
 }
 
 [ordered]@{
-    status = 'passed'
-    mutationPerformed = [bool]$Apply
-    tenantId = $TenantId
-    apiClientId = $apiApplication.appId
-    apiAppIdUri = $resolvedApiAppIdUri
-    apiServicePrincipalObjectId = $apiServicePrincipal.id
-    spaClientId = $spaApplication.appId
+    status                            = 'passed'
+    mutationPerformed                 = [bool]$Apply
+    tenantId                          = $TenantId
+    apiClientId                       = $apiApplication.appId
+    apiAppIdUri                       = $resolvedApiAppIdUri
+    apiServicePrincipalObjectId       = $apiServicePrincipal.id
+    spaClientId                       = $spaApplication.appId
     preAuthorizedClientApplicationIds = $requiredClientIds
-    redirectUris = $redirectUris
-    delegatedScopes = @($scopeDefinitions.value)
-    appRoles = @($roleDefinitions.value)
-    hostedServiceAppRoleId = $hostedServiceRole.id
-    hostedServiceRoleValue = $hostedServiceRole.value
-    hostedServiceAssignmentId = $hostedServiceAssignment.id
-    operatorObjectId = $OperatorObjectId
-    operatorAssignments = $operatorAssignments
+    redirectUris                      = $redirectUris
+    delegatedScopes                   = @($scopeDefinitions.value)
+    appRoles                          = @($roleDefinitions.value)
+    hostedServiceAppRoleId            = $hostedServiceRole.id
+    hostedServiceRoleValue            = $hostedServiceRole.value
+    hostedServiceAssignmentId         = $hostedServiceAssignment.id
+    operatorObjectId                  = $OperatorObjectId
+    operatorAssignments               = $operatorAssignments
 } | ConvertTo-Json -Depth 5

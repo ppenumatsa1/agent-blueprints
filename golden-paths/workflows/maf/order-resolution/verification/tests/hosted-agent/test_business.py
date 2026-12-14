@@ -222,7 +222,12 @@ class BusinessStoreTests(unittest.TestCase):
         store = self.store(request=request)
         owner = store.for_binding(self.caller, "conversation", "owner")
         reviewer = store.for_binding(self.caller, "conversation", "reviewer")
-        values = (self.case_id, "ordr-delegated-test", "expected-checkpoint", "synthetic-checkpoint")
+        values = (
+            self.case_id,
+            "ordr-delegated-test",
+            "expected-checkpoint",
+            "synthetic-checkpoint",
+        )
         with self.assertRaises(PermissionError):
             reviewer.prepare_checkpoint_approval(*values)
         with self.assertRaisesRegex(AmbiguousBusinessOperation, "acknowledgment is invalid"):

@@ -73,9 +73,7 @@ class ReconcileDeploymentValuesTests(unittest.TestCase):
         web_app = {
             "properties": {
                 "latestReadyRevisionName": "web--revision",
-                "template": {
-                    "containers": [{"image": "registry/web@sha256:" + "b" * 64}]
-                },
+                "template": {"containers": [{"image": "registry/web@sha256:" + "b" * 64}]},
             }
         }
         scope = f"{project}/agents/order-resolution"
@@ -108,9 +106,7 @@ class ReconcileDeploymentValuesTests(unittest.TestCase):
         self.assertEqual(result["AGENT_VERSION"], "2")
         self.assertEqual(result["DEPLOYMENT_REVISION"], "c" * 40)
         self.assertEqual(result["AZURE_HOSTED_AGENT_RBAC_SCOPE"], scope)
-        self.assertEqual(
-            result["AZURE_HOSTED_API_APP_ROLE_ASSIGNMENT_ID"], "app-role-assignment"
-        )
+        self.assertEqual(result["AZURE_HOSTED_API_APP_ROLE_ASSIGNMENT_ID"], "app-role-assignment")
         self.assertEqual(
             result["AZURE_HOSTED_APPINSIGHTS_ROLE_ASSIGNMENT_ID"],
             "monitoring-role-assignment",
@@ -149,9 +145,7 @@ class ReconcileDeploymentValuesTests(unittest.TestCase):
                 deployment_revision="c" * 40,
                 agent_name="order-resolution",
                 responses_endpoint=self.endpoint("order-resolution", "responses"),
-                conversation_endpoint=self.endpoint(
-                    "order-resolution", "conversations"
-                ),
+                conversation_endpoint=self.endpoint("order-resolution", "conversations"),
                 api_app=stale_api,
                 web_app=web_app,
                 agent_role_assignments=[{"id": "role-assignment", "scope": scope}],
@@ -170,9 +164,7 @@ class ReconcileDeploymentValuesTests(unittest.TestCase):
                 hosted_app_role_assignments=[{"id": "app-role-assignment"}],
                 acceptance_mode=True,
             )
-        with self.assertRaisesRegex(
-            module.ReconciliationError, "exact-component scoped"
-        ):
+        with self.assertRaisesRegex(module.ReconciliationError, "exact-component scoped"):
             module.reconcile(
                 values,
                 journal,
@@ -180,9 +172,7 @@ class ReconcileDeploymentValuesTests(unittest.TestCase):
                 deployment_revision="c" * 40,
                 agent_name="order-resolution",
                 responses_endpoint=self.endpoint("order-resolution", "responses"),
-                conversation_endpoint=self.endpoint(
-                    "order-resolution", "conversations"
-                ),
+                conversation_endpoint=self.endpoint("order-resolution", "conversations"),
                 api_app=api_app,
                 web_app=web_app,
                 agent_role_assignments=[{"id": "role-assignment", "scope": scope}],
@@ -255,9 +245,7 @@ class ReconcileDeploymentValuesTests(unittest.TestCase):
                 web_app={
                     "properties": {
                         "latestReadyRevisionName": "web--1",
-                        "template": {
-                            "containers": [{"image": "r/w@sha256:" + "b" * 64}]
-                        },
+                        "template": {"containers": [{"image": "r/w@sha256:" + "b" * 64}]},
                     }
                 },
                 agent_role_assignments=[{"id": "bad", "scope": "/wrong"}],

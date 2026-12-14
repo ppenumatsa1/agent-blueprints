@@ -98,8 +98,7 @@ def verify_container_app(subscription: str, resource_group: str, name: str) -> d
     active = [
         item
         for item in revisions
-        if item.get("active") is True
-        or (item.get("properties") or {}).get("active") is True
+        if item.get("active") is True or (item.get("properties") or {}).get("active") is True
     ]
     if len(active) != 1:
         raise VerificationError(f"{name} must have exactly one active revision.")
@@ -144,9 +143,7 @@ def verify_api_runtime(
         "--name",
         name,
     )
-    containers = ((app.get("properties") or {}).get("template") or {}).get(
-        "containers", []
-    )
+    containers = ((app.get("properties") or {}).get("template") or {}).get("containers", [])
     environment = {
         item.get("name"): item.get("value", item.get("secretRef"))
         for item in (containers[0].get("env", []) if containers else [])
@@ -210,9 +207,7 @@ def request_status(url: str, expected: set[int]) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--deployment-mode", choices=("azure-cli", "azd"), default="azure-cli"
-    )
+    parser.add_argument("--deployment-mode", choices=("azure-cli", "azd"), default="azure-cli")
     parser.add_argument("--values-file")
     arguments = parser.parse_args()
     try:
@@ -259,10 +254,7 @@ def main() -> int:
         )
         if values["AZURE_HOSTED_AGENT_RBAC_SCOPE"].lower() != expected_agent_scope.lower():
             raise VerificationError("Hosted Agent RBAC scope is not the exact agent scope.")
-        if (
-            values["AZURE_HOSTED_AGENT_RBAC_SCOPE_SOURCE"]
-            != "official-foundry-agent-scope"
-        ):
+        if values["AZURE_HOSTED_AGENT_RBAC_SCOPE_SOURCE"] != "official-foundry-agent-scope":
             raise VerificationError("Hosted Agent RBAC scope source is not authoritative.")
 
         api = verify_container_app(subscription, resource_group, api_name)

@@ -26,9 +26,7 @@ def _container_image(revision):
     image = revision.get("image")
     if image:
         return image
-    template = revision.get("template") or revision.get("properties", {}).get(
-        "template", {}
-    )
+    template = revision.get("template") or revision.get("properties", {}).get("template", {})
     containers = template.get("containers", [])
     return containers[0].get("image") if len(containers) == 1 else None
 
@@ -36,19 +34,13 @@ def _container_image(revision):
 def _verify_container(service, revisions, expected_revision):
     if not isinstance(revisions, list):
         raise ValueError(f"{service} revision evidence must be a list.")
-    active = [
-        revision
-        for revision in revisions
-        if _field(revision, "active", "isActive") is True
-    ]
+    active = [revision for revision in revisions if _field(revision, "active", "isActive") is True]
     if len(active) != 1:
         raise ValueError(f"{service} must have exactly one active revision.")
     revision = active[0]
     name = _field(revision, "name", "revisionName")
     if name != expected_revision:
-        raise ValueError(
-            f"{service} active revision does not match the expected revision."
-        )
+        raise ValueError(f"{service} active revision does not match the expected revision.")
     if _field(revision, "trafficWeight", "traffic_weight") != 100:
         raise ValueError(f"{service} active revision must receive 100 percent traffic.")
     health = _field(revision, "healthState", "health_state")
@@ -71,30 +63,21 @@ def _verify_container(service, revisions, expected_revision):
     }
 
 
-def _verify_hosted_agent(
-    inspection, expected_version, source_revision, deployment_revision
-):
+def _verify_hosted_agent(inspection, expected_version, source_revision, deployment_revision):
     if inspection.get("source_revision") != source_revision:
         raise ValueError("Hosted-agent inspection source revision mismatch.")
     if inspection.get("deployment_revision") != deployment_revision:
         raise ValueError("Hosted-agent inspection deployment revision mismatch.")
-    if (
-        inspection.get("status") != "active"
-        or inspection.get("is_active_version") is not True
-    ):
+    if inspection.get("status") != "active" or inspection.get("is_active_version") is not True:
         raise ValueError("Hosted-agent version is not active.")
     if str(inspection.get("version")) != str(expected_version):
-        raise ValueError(
-            "Hosted-agent active version does not match the expected version."
-        )
+        raise ValueError("Hosted-agent active version does not match the expected version.")
     image = inspection.get("image")
     if not isinstance(image, str) or not DIGEST_IMAGE.fullmatch(image):
         raise ValueError("Hosted-agent image is not pinned by SHA-256 digest.")
     immutable = inspection.get("immutable_image_digest")
     if immutable not in (True, image.rsplit("@", 1)[1]):
-        raise ValueError(
-            "Hosted-agent inspection did not verify an immutable image digest."
-        )
+        raise ValueError("Hosted-agent inspection did not verify an immutable image digest.")
     return {
         "version": str(expected_version),
         "image": image,

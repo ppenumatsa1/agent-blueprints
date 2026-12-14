@@ -296,9 +296,17 @@ class ApplicationTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_native_start_pairs_approval_only_after_exact_checkpoint_receipt(self):
         config = AgentConfig(
-            agent_name="synthetic", agent_version="1", agent_id="synthetic",
-            is_hosted=False, project_endpoint="", project_id="", session_id="session-1",
-            port=0, appinsights_connection_string="", otlp_endpoint="", sse_keepalive_interval=0,
+            agent_name="synthetic",
+            agent_version="1",
+            agent_id="synthetic",
+            is_hosted=False,
+            project_endpoint="",
+            project_id="",
+            session_id="session-1",
+            port=0,
+            appinsights_connection_string="",
+            otlp_endpoint="",
+            sse_keepalive_interval=0,
         )
         platform = FoundryAgentRequestContext(
             user_id=self.caller.user_id,
@@ -323,7 +331,9 @@ class ApplicationTests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(store.case.status, "created")
                     checkpoint = decode_checkpoint(payload)
                     self.assertEqual(checkpoint.checkpoint_id, checkpoint_id)
-                    self.assertEqual(waiting_approval(checkpoint), (case_id, "conversation-1", request_id))
+                    self.assertEqual(
+                        waiting_approval(checkpoint), (case_id, "conversation-1", request_id)
+                    )
                     self.assertTrue(request_id.startswith(DELEGATED_APPROVAL_PREFIX))
                     prepared.append(checkpoint)
                     if outcome == "rejected":
@@ -338,7 +348,9 @@ class ApplicationTests(unittest.IsolatedAsyncioTestCase):
 
                 store.prepare_checkpoint_approval = prepare
                 store.for_binding = for_binding
-                stage = SimpleNamespace(run=AsyncMock(return_value=SimpleNamespace(status="success")))
+                stage = SimpleNamespace(
+                    run=AsyncMock(return_value=SimpleNamespace(status="success"))
+                )
                 application = GeneratedOrderResolutionApplication(
                     store=store,
                     action=object(),
@@ -357,7 +369,9 @@ class ApplicationTests(unittest.IsolatedAsyncioTestCase):
                 native = NativeResponsesWorkflow(
                     lambda request: application.build_workflow(
                         self.caller,
-                        "conversation-1" if intent == "payment_summary" else request.conversation_id,
+                        "conversation-1"
+                        if intent == "payment_summary"
+                        else request.conversation_id,
                     ),
                     parse,
                     config=config,
@@ -398,28 +412,35 @@ class ApplicationTests(unittest.IsolatedAsyncioTestCase):
                 with (
                     tempfile.TemporaryDirectory(dir=Path.cwd()) as directory,
                     patch.dict(os.environ, {"AGENTSERVER_STATE_ROOT": directory}),
-                    patch.object(CheckpointStoreProvider, "get_store_for_scope", return_value=storage),
+                    patch.object(
+                        CheckpointStoreProvider, "get_store_for_scope", return_value=storage
+                    ),
                     patch(
                         "agent_framework_foundry_hosting._workflow_responses.get_request_context",
                         return_value=platform,
                     ),
                 ):
                     events = [
-                        event async for event in native.response_events(payload, context, asyncio.Event())
+                        event
+                        async for event in native.response_events(payload, context, asyncio.Event())
                     ]
                 self.assertEqual(len(prepared), 1, repr(events))
                 self.assertEqual(callback_bindings[-1], (self.caller, "conversation-1", "owner"))
                 self.assertEqual(store.prepared, [])
                 self.assertEqual(store.applied, [])
-                self.assertEqual(store.case.status, "created" if outcome == "rejected" else "pending")
+                self.assertEqual(
+                    store.case.status, "created" if outcome == "rejected" else "pending"
+                )
                 wire_approvals = [
-                    event for event in events
+                    event
+                    for event in events
                     if isinstance(event, dict)
                     and event.get("type") == "response.output_item.added"
                     and event["item"].get("type") == "function_call"
                 ]
                 terminal = [
-                    event["response"] for event in events
+                    event["response"]
+                    for event in events
                     if isinstance(event, dict)
                     and event.get("type") in {"response.completed", "response.failed"}
                 ]
@@ -439,9 +460,17 @@ class ApplicationTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_stateless_native_review_restores_the_graph_only_after_toolbox(self):
         config = AgentConfig(
-            agent_name="synthetic", agent_version="1", agent_id="synthetic",
-            is_hosted=False, project_endpoint="", project_id="", session_id="session-fresh",
-            port=0, appinsights_connection_string="", otlp_endpoint="", sse_keepalive_interval=0,
+            agent_name="synthetic",
+            agent_version="1",
+            agent_id="synthetic",
+            is_hosted=False,
+            project_endpoint="",
+            project_id="",
+            session_id="session-fresh",
+            port=0,
+            appinsights_connection_string="",
+            otlp_endpoint="",
+            sse_keepalive_interval=0,
         )
         fresh = CallerContext("reviewer-platform-user", "fresh-session", "fresh-call")
         platform = FoundryAgentRequestContext(
@@ -482,11 +511,12 @@ class ApplicationTests(unittest.IsolatedAsyncioTestCase):
                     step = endpoint.rsplit("/", 1)[-1]
                     if step == "observations":
                         return SimpleNamespace(
-                            status_code=200, json=lambda: {
+                            status_code=200,
+                            json=lambda: {
                                 "schema_version": "workflow-step-receipt/1",
                                 "batch_id": json["batch_id"],
                                 "accepted": len(json["events"]),
-                            }
+                            },
                         )
                     self.assertEqual(method, "POST")
                     self.assertEqual(headers["Authorization"], "Bearer internal-service-fixture")
@@ -513,7 +543,8 @@ class ApplicationTests(unittest.IsolatedAsyncioTestCase):
                         case = {key: getattr(original.case, key) for key in api._CASE_KEYS}
                         result = (
                             {"case": case, "proposal": vars(original.proposal)}
-                            if step == "read" else case
+                            if step == "read"
+                            else case
                         )
                     return SimpleNamespace(status_code=200, json=lambda: _encoded(result))
 
@@ -523,16 +554,23 @@ class ApplicationTests(unittest.IsolatedAsyncioTestCase):
                     request=post,
                 )
                 app = GeneratedOrderResolutionApplication(
-                    store=api, action=object(), policy=CaseAccessPolicy(),
-                    identity_bindings=RejectingBindings(), workflow_factory=build_order_resolution_workflow,
+                    store=api,
+                    action=object(),
+                    policy=CaseAccessPolicy(),
+                    identity_bindings=RejectingBindings(),
+                    workflow_factory=build_order_resolution_workflow,
                     native_resume_review_enabled=True,
                 )
                 native = NativeResponsesWorkflow(
                     lambda _request: app.build_review_workflow(fresh),
                     lambda request: parse_turn(app, request),
                     config=config,
-                    checkpoint_store_provider=SimpleNamespace(get_store=lambda **_: InMemoryCheckpointStorage()),
-                    prepare_options=None, resilient_background=True, allowed_oauth_consent_origins=None,
+                    checkpoint_store_provider=SimpleNamespace(
+                        get_store=lambda **_: InMemoryCheckpointStorage()
+                    ),
+                    prepare_options=None,
+                    resilient_background=True,
+                    allowed_oauth_consent_origins=None,
                 )
                 payload = {
                     "input": command.model_dump_json(exclude_none=True),
@@ -547,15 +585,21 @@ class ApplicationTests(unittest.IsolatedAsyncioTestCase):
                 )
                 with (
                     patch.dict(os.environ, {"ORDER_RESOLUTION_HOSTED_TOOLS_ENABLED": "false"}),
-                    patch("order_resolution_hosted.tools.verify_delegated_review", side_effect=verify),
+                    patch(
+                        "order_resolution_hosted.tools.verify_delegated_review", side_effect=verify
+                    ),
                     patch(
                         "agent_framework_foundry_hosting._workflow_responses.get_request_context",
                         return_value=platform,
                     ),
                 ):
-                    events = [event async for event in native.response_events(payload, context, asyncio.Event())]
+                    events = [
+                        event
+                        async for event in native.response_events(payload, context, asyncio.Event())
+                    ]
                 terminal = next(
-                    event["response"] for event in reversed(events)
+                    event["response"]
+                    for event in reversed(events)
                     if isinstance(event, dict)
                     and event.get("type") in ("response.completed", "response.failed")
                 )
@@ -570,7 +614,9 @@ class ApplicationTests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(terminal["status"], "failed")
                 else:
                     self.assertEqual(terminal["status"], "completed", terminal.get("error"))
-                    self.assertEqual(sequence, ["toolbox", "claim", "read", "read", "effect", "finish"])
+                    self.assertEqual(
+                        sequence, ["toolbox", "claim", "read", "read", "effect", "finish"]
+                    )
                     self.assertEqual(original.applied, [decision == "approved"])
                     self.assertTrue(original.case.execution_complete)
 
@@ -596,12 +642,23 @@ class ApplicationTests(unittest.IsolatedAsyncioTestCase):
                 return await super().save(decode_checkpoint(encode_checkpoint(checkpoint)))
 
         config = AgentConfig(
-            agent_name="synthetic", agent_version="1", agent_id="synthetic",
-            is_hosted=False, project_endpoint="", project_id="", session_id="session-1",
-            port=0, appinsights_connection_string="", otlp_endpoint="", sse_keepalive_interval=0,
+            agent_name="synthetic",
+            agent_version="1",
+            agent_id="synthetic",
+            is_hosted=False,
+            project_endpoint="",
+            project_id="",
+            session_id="session-1",
+            port=0,
+            appinsights_connection_string="",
+            otlp_endpoint="",
+            sse_keepalive_interval=0,
         )
         for decision, incorrect_native_id in (
-            ("approved", True), ("rejected", True), ("approved", False), ("rejected", False)
+            ("approved", True),
+            ("rejected", True),
+            ("approved", False),
+            ("rejected", False),
         ):
             with self.subTest(decision=decision, incorrect_native_id=incorrect_native_id):
                 caller = replace(self.caller, session_id=f"session-{uuid4()}")
@@ -610,7 +667,9 @@ class ApplicationTests(unittest.IsolatedAsyncioTestCase):
                 )
                 store = FakeStore(self.case, self.proposal)
                 application = GeneratedOrderResolutionApplication(
-                    store=store, action=object(), policy=CaseAccessPolicy(),
+                    store=store,
+                    action=object(),
+                    policy=CaseAccessPolicy(),
                     identity_bindings=self.bindings,
                     workflow_factory=build_order_resolution_workflow,
                 )
@@ -621,11 +680,12 @@ class ApplicationTests(unittest.IsolatedAsyncioTestCase):
                     return await parse_turn(application, request)
 
                 native = NativeResponsesWorkflow(
-                    lambda request: application.build_workflow(
-                        caller, request.conversation_id
-                    ),
-                    parse, config=config, checkpoint_store_provider=provider,
-                    prepare_options=None, resilient_background=True,
+                    lambda request: application.build_workflow(caller, request.conversation_id),
+                    parse,
+                    config=config,
+                    checkpoint_store_provider=provider,
+                    prepare_options=None,
+                    resilient_background=True,
                     allowed_oauth_consent_origins=None,
                 )
                 completed = {}
@@ -636,15 +696,16 @@ class ApplicationTests(unittest.IsolatedAsyncioTestCase):
                     context = ResponseContext(
                         response_id=response_id,
                         mode_flags=ResponseModeFlags(stream=False, store=True, background=True),
-                        request=payload, conversation_id="conversation-1",
+                        request=payload,
+                        conversation_id="conversation-1",
                     )
                     events = [
-                        event async for event in native.response_events(
-                            payload, context, asyncio.Event()
-                        )
+                        event
+                        async for event in native.response_events(payload, context, asyncio.Event())
                     ]
                     terminal = next(
-                        event["response"] for event in reversed(events)
+                        event["response"]
+                        for event in reversed(events)
                         if isinstance(event, dict)
                         and event.get("type") in ("response.completed", "response.failed")
                     )
@@ -655,24 +716,24 @@ class ApplicationTests(unittest.IsolatedAsyncioTestCase):
 
                 def post(_endpoint, **values):
                     submitted.append(values["json"])
-                    body = asyncio.run_coroutine_threadsafe(
-                        dispatch(values["json"]), loop
-                    ).result(timeout=15)
+                    body = asyncio.run_coroutine_threadsafe(dispatch(values["json"]), loop).result(
+                        timeout=15
+                    )
                     return SimpleNamespace(
                         status_code=200, json=lambda: {"id": body["id"], "status": "queued"}
                     )
 
                 def get(endpoint, **_values):
                     response_id = endpoint.rsplit("/", 1)[-1].split("?")[0]
-                    return SimpleNamespace(
-                        status_code=200, json=lambda: completed[response_id]
-                    )
+                    return SimpleNamespace(status_code=200, json=lambda: completed[response_id])
 
                 journal = MemoryOperationJournal()
                 responses = ResponsesClient(
-                    "https://example.test/responses?api-version=v1", journal,
+                    "https://example.test/responses?api-version=v1",
+                    journal,
                     token_provider=SimpleNamespace(authorization_header=lambda: "Bearer synthetic"),
-                    post=post, get=get,
+                    post=post,
+                    get=get,
                 )
                 authority = Mock()
                 binding = ConversationBinding("conversation-1")
@@ -687,8 +748,10 @@ class ApplicationTests(unittest.IsolatedAsyncioTestCase):
                     ),
                 ):
                     await asyncio.to_thread(
-                        responses.start, operation_id=f"case:{self.case_id}:start",
-                        binding=binding, case_id=str(self.case_id),
+                        responses.start,
+                        operation_id=f"case:{self.case_id}:start",
+                        binding=binding,
+                        case_id=str(self.case_id),
                     )
                     self.assertEqual(store.case.status, "pending")
                     self.assertEqual(store.decisions, [])
@@ -698,14 +761,20 @@ class ApplicationTests(unittest.IsolatedAsyncioTestCase):
                     from app.order_resolution.durability import Decision, DecisionCommand
 
                     if incorrect_native_id:
-                        self.enterContext(patch.object(
-                            responses, "_pending_wire_call_id", return_value=command.handle
-                        ))
+                        self.enterContext(
+                            patch.object(
+                                responses, "_pending_wire_call_id", return_value=command.handle
+                            )
+                        )
                     decision_command = DecisionCommand(
-                        case_id=str(self.case_id), proposal_version=1,
-                        action=command.action, destination_id=command.destination_id,
-                        handle=command.handle, decision=Decision(decision),
-                        scope="workflow.approve", channel="foundry-responses",
+                        case_id=str(self.case_id),
+                        proposal_version=1,
+                        action=command.action,
+                        destination_id=command.destination_id,
+                        handle=command.handle,
+                        decision=Decision(decision),
+                        scope="workflow.approve",
+                        channel="foundry-responses",
                     )
                     await bridge.resume(self.case_id, self.principal, decision_command)
                     await bridge.resume(self.case_id, self.principal, decision_command)
@@ -723,9 +792,7 @@ class ApplicationTests(unittest.IsolatedAsyncioTestCase):
                             "acknowledged",
                         )
                         continue
-                    self.assertNotEqual(
-                        submitted[1]["input"][0]["call_id"], store.case.request_id
-                    )
+                    self.assertNotEqual(submitted[1]["input"][0]["call_id"], store.case.request_id)
                     self.assertEqual(len(store.decisions), 1)
                     self.assertEqual(store.decisions[0].actor_id, self.principal.subject)
                     self.assertEqual(store.case.decision, decision)
@@ -734,7 +801,8 @@ class ApplicationTests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(store.finished, 1)
                     self.assertEqual(terminal["status"], "completed", terminal.get("error"))
                     outputs = [
-                        item["output"] for item in terminal["output"]
+                        item["output"]
+                        for item in terminal["output"]
                         if item["type"] == "structured_outputs"
                     ]
                     self.assertEqual(
@@ -743,9 +811,9 @@ class ApplicationTests(unittest.IsolatedAsyncioTestCase):
                     from app.workflows.workflow import WORKFLOW_NAME
 
                     checkpoints = await storage.list_checkpoints(workflow_name=WORKFLOW_NAME)
-                    self.assertTrue(any(
-                        checkpoint.pending_request_info_events for checkpoint in checkpoints
-                    ))
+                    self.assertTrue(
+                        any(checkpoint.pending_request_info_events for checkpoint in checkpoints)
+                    )
                     latest = await storage.get_latest(workflow_name=WORKFLOW_NAME)
                     self.assertIsNotNone(latest)
                     self.assertFalse(latest.pending_request_info_events)

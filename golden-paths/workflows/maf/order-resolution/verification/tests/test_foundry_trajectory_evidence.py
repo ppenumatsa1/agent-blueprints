@@ -100,8 +100,7 @@ class FoundryTrajectoryEvidenceTests(unittest.TestCase):
         )
         self.assertIn("microsoft.foundry", query)
         self.assertIn(
-            "dynamic(['1234567890abcdef1234567890abcdef',"
-            "'2234567890abcdef1234567890abcdef'])",
+            "dynamic(['1234567890abcdef1234567890abcdef','2234567890abcdef1234567890abcdef'])",
             query,
         )
         self.assertNotIn('dynamic(["', query)

@@ -433,7 +433,9 @@ class GeneratedOrderResolutionApplication:
             start_executor=_ReviewExecutor(self, caller),
         ).build()
 
-    async def execute_review(self, caller: CallerContext, command: dict[str, Any]) -> dict[str, str]:
+    async def execute_review(
+        self, caller: CallerContext, command: dict[str, Any]
+    ) -> dict[str, str]:
         from app.order_resolution.approval_policy import DELEGATED_APPROVAL_PREFIX
         from app.order_resolution.observability import workflow_business_stage
         from app.order_resolution.workflow import OrderResolutionDecision
@@ -560,7 +562,9 @@ class GeneratedOrderResolutionApplication:
         if not self._native_resume_review_enabled:
             raise PermissionError("Hosted review checkpoints are disabled.")
         case_id, conversation_id, request_id = waiting_approval(checkpoint)
-        expected = DELEGATED_APPROVAL_PREFIX + _approval_request_id(case_id, caller, conversation_id)
+        expected = DELEGATED_APPROVAL_PREFIX + _approval_request_id(
+            case_id, caller, conversation_id
+        )
         if request_id != expected:
             raise PermissionError("The approval checkpoint belongs to a different hosted binding.")
         payload = encode_checkpoint(checkpoint)
@@ -687,7 +691,9 @@ class _ReviewExecutor(Executor):
         self._caller = caller
 
     @handler
-    async def review(self, command: dict[str, Any], ctx: WorkflowContext[None, dict[str, str]]) -> None:
+    async def review(
+        self, command: dict[str, Any], ctx: WorkflowContext[None, dict[str, str]]
+    ) -> None:
         await ctx.yield_output(await self._application.execute_review(self._caller, command))
 
 
@@ -719,7 +725,10 @@ def build_generated_application() -> GeneratedOrderResolutionApplication:
     if native_resume_review:
         from .tools import _toolbox_endpoint
 
-        if os.environ.get("ORDER_RESOLUTION_HOSTED_TOOLS_ENABLED") != "true" or not _toolbox_endpoint():
+        if (
+            os.environ.get("ORDER_RESOLUTION_HOSTED_TOOLS_ENABLED") != "true"
+            or not _toolbox_endpoint()
+        ):
             raise ValueError("Hosted review requires the bound order read and native Toolbox.")
     store = HttpHostedBusinessStore.from_environment()
     return GeneratedOrderResolutionApplication(

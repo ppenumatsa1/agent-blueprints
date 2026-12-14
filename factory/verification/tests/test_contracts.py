@@ -10,8 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CONTRACTS = ROOT / "contracts"
 EXAMPLES = CONTRACTS / "examples"
 SCHEMA_NAMES = tuple(
-    path.name.removesuffix(".schema.json")
-    for path in sorted(CONTRACTS.glob("*.schema.json"))
+    path.name.removesuffix(".schema.json") for path in sorted(CONTRACTS.glob("*.schema.json"))
 )
 VALID_EXAMPLES = {
     "blueprint-manifest": ("blueprint-manifest.valid.json",),
@@ -33,9 +32,7 @@ def load_json(path):
 class ContractSchemaTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.schemas = {
-            name: load_json(CONTRACTS / f"{name}.schema.json") for name in SCHEMA_NAMES
-        }
+        cls.schemas = {name: load_json(CONTRACTS / f"{name}.schema.json") for name in SCHEMA_NAMES}
         cls.validators = {
             name: Draft202012Validator(schema, format_checker=FormatChecker())
             for name, schema in cls.schemas.items()
@@ -83,9 +80,7 @@ class ContractSchemaTests(unittest.TestCase):
         self.assert_invalid("blueprint-manifest", manifest)
         hosting["evidence"] = [{"kind": "test_run", "reference": "fixture://run"}]
         self.assert_invalid("blueprint-manifest", manifest)
-        hosting["evidence"][0].update(
-            revision="fixture-revision", environment="fixture"
-        )
+        hosting["evidence"][0].update(revision="fixture-revision", environment="fixture")
         self.assert_valid("blueprint-manifest", manifest)
         hosting.pop("protocol")
         self.assert_invalid("blueprint-manifest", manifest)
@@ -123,14 +118,10 @@ class ContractSchemaTests(unittest.TestCase):
                 report["results"][0]["check_results"][0]["evidence"][0].pop(field)
                 self.assert_invalid("readiness-report", report)
         report = copy.deepcopy(original)
-        report["results"][0]["check_results"][0]["evidence"][0]["sha256"] = (
-            "not-a-digest"
-        )
+        report["results"][0]["check_results"][0]["evidence"][0]["sha256"] = "not-a-digest"
         self.assert_invalid("readiness-report", report)
         report = copy.deepcopy(original)
-        report["results"][0]["check_results"][0]["evidence"][0]["recorded_at"] = (
-            "not-a-date"
-        )
+        report["results"][0]["check_results"][0]["evidence"][0]["recorded_at"] = "not-a-date"
         self.assert_invalid("readiness-report", report)
         report = copy.deepcopy(original)
         report.pop("environment")
@@ -195,9 +186,7 @@ class ContractSchemaTests(unittest.TestCase):
         report = load_json(EXAMPLES / "readiness-report.passed.valid.json")
         self.assert_valid("readiness-report", report)
         self.assertEqual(report["results"][2]["status"], "unverified")
-        self.assertEqual(
-            report["results"][2]["check_results"][0]["outcome"], "unverified"
-        )
+        self.assertEqual(report["results"][2]["check_results"][0]["outcome"], "unverified")
         self.assertEqual(report["results"][3]["status"], "failed")
         self.assertEqual(report["results"][3]["check_results"][0]["outcome"], "failed")
         for field in ("assumptions", "incomplete_integrations", "limitations"):
@@ -333,9 +322,7 @@ class ContractSchemaTests(unittest.TestCase):
                 result["status"] = status
                 result["reason"] = "The critical check did not pass."
                 result.pop("check_results")
-                result["risk_acceptance"] = copy.deepcopy(
-                    original["results"][3]["risk_acceptance"]
-                )
+                result["risk_acceptance"] = copy.deepcopy(original["results"][3]["risk_acceptance"])
                 result["risk_acceptance"]["scope"]["requirement_id"] = "REQ-001"
                 result["risk_acceptance"]["scope"]["check_ids"] = ["CHECK-001"]
                 result["risk_acceptance"]["scope"]["requirement_status"] = status
@@ -355,9 +342,7 @@ class ContractSchemaTests(unittest.TestCase):
     def test_customer_validated_pass_requires_approval(self):
         report = load_json(EXAMPLES / "readiness-report.production.valid.json")
         report["target_maturity"] = "customer_validated"
-        report["results"][3]["risk_acceptance"]["scope"]["target_maturity"] = (
-            "customer_validated"
-        )
+        report["results"][3]["risk_acceptance"]["scope"]["target_maturity"] = "customer_validated"
         self.assert_invalid("readiness-report", report)
         report["customer_approval"] = {
             "decision": "rejected",
@@ -403,14 +388,10 @@ class ContractSchemaTests(unittest.TestCase):
     def test_synthetic_reports_trace_to_contract(self):
         contract = load_json(EXAMPLES / "verification-contract.valid.json")
         requirements = contract["requirements"]
-        requirements_by_id = {
-            requirement["id"]: requirement for requirement in requirements
-        }
+        requirements_by_id = {requirement["id"]: requirement for requirement in requirements}
         self.assertEqual(len(requirements), len(requirements_by_id))
         all_check_ids = [
-            check["id"]
-            for requirement in requirements
-            for check in requirement["checks"]
+            check["id"] for requirement in requirements for check in requirement["checks"]
         ]
         self.assertEqual(len(all_check_ids), len(set(all_check_ids)))
 
@@ -418,9 +399,7 @@ class ContractSchemaTests(unittest.TestCase):
             with self.subTest(example=filename):
                 report = load_json(EXAMPLES / filename)
                 self.assertEqual(report["contract_id"], contract["contract_id"])
-                self.assertEqual(
-                    report["contract_version"], contract["contract_version"]
-                )
+                self.assertEqual(report["contract_version"], contract["contract_version"])
                 results = report["results"]
                 results_by_id = {result["requirement_id"]: result for result in results}
                 self.assertEqual(len(results), len(results_by_id))
@@ -442,14 +421,10 @@ class ContractSchemaTests(unittest.TestCase):
                         if check["outcome"] == "passed":
                             actual_types = {item["kind"] for item in check["evidence"]}
                             self.assertTrue(
-                                set(expected[check_id]["evidence_types"]).issubset(
-                                    actual_types
-                                )
+                                set(expected[check_id]["evidence_types"]).issubset(actual_types)
                             )
                         for item in check.get("evidence", []):
-                            self.assertEqual(
-                                item["revision"], report["source_revision"]
-                            )
+                            self.assertEqual(item["revision"], report["source_revision"])
                             self.assertEqual(item["environment"], report["environment"])
                     if "risk_acceptance" in result:
                         scope = result["risk_acceptance"]["scope"]
@@ -457,11 +432,7 @@ class ContractSchemaTests(unittest.TestCase):
                         self.assertEqual(scope["requirement_status"], result["status"])
                         self.assertEqual(
                             set(scope["check_ids"]),
-                            {
-                                check["check_id"]
-                                for check in checks
-                                if check["outcome"] != "passed"
-                            },
+                            {check["check_id"] for check in checks if check["outcome"] != "passed"},
                         )
                         for field in (
                             "contract_sha256",

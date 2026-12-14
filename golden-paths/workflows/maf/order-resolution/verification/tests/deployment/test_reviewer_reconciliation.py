@@ -136,14 +136,10 @@ class ReviewerReconciliationTests(unittest.TestCase):
         if path is None:
             path = Path(self.temporary.name) / f"{secrets.token_hex(8)}.json"
         with reviewer.ReviewerJournal(path, target) as journal:
-            return reviewer.reconcile(
-                graph, self.spec, target, journal, password, lambda _: None
-            )
+            return reviewer.reconcile(graph, self.spec, target, journal, password, lambda _: None)
 
     def test_preview_is_offline_and_disabled_by_default(self):
-        with patch.object(
-            reviewer, "graph_client", side_effect=AssertionError("network")
-        ):
+        with patch.object(reviewer, "graph_client", side_effect=AssertionError("network")):
             for arguments, enabled in (([], False), (["--enable"], True)):
                 with (
                     self.subTest(enabled=enabled),
@@ -160,18 +156,14 @@ class ReviewerReconciliationTests(unittest.TestCase):
         self,
     ):
         with (
-            patch.object(
-                reviewer, "graph_client", side_effect=AssertionError("network")
-            ),
+            patch.object(reviewer, "graph_client", side_effect=AssertionError("network")),
             contextlib.redirect_stderr(io.StringIO()),
         ):
             self.assertEqual(reviewer.main(["--apply"]), 1)
             self.assertEqual(reviewer.main(["--apply", "--enable"]), 1)
             self.assertEqual(reviewer.main(["--inspect", "--enable"]), 1)
             self.assertEqual(
-                reviewer.main(
-                    ["--apply", "--enable", "--confirm-isolated-development"]
-                ),
+                reviewer.main(["--apply", "--enable", "--confirm-isolated-development"]),
                 1,
             )
 
@@ -236,14 +228,10 @@ class ReviewerReconciliationTests(unittest.TestCase):
         with patch.object(reviewer, "graph_client", return_value=graph) as client:
             with contextlib.redirect_stderr(io.StringIO()):
                 self.assertEqual(
-                    reviewer.main(
-                        ["--inspect", "--enable", "--owner-attested-personal-poc"]
-                    ),
+                    reviewer.main(["--inspect", "--enable", "--owner-attested-personal-poc"]),
                     1,
                 )
-                self.assertEqual(
-                    reviewer.main(["--enable", "--owner-attested-personal-poc"]), 1
-                )
+                self.assertEqual(reviewer.main(["--enable", "--owner-attested-personal-poc"]), 1)
             client.assert_not_called()
             with contextlib.redirect_stdout(io.StringIO()) as output:
                 self.assertEqual(reviewer.main([*target, "--inspect"]), 0)
@@ -278,9 +266,7 @@ class ReviewerReconciliationTests(unittest.TestCase):
         ]
         with (
             patch.object(reviewer, "graph_client", return_value=graph),
-            patch.object(
-                reviewer, "prompt_password", return_value=secrets.token_urlsafe(24)
-            ),
+            patch.object(reviewer, "prompt_password", return_value=secrets.token_urlsafe(24)),
             contextlib.redirect_stdout(io.StringIO()) as output,
         ):
             self.assertEqual(reviewer.main(target), 0)
@@ -318,25 +304,19 @@ class ReviewerReconciliationTests(unittest.TestCase):
                 self.assertEqual(reviewer.main([*target, "--inspect"]), 1)
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(
-                    reviewer.main(
-                        [*target, "--owner-attested-personal-poc", "--inspect"]
-                    ),
+                    reviewer.main([*target, "--owner-attested-personal-poc", "--inspect"]),
                     0,
                 )
             graph.requester["accountEnabled"] = False
             with contextlib.redirect_stderr(io.StringIO()):
                 self.assertEqual(
-                    reviewer.main(
-                        [*target, "--owner-attested-personal-poc", "--inspect"]
-                    ),
+                    reviewer.main([*target, "--owner-attested-personal-poc", "--inspect"]),
                     1,
                 )
             self.assertEqual(graph.posts, [])
             graph.requester["accountEnabled"] = True
             with (
-                patch.object(
-                    reviewer, "prompt_password", return_value=secrets.token_urlsafe(24)
-                ),
+                patch.object(reviewer, "prompt_password", return_value=secrets.token_urlsafe(24)),
                 contextlib.redirect_stdout(io.StringIO()),
             ):
                 self.assertEqual(
@@ -557,9 +537,7 @@ class ReviewerReconciliationTests(unittest.TestCase):
 
     def test_unobserved_ambiguous_write_cannot_be_replayed(self):
         graph = FakeGraph(user(REVIEWER, UPN))
-        graph.post = Mock(
-            side_effect=reviewer.GraphError("The write outcome is unknown.")
-        )
+        graph.post = Mock(side_effect=reviewer.GraphError("The write outcome is unknown."))
         target = replace(self.target, expected_reviewer_id=REVIEWER)
         path = Path(self.temporary.name) / "unobserved-assignment.json"
         with self.assertRaises(reviewer.GraphError):
@@ -568,9 +546,7 @@ class ReviewerReconciliationTests(unittest.TestCase):
             self.execute(graph, target, lambda: "unused", path)
         self.assertEqual(graph.post.call_count, 1)
         with reviewer.ReviewerJournal(path, target) as journal:
-            with self.assertRaisesRegex(
-                reviewer.ReviewerError, "not safely repeatable"
-            ):
+            with self.assertRaisesRegex(reviewer.ReviewerError, "not safely repeatable"):
                 reviewer.reconcile(
                     graph,
                     self.spec,
@@ -586,9 +562,7 @@ class ReviewerReconciliationTests(unittest.TestCase):
         graph = FakeGraph(user(REVIEWER, UPN))
         collection = graph.collection
         graph.collection = Mock(
-            side_effect=lambda path: []
-            if "/appRoleAssignments?" in path
-            else collection(path)
+            side_effect=lambda path: [] if "/appRoleAssignments?" in path else collection(path)
         )
         graph.get = Mock(wraps=graph.get)
         target = replace(self.target, expected_reviewer_id=REVIEWER)
@@ -660,9 +634,7 @@ class ReviewerReconciliationTests(unittest.TestCase):
                     ):
                         self.execute(graph, target, lambda: "unused", path)
                     self.assertEqual(
-                        json.loads(path.read_text(encoding="utf-8"))["assignment"][
-                            "status"
-                        ],
+                        json.loads(path.read_text(encoding="utf-8"))["assignment"]["status"],
                         "pending",
                     )
                     if stage == "post":
@@ -672,9 +644,7 @@ class ReviewerReconciliationTests(unittest.TestCase):
                                 for call in graph.get.call_args_list
                             )
                         )
-                    with self.assertRaisesRegex(
-                        reviewer.ReviewerError, "not safely repeatable"
-                    ):
+                    with self.assertRaisesRegex(reviewer.ReviewerError, "not safely repeatable"):
                         self.execute(graph, target, lambda: "unused", path)
                     self.assertEqual(graph.post.call_count, 1)
 
@@ -689,9 +659,7 @@ class ReviewerReconciliationTests(unittest.TestCase):
 
         graph.get = Mock(side_effect=missing_receipt)
         graph.collection = Mock(
-            side_effect=lambda route: []
-            if "/appRoleAssignments?" in route
-            else collection(route)
+            side_effect=lambda route: [] if "/appRoleAssignments?" in route else collection(route)
         )
         target = replace(self.target, expected_reviewer_id=REVIEWER)
         path = Path(self.temporary.name) / "missing-receipt.json"
@@ -701,10 +669,7 @@ class ReviewerReconciliationTests(unittest.TestCase):
         ):
             self.execute(graph, target, lambda: "unused", path)
         self.assertEqual(
-            sum(
-                "/appRoleAssignedTo/" in call.args[0]
-                for call in graph.get.call_args_list
-            ),
+            sum("/appRoleAssignedTo/" in call.args[0] for call in graph.get.call_args_list),
             5,
         )
         self.assertEqual(
@@ -780,9 +745,7 @@ class ReviewerReconciliationTests(unittest.TestCase):
         unknown.post = Mock(side_effect=reviewer.GraphError("unknown"))
         unknown_path = Path(self.temporary.name) / "unknown-user.json"
         with self.assertRaises(reviewer.GraphError):
-            self.execute(
-                unknown, self.target, lambda: secrets.token_urlsafe(24), unknown_path
-            )
+            self.execute(unknown, self.target, lambda: secrets.token_urlsafe(24), unknown_path)
         unused_password = Mock(side_effect=AssertionError("password prompt repeated"))
         with self.assertRaisesRegex(reviewer.ReviewerError, "not safely repeatable"):
             self.execute(unknown, self.target, unused_password, unknown_path)
@@ -801,9 +764,7 @@ class ReviewerReconciliationTests(unittest.TestCase):
             with self.subTest(invalid=invalid):
                 data["user"]["request_id"] = invalid
                 path.write_text(json.dumps(data), encoding="utf-8")
-                with self.assertRaisesRegex(
-                    reviewer.ReviewerError, "invalid operation"
-                ):
+                with self.assertRaisesRegex(reviewer.ReviewerError, "invalid operation"):
                     with reviewer.ReviewerJournal(path, self.target):
                         pass
         data["schema_version"] = "1"
@@ -853,9 +814,7 @@ class ReviewerReconciliationTests(unittest.TestCase):
         graph.post = original_post
         adopted = replace(self.target, expected_reviewer_id=REVIEWER)
         self.assertEqual(
-            self.execute(
-                graph, adopted, Mock(side_effect=AssertionError("password")), path
-            ),
+            self.execute(graph, adopted, Mock(side_effect=AssertionError("password")), path),
             ("existing", "created", REVIEWER),
         )
         self.assertEqual(sum(url == "/users" for url, _ in graph.posts), 1)
@@ -884,9 +843,7 @@ class ReviewerReconciliationTests(unittest.TestCase):
         with self.assertRaisesRegex(reviewer.ReviewerError, "symbolic link"):
             reviewer.ReviewerJournal(link, self.target)
         with self.assertRaisesRegex(reviewer.ReviewerError, "outside the project"):
-            reviewer.ReviewerJournal(
-                SCRIPT.parents[2] / "reviewer-journal.json", self.target
-            )
+            reviewer.ReviewerJournal(SCRIPT.parents[2] / "reviewer-journal.json", self.target)
 
     def test_cancelled_password_prompt_does_not_claim_user_creation(self):
         graph = FakeGraph()
@@ -905,9 +862,7 @@ class ReviewerReconciliationTests(unittest.TestCase):
         fallback = Mock(return_value=secrets.token_urlsafe(24))
 
         def warn_before_echo(_prompt):
-            warnings.warn(
-                "Password input may be echoed", reviewer.getpass.GetPassWarning
-            )
+            warnings.warn("Password input may be echoed", reviewer.getpass.GetPassWarning)
             return fallback()
 
         with (
@@ -989,9 +944,7 @@ class ReviewerReconciliationTests(unittest.TestCase):
                     "error",
                     {},
                     io.BytesIO(
-                        json.dumps(
-                            {"error": {"message": f"{message} {secret} {UPN}"}}
-                        ).encode()
+                        json.dumps({"error": {"message": f"{message} {secret} {UPN}"}}).encode()
                     ),
                 )
                 with self.assertRaises(reviewer.GraphError) as caught:
@@ -1014,9 +967,7 @@ class ReviewerReconciliationTests(unittest.TestCase):
                     "error",
                     {},
                     io.BytesIO(
-                        json.dumps(
-                            {"error": {"innerError": {"request-id": request_id}}}
-                        ).encode()
+                        json.dumps({"error": {"innerError": {"request-id": request_id}}}).encode()
                     ),
                 )
                 with self.assertRaises(reviewer.GraphError) as caught:
@@ -1070,9 +1021,7 @@ class ReviewerReconciliationTests(unittest.TestCase):
         client._opener.open.return_value = io.BytesIO(b'{"id":"synthetic"}')
         client.post("/users", {"passwordProfile": {"password": secret}})
         request = client._opener.open.call_args.args[0]
-        self.assertEqual(
-            json.loads(request.data)["passwordProfile"]["password"], secret
-        )
+        self.assertEqual(json.loads(request.data)["passwordProfile"]["password"], secret)
         self.assertNotIn(secret, request.full_url)
         self.assertNotIn(secret, repr(request.header_items()))
 
@@ -1106,24 +1055,18 @@ class ReviewerReconciliationTests(unittest.TestCase):
                     }
                 ).encode()
             ),
-            io.BytesIO(
-                json.dumps({"value": [assignment(role_id=OTHER_ROLE)]}).encode()
-            ),
+            io.BytesIO(json.dumps({"value": [assignment(role_id=OTHER_ROLE)]}).encode()),
         ]
         with self.assertRaisesRegex(reviewer.ReviewerError, "another or inherited"):
             reviewer.assignments(client, REVIEWER, SERVICE, ROLE_ID)
         calls = client._opener.open.call_args_list
         self.assertEqual(len(calls), 2)
         first = calls[0].args[0]
-        self.assertEqual(
-            parse_qs(urlsplit(first.full_url).query).get("$count"), ["true"]
-        )
+        self.assertEqual(parse_qs(urlsplit(first.full_url).query).get("$count"), ["true"])
         for call in calls:
             self.assertEqual(call.args[0].get_header("Consistencylevel"), "eventual")
 
-        client._opener.open.side_effect = [
-            io.BytesIO(json.dumps({"value": []}).encode())
-        ]
+        client._opener.open.side_effect = [io.BytesIO(json.dumps({"value": []}).encode())]
         with self.assertRaisesRegex(reviewer.GraphError, "count"):
             reviewer.assignments(client, REVIEWER, SERVICE, ROLE_ID)
         client._opener.open.side_effect = [

@@ -24,7 +24,8 @@ async def resume_pending_checkpoint(
     if (
         checkpoint.checkpoint_id != checkpoint_id
         or checkpoint.workflow_name != workflow.name
-        or waiting_approval(checkpoint) != (decision.case_id, decision.conversation_id, decision.handle)
+        or waiting_approval(checkpoint)
+        != (decision.case_id, decision.conversation_id, decision.handle)
     ):
         raise WorkflowCheckpointException(
             "The checkpoint does not match the authorized pending Order Resolution decision."

@@ -41,16 +41,12 @@ def api(path):
             },
         )
         try:
-            with urllib.request.build_opener(NoRedirect()).open(
-                request, timeout=30
-            ) as response:
+            with urllib.request.build_opener(NoRedirect()).open(request, timeout=30) as response:
                 body = response.read()
                 links = response.headers.get("Link", "")
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
             status = getattr(exc, "code", "unavailable")
-            raise EvidenceError(
-                f"GitHub API evidence unavailable (HTTP {status})"
-            ) from None
+            raise EvidenceError(f"GitHub API evidence unavailable (HTTP {status})") from None
         try:
             data = json.loads(body)
         except (ValueError, UnicodeError):
@@ -91,9 +87,7 @@ def sarif(path):
                 ):
                     raise ValueError()
                 for rule in component.get("rules", []):
-                    if not isinstance(rule, dict) or not isinstance(
-                        rule.get("id"), str
-                    ):
+                    if not isinstance(rule, dict) or not isinstance(rule.get("id"), str):
                         raise ValueError()
                     rule_id = rule["id"]
                     if rule_id in by_id and by_id[rule_id] != rule:
@@ -119,9 +113,7 @@ def sarif(path):
 def secret_report(path):
     try:
         findings = json.loads(Path(path).read_text(encoding="utf-8"))
-        if not isinstance(findings, list) or any(
-            not isinstance(item, dict) for item in findings
-        ):
+        if not isinstance(findings, list) or any(not isinstance(item, dict) for item in findings):
             raise ValueError()
     except (OSError, UnicodeError, ValueError, TypeError):
         raise EvidenceError("Missing or invalid secret-scan report") from None
@@ -178,9 +170,7 @@ def _dependency_files(root):
             .split("\0")
         )
     except (OSError, subprocess.SubprocessError, UnicodeError):
-        raise EvidenceError(
-            "Unable to inventory checked-out dependency manifests"
-        ) from None
+        raise EvidenceError("Unable to inventory checked-out dependency manifests") from None
     inventory = {(root / name).resolve() for name in tracked if name}
     manifests = {
         path
@@ -216,9 +206,7 @@ def _dependency_files(root):
         "composer.json": {"composer.lock"},
     }
     for manifest in manifests:
-        sibling_names = {
-            path.name for path in inventory if path.parent == manifest.parent
-        }
+        sibling_names = {path.name for path in inventory if path.parent == manifest.parent}
         if manifest.name == "package.json":
             workspace_lock = manifest.parent.parent / "package-lock.json"
             if workspace_lock in inventory:
@@ -233,16 +221,10 @@ def _dependency_files(root):
                 if isinstance(package, dict):
                     sibling_names.add("package-lock.json")
         has_requirements = manifest.name == "pyproject.toml" and any(
-            name.startswith("requirements") and name.endswith(".txt")
-            for name in sibling_names
+            name.startswith("requirements") and name.endswith(".txt") for name in sibling_names
         )
-        if (
-            not sibling_names.intersection(companions[manifest.name])
-            and not has_requirements
-        ):
-            raise EvidenceError(
-                f"Dependency manifest lacks a supported lockfile: {manifest.name}"
-            )
+        if not sibling_names.intersection(companions[manifest.name]) and not has_requirements:
+            raise EvidenceError(f"Dependency manifest lacks a supported lockfile: {manifest.name}")
     files = {path for path in inventory if _is_dependency_file(path)}
     if not any(path.name == "uv.lock" for path in files):
         raise EvidenceError("No uv.lock dependency graph is present for scanning")
@@ -283,13 +265,7 @@ def _osv_severity(vulnerability):
             return (
                 "critical"
                 if numeric_score >= 9
-                else (
-                    "high"
-                    if numeric_score >= 7
-                    else "medium"
-                    if numeric_score >= 4
-                    else "low"
-                )
+                else ("high" if numeric_score >= 7 else "medium" if numeric_score >= 4 else "low")
             )
     return "unknown"
 
@@ -356,11 +332,7 @@ def osv_report(path, root, scanner_exit_code, expected_files=None):
         results = document["results"]
         if not isinstance(results, list):
             raise ValueError()
-        expected = (
-            set(expected_files)
-            if expected_files is not None
-            else _dependency_files(root)
-        )
+        expected = set(expected_files) if expected_files is not None else _dependency_files(root)
         expected = {Path(item).resolve() for item in expected}
         seen = set()
         findings = 0
@@ -415,9 +387,7 @@ def osv_report(path, root, scanner_exit_code, expected_files=None):
         KeyError,
         subprocess.SubprocessError,
     ):
-        raise EvidenceError(
-            "Missing, incomplete, or invalid OSV dependency evidence"
-        ) from None
+        raise EvidenceError("Missing, incomplete, or invalid OSV dependency evidence") from None
     print(
         "OSV vulnerabilities: "
         + ", ".join(f"{level}={count}" for level, count in severities.items())
@@ -441,9 +411,7 @@ def revision(expected):
             .strip()
         )
         if checked_out != expected:
-            raise EvidenceError(
-                "Checked-out source does not match the required PR revision"
-            )
+            raise EvidenceError("Checked-out source does not match the required PR revision")
         print(f"Verified source revision: {expected}")
     except (OSError, UnicodeError, subprocess.SubprocessError):
         raise EvidenceError("Unable to verify checked-out source revision") from None
@@ -476,17 +444,11 @@ def ci(repo, sha, number, attempts=60, pause=30):
             if run.get("status") == "completed":
                 if run.get("conclusion") != "success":
                     raise EvidenceError("Exact-head CI failed or was cancelled")
-                jobs_response = api(
-                    f"/repos/{repo}/actions/runs/{run['id']}/jobs?per_page=100"
-                )
-                jobs = (
-                    jobs_response.get("jobs")
-                    if isinstance(jobs_response, dict)
-                    else None
-                )
-                if not isinstance(jobs, list) or jobs_response.get(
-                    "total_count", len(jobs)
-                ) > len(jobs):
+                jobs_response = api(f"/repos/{repo}/actions/runs/{run['id']}/jobs?per_page=100")
+                jobs = jobs_response.get("jobs") if isinstance(jobs_response, dict) else None
+                if not isinstance(jobs, list) or jobs_response.get("total_count", len(jobs)) > len(
+                    jobs
+                ):
                     raise EvidenceError("CI job evidence unavailable")
                 found = {job.get("name"): job for job in jobs}
                 if not all(
@@ -494,9 +456,7 @@ def ci(repo, sha, number, attempts=60, pause=30):
                     and found[name].get("conclusion") == "success"
                     for name in expected
                 ):
-                    raise EvidenceError(
-                        "Required CI job evidence missing or unsuccessful"
-                    )
+                    raise EvidenceError("Required CI job evidence missing or unsuccessful")
                 print(
                     f"CI run {run['id']} succeeded for PR head {sha}; independent shards verify that exact head."
                 )

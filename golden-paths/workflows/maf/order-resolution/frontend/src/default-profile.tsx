@@ -12,11 +12,12 @@ function projectPayload(payload: Record<string, unknown>): PayloadProjection {
     .filter(([label]) => label !== "summary")
     .slice(0, 6);
   return {
-    summary: typeof payload.summary === "string"
-      ? payload.summary
-      : entries.length === 0
-        ? "No request details were supplied."
-        : `${entries.length} request field${entries.length === 1 ? "" : "s"} available.`,
+    summary:
+      typeof payload.summary === "string"
+        ? payload.summary
+        : entries.length === 0
+          ? "No request details were supplied."
+          : `${entries.length} request field${entries.length === 1 ? "" : "s"} available.`,
     fields: entries.map(([label, value]) => ({ label, value: display(value) })),
   };
 }
@@ -67,4 +68,3 @@ export const defaultWorkflowStudioProfile: WorkflowStudioProfile = {
   },
   projectPayload,
 };
-

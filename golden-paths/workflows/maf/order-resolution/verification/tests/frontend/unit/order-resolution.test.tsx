@@ -6,7 +6,6 @@ import type { WorkflowCase, WorkflowClient } from "../../../../frontend/src/api"
 import { orderResolutionProfile } from "../../../../frontend/src/order-resolution";
 import { WorkflowWorkspace } from "../../../../frontend/src/workspace";
 
-
 describe("order resolution case", () => {
   const legacyProfile = { ...orderResolutionProfile, studioViewVersion: undefined };
   function revealCaseLookup() {
@@ -20,17 +19,35 @@ describe("order resolution case", () => {
   it("exposes the live browser controls and case ID for the profile", async () => {
     const id = "80000000-0000-4000-8000-000000000008";
     const pending: WorkflowCase = {
-      id, correlation_id: id, status: "pending", decision: "pending",
-      payload: { proposal: { version: 1, action: "manual_review", destination_id: "synthetic", approval_required: true } },
-      decision_handle: "opaque-handle", decision_channel: "foundry-responses",
-      execution_complete: false, failure_code: null,
+      id,
+      correlation_id: id,
+      status: "pending",
+      decision: "pending",
+      payload: {
+        proposal: {
+          version: 1,
+          action: "manual_review",
+          destination_id: "synthetic",
+          approval_required: true,
+        },
+      },
+      decision_handle: "opaque-handle",
+      decision_channel: "foundry-responses",
+      execution_complete: false,
+      failure_code: null,
     };
     const client: WorkflowClient = {
       submit: vi.fn().mockResolvedValue(pending),
-      studioSubmissionCapabilities: vi.fn().mockResolvedValue({ schema_version: "workflow-studio-capabilities/1", approval_mode: "assigned_reviewer" }),
+      studioSubmissionCapabilities: vi.fn().mockResolvedValue({
+        schema_version: "workflow-studio-capabilities/1",
+        approval_mode: "assigned_reviewer",
+      }),
       read: vi.fn().mockResolvedValue(pending),
       decide: vi.fn().mockResolvedValue({
-        ...pending, status: "completed", decision: "approved", execution_complete: true,
+        ...pending,
+        status: "completed",
+        decision: "approved",
+        execution_complete: true,
       }),
       listHistory: vi.fn().mockResolvedValue({ items: [], next_cursor: null }),
       activity: vi.fn().mockResolvedValue({ items: [], next_cursor: null }),
@@ -54,8 +71,9 @@ describe("order resolution case", () => {
     expect(screen.getByLabelText("Case ID")).toHaveValue(id);
     await userEvent.click(screen.getByRole("button", { name: "Approve" }));
     expect(await screen.findByRole("status", { name: "Case status: completed" })).toBeVisible();
-    expect(within(screen.getByRole("region", { name: "Approval" })).getByText("Decision:"))
-      .toHaveTextContent("Decision: approved");
+    expect(
+      within(screen.getByRole("region", { name: "Approval" })).getByText("Decision:"),
+    ).toHaveTextContent("Decision: approved");
   });
 
   it("renders the deterministic proposal and rejection status", () => {
@@ -77,7 +95,8 @@ describe("order resolution case", () => {
       failure_code: null,
     };
     expect(orderResolutionProfile.projectPayload(record.payload, record)).toEqual({
-      summary: "Deterministic policy proposal. These details describe the proposed action, not an execution receipt.",
+      summary:
+        "Deterministic policy proposal. These details describe the proposed action, not an execution receipt.",
       fields: [
         { label: "Order", value: "ORDER-HIGH" },
         { label: "Issue", value: "late_delivery" },
@@ -113,65 +132,129 @@ describe("order resolution case", () => {
       handle: "opaque-handle",
       channel: "foundry-responses",
     });
-    expect(orderResolutionProfile.decisionBinding?.({ ...record, decision_channel: "api" })?.channel).toBe("api");
-    expect(orderResolutionProfile.decisionBinding?.({ ...record, decision_channel: null })).toBeUndefined();
+    expect(
+      orderResolutionProfile.decisionBinding?.({ ...record, decision_channel: "api" })?.channel,
+    ).toBe("api");
+    expect(
+      orderResolutionProfile.decisionBinding?.({ ...record, decision_channel: null }),
+    ).toBeUndefined();
   });
 
-  it.each(["approved", "rejected"] as const)("sends the hosted binding for %s", async (decision) => {
-    const record: WorkflowCase = {
-      id: "80000000-0000-4000-8000-000000000008",
-      correlation_id: "80000000-0000-4000-8000-000000000008",
-      status: "pending",
-      decision: "pending",
-      payload: { proposal: { version: 3, action: "manual_review", destination_id: "synthetic", approval_required: true } },
-      decision_handle: "opaque-handle",
-      decision_channel: "foundry-responses",
-      execution_complete: false,
-      failure_code: null,
-    };
-    const client: WorkflowClient = {
-      submit: vi.fn(),
-      studioSubmissionCapabilities: vi.fn().mockResolvedValue({ schema_version: "workflow-studio-capabilities/1", approval_mode: "assigned_reviewer" }),
-      read: vi.fn().mockResolvedValue(record),
-      decide: vi.fn().mockResolvedValue({ ...record, status: decision, decision, execution_complete: true }),
-      listHistory: vi.fn().mockResolvedValue({ schema_version: "workflow-history/1", items: [], next_cursor: null }),
-      activity: vi.fn().mockResolvedValue({ schema_version: "workflow-activity/1", items: [], next_cursor: null }),
-    };
-    render(<WorkflowWorkspace signedIn client={client} profile={legacyProfile} signIn={vi.fn()} signOut={vi.fn()} />);
-    revealCaseLookup();
-    fireEvent.change(screen.getByLabelText("Case ID"), { target: { value: record.id } });
-    fireEvent.click(screen.getByRole("button", { name: "Open" }));
-    fireEvent.click(await screen.findByRole("button", { name: decision === "approved" ? "Approve" : "Reject" }));
-    await waitFor(() => expect(client.decide).toHaveBeenCalledWith(record.id, decision, {
-      proposal_version: 3,
-      action: "manual_review",
-      destination_id: "synthetic",
-      handle: "opaque-handle",
-      channel: "foundry-responses",
-    }));
-  });
+  it.each(["approved", "rejected"] as const)(
+    "sends the hosted binding for %s",
+    async (decision) => {
+      const record: WorkflowCase = {
+        id: "80000000-0000-4000-8000-000000000008",
+        correlation_id: "80000000-0000-4000-8000-000000000008",
+        status: "pending",
+        decision: "pending",
+        payload: {
+          proposal: {
+            version: 3,
+            action: "manual_review",
+            destination_id: "synthetic",
+            approval_required: true,
+          },
+        },
+        decision_handle: "opaque-handle",
+        decision_channel: "foundry-responses",
+        execution_complete: false,
+        failure_code: null,
+      };
+      const client: WorkflowClient = {
+        submit: vi.fn(),
+        studioSubmissionCapabilities: vi.fn().mockResolvedValue({
+          schema_version: "workflow-studio-capabilities/1",
+          approval_mode: "assigned_reviewer",
+        }),
+        read: vi.fn().mockResolvedValue(record),
+        decide: vi
+          .fn()
+          .mockResolvedValue({ ...record, status: decision, decision, execution_complete: true }),
+        listHistory: vi.fn().mockResolvedValue({
+          schema_version: "workflow-history/1",
+          items: [],
+          next_cursor: null,
+        }),
+        activity: vi.fn().mockResolvedValue({
+          schema_version: "workflow-activity/1",
+          items: [],
+          next_cursor: null,
+        }),
+      };
+      render(
+        <WorkflowWorkspace
+          signedIn
+          client={client}
+          profile={legacyProfile}
+          signIn={vi.fn()}
+          signOut={vi.fn()}
+        />,
+      );
+      revealCaseLookup();
+      fireEvent.change(screen.getByLabelText("Case ID"), { target: { value: record.id } });
+      fireEvent.click(screen.getByRole("button", { name: "Open" }));
+      fireEvent.click(
+        await screen.findByRole("button", { name: decision === "approved" ? "Approve" : "Reject" }),
+      );
+      await waitFor(() =>
+        expect(client.decide).toHaveBeenCalledWith(record.id, decision, {
+          proposal_version: 3,
+          action: "manual_review",
+          destination_id: "synthetic",
+          handle: "opaque-handle",
+          channel: "foundry-responses",
+        }),
+      );
+    },
+  );
 
   it("loads synthetic inputs without submitting or deciding", async () => {
     const id = "80000000-0000-4000-8000-000000000008";
     const client: WorkflowClient = {
       submit: vi.fn().mockResolvedValue({
-        id, correlation_id: id, status: "created", decision: "pending",
-        payload: {}, execution_complete: false, failure_code: null,
-      }), read: vi.fn(), decide: vi.fn(),
-      studioSubmissionCapabilities: vi.fn().mockResolvedValue({ schema_version: "workflow-studio-capabilities/1", approval_mode: "assigned_reviewer" }),
+        id,
+        correlation_id: id,
+        status: "created",
+        decision: "pending",
+        payload: {},
+        execution_complete: false,
+        failure_code: null,
+      }),
+      read: vi.fn(),
+      decide: vi.fn(),
+      studioSubmissionCapabilities: vi.fn().mockResolvedValue({
+        schema_version: "workflow-studio-capabilities/1",
+        approval_mode: "assigned_reviewer",
+      }),
       listHistory: vi.fn().mockResolvedValue({ items: [], next_cursor: null }),
       activity: vi.fn().mockResolvedValue({ items: [], next_cursor: null }),
     };
-    render(<WorkflowWorkspace signedIn client={client} profile={orderResolutionProfile} signIn={vi.fn()} signOut={vi.fn()} />);
-    await userEvent.selectOptions(screen.getByLabelText("Information to request"), "payment_summary");
+    render(
+      <WorkflowWorkspace
+        signedIn
+        client={client}
+        profile={orderResolutionProfile}
+        signIn={vi.fn()}
+        signOut={vi.fn()}
+      />,
+    );
+    await userEvent.selectOptions(
+      screen.getByLabelText("Information to request"),
+      "payment_summary",
+    );
     await userEvent.selectOptions(screen.getByLabelText("Synthetic use case"), "ORS-001");
     await userEvent.click(screen.getByRole("button", { name: "Load use case" }));
-    expect((screen.getByLabelText("Order issue data (JSON)") as HTMLTextAreaElement).value).toContain("ORDER-LOW");
+    expect(
+      (screen.getByLabelText("Order issue data (JSON)") as HTMLTextAreaElement).value,
+    ).toContain("ORDER-LOW");
     const amount = screen.getByLabelText("order amount");
     await userEvent.clear(amount);
     await userEvent.type(amount, "91.00");
     await userEvent.click(screen.getByLabelText("policy evidence 1 current"));
-    const data = JSON.parse((screen.getByLabelText("Order issue data (JSON)") as HTMLTextAreaElement).value);
+    const data = JSON.parse(
+      (screen.getByLabelText("Order issue data (JSON)") as HTMLTextAreaElement).value,
+    );
     expect(data.order.amount).toBe("91.00");
     expect(data.policy_evidence[0].current).toBe(false);
     expect(screen.getByText(/Loading only prepares input/)).toBeVisible();
@@ -183,11 +266,17 @@ describe("order resolution case", () => {
     expect(client.submit).not.toHaveBeenCalled();
     await userEvent.type(screen.getByLabelText("order delay days"), "7");
     await userEvent.click(screen.getByRole("button", { name: "Submit issue" }));
-    await waitFor(() => expect(client.submit).toHaveBeenCalledWith(id, expect.objectContaining({
-      order: expect.objectContaining({ amount: "91.00", delay_days: 7 }),
-      summary_intent: "payment_summary",
-      policy_evidence: [expect.objectContaining({ current: false })],
-    }), expect.any(String)));
+    await waitFor(() =>
+      expect(client.submit).toHaveBeenCalledWith(
+        id,
+        expect.objectContaining({
+          order: expect.objectContaining({ amount: "91.00", delay_days: 7 }),
+          summary_intent: "payment_summary",
+          policy_evidence: [expect.objectContaining({ current: false })],
+        }),
+        expect.any(String),
+      ),
+    );
     expect(client.decide).not.toHaveBeenCalled();
   });
 
@@ -195,39 +284,85 @@ describe("order resolution case", () => {
     const record: WorkflowCase = {
       id: "80000000-0000-4000-8000-000000000008",
       correlation_id: "80000000-0000-4000-8000-000000000008",
-      status: "pending", decision: "pending",
-      payload: { proposal: { version: 1, action: "manual_review", destination_id: "synthetic", approval_required: false } },
-      decision_handle: "opaque", decision_channel: "api", execution_complete: false, failure_code: null,
+      status: "pending",
+      decision: "pending",
+      payload: {
+        proposal: {
+          version: 1,
+          action: "manual_review",
+          destination_id: "synthetic",
+          approval_required: false,
+        },
+      },
+      decision_handle: "opaque",
+      decision_channel: "api",
+      execution_complete: false,
+      failure_code: null,
     };
     const client: WorkflowClient = {
-      submit: vi.fn(), read: vi.fn().mockResolvedValue(record), decide: vi.fn(),
-      studioSubmissionCapabilities: vi.fn().mockResolvedValue({ schema_version: "workflow-studio-capabilities/1", approval_mode: "assigned_reviewer" }),
+      submit: vi.fn(),
+      read: vi.fn().mockResolvedValue(record),
+      decide: vi.fn(),
+      studioSubmissionCapabilities: vi.fn().mockResolvedValue({
+        schema_version: "workflow-studio-capabilities/1",
+        approval_mode: "assigned_reviewer",
+      }),
       listHistory: vi.fn().mockResolvedValue({ items: [], next_cursor: null }),
       activity: vi.fn().mockResolvedValue({ items: [], next_cursor: null }),
     };
-    render(<WorkflowWorkspace signedIn client={client} profile={legacyProfile} signIn={vi.fn()} signOut={vi.fn()} />);
+    render(
+      <WorkflowWorkspace
+        signedIn
+        client={client}
+        profile={legacyProfile}
+        signIn={vi.fn()}
+        signOut={vi.fn()}
+      />,
+    );
     revealCaseLookup();
     fireEvent.change(screen.getByLabelText("Case ID"), { target: { value: record.id } });
     fireEvent.click(screen.getByRole("button", { name: "Open" }));
     expect(await screen.findByText("Approval not required.")).toBeVisible();
-    expect(within(screen.getByRole("region", { name: "Approval" })).queryByText(/Decision: pending/)).not.toBeInTheDocument();
+    expect(
+      within(screen.getByRole("region", { name: "Approval" })).queryByText(/Decision: pending/),
+    ).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
     expect(client.decide).not.toHaveBeenCalled();
   });
 
   it("discloses an unavailable use-case catalog", () => {
     const client: WorkflowClient = {
-      submit: vi.fn(), read: vi.fn(), decide: vi.fn(),
-      studioSubmissionCapabilities: vi.fn().mockResolvedValue({ schema_version: "workflow-studio-capabilities/1", approval_mode: "assigned_reviewer" }),
+      submit: vi.fn(),
+      read: vi.fn(),
+      decide: vi.fn(),
+      studioSubmissionCapabilities: vi.fn().mockResolvedValue({
+        schema_version: "workflow-studio-capabilities/1",
+        approval_mode: "assigned_reviewer",
+      }),
       listHistory: vi.fn().mockResolvedValue({ items: [], next_cursor: null }),
       activity: vi.fn().mockResolvedValue({ items: [], next_cursor: null }),
     };
     const profile = {
       ...orderResolutionProfile,
-      useCaseCatalog: { schema_version: "workflow-use-cases/1" as const, status: "unavailable" as const, scenario_set: null, cases: [] as const },
+      useCaseCatalog: {
+        schema_version: "workflow-use-cases/1" as const,
+        status: "unavailable" as const,
+        scenario_set: null,
+        cases: [] as const,
+      },
     };
-    render(<WorkflowWorkspace signedIn client={client} profile={profile} signIn={vi.fn()} signOut={vi.fn()} />);
-    expect(screen.getByText("Synthetic use cases are unavailable for the selected assets.")).toBeVisible();
+    render(
+      <WorkflowWorkspace
+        signedIn
+        client={client}
+        profile={profile}
+        signIn={vi.fn()}
+        signOut={vi.fn()}
+      />,
+    );
+    expect(
+      screen.getByText("Synthetic use cases are unavailable for the selected assets."),
+    ).toBeVisible();
     expect(screen.queryByLabelText("Synthetic use case")).not.toBeInTheDocument();
   });
 
@@ -235,17 +370,34 @@ describe("order resolution case", () => {
     const record: WorkflowCase = {
       id: "80000000-0000-4000-8000-000000000008",
       correlation_id: "80000000-0000-4000-8000-000000000008",
-      status: "pending", decision: "pending",
+      status: "pending",
+      decision: "pending",
       payload: { proposal: { version: 1, action: "manual_review", destination_id: "synthetic" } },
-      decision_handle: "opaque", decision_channel: "api", execution_complete: false, failure_code: null,
+      decision_handle: "opaque",
+      decision_channel: "api",
+      execution_complete: false,
+      failure_code: null,
     };
     const client: WorkflowClient = {
-      submit: vi.fn(), read: vi.fn().mockResolvedValue(record), decide: vi.fn(),
-      studioSubmissionCapabilities: vi.fn().mockResolvedValue({ schema_version: "workflow-studio-capabilities/1", approval_mode: "assigned_reviewer" }),
+      submit: vi.fn(),
+      read: vi.fn().mockResolvedValue(record),
+      decide: vi.fn(),
+      studioSubmissionCapabilities: vi.fn().mockResolvedValue({
+        schema_version: "workflow-studio-capabilities/1",
+        approval_mode: "assigned_reviewer",
+      }),
       listHistory: vi.fn().mockResolvedValue({ items: [], next_cursor: null }),
       activity: vi.fn().mockResolvedValue({ items: [], next_cursor: null }),
     };
-    render(<WorkflowWorkspace signedIn client={client} profile={orderResolutionProfile} signIn={vi.fn()} signOut={vi.fn()} />);
+    render(
+      <WorkflowWorkspace
+        signedIn
+        client={client}
+        profile={orderResolutionProfile}
+        signIn={vi.fn()}
+        signOut={vi.fn()}
+      />,
+    );
     revealCaseLookup();
     fireEvent.change(screen.getByLabelText("Case ID"), { target: { value: record.id } });
     fireEvent.click(screen.getByRole("button", { name: "Open" }));

@@ -86,7 +86,9 @@ class BusinessTelemetryTests(unittest.TestCase):
                                 "/api/business/mcp", headers=headers, json=payload
                             )
                     self.assertEqual(response.status_code, 200)
-                    self.assertEqual(bool(response.json()["result"].get("isError")), error is not None)
+                    self.assertEqual(
+                        bool(response.json()["result"].get("isError")), error is not None
+                    )
                     spans = exporter.get_finished_spans()
                     matching = [
                         (span, event)

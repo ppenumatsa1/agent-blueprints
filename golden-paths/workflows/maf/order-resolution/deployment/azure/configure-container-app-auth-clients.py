@@ -39,9 +39,7 @@ def _run(arguments: list[str], *, body: dict | None = None) -> dict:
         raise AuthConfigurationError("Container Apps authentication update failed.")
     value = json.loads(result.stdout)
     if not isinstance(value, dict):
-        raise AuthConfigurationError(
-            "Container Apps authentication returned an invalid body."
-        )
+        raise AuthConfigurationError("Container Apps authentication returned an invalid body.")
     return value
 
 
@@ -51,20 +49,14 @@ def configure(
 ) -> dict:
     normalized = sorted(set(allowed_applications), key=str.casefold)
     if not normalized or any(not _UUID.fullmatch(value) for value in normalized):
-        raise AuthConfigurationError(
-            "Allowed applications must be distinct UUID client IDs."
-        )
+        raise AuthConfigurationError("Allowed applications must be distinct UUID client IDs.")
     current = _run(["--method", "get", "--url", resource_url])
     properties = current.get("properties")
     if not isinstance(properties, dict):
-        raise AuthConfigurationError(
-            "Container Apps authentication properties are unavailable."
-        )
+        raise AuthConfigurationError("Container Apps authentication properties are unavailable.")
     provider = properties.get("identityProviders", {}).get("azureActiveDirectory", {})
     if not provider.get("registration", {}).get("clientId"):
-        raise AuthConfigurationError(
-            "Microsoft Entra authentication is not configured."
-        )
+        raise AuthConfigurationError("Microsoft Entra authentication is not configured.")
     validation = provider.setdefault("validation", {})
     policy = validation.setdefault("defaultAuthorizationPolicy", {})
     policy["allowedApplications"] = normalized
@@ -81,9 +73,7 @@ def configure(
         .get("allowedApplications")
     )
     if sorted(persisted or [], key=str.casefold) != normalized:
-        raise AuthConfigurationError(
-            "Container Apps authentication did not persist the allowlist."
-        )
+        raise AuthConfigurationError("Container Apps authentication did not persist the allowlist.")
     return {"allowedApplications": normalized}
 
 

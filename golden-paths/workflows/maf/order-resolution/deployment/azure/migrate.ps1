@@ -69,7 +69,7 @@ $encodedTlsRootCert = [uri]::EscapeDataString(
     $databaseTlsRootCert.Replace('\', '/')
 )
 $databaseUrl =
-    "postgresql://$encodedUser@$postgresHost`:5432/${database}?sslmode=verify-full&sslrootcert=$encodedTlsRootCert"
+"postgresql://$encodedUser@$postgresHost`:5432/${database}?sslmode=verify-full&sslrootcert=$encodedTlsRootCert"
 
 $previousDatabaseUrl = $env:DATABASE_URL
 $previousMigrationDatabaseUrl = $env:MIGRATION_DATABASE_URL

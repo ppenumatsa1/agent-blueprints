@@ -16,7 +16,10 @@ ROOT = Path(__file__).resolve().parents[1]
 MAX_BYTES = 5 * 1024 * 1024
 RESULT_KINDS = {"test_report", "evaluation_result", "security_report"}
 CONTROL_CHECKS = {
-    "security": ({"security", "integration", "e2e", "contract"}, {"security_report", "test_report"}),
+    "security": (
+        {"security", "integration", "e2e", "contract"},
+        {"security_report", "test_report"},
+    ),
     "integration": ({"integration", "e2e"}, {"test_report"}),
     "operations": ({"smoke", "integration", "e2e"}, {"test_report"}),
     "evaluation": ({"agent_evaluation"}, {"evaluation_result"}),
@@ -28,7 +31,9 @@ class InputError(ValueError):
 
 
 def canonical(value):
-    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode(
+        "utf-8"
+    )
 
 
 def sha256(data):
@@ -98,7 +103,9 @@ def local_path(root, reference):
 
 def unique_contract_ids(contract):
     requirements = [requirement["id"] for requirement in contract["requirements"]]
-    checks = [check["id"] for requirement in contract["requirements"] for check in requirement["checks"]]
+    checks = [
+        check["id"] for requirement in contract["requirements"] for check in requirement["checks"]
+    ]
     if len(requirements) != len(set(requirements)) or len(checks) != len(set(checks)):
         raise InputError("Contract contains duplicate requirement or check IDs")
 
@@ -125,7 +132,11 @@ class Decisions:
             key = self.keys.get(payload["key_id"])
             if not key or kind not in key["roles"]:
                 continue
-            if not (timestamp(payload["decided_at"]) <= self.assessed_at < timestamp(payload["expires_at"])):
+            if not (
+                timestamp(payload["decided_at"])
+                <= self.assessed_at
+                < timestamp(payload["expires_at"])
+            ):
                 continue
             if "revoked_at" in key and timestamp(key["revoked_at"]) <= self.assessed_at:
                 continue
@@ -141,9 +152,18 @@ class Decisions:
                     signature_file = Path(temporary) / "decision.sig"
                     signature_file.write_bytes(signature)
                     verified = subprocess.run(
-                        ["openssl", "dgst", "-sha256", "-verify", str(public_key),
-                         "-signature", str(signature_file)],
-                        input=canonical(payload), capture_output=True, check=False,
+                        [
+                            "openssl",
+                            "dgst",
+                            "-sha256",
+                            "-verify",
+                            str(public_key),
+                            "-signature",
+                            str(signature_file),
+                        ],
+                        input=canonical(payload),
+                        capture_output=True,
+                        check=False,
                         timeout=10,
                     )
                 if verified.returncode != 0:
@@ -153,22 +173,34 @@ class Decisions:
             matches.append((payload, key))
         if len(matches) != 1 or matches[0][0]["decision"] != decision:
             if diagnose:
-                self.diagnostics.append(f"Missing, invalid, rejected, or ambiguous {kind} decision for {scope}")
+                self.diagnostics.append(
+                    f"Missing, invalid, rejected, or ambiguous {kind} decision for {scope}"
+                )
             return None
         payload, key = matches[0]
-        self.verified.append({
-            "kind": kind, "decision": payload["decision"], "reviewer": key["reviewer"],
-            "reference": payload["reference"], "decided_at": payload["decided_at"],
-            "expires_at": payload["expires_at"], "scope": payload["scope"],
-            **({"rationale": payload["rationale"]} if "rationale" in payload else {}),
-        })
+        self.verified.append(
+            {
+                "kind": kind,
+                "decision": payload["decision"],
+                "reviewer": key["reviewer"],
+                "reference": payload["reference"],
+                "decided_at": payload["decided_at"],
+                "expires_at": payload["expires_at"],
+                "scope": payload["scope"],
+                **({"rationale": payload["rationale"]} if "rationale" in payload else {}),
+            }
+        )
         return matches[0]
 
 
 def approval(record):
     payload, key = record
-    return {"decision": payload["decision"], "reviewer": key["reviewer"],
-            "reference": payload["reference"], "decided_at": payload["decided_at"]}
+    return {
+        "decision": payload["decision"],
+        "reviewer": key["reviewer"],
+        "reference": payload["reference"],
+        "decided_at": payload["decided_at"],
+    }
 
 
 def evidence_check(check, result, context, root):
@@ -191,14 +223,21 @@ def evidence_check(check, result, context, root):
                 continue
             if item["kind"] in RESULT_KINDS:
                 artifact = parse_json(data, item["reference"])
-                expected = {"check_id": check["id"], "outcome": result["outcome"],
-                            "source_revision": context["source_revision"],
-                            "environment": context["environment"],
-                            "recorded_at": item["recorded_at"]}
-                if isinstance(artifact, dict) and all(artifact.get(k) == v for k, v in expected.items()):
+                expected = {
+                    "check_id": check["id"],
+                    "outcome": result["outcome"],
+                    "source_revision": context["source_revision"],
+                    "environment": context["environment"],
+                    "recorded_at": item["recorded_at"],
+                }
+                if isinstance(artifact, dict) and all(
+                    artifact.get(k) == v for k, v in expected.items()
+                ):
                     corroborated = True
                 else:
-                    issues.append(f"{item['reference']}: result artifact does not corroborate the check")
+                    issues.append(
+                        f"{item['reference']}: result artifact does not corroborate the check"
+                    )
         except InputError as error:
             issues.append(str(error))
     missing = set(check["evidence_types"]) - kinds
@@ -235,12 +274,16 @@ def classification_changes(baseline, contract):
                 new_check = new_checks.get(check_id)
                 if new_check is None:
                     items.append(f"{check_id} removed")
-                elif (not set(old_check["evidence_types"]).issubset(new_check["evidence_types"])
-                      or new_check["evidence_max_age_seconds"] > old_check["evidence_max_age_seconds"]):
+                elif (
+                    not set(old_check["evidence_types"]).issubset(new_check["evidence_types"])
+                    or new_check["evidence_max_age_seconds"] > old_check["evidence_max_age_seconds"]
+                ):
                     items.append(f"{check_id} evidence policy relaxed")
         if items:
             changes.append(("requirement", old["id"], sorted(items)))
-    if "production_controls" in baseline and baseline["production_controls"] != contract.get("production_controls"):
+    if "production_controls" in baseline and baseline["production_controls"] != contract.get(
+        "production_controls"
+    ):
         changes.append(("production_controls", None, ["production controls changed"]))
     return changes
 
@@ -252,13 +295,19 @@ def validate(contract_path, baseline_path, input_path, trust_path, evidence_root
     baseline = parse_json(baseline_bytes, baseline_path)
     inputs = load_json(input_path)
     trust = load_json(trust_path)
-    for document, name in ((contract, "verification-contract"), (baseline, "verification-contract"),
-                           (inputs, "readiness-input"), (trust, "readiness-trust")):
+    for document, name in (
+        (contract, "verification-contract"),
+        (baseline, "verification-contract"),
+        (inputs, "readiness-input"),
+        (trust, "readiness-trust"),
+    ):
         check_schema(document, name)
     unique_contract_ids(contract)
     unique_contract_ids(baseline)
     if sha256(baseline_bytes) != trust["baseline_sha256"]:
-        raise InputError("Baseline contract does not match the independently administered trust anchor")
+        raise InputError(
+            "Baseline contract does not match the independently administered trust anchor"
+        )
     if baseline["contract_id"] != contract["contract_id"]:
         raise InputError("Baseline and assessed contract IDs differ")
     root = Path(evidence_root)
@@ -269,12 +318,20 @@ def validate(contract_path, baseline_path, input_path, trust_path, evidence_root
     target = context["target_maturity"]
     contract_hash = sha256(contract_bytes)
     diagnostics = []
-    decisions = Decisions(trust, Path(trust_path).resolve().parent, inputs["decisions"],
-                          timestamp(context["assessed_at"]), diagnostics)
+    decisions = Decisions(
+        trust,
+        Path(trust_path).resolve().parent,
+        inputs["decisions"],
+        timestamp(context["assessed_at"]),
+        diagnostics,
+    )
     contract_decision = decisions.find("contract", {"contract_sha256": contract_hash})
     for subject, requirement_id, changes in classification_changes(baseline, contract):
-        scope = {"baseline_sha256": sha256(baseline_bytes), "contract_sha256": contract_hash,
-                 "changes": changes}
+        scope = {
+            "baseline_sha256": sha256(baseline_bytes),
+            "contract_sha256": contract_hash,
+            "changes": changes,
+        }
         scope["requirement_id" if subject == "requirement" else "production_controls"] = (
             requirement_id if subject == "requirement" else True
         )
@@ -292,11 +349,16 @@ def validate(contract_path, baseline_path, input_path, trust_path, evidence_root
             indexed[check_id] = result
 
     report = {
-        "schema_version": "0.3.0", "contract_id": contract["contract_id"],
-        "contract_version": contract["contract_version"], "contract_sha256": contract_hash,
-        **context, "gate_status": "unverified",
-        "assumptions": inputs["assumptions"], "incomplete_integrations": inputs["incomplete_integrations"],
-        "limitations": inputs["limitations"], "results": [],
+        "schema_version": "0.3.0",
+        "contract_id": contract["contract_id"],
+        "contract_version": contract["contract_version"],
+        "contract_sha256": contract_hash,
+        **context,
+        "gate_status": "unverified",
+        "assumptions": inputs["assumptions"],
+        "incomplete_integrations": inputs["incomplete_integrations"],
+        "limitations": inputs["limitations"],
+        "results": [],
     }
     if contract_decision:
         report["contract_approval"] = approval(contract_decision)
@@ -305,14 +367,23 @@ def validate(contract_path, baseline_path, input_path, trust_path, evidence_root
         gate = requirement["gates"][target]
         result = {"requirement_id": req_id, "gate": gate}
         if gate == "not_applicable":
-            scope = {"contract_sha256": contract_hash, "target_maturity": target,
-                     "source_revision": context["source_revision"], "environment": context["environment"],
-                     "requirement_id": req_id}
+            scope = {
+                "contract_sha256": contract_hash,
+                "target_maturity": target,
+                "source_revision": context["source_revision"],
+                "environment": context["environment"],
+                "requirement_id": req_id,
+            }
             decision = decisions.find("applicability", scope, needs_rationale=True)
             if decision:
-                result.update(status="not_applicable", reason=decision[0]["rationale"],
-                              applicability_review={"reviewer": decision[1]["reviewer"],
-                                                    "reference": decision[0]["reference"]})
+                result.update(
+                    status="not_applicable",
+                    reason=decision[0]["rationale"],
+                    applicability_review={
+                        "reviewer": decision[1]["reviewer"],
+                        "reference": decision[0]["reference"],
+                    },
+                )
             else:
                 result.update(status="unverified", reason="Applicability decision not verified.")
             report["results"].append(result)
@@ -322,14 +393,24 @@ def validate(contract_path, baseline_path, input_path, trust_path, evidence_root
         for check in requirement["checks"]:
             supplied = indexed.get(check["id"])
             if supplied is None:
-                check_results.append({"check_id": check["id"], "outcome": "unverified",
-                                      "reason": "Required check result is missing."})
+                check_results.append(
+                    {
+                        "check_id": check["id"],
+                        "outcome": "unverified",
+                        "reason": "Required check result is missing.",
+                    }
+                )
                 continue
             implementation_refs.update(supplied.get("implementation_refs", []))
             issues = evidence_check(check, supplied, context, root)
-            scope = {"contract_sha256": contract_hash, "target_maturity": target,
-                     "source_revision": context["source_revision"], "environment": context["environment"],
-                     "check_id": check["id"], "result_sha256": sha256(canonical(supplied))}
+            scope = {
+                "contract_sha256": contract_hash,
+                "target_maturity": target,
+                "source_revision": context["source_revision"],
+                "environment": context["environment"],
+                "check_id": check["id"],
+                "result_sha256": sha256(canonical(supplied)),
+            }
             if not decisions.find("result", scope, decision="attested", diagnose=False):
                 issues.append("Result producer attestation is missing or invalid")
             outcome = supplied["outcome"]
@@ -339,35 +420,63 @@ def validate(contract_path, baseline_path, input_path, trust_path, evidence_root
             if supplied["evidence"]:
                 item["evidence"] = supplied["evidence"]
             if outcome != "passed":
-                item["reason"] = "; ".join(filter(None, [supplied.get("reason"), *issues])) or "Check not passed."
+                item["reason"] = (
+                    "; ".join(filter(None, [supplied.get("reason"), *issues]))
+                    or "Check not passed."
+                )
             check_results.append(item)
         statuses = {item["outcome"] for item in check_results}
-        status = "failed" if "failed" in statuses else "unverified" if "unverified" in statuses else "passed"
+        status = (
+            "failed"
+            if "failed" in statuses
+            else "unverified"
+            if "unverified" in statuses
+            else "passed"
+        )
         result.update(status=status, check_results=check_results)
         if implementation_refs:
             result["implementation_refs"] = sorted(implementation_refs)
         if status != "passed":
-            result["reason"] = "; ".join(f"{item['check_id']}: {item['reason']}"
-                                         for item in check_results if item["outcome"] != "passed")
+            result["reason"] = "; ".join(
+                f"{item['check_id']}: {item['reason']}"
+                for item in check_results
+                if item["outcome"] != "passed"
+            )
         report["results"].append(result)
 
     for result in report["results"]:
-        if target == "prototype" or result["gate"] != "non_blocking" or result["status"] not in ("failed", "unverified"):
+        if (
+            target == "prototype"
+            or result["gate"] != "non_blocking"
+            or result["status"] not in ("failed", "unverified")
+        ):
             continue
-        check_ids = sorted(item["check_id"] for item in result["check_results"] if item["outcome"] != "passed")
+        check_ids = sorted(
+            item["check_id"] for item in result["check_results"] if item["outcome"] != "passed"
+        )
         finding_hash = sha256(canonical(result["check_results"]))
-        scope = {"requirement_id": result["requirement_id"], "check_ids": check_ids,
-                 "requirement_status": result["status"], "contract_sha256": contract_hash,
-                 "target_maturity": target, "source_revision": context["source_revision"],
-                 "environment": context["environment"], "finding_sha256": finding_hash}
+        scope = {
+            "requirement_id": result["requirement_id"],
+            "check_ids": check_ids,
+            "requirement_status": result["status"],
+            "contract_sha256": contract_hash,
+            "target_maturity": target,
+            "source_revision": context["source_revision"],
+            "environment": context["environment"],
+            "finding_sha256": finding_hash,
+        }
         record = decisions.find("risk", scope, decision="accepted", needs_rationale=True)
         if record:
             payload, key = record
             report_scope = {k: v for k, v in scope.items() if k != "finding_sha256"}
             result["risk_acceptance"] = {
-                "decision": "accepted", "reviewer": key["reviewer"], "reference": payload["reference"],
-                "decided_at": payload["decided_at"], "expires_at": payload["expires_at"],
-                "rationale": payload["rationale"], "compensating_controls": payload["compensating_controls"],
+                "decision": "accepted",
+                "reviewer": key["reviewer"],
+                "reference": payload["reference"],
+                "decided_at": payload["decided_at"],
+                "expires_at": payload["expires_at"],
+                "rationale": payload["rationale"],
+                "compensating_controls": payload["compensating_controls"],
                 "scope": report_scope,
             }
 
@@ -378,42 +487,70 @@ def validate(contract_path, baseline_path, input_path, trust_path, evidence_root
         else:
             for domain, control in controls.items():
                 if control["applicability"] == "not_applicable":
-                    scope = {"contract_sha256": contract_hash, "target_maturity": target,
-                             "source_revision": context["source_revision"], "environment": context["environment"],
-                             "domain": domain, "reason": control["reason"],
-                             "reference": control["review"]["reference"],
-                             "reviewer": control["review"]["reviewer"]}
+                    scope = {
+                        "contract_sha256": contract_hash,
+                        "target_maturity": target,
+                        "source_revision": context["source_revision"],
+                        "environment": context["environment"],
+                        "domain": domain,
+                        "reason": control["reason"],
+                        "reference": control["review"]["reference"],
+                        "reviewer": control["review"]["reviewer"],
+                    }
                     record = decisions.find("applicability", scope, needs_rationale=True)
-                    if record and (record[1]["reviewer"] != control["review"]["reviewer"]
-                                   or record[0]["reference"] != control["review"]["reference"]):
+                    if record and (
+                        record[1]["reviewer"] != control["review"]["reviewer"]
+                        or record[0]["reference"] != control["review"]["reference"]
+                    ):
                         diagnostics.append(f"Production {domain} review identity does not match.")
                 elif not any(
-                    domain in req["domains"] and req["gates"][target] == "blocking"
-                    and any(check["method"] in CONTROL_CHECKS[domain][0]
-                            and set(check["evidence_types"]) & CONTROL_CHECKS[domain][1]
-                            for check in req["checks"])
+                    domain in req["domains"]
+                    and req["gates"][target] == "blocking"
+                    and any(
+                        check["method"] in CONTROL_CHECKS[domain][0]
+                        and set(check["evidence_types"]) & CONTROL_CHECKS[domain][1]
+                        for check in req["checks"]
+                    )
                     for req in contract["requirements"]
                 ):
-                    diagnostics.append(f"Production {domain} lacks a blocking requirement with an appropriate check and evidence type.")
+                    diagnostics.append(
+                        f"Production {domain} lacks a blocking requirement with an appropriate check and evidence type."
+                    )
 
     blocking = [result for result in report["results"] if result["gate"] == "blocking"]
     failed = any(result["status"] == "failed" for result in blocking)
     unverified = not blocking or any(result["status"] != "passed" for result in blocking)
     if target != "prototype":
-        failed |= any(result["gate"] == "non_blocking" and result["status"] == "failed"
-                      and "risk_acceptance" not in result for result in report["results"])
-        unverified |= any(result["gate"] == "non_blocking" and result["status"] == "unverified"
-                          and "risk_acceptance" not in result for result in report["results"])
+        failed |= any(
+            result["gate"] == "non_blocking"
+            and result["status"] == "failed"
+            and "risk_acceptance" not in result
+            for result in report["results"]
+        )
+        unverified |= any(
+            result["gate"] == "non_blocking"
+            and result["status"] == "unverified"
+            and "risk_acceptance" not in result
+            for result in report["results"]
+        )
     if target == "customer_validated":
-        scope = {"contract_sha256": contract_hash, "target_maturity": target,
-                 "source_revision": context["source_revision"], "environment": context["environment"],
-                 "results_sha256": sha256(canonical(report["results"]))}
+        scope = {
+            "contract_sha256": contract_hash,
+            "target_maturity": target,
+            "source_revision": context["source_revision"],
+            "environment": context["environment"],
+            "results_sha256": sha256(canonical(report["results"])),
+        }
         record = decisions.find("customer", scope, needs_rationale=True)
         if record:
             report["customer_approval"] = approval(record)
     if not blocking:
         diagnostics.append("No applicable blocking requirements.")
-    report["gate_status"] = "failed" if failed else "unverified" if unverified or diagnostics else "passed"
-    report["extensions"] = {"validator": {"diagnostics": diagnostics, "verified_decisions": decisions.verified}}
+    report["gate_status"] = (
+        "failed" if failed else "unverified" if unverified or diagnostics else "passed"
+    )
+    report["extensions"] = {
+        "validator": {"diagnostics": diagnostics, "verified_decisions": decisions.verified}
+    }
     check_schema(report, "readiness-report")
     return report
