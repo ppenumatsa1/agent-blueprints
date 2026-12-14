@@ -818,6 +818,9 @@ class PublisherTests(unittest.TestCase):
             {"TOOLBOX_ENDPOINT": endpoint.replace("project.example", "other.example")},
             {"TOOLBOX_ENDPOINT": endpoint + "&token=synthetic-secret"},
             {"TOOLBOX_ENDPOINT": endpoint.replace("/review/", "/../")},
+            {"TOOLBOX_ENDPOINT": endpoint.replace("/versions/2", "")},
+            {"TOOLBOX_ENDPOINT": endpoint.replace("/versions/2", "/versions/latest")},
+            {"TOOLBOX_ENDPOINT": endpoint.replace("/versions/2", "/versions/default")},
             {"TOOLBOX_BUSINESS_SERVER_LABEL": "review/business"},
         ):
             with self.subTest(changes=changes), self.assertRaises(ValueError):

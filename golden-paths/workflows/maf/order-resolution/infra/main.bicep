@@ -113,6 +113,15 @@ param acceptanceMode bool = false
 type AppDeployment = {
   @minLength(9)
   hostedWorkflowEndpoint: string
+  @minLength(9)
+  hostedConversationEndpoint: string
+  @minLength(36)
+  @maxLength(36)
+  hostedServicePrincipalId: string
+  @minLength(1)
+  businessAllowedClientIds: string
+  @minLength(1)
+  oboAllowedScopes: string
   @minLength(1)
   apiImage: string
   @minLength(1)
@@ -245,6 +254,9 @@ module containerApps './modules/container-apps.bicep' = if (appDeployment != nul
     apiIdentityId: identities.outputs.apiIdentityId
     apiIdentityClientId: identities.outputs.apiClientId
     apiIdentityName: identities.outputs.apiName
+    readerIdentityId: identities.outputs.businessReaderIdentityId
+    readerIdentityClientId: identities.outputs.businessReaderClientId
+    readerIdentityName: identities.outputs.businessReaderName
     webIdentityId: identities.outputs.webIdentityId
     apiEntraClientId: apiEntraClientId
     apiEntraAppIdUri: apiEntraAppIdUri
@@ -257,6 +269,10 @@ module containerApps './modules/container-apps.bicep' = if (appDeployment != nul
     postgresHost: postgres.outputs.fqdn
     postgresDatabaseName: postgres.outputs.databaseName
     hostedWorkflowEndpoint: appDeployment!.hostedWorkflowEndpoint
+    hostedConversationEndpoint: appDeployment!.hostedConversationEndpoint
+    hostedServicePrincipalId: appDeployment!.hostedServicePrincipalId
+    businessAllowedClientIds: appDeployment!.businessAllowedClientIds
+    oboAllowedScopes: appDeployment!.oboAllowedScopes
     agentVersion: agentVersion
     deploymentRevision: deploymentRevision
     acceptanceMode: acceptanceMode
@@ -312,6 +328,10 @@ output AZURE_API_IDENTITY_NAME string = identities.outputs.apiName
 output AZURE_API_IDENTITY_PRINCIPAL_ID string = identities.outputs.apiPrincipalId
 output AZURE_WEB_IDENTITY_CLIENT_ID string = identities.outputs.webClientId
 output AZURE_WEB_IDENTITY_PRINCIPAL_ID string = identities.outputs.webPrincipalId
+output AZURE_BUSINESS_READER_IDENTITY_ID string = identities.outputs.businessReaderIdentityId
+output AZURE_BUSINESS_DATABASE_READER_ROLE string = identities.outputs.businessReaderName
+output AZURE_BUSINESS_READER_CLIENT_ID string = identities.outputs.businessReaderClientId
+output AZURE_BUSINESS_READER_PRINCIPAL_ID string = identities.outputs.businessReaderPrincipalId
 output AZURE_POSTGRESQL_HOST string = postgres.outputs.fqdn
 output AZURE_POSTGRESQL_DATABASE string = postgres.outputs.databaseName
 output AZURE_POSTGRES_SERVER_NAME string = postgres.outputs.name

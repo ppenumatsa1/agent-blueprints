@@ -378,14 +378,14 @@ def hosted_runtime_environment(source: Mapping[str, str]) -> dict[str, str]:
             or re.fullmatch(
                 prefix
                 + r"/toolboxes/(?!\.{1,2}/)[A-Za-z0-9._-]+/"
-                + r"(?:versions/(?!\.{1,2}/)[A-Za-z0-9._-]+/)?mcp"
+                + r"versions/(?!\.{1,2}/)(?!(?i:latest|default)/)[A-Za-z0-9._-]+/mcp"
                 + r"\?api-version=[A-Za-z0-9.-]{1,40}",
                 toolbox_url,
             )
             is None
         ):
             raise ValueError(
-                "Delegated review requires a Toolbox endpoint in the publication project."
+                "Delegated review requires a version-pinned Toolbox endpoint in the publication project."
             )
         environment["ORDER_RESOLUTION_NATIVE_RESUME_REVIEW_ENABLED"] = "true"
         environment["TOOLBOX_ENDPOINT"] = toolbox_url

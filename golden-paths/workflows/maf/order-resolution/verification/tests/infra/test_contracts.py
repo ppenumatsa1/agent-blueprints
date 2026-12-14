@@ -210,10 +210,23 @@ class InfrastructureContractTests(unittest.TestCase):
             "DATABASE_POOL_TIMEOUT_SECONDS",
             "DATABASE_TLS_MODE",
             "DATABASE_URL",
+            "BUSINESS_DATABASE_DSN",
+            "BUSINESS_DATABASE_MI_CLIENT_ID",
+            "BUSINESS_ALLOWED_CLIENT_IDS",
+            "BUSINESS_ALLOWED_HOSTS",
+            "BUSINESS_RESOURCE_URL",
+            "ENTRA_API_APP_ID_URI",
             "ENTRA_API_CLIENT_ID",
             "ENTRA_TENANT_ID",
+            "HOSTED_CONVERSATION_ENDPOINT",
+            "HOSTED_SERVICE_PRINCIPAL_ID",
+            "HOSTED_SERVICE_APP_ROLE",
             "HOSTED_WORKFLOW_ENDPOINT",
             "HOSTED_WORKFLOW_SCOPE",
+            "OBO_ALLOWED_SCOPES",
+            "OBO_MANAGED_IDENTITY_CLIENT_ID",
+            "ORDER_RESOLUTION_NATIVE_BUSINESS_ENABLED",
+            "ORDER_RESOLUTION_NATIVE_RESUME_REVIEW_ENABLED",
             "PGSSLROOTCERT",
             "TELEMETRY_MODE",
             "WORKFLOW_HOST",
@@ -468,12 +481,23 @@ class InfrastructureContractTests(unittest.TestCase):
         )
         self.assertNotIn("condition", environment)
         app_parameters = app_deployment["properties"]["parameters"]
-        for name in ("apiImage", "webImage", "hostedWorkflowEndpoint"):
+        for name in (
+            "apiImage", "webImage", "hostedWorkflowEndpoint",
+            "hostedConversationEndpoint", "hostedServicePrincipalId",
+            "businessAllowedClientIds", "oboAllowedScopes",
+        ):
             self.assertIn("appDeployment", app_parameters[name]["value"])
         for component in ("API", "WEB"):
             outputs = self.template["outputs"]
             self.assertIn(f"AZURE_{component}_PLANNED_FQDN", outputs)
             self.assertIn("appDeployment", outputs[f"AZURE_{component}_FQDN"]["value"])
+        for output in (
+            "AZURE_BUSINESS_READER_IDENTITY_ID",
+            "AZURE_BUSINESS_DATABASE_READER_ROLE",
+            "AZURE_BUSINESS_READER_CLIENT_ID",
+            "AZURE_BUSINESS_READER_PRINCIPAL_ID",
+        ):
+            self.assertIn(output, self.template["outputs"])
 
 
 if __name__ == "__main__":

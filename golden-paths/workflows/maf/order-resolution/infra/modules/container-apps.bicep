@@ -8,6 +8,9 @@ param environmentDefaultDomain string
 param apiIdentityId string
 param apiIdentityClientId string
 param apiIdentityName string
+param readerIdentityId string
+param readerIdentityClientId string
+param readerIdentityName string
 param webIdentityId string
 param apiEntraClientId string
 param apiEntraAppIdUri string
@@ -23,6 +26,10 @@ param modelDeploymentName string
 param postgresHost string
 param postgresDatabaseName string
 param hostedWorkflowEndpoint string
+param hostedConversationEndpoint string
+param hostedServicePrincipalId string
+param businessAllowedClientIds string
+param oboAllowedScopes string
 param agentVersion string
 param deploymentRevision string
 param acceptanceMode bool
@@ -63,6 +70,7 @@ resource api 'Microsoft.App/containerApps@2025-07-01' = {
     type: 'UserAssigned'
     userAssignedIdentities: {
       '${apiIdentityId}': {}
+      '${readerIdentityId}': {}
     }
   }
   properties: {
@@ -131,6 +139,26 @@ resource api 'Microsoft.App/containerApps@2025-07-01' = {
               value: 'https://${web.properties.configuration.ingress.fqdn}'
             }
             {
+              name: 'BUSINESS_ALLOWED_CLIENT_IDS'
+              value: businessAllowedClientIds
+            }
+            {
+              name: 'BUSINESS_ALLOWED_HOSTS'
+              value: '${namePrefix}-api.${environmentDefaultDomain}'
+            }
+            {
+              name: 'BUSINESS_DATABASE_DSN'
+              value: 'postgresql://${uriComponent(readerIdentityName)}@${postgresHost}:5432/${postgresDatabaseName}?sslmode=verify-full&sslrootcert=system'
+            }
+            {
+              name: 'BUSINESS_DATABASE_MI_CLIENT_ID'
+              value: readerIdentityClientId
+            }
+            {
+              name: 'BUSINESS_RESOURCE_URL'
+              value: 'https://${namePrefix}-api.${environmentDefaultDomain}/api/business'
+            }
+            {
               name: 'DATABASE_URL'
               value: 'postgresql://${uriComponent(apiIdentityName)}@${postgresHost}:5432/${postgresDatabaseName}?sslmode=verify-full&sslrootcert=system'
             }
@@ -183,6 +211,10 @@ resource api 'Microsoft.App/containerApps@2025-07-01' = {
               value: apiEntraClientId
             }
             {
+              name: 'ENTRA_API_APP_ID_URI'
+              value: apiEntraAppIdUri
+            }
+            {
               name: 'ENTRA_TENANT_ID'
               value: tenant().tenantId
             }
@@ -191,12 +223,40 @@ resource api 'Microsoft.App/containerApps@2025-07-01' = {
               value: hostedWorkflowEndpoint
             }
             {
+              name: 'HOSTED_CONVERSATION_ENDPOINT'
+              value: hostedConversationEndpoint
+            }
+            {
+              name: 'HOSTED_SERVICE_PRINCIPAL_ID'
+              value: hostedServicePrincipalId
+            }
+            {
+              name: 'HOSTED_SERVICE_APP_ROLE'
+              value: 'Hosted.Workflow.Invoke'
+            }
+            {
               name: 'HOSTED_WORKFLOW_SCOPE'
               value: 'https://ai.azure.com/.default'
             }
             {
               name: 'OBO_ENABLED'
-              value: 'false'
+              value: 'true'
+            }
+            {
+              name: 'OBO_MANAGED_IDENTITY_CLIENT_ID'
+              value: apiIdentityClientId
+            }
+            {
+              name: 'OBO_ALLOWED_SCOPES'
+              value: oboAllowedScopes
+            }
+            {
+              name: 'ORDER_RESOLUTION_NATIVE_BUSINESS_ENABLED'
+              value: 'true'
+            }
+            {
+              name: 'ORDER_RESOLUTION_NATIVE_RESUME_REVIEW_ENABLED'
+              value: 'true'
             }
             {
               name: 'PGSSLROOTCERT'

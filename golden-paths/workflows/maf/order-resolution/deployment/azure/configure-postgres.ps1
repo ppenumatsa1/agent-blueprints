@@ -17,6 +17,7 @@ if (-not $Apply) {
 $values = Get-DeploymentValues -DeploymentMode $DeploymentMode -ValuesFile $ValuesFile
 Invoke-DeploymentPreflight -DeploymentMode $DeploymentMode -Values $values
 $subscriptionId = Get-RequiredValue $values 'AZURE_SUBSCRIPTION_ID'
+$tenantId = Get-RequiredValue $values 'AZURE_TENANT_ID'
 $resourceGroup = Get-RequiredValue $values 'AZURE_RESOURCE_GROUP'
 $apiAppName = Get-RequiredValue $values 'AZURE_API_CONTAINER_APP_NAME'
 $postgresName = Get-RequiredValue $values 'AZURE_POSTGRES_SERVER_NAME'
@@ -24,13 +25,22 @@ $postgresHost = Get-RequiredValue $values 'AZURE_POSTGRESQL_HOST'
 $adminName = Get-RequiredValue $values 'AZURE_POSTGRES_ADMIN_PRINCIPAL_NAME'
 $apiIdentityName = Get-RequiredValue $values 'AZURE_API_IDENTITY_NAME'
 $apiIdentityObjectId = Get-RequiredValue $values 'AZURE_API_IDENTITY_PRINCIPAL_ID'
+$readerIdentityName = Get-RequiredValue $values 'AZURE_BUSINESS_DATABASE_READER_ROLE'
+$readerIdentityObjectId = Get-RequiredValue $values 'AZURE_BUSINESS_READER_PRINCIPAL_ID'
 
 $apiIdentityGuid = [guid]::Empty
+$readerIdentityGuid = [guid]::Empty
+$tenantGuid = [guid]::Empty
 if (
     $apiIdentityName -notmatch '^[A-Za-z0-9._-]+$' -or
-    -not [guid]::TryParse($apiIdentityObjectId, [ref]$apiIdentityGuid)
+    $readerIdentityName -notmatch '^[A-Za-z0-9._-]+$' -or
+    -not [guid]::TryParse($apiIdentityObjectId, [ref]$apiIdentityGuid) -or
+    -not [guid]::TryParse($readerIdentityObjectId, [ref]$readerIdentityGuid) -or
+    -not [guid]::TryParse($tenantId, [ref]$tenantGuid) -or
+    $apiIdentityName -eq $readerIdentityName -or
+    $apiIdentityGuid -eq $readerIdentityGuid
 ) {
-    throw 'API managed-identity name or object ID is invalid.'
+    throw 'Writer and reader must be distinct managed-identity names and object IDs.'
 }
 $outbound = az containerapp show `
     --subscription $subscriptionId `
@@ -118,16 +128,33 @@ try {
     $env:PGPASSWORD = $token
     $sql = @"
 DO `$body`$
+DECLARE
+  principal record;
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '$apiIdentityName') THEN
-    PERFORM * FROM pg_catalog.pgaadauth_create_principal_with_oid(
-      '$apiIdentityName',
-      '$apiIdentityObjectId',
-      'service',
-      false,
-      false
-    );
-  END IF;
+  FOR principal IN SELECT * FROM (VALUES
+    ('$apiIdentityName', '$apiIdentityObjectId'),
+    ('$readerIdentityName', '$readerIdentityObjectId')
+  ) AS identities(role_name, object_id)
+  LOOP
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = principal.role_name) THEN
+      PERFORM * FROM pg_catalog.pgaadauth_create_principal_with_oid(
+        principal.role_name, principal.object_id, 'service', false, false
+      );
+    END IF;
+    IF NOT EXISTS (
+      SELECT 1 FROM pg_catalog.pgaadauth_list_principals(false) mapping
+      JOIN pg_roles r ON r.rolname = mapping.rolename
+      WHERE mapping.rolename = principal.role_name
+        AND lower(mapping.objectId) = lower(principal.object_id)
+        AND lower(mapping.tenantId) = lower('$tenantId')
+        AND mapping.principalType = 'service'
+        AND mapping.isAdmin = 0 AND mapping.isMfa = 0
+        AND r.rolcanlogin AND NOT r.rolsuper AND NOT r.rolbypassrls
+        AND NOT r.rolcreaterole AND NOT r.rolcreatedb AND NOT r.rolreplication
+    ) THEN
+      RAISE EXCEPTION 'Managed identity role % has an unexpected mapping or privilege', principal.role_name;
+    END IF;
+  END LOOP;
 END
 `$body`$;
 "@

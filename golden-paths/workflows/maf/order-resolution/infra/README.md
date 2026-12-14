@@ -10,9 +10,13 @@ create the foundation without app images or a hosted endpoint. The foundation
 includes the Container Apps environment, not the apps. The `*_PLANNED_FQDN`
 outputs are derived names, not observed ingress; the ordinary FQDN outputs are
 empty until app deployment. Verify actual ingress afterward. Supplying `appDeployment`
-deploys both apps and requires its `apiImage`, `webImage`, and
-`hostedWorkflowEndpoint` fields. Supply reviewed immutable image references and
-the verified HTTPS endpoint; the Bicep type checks presence, not their meaning.
+deploys both apps and requires `apiImage`, `webImage`,
+`hostedWorkflowEndpoint`, `hostedConversationEndpoint`,
+`hostedServicePrincipalId`, `businessAllowedClientIds`, and `oboAllowedScopes`.
+Use reviewed immutable images, verified Foundry endpoints and identity, and
+exact approved Business client IDs and OBO scopes. Configure and verify the
+API identity's federated credential and the separate Business reader role
+before deployment. The Bicep type checks presence, not their meaning.
 The azd parameters file provisions only the foundation; it does not deploy apps.
 
 Use the [deployment procedure](../deployment/README.md) and the currently
