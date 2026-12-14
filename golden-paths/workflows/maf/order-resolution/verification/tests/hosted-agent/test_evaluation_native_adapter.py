@@ -70,6 +70,16 @@ class NativeEvaluationAdapterTests(unittest.TestCase):
                 "builtin.tool_selection",
             ],
         )
+        self.assertEqual(
+            criteria[1]["data_mapping"],
+            {
+                "query": "{{item.query}}",
+                "response": "{{item.response}}",
+                "context": "{{item.context}}",
+                "tool_definitions": "{{item.tool_definitions}}",
+            },
+        )
+        self.assertNotIn("tool_definitions", criteria[0]["data_mapping"])
         row = create_run.call_args.kwargs["data_source"]["source"]["content"][0]["item"]
         self.assertEqual(row["context"], '{"order_id":"synthetic"}')
         self.assertEqual(row["tool_definitions"][0]["name"], "get_order_summary")

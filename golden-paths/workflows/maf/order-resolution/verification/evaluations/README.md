@@ -92,7 +92,9 @@ of provenance; protect and inspect the private evidence before accepting it.
 
 Grading sends that synthetic sample to Foundry and creates a remote evaluation
 and run, potentially incurring cost. Keep outputs private and do not enable
-sensitive telemetry. Before submission it creates a private receipt named
+sensitive telemetry. For tool-aware samples, the adapter adds the
+`tool_definitions` mapping required by native groundedness but omitted by the
+pinned SDK. Before submission it creates a private receipt named
 `.foundry-evaluation-<sample-sha256>.receipt.json` beside the sample. An existing
 receipt blocks another submission from that directory, regardless of report
 path. It records a unique operation name, pending stage and any acknowledged

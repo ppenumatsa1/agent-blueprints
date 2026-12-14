@@ -672,6 +672,22 @@ class _ReceiptProxy:
             return value
 
         async def create(*args, **kwargs):
+            if self._kind == "evals" and "data_source_config" in kwargs:
+                properties = kwargs["data_source_config"]["item_schema"]["properties"]
+                if "tool_definitions" in properties:
+                    # The pinned SDK omits this required mapping for tool-aware groundedness.
+                    kwargs["testing_criteria"] = [
+                        {
+                            **criterion,
+                            "data_mapping": {
+                                "tool_definitions": "{{item.tool_definitions}}",
+                                **criterion["data_mapping"],
+                            },
+                        }
+                        if criterion["evaluator_name"] == "builtin.groundedness"
+                        else criterion
+                        for criterion in kwargs["testing_criteria"]
+                    ]
             self._receipt.update(status=self._kind + "_create_pending")
             result = await value(*args, **kwargs)
             identifier = _text(getattr(result, "id", None), self._kind + " ID")
