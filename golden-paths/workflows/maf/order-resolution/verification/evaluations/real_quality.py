@@ -585,9 +585,14 @@ async def grade(sample, evaluator, *, evaluator_version, judge_model, operation_
             f"evaluation ID={result.eval_id!r}, run ID={result.run_id!r}. "
             "Reconcile the remote operation before retrying."
         )
-    if result.items[0].status not in ("pass", "fail"):
+    evaluated = result.items[0]
+    if (
+        evaluated.status not in ("pass", "fail", "completed")
+        or evaluated.error_code
+        or evaluated.error_message
+    ):
         raise RuntimeError("Native evaluator returned an error for the sample.")
-    scores = result.items[0].scores
+    scores = evaluated.scores
     by_name = {}
     for score in scores:
         if score.name in by_name:

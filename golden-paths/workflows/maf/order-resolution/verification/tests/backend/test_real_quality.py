@@ -52,13 +52,17 @@ class FixtureModel(FunctionInvocationLayer, ChatMiddlewareLayer, BaseChatClient)
 
 
 class FixtureEvaluator:
+    def __init__(self, *, error_code=None):
+        self.error_code = error_code
+
     async def evaluate(self, items, *, eval_name):
         return EvalResults(
             provider="fixture",
             items=[
                 EvalItemResult(
                     item_id="sample",
-                    status="pass",
+                    status="completed",
+                    error_code=self.error_code,
                     scores=[
                         EvalScoreResult("relevance", 4, True),
                         EvalScoreResult("groundedness", 5, True),
@@ -121,6 +125,20 @@ class RealQualityContractTests(unittest.TestCase):
                     )
                 )
                 self.assertTrue(all(v["status"] == "passed" for v in report["dimensions"].values()))
+
+    def test_completed_native_item_with_an_error_cannot_pass(self):
+        sample = self.sample()
+        sample["model_origin"] = "foundry"
+        sample["sha256"] = _digest(sample)
+        with self.assertRaisesRegex(RuntimeError, "returned an error"):
+            asyncio.run(
+                grade(
+                    sample,
+                    FixtureEvaluator(error_code="InvalidInput"),
+                    evaluator_version="fixture",
+                    judge_model="fixture",
+                )
+            )
 
     def test_invalid_or_tampered_samples_fail_closed(self):
         sample = self.sample()
