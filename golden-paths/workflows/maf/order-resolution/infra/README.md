@@ -12,7 +12,12 @@ outputs are derived names, not observed ingress; the ordinary FQDN outputs are
 empty until app deployment. Verify actual ingress afterward. Supplying `appDeployment`
 deploys both apps and requires `apiImage`, `webImage`,
 `hostedWorkflowEndpoint`, `hostedConversationEndpoint`,
-`hostedServicePrincipalId`, `businessAllowedClientIds`, and `oboAllowedScopes`.
+`hostedServicePrincipalId`, `businessAllowedClientIds`, `oboAllowedScopes`,
+and `reviewBlueprintScope`. Set `reviewBlueprintScope` to the verified
+Blueprint's `api://<client-id>/access_agent` scope and include that exact
+value in the comma-separated `oboAllowedScopes` list. Set the top-level
+`approvalMode` to `app_users` only for an authorized isolated synthetic POC,
+including on redeploy; the default is `assigned_reviewer`.
 Use reviewed immutable images, verified Foundry endpoints and identity, and
 exact approved Business client IDs and OBO scopes. Configure and verify the
 API identity's federated credential and the separate Business reader role

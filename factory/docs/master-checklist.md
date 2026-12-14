@@ -16,6 +16,13 @@ formal readiness assessments.
   platform auth configuration on the non-serving API stage.
   Confirm protected HTTP and Business requests in the isolated live rollout.
 
+- **Order Resolution public app bootstrap ([#69](https://github.com/ppenumatsa1/agent-blueprints/pull/69)):**
+  Pass the verified review Blueprint scope to the API and retain the assigned
+  reviewer default; explicitly select `app_users` for the authorized isolated
+  POC. Keep the Business mount distinct from its `/mcp` transport endpoint.
+  Verify the compiled bindings, then verify both approval paths and the
+  exact protected Toolbox target in the isolated rollout.
+
 - **Canonical Order Resolution Golden Path ([#68](https://github.com/ppenumatsa1/agent-blueprints/pull/68)): merged baseline; not locked.**
   Acceptance: standalone API, SPA and hosted builds; separate database roles;
   ten deterministic evaluations including authorized and denied payment reads;

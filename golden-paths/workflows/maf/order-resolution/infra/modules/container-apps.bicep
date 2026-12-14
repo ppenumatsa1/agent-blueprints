@@ -30,6 +30,8 @@ param hostedConversationEndpoint string
 param hostedServicePrincipalId string
 param businessAllowedClientIds string
 param oboAllowedScopes string
+param reviewBlueprintScope string
+param approvalMode 'assigned_reviewer' | 'app_users'
 param agentVersion string
 param deploymentRevision string
 param acceptanceMode bool
@@ -257,6 +259,18 @@ resource api 'Microsoft.App/containerApps@2025-07-01' = {
             {
               name: 'ORDER_RESOLUTION_NATIVE_RESUME_REVIEW_ENABLED'
               value: 'true'
+            }
+            {
+              name: 'ORDER_RESOLUTION_REVIEW_BLUEPRINT_SCOPE'
+              value: reviewBlueprintScope
+            }
+            {
+              name: 'ORDER_RESOLUTION_APPROVAL_MODE'
+              value: approvalMode
+            }
+            {
+              name: 'ORDER_RESOLUTION_POC_SCOPE'
+              value: approvalMode == 'app_users' ? 'isolated-development' : ''
             }
             {
               name: 'PGSSLROOTCERT'

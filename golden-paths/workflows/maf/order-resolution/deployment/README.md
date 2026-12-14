@@ -29,6 +29,13 @@ deployment does not remove a previously configured `authConfigs/current`;
 verify its absence on the selected API. Do not remove it from another
 environment as part of this deployment.
 
+For the app deployment, pass the verified Blueprint
+`api://<client-id>/access_agent` scope as `appDeployment.reviewBlueprintScope`
+and include that exact value in the comma-separated
+`appDeployment.oboAllowedScopes` list. Set the top-level `approvalMode` to
+`app_users` only for the authorized isolated synthetic POC, including on
+redeploy; otherwise keep the `assigned_reviewer` default.
+
 If PostgreSQL provisioning stops at a `ServerIsBusy` configuration write,
 inspect the terminal deployment operations rather than replaying provisioning.
 Check the server is `Ready` and has the intended Entra administrator,
@@ -220,7 +227,9 @@ it does not grant users Business roles or consent. Set the selected project's
 Foundry endpoint, `ORDER_RESOLUTION_BUSINESS_MCP_ENDPOINT` and
 `ORDER_RESOLUTION_BUSINESS_CONNECTION` in the private azd environment.
 Verify that connection uses `AgentOnBehalfOfUser` and the selected Business
-MCP endpoint before deploying.
+MCP endpoint (`https://<api-host>/api/business/mcp`) before deploying. The
+application's `BUSINESS_RESOURCE_URL` is the mount (`/api/business`), not
+the MCP transport target.
 
 From the Golden Path root, deploy only that service with
 `azd deploy order-resolution-delegated-review --no-prompt`. Do not run

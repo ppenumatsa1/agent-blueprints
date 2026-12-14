@@ -109,6 +109,9 @@ param deploymentRevision string = 'infrastructure-unbound'
 @description('Enable bounded, role-protected synthetic acceptance controls.')
 param acceptanceMode bool = false
 
+@description('Select app_users only for the authorized isolated synthetic POC.')
+param approvalMode 'assigned_reviewer' | 'app_users' = 'assigned_reviewer'
+
 @sealed()
 type AppDeployment = {
   @minLength(9)
@@ -122,6 +125,8 @@ type AppDeployment = {
   businessAllowedClientIds: string
   @minLength(1)
   oboAllowedScopes: string
+  @minLength(1)
+  reviewBlueprintScope: string
   @minLength(1)
   apiImage: string
   @minLength(1)
@@ -273,6 +278,8 @@ module containerApps './modules/container-apps.bicep' = if (appDeployment != nul
     hostedServicePrincipalId: appDeployment!.hostedServicePrincipalId
     businessAllowedClientIds: appDeployment!.businessAllowedClientIds
     oboAllowedScopes: appDeployment!.oboAllowedScopes
+    reviewBlueprintScope: appDeployment!.reviewBlueprintScope
+    approvalMode: approvalMode
     agentVersion: agentVersion
     deploymentRevision: deploymentRevision
     acceptanceMode: acceptanceMode

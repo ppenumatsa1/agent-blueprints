@@ -232,8 +232,22 @@ class InfrastructureContractTests(unittest.TestCase):
         api_environment_expression = api_app["properties"]["template"]["containers"][0]["env"]
         self.assertIn("'WORKFLOW_HOST', 'value', 'hosted'", api_environment_expression)
         self.assertIn("'PGSSLROOTCERT', 'value', 'system'", api_environment_expression)
+        self.assertIn(
+            "'ORDER_RESOLUTION_REVIEW_BLUEPRINT_SCOPE', 'value', parameters('reviewBlueprintScope')",
+            api_environment_expression,
+        )
+        self.assertIn(
+            "'ORDER_RESOLUTION_APPROVAL_MODE', 'value', parameters('approvalMode')",
+            api_environment_expression,
+        )
+        self.assertIn(
+            "'ORDER_RESOLUTION_POC_SCOPE', 'value', "
+            "if(equals(parameters('approvalMode'), 'app_users'), 'isolated-development', '')",
+            api_environment_expression,
+        )
         self.assertIn("sslrootcert=system", api_environment_expression)
         self.assertNotIn("'WORKFLOW_HOST', 'value', 'local'", api_environment_expression)
+        self.assertNotIn("ORDER_RESOLUTION_POC_SELF_DECISION", api_environment_expression)
 
         self.assertEqual(self.of_type("Microsoft.App/containerApps/authConfigs"), [])
 
@@ -445,6 +459,7 @@ class InfrastructureContractTests(unittest.TestCase):
         parameters = self.template["parameters"]
         self.assertNotIn("defaultValue", parameters["resourceGroupName"])
         self.assertIsNone(parameters["appDeployment"].get("defaultValue"))
+        self.assertEqual(parameters["approvalMode"]["defaultValue"], "assigned_reviewer")
         app_deployment = next(
             resource
             for resource in self.of_type("Microsoft.Resources/deployments")
@@ -466,8 +481,10 @@ class InfrastructureContractTests(unittest.TestCase):
             "hostedServicePrincipalId",
             "businessAllowedClientIds",
             "oboAllowedScopes",
+            "reviewBlueprintScope",
         ):
             self.assertIn("appDeployment", app_parameters[name]["value"])
+        self.assertEqual(app_parameters["approvalMode"]["value"], "[parameters('approvalMode')]")
         for component in ("API", "WEB"):
             outputs = self.template["outputs"]
             self.assertIn(f"AZURE_{component}_PLANNED_FQDN", outputs)

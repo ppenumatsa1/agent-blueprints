@@ -13,6 +13,13 @@ authorization; HTTPS ingress is unchanged. The infrastructure contract checks
 that platform authentication is not deployed. The isolated live rollout still
 needs authenticated acceptance evidence.
 
+The public template now supplies the Blueprint scope already required for
+delegated review and exposes the existing approval mode without changing its
+assigned-reviewer default. The deployment guide distinguishes the Business
+resource mount from the MCP transport target. This changes deployment
+configuration only; deployed approval and tool authorization still need live
+verification.
+
 The existing POC remains intact. PR #68 merged at `794fb11` and passed
 post-merge readiness, including ten deterministic cases. The engineering
 candidate distinguishes caller authorization from downstream service errors
