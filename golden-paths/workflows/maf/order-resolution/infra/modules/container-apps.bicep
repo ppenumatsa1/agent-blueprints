@@ -31,6 +31,7 @@ param hostedServicePrincipalId string
 param businessAllowedClientIds string
 param oboAllowedScopes string
 param reviewBlueprintScope string
+param hostedToolsEnabled bool = false
 param approvalMode 'assigned_reviewer' | 'app_users'
 param agentVersion string
 param deploymentRevision string
@@ -255,6 +256,14 @@ resource api 'Microsoft.App/containerApps@2025-07-01' = {
             {
               name: 'ORDER_RESOLUTION_NATIVE_BUSINESS_ENABLED'
               value: 'true'
+            }
+            {
+              name: 'ORDER_RESOLUTION_TOOL_MCP_ENABLED'
+              value: string(hostedToolsEnabled)
+            }
+            {
+              name: 'ORDER_RESOLUTION_HOSTED_TOOLS_ENABLED'
+              value: string(hostedToolsEnabled)
             }
             {
               name: 'ORDER_RESOLUTION_NATIVE_RESUME_REVIEW_ENABLED'

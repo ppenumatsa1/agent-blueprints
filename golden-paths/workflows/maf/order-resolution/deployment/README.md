@@ -36,6 +36,12 @@ and include that exact value in the comma-separated
 `app_users` only for the authorized isolated synthetic POC, including on
 redeploy; otherwise keep the `assigned_reviewer` default.
 
+For selected hosted order and payment summary requests, set
+`appDeployment.hostedToolsEnabled: true` once migrations 0010-0012 and the
+API runtime grants are in place. Keep both existing API tool flags in sync.
+The existing `/api/order-tools` mount remains authenticated, and the delegated
+Toolbox still calls `/api/business/mcp`.
+
 If PostgreSQL provisioning stops at a `ServerIsBusy` configuration write,
 inspect the terminal deployment operations rather than replaying provisioning.
 Check the server is `Ready` and has the intended Entra administrator,

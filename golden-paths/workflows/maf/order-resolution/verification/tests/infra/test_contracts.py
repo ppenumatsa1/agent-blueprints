@@ -236,6 +236,14 @@ class InfrastructureContractTests(unittest.TestCase):
             "'ORDER_RESOLUTION_REVIEW_BLUEPRINT_SCOPE', 'value', parameters('reviewBlueprintScope')",
             api_environment_expression,
         )
+        for flag in (
+            "ORDER_RESOLUTION_TOOL_MCP_ENABLED",
+            "ORDER_RESOLUTION_HOSTED_TOOLS_ENABLED",
+        ):
+            self.assertIn(
+                f"'{flag}', 'value', string(parameters('hostedToolsEnabled'))",
+                api_environment_expression,
+            )
         self.assertIn(
             "'ORDER_RESOLUTION_APPROVAL_MODE', 'value', parameters('approvalMode')",
             api_environment_expression,
@@ -485,6 +493,10 @@ class InfrastructureContractTests(unittest.TestCase):
         ):
             self.assertIn("appDeployment", app_parameters[name]["value"])
         self.assertEqual(app_parameters["approvalMode"]["value"], "[parameters('approvalMode')]")
+        self.assertEqual(
+            app_parameters["hostedToolsEnabled"]["value"],
+            "[coalesce(tryGet(parameters('appDeployment'), 'hostedToolsEnabled'), false())]",
+        )
         for component in ("API", "WEB"):
             outputs = self.template["outputs"]
             self.assertIn(f"AZURE_{component}_PLANNED_FQDN", outputs)

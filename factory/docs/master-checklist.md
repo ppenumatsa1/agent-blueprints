@@ -23,6 +23,13 @@ formal readiness assessments.
   Verify the compiled bindings, then verify both approval paths and the
   exact protected Toolbox target in the isolated rollout.
 
+- **Order Resolution hosted summary admission ([#69](https://github.com/ppenumatsa1/agent-blueprints/pull/69)):**
+  Set both existing tool flags for an explicitly selected hosted summary
+  rollout; leave them disabled by default. The first isolated live requests
+  failed before case creation. After the correction, verify Bob's payment
+  read and Alice's protected denial without granting her additional rights,
+  plus the order-summary path and actual exported telemetry.
+
 - **Canonical Order Resolution Golden Path ([#68](https://github.com/ppenumatsa1/agent-blueprints/pull/68)): merged baseline; not locked.**
   Acceptance: standalone API, SPA and hosted builds; separate database roles;
   ten deterministic evaluations including authorized and denied payment reads;

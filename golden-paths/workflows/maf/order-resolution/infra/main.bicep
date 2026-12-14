@@ -127,6 +127,7 @@ type AppDeployment = {
   oboAllowedScopes: string
   @minLength(1)
   reviewBlueprintScope: string
+  hostedToolsEnabled: bool?
   @minLength(1)
   apiImage: string
   @minLength(1)
@@ -279,6 +280,7 @@ module containerApps './modules/container-apps.bicep' = if (appDeployment != nul
     businessAllowedClientIds: appDeployment!.businessAllowedClientIds
     oboAllowedScopes: appDeployment!.oboAllowedScopes
     reviewBlueprintScope: appDeployment!.reviewBlueprintScope
+    hostedToolsEnabled: appDeployment!.?hostedToolsEnabled ?? false
     approvalMode: approvalMode
     agentVersion: agentVersion
     deploymentRevision: deploymentRevision

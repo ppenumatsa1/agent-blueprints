@@ -20,6 +20,12 @@ resource mount from the MCP transport target. This changes deployment
 configuration only; deployed approval and tool authorization still need live
 verification.
 
+The isolated app initially rejected summary requests before creating a case
+because the API omitted both existing hosted-tool flags. The public template
+now sets them together for an explicit hosted-summary rollout and keeps them
+disabled by default. This does not change business roles, delegated scopes,
+agent routing, or the Business MCP endpoint.
+
 The existing POC remains intact. PR #68 merged at `794fb11` and passed
 post-merge readiness, including ten deterministic cases. The engineering
 candidate distinguishes caller authorization from downstream service errors

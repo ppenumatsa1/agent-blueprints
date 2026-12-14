@@ -18,6 +18,10 @@ Blueprint's `api://<client-id>/access_agent` scope and include that exact
 value in the comma-separated `oboAllowedScopes` list. Set the top-level
 `approvalMode` to `app_users` only for an authorized isolated synthetic POC,
 including on redeploy; the default is `assigned_reviewer`.
+For a selected hosted summary rollout, set `appDeployment.hostedToolsEnabled`
+to `true` after migrations 0010-0012 and their runtime grants are verified.
+It enables the existing summary admission and authenticated order-tools mount
+together; the default is `false`.
 Use reviewed immutable images, verified Foundry endpoints and identity, and
 exact approved Business client IDs and OBO scopes. Configure and verify the
 API identity's federated credential and the separate Business reader role
