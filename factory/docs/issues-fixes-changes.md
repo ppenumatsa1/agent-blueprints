@@ -32,15 +32,24 @@ The frontend pins `4.6.6` without changing other dependencies. Candidate
 traffic and passed live smoke. The API and Foundry were not changed. The
 default-branch alert is separate from the unmerged fix in #68.
 
+The functional baseline follow-up corrected stale ownership and readiness
+directions and documented shared-case access and decision eligibility under
+`app_users`. Fresh signed-in checks and read-only PostgreSQL counts verified
+cross-user approval, authorized same-user approval, and rejection. A fresh
+Bob payment request independently reproduced the Toolbox discovery failure
+without recording a protected read or business effect. See the
+[functional baseline evidence](../../golden-paths/workflows/maf/order-resolution/deployment/plan.md#functional-baseline-follow-up-2026-12-13-cst).
+
 ## 2026-12-13 - Shared synthetic POC endpoint cleanup
 
 Removed only the temporary single-user principal filter from the live
 Foundry `AgentBlueprint` authorization scheme. Readback confirmed that tenant,
 audience, exact API caller, required delegated scope, and the separate `Entra`
 scheme were unchanged. The API caller remains a confidential client whose
-credential is bound to the existing API workload identity. Entra roles and
-consent, and server-side authorization of the exact case and decision, did
-not change. No code, image, or route changed in the live deployment. Health
+credential is bound to the existing API workload identity. At that endpoint
+cleanup step, Entra roles, consent, and server-side case and decision
+authorization did not change; the reviewer-only grant described below was
+added subsequently. No code, image, or route changed in the live deployment. Health
 and public OAuth discovery passed; anonymous case and MCP access returned 401.
 
 A fresh ORS-002 submission reached an unexpired waiting checkpoint after the

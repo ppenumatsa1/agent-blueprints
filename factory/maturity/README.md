@@ -19,8 +19,8 @@ outcomes.
 
 ## Formal readiness
 
-The [readiness contract](../../docs/readiness-contract.md) and
-[validator](../../docs/readiness-validator.md) retain their existing semantics
+The [readiness contract](../docs/readiness-contract.md) and
+[validator](../docs/readiness-validator.md) retain their existing semantics
 when a formal assessment is selected or required. Their targets are
 `prototype`, `production_candidate`, and `customer_validated`; none is an
 alias for POC, and the validator has no `poc` target. Production candidate
@@ -28,6 +28,6 @@ and customer validation remain available as explicit formal assessments, not
 active catalog levels. A catalog claim and a formal validator result do not
 imply one another.
 
-See the [contract inventory](../../contracts/README.md) and
-[engineering standards](../../docs/engineering-standards.md) for applicable
+See the [contract inventory](../verification/contracts/README.md) and
+[engineering standards](../standards/engineering-standards.md) for applicable
 contract and safeguard boundaries.

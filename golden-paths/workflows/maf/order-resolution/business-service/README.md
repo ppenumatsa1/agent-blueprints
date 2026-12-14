@@ -1,11 +1,9 @@
 # Order Resolution business service
 
-This independently buildable sibling is included by Order Resolution generation
-alongside the frontend, backend and hosted agent. Its cohosted mount is
-**disabled by default** and has not been deployed.
-The existing backend DTOs, policies, projections and controls remain canonical
-until native identity, case authority and HITL behavior are verified for cutover.
-Only the two existing read operations are exposed.
+This independently buildable service belongs to the Order Resolution Golden
+Path alongside the frontend, backend and hosted agent. Its cohosted mount is
+disabled by default; the selected existing POC enables it. Business read
+authorization and projections are shared by REST and MCP.
 There is no new database/schema, seed action, migration, workflow, grant broker,
 OBO exchange, approval endpoint or effect implementation here.
 
@@ -30,7 +28,7 @@ and mandatory `exp`/`iat`/`nbf`. The documented native OBO actor facet
 exact agent application `azp`, not its parent blueprint ID. Autonomous agent
 subjects and agent user accounts (subject facets 11 and 13), application-only
 tokens and unsupported actor representations are rejected. Live Toolbox
-token and resource-role issuance remain **unverified**.
+token and resource-role issuance need live evidence for each selected case.
 
 ### Case-bound resource reads
 
@@ -41,7 +39,8 @@ case and applies its persisted policy:
 - `assigned_reviewer`: same tenant, case owner or reviewer, policy version 1
   and a configured reviewer.
 - `app_users`: same tenant, policy version 1, no assigned reviewer,
-  and the native resource role `Workflow.User`.
+  and the native resource role `Workflow.User`. An authorized user can read
+  an associated shared-case projection without being the owner or reviewer.
 
 Missing, invalid, expired or mismatched identity/case authority denies access
 before any projection. Token expiry is checked again after database work.
@@ -53,7 +52,7 @@ callback or persisted permission snapshot is used for these resource reads.
 PostgreSQL uses workload managed identity (not delegated user login),
 `sslmode=verify-full`, `sslrootcert=system`, bounded connection/statement/lock
 timeouts and parameterized reads inside a repeatable-read/read-only transaction.
-Actual database role privileges and MI/TLS connectivity are unverified. A
+Verify database role privileges and MI/TLS connectivity in the target. A
 read-only module/transaction does not establish a least-privilege DB role or
 process isolation.
 
@@ -90,7 +89,7 @@ REST: `GET /cases/{case_id}/orders/{order_id}/summary?run_id=...` and
 MCP: `/mcp`, tools `get_order_summary` and `get_payment_summary`, each accepting
 `{"request":{"case_id":"...","order_id":"...","run_id":"..."}}`.
 Native resource metadata is at `/.well-known/oauth-protected-resource/mcp`
-for a root resource URL. The profile's opt-in cohost uses
+for a root resource URL. The Golden Path's opt-in cohost uses
 `ORDER_RESOLUTION_NATIVE_BUSINESS_ENABLED=true`, mounts at `/api/business`,
 and requires `BUSINESS_RESOURCE_URL` to match that external HTTPS resource.
 It advertises origin-root resource metadata at

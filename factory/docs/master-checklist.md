@@ -9,15 +9,16 @@ formal readiness assessments.
 
 ## Current work
 
-- **Canonical Order Resolution Golden Path ([#68](https://github.com/ppenumatsa1/agent-blueprints/pull/68)): deployed; live payment acceptance incomplete.**
+- **Canonical Order Resolution Golden Path ([#68](https://github.com/ppenumatsa1/agent-blueprints/pull/68)): deployed; approvals and rejection verified, live payment acceptance incomplete.**
   Acceptance: standalone API, SPA and hosted builds; separate database roles;
   ten deterministic evaluations including authorized and denied payment reads;
   unchanged POC security behavior and live acceptance. Candidate `33b919d`
   passed readiness and security, including ten evaluations, and its API
-  serves the POC; the SPA was subsequently updated as noted below. A fresh
-  shared-user approval recorded one synthetic effect. Both live payment
-  requests hit a correlated HTTP 500 and did not
-  establish a tool decision. The Toolbox version lookup returned `Forbidden`.
+  serves the POC; the SPA was subsequently updated as noted below. Fresh
+  live cross-user and same-user approvals each recorded one synthetic effect;
+  rejection recorded none. Bob's fresh payment request reproduced the
+  Toolbox discovery HTTP 500 without reaching authorization. Alice's live
+  denial remains unverified. The Toolbox version lookup returned `Forbidden`.
   Use an authorized Foundry operator to inspect the connection per the
   [deployment plan](../../golden-paths/workflows/maf/order-resolution/deployment/plan.md)
   without replaying either case.

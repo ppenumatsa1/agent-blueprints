@@ -2,8 +2,8 @@
 
 ## Design
 
-Agent Blueprints provides independent, technology-specific project blueprints.
-Each generated project owns its runtime, dependencies, tests, configuration,
+Agent Blueprints provides independent, technology-specific Golden Paths.
+Each Golden Path owns its runtime, dependencies, tests, configuration,
 and deployment assets. It does not import this repository at runtime.
 Frameworks use their native workflow, checkpoint, and hosting capabilities;
 business policy and authorization stay application-owned.
@@ -18,8 +18,8 @@ business policy and authorization stay application-owned.
 | Project | Business policy, canonical scenarios, and application acceptance |
 | Execution | Selected operations, scoped authorization, current blockers, and evidence |
 
-The [POC](../factory/maturity/poc.yaml) and
-[Prototype](../factory/maturity/prototype.yaml) policies define
+The [POC](../maturity/poc.yaml) and
+[Prototype](../maturity/prototype.yaml) policies define
 framework-neutral maturity flows and gates. The
 [readiness contract](readiness-contract.md) retains its formal evidence and
 decision semantics for explicitly applicable scopes. A plan selects work and
@@ -41,16 +41,16 @@ authorization.
 
 ## Reference owners
 
-- [MAF architecture](../blueprints/maf/workflow/docs/architecture.md) and
-  [MAF design](../blueprints/maf/workflow/docs/design/architecture.md) describe
-  framework components and interactions.
-- [Azure infrastructure](azure-foundry/infrastructure.md) and
-  [application security](azure-foundry/application-security.md) describe
-  platform boundaries. The [deployment skill](../.github/skills/azure-poc-deploy/SKILL.md)
+- [MAF architecture](../../golden-paths/workflows/maf/order-resolution/docs/architecture.md)
+  and [MAF design](../../golden-paths/workflows/maf/order-resolution/docs/design/architecture.md)
+  describe framework components and interactions.
+- [Azure infrastructure](../../golden-paths/workflows/maf/order-resolution/docs/azure-foundry/infrastructure.md)
+  and [application security](../../golden-paths/workflows/maf/order-resolution/docs/azure-foundry/application-security.md)
+  describe platform boundaries. The [deployment skill](../../.github/skills/azure-poc-deploy/SKILL.md)
   owns Azure procedures.
-- The [Order Resolution profile](../profiles/order-resolution/README.md) and
-  [canonical scenarios](../scenarios/order-resolution/README.md) own project
-  policy and acceptance criteria.
-- The [active deployment plan](../.azure/deployment-plan.md) selects current
+- The [Order Resolution Golden Path](../../golden-paths/workflows/maf/order-resolution/README.md)
+  and its [scenarios](../../golden-paths/workflows/maf/order-resolution/verification/scenarios/order-resolution/)
+  own project policy and acceptance criteria.
+- The [active deployment plan](../../golden-paths/workflows/maf/order-resolution/deployment/plan.md) selects current
   operations and checks. The [change history](issues-fixes-changes.md) retains
   dated evidence; historical results do not describe the current candidate.

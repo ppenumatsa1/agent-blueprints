@@ -31,6 +31,10 @@ the REST and MCP contract.
 Tool roles do not grant approval. A refused or absent tool invocation is not a
 verified denial. A protected denial must disclose no projection and have no
 protected effect. Use synthetic data only, with no real payment details.
+For `app_users` cases, an admitted same-tenant user with `Workflow.User` and
+the required read scope and role can access the associated projection even
+when they are not the case owner; the case-to-order association is still
+enforced. Payment reads require `Payments.Read` and `Order.Supervisor`.
 
 The Business service uses a separate passwordless database login in the same
 database, limited to named read tables and read-only transactions. It neither
@@ -42,6 +46,9 @@ owns the schema nor shares the workflow writer's credentials. The
 The selected `app_users` lane lets an authorized user submit and review when
 the case and server-side policy permit it. The assigned-reviewer lane instead
 checks the assigned actor. Do not switch lanes to bypass a decision failure.
+`app_users` does not require the reviewer to differ from the submitter: both
+same-user and separately authorized cross-user decisions are permitted. A
+successful cross-user case does not prove separation is enforced.
 Hosted approval verifies fresh delegated authority before restoring the exact
 checkpoint; a lost response is not permission to repeat the business effect.
 The approval and rejection regression cases verify one and zero effects,
@@ -52,9 +59,9 @@ For checkpoint-backed review, enable `OBO_ENABLED`, configure
 `OBO_ALLOWED_SCOPES`. The Foundry endpoint's `AgentBlueprint` scheme must
 validate the tenant, blueprint audience, exact API caller, and `access_agent`
 scope; retain the separate `Entra` scheme for the workload path. For the
-shared synthetic POC, omit the temporary single-user `allowed_principals`
-filter; an empty list denies all principals. API admission and case-level
-authorization remain required.
+shared synthetic POC, remove the temporary single-user `allowed_principals`
+key entirely; setting it to an empty list denies all principals. API admission
+and case-level authorization remain required.
 
 Assign roles under the Order Resolution API enterprise application's **Users
 and groups** in Entra. In `app_users` mode, admission requires `Workflow.User`

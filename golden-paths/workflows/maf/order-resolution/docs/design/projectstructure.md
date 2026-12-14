@@ -1,6 +1,10 @@
 # Project structure
 
-## Canonical blueprint tree
+For current ownership and deployment, use the [Golden Path README](../../README.md)
+and [deployment guide](../../deployment/README.md). The tree below describes
+the historical, pre-consolidation blueprint, not a workflow to execute.
+
+## Historical blueprint tree
 
 The tree below describes the intended single-source layout. The generator
 copies the complete blueprint directory into a new project, then adds a

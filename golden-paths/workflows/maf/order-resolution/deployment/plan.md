@@ -46,10 +46,27 @@ The live selection is the SPA and API authentication smoke, Bob's case-bound
 synthetic payment read, Alice's denial for the same requested capability on
 her own case, and a new high-risk approval in the existing `app_users` lane.
 Verify a real delegated call, zero protected output on denial, and one
-recorded effect on an allowed approval. Leave restart and same-key replay
-in the isolated regression suite; do not disrupt the shared POC or reuse
-pre-existing pending cases. Distinguish observed tool selection from formal
-provider quality scores.
+recorded effect on an allowed approval. For the functional baseline also
+select fresh Alice-to-Bob approval, rejection, and authorized same-user
+approval; verify their durable decisions and effect counts. Observe native
+checkpoint restore during review by submitting ORS-002 with **Order summary**
+selected; a no-summary approval exercises the ordinary hosted decision lane,
+not the PostgreSQL-backed delegated checkpoint lane. Use existing bounded idempotency and
+recovery regression cases. A live replay or interruption is permitted only
+when the exact fresh case, idempotency key and reconciliation method are
+established and no shared workload is disrupted. Never reuse an earlier
+ambiguous or pending case. Check scoped distributed traces and run the ten
+deterministic evaluations in an isolated database. Separate local, prior
+live and newly observed evidence; distinguish selected tool calls from formal
+provider quality scores. Broader engineering review and additional Golden
+Paths remain deferred.
+
+The existing resource group, PostgreSQL, API and SPA are the authorized
+target; Alice, Bob and the owner's signed-in browser profiles are the
+selected actors. These operations do not authorize bypassing MFA, browser
+consent, identity boundaries or user decisions. Do not delete resources or
+data, or merge the PR. Fix confirmed defects separately; if an operation is
+blocked, continue independent checks and record the precise limitation.
 
 Record target/identity details, source and deployed digests, permission
 observations, and browser evidence outside Git. Keep credentials and tenant
@@ -163,3 +180,44 @@ data out of the PR.
   requests still return `401`. Existing signed-in drafts were left untouched,
   so the fresh signed-in UI was not reverified after this SPA-only rollout.
   API, Entra, PostgreSQL, and Foundry did not change.
+
+### Functional baseline follow-up (2026-12-13 CST)
+
+- **Live frontend and approval behavior: passed.** Alice and Bob used the
+  authenticated SPA. Fresh no-summary cases confirmed Alice-to-Bob approval,
+  Alice-to-Bob rejection, and authorized Bob-to-Bob approval. Read-only
+  PostgreSQL queries confirmed one decision per case, distinct actors for
+  cross-user cases, and the same actor for the same-user case. Each approval
+  committed one verified USD 18.50 synthetic refund; rejection committed
+  zero effects. No-summary cases did not record a hosted pause checkpoint.
+- **Live delegated checkpoint resume: passed.** A separate Alice-to-Bob
+  ORS-002 with Order summary selected completed. PostgreSQL recorded one
+  claimed hosted checkpoint, one decision from a different actor, and one
+  verified USD 18.50 refund. App Insights correlated checkpoint preparation,
+  successful discovery on Toolbox v1, and HITL resume. This proves normal
+  pause/resume, not a fresh live worker restart or same-key replay. Those
+  interruption and replay cases remain isolated regression coverage.
+- **Live payment read: failed before authorization.** A fresh Bob case
+  remained `created`; PostgreSQL showed zero tool receipts, decisions, or
+  effects. App Insights correlated the failure to the Foundry v24 v1 Toolbox
+  `tools/list` operation (HTTP `500`). This is the same discovery failure
+  class as the earlier runs. The same Toolbox version succeeded from Bob's
+  delegated review, so this is not a blanket Toolbox outage or evidence of
+  a role denial. Compare the start and review invocation authorization
+  contexts before considering any consent or configuration change.
+  Do not replay these cases. No additional Alice case was submitted against
+  the failing discovery path; her live payment denial remains unverified.
+  The owner profile's existing Foundry portal session requested sign-in
+  again, and the CLI operator's previously attempted Toolbox version read
+  returned `Forbidden`. An authorized project operator must inspect the
+  exact Toolbox binding after restoring their portal session. Do not add a
+  grant or alter consent without identifying the missing permission or
+  configuration.
+- **Deployment unchanged.** Azure confirmed the existing API
+  `aborsfoundpv2n45-api--golden-33b919d` and SPA
+  `aborsfoundpv2n45-web--zod-993ecfc` revisions each serve 100% of traffic
+  by pinned digest. Live SPA and proxied health returned `200` and `204`;
+  anonymous studio and Business MCP returned `401`. PostgreSQL 17 was
+  `Ready`; the existing operator mapping authenticated over verified TLS
+  for case-scoped, read-only queries. No application image, route, schema,
+  role, or consent changed for this follow-up.

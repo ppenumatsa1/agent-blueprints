@@ -1,9 +1,10 @@
 # Technical specifications
 
-These specifications are a design reference for observable behavior and
-verification boundaries. Applicable instructions and machine-readable
-contracts govern; the task plan selects work. A green test is evidence only
-for the behavior it exercises.
+These specifications record the pre-consolidation design. Paths, tooling,
+and verification statuses below are historical, not instructions or current
+acceptance claims. For the canonical source and verification commands, see
+the [Golden Path README](../../README.md) and the
+[active deployment plan](../../deployment/plan.md).
 
 | ID | Requirement | Implementation | Verification and limit |
 | --- | --- | --- | --- |
