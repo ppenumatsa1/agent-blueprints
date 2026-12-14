@@ -428,17 +428,21 @@ class _Operation:
         model,
         input_tokens,
         output_tokens,
-        cached_tokens=0,
+        cached_tokens=None,
     ):
         provider = _safe_identifier(provider)
         model = _safe_identifier(model)
-        counts = (input_tokens, output_tokens, cached_tokens)
+        counts = (input_tokens, output_tokens)
         if (
             provider is None
             or model is None
             or any(
                 isinstance(value, bool) or not isinstance(value, int) or value < 0
                 for value in counts
+            )
+            or (
+                cached_tokens is not None
+                and (type(cached_tokens) is not int or cached_tokens < 0)
             )
         ):
             raise ValueError("Model usage must contain allowlisted identifiers and token counts.")
@@ -449,21 +453,26 @@ class _Operation:
             ("gen_ai.usage.output_tokens", output_tokens),
             ("gen_ai.usage.cached_tokens", cached_tokens),
         ):
-            self.set_attribute(attribute, value)
+            if value is not None:
+                self.set_attribute(attribute, value)
         self.telemetry._record_model_usage(
             provider,
             input_tokens=input_tokens,
             output_tokens=output_tokens,
             cached_tokens=cached_tokens,
         )
-        _emit(
-            "model.usage",
-            **self.telemetry.correlation_fields(self.span),
+        fields = dict(
             provider=provider,
             model=model,
             input_tokens=input_tokens,
             output_tokens=output_tokens,
-            cached_tokens=cached_tokens,
+        )
+        if cached_tokens is not None:
+            fields["cached_tokens"] = cached_tokens
+        _emit(
+            "model.usage",
+            **self.telemetry.correlation_fields(self.span),
+            **fields,
         )
 
 

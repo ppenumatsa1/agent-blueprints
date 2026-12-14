@@ -35,6 +35,15 @@ disabled as described in the [README](../README.md). Restrict log access and
 retention; review any additional instrumentation for privacy and duplication.
 Configuration and local in-memory tests do not prove hosted ingestion.
 
+The hosted runtime disables Azure Projects Responses instrumentation because
+its pinned SDK can export exception text even with message capture disabled.
+MAF model and tool spans remain enabled with content capture disabled.
+Cohosted Business MCP emits a bounded `business.read` event for the read
+outcome; an HTTP 200 response alone does not establish that the tool succeeded.
+Standalone Business export and Foundry-managed telemetry require separate
+validation. Missing model usage, including cached-token counts, is unavailable,
+not zero.
+
 The [staged monitoring resources](../infra/README.md) disable public
 ingestion/query, but include no private connectivity or application exporter.
 An ingestion cap may discard telemetry. Their presence does not establish

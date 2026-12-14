@@ -211,6 +211,7 @@ class HostedToolRecoveryTests(unittest.IsolatedAsyncioTestCase):
         self.receipt["payload"]["customer_name"] = "privacy-canary-tool-result"
         try:
             with (
+                patch.dict(os.environ, {"AZURE_TRACING_GEN_AI_INSTRUMENT_RESPONSES_API": "false"}),
                 patch("opentelemetry.trace.get_tracer", return_value=tracer),
                 patch("agent_framework.observability.get_tracer", return_value=tracer),
                 tracer.start_as_current_span("executor.process tool_stage") as executor,
@@ -250,6 +251,7 @@ class HostedToolRecoveryTests(unittest.IsolatedAsyncioTestCase):
             for span in chats:
                 self.assertEqual(span.attributes["gen_ai.usage.input_tokens"], 7)
                 self.assertEqual(span.attributes["gen_ai.usage.output_tokens"], 3)
+                self.assertNotEqual(span.status.status_code, StatusCode.ERROR)
             self.assertEqual(agents[0].attributes["gen_ai.usage.input_tokens"], 14)
             self.assertEqual(agents[0].attributes["gen_ai.usage.output_tokens"], 6)
             self.assertTrue(all(span.end_time > span.start_time for span in spans))

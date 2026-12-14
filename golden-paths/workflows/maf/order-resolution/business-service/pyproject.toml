@@ -13,6 +13,7 @@ dependencies = [
     "azure-identity==1.27.0",
     "fastmcp-slim[server]==4.2.6",
     "mcp==2.3.0",
+    "opentelemetry-api>=1.45.2,<1.45.4",
     "psycopg[binary]==3.3.9",
     "pydantic==2.14.3",
     "PyJWT[crypto]==2.15.1",

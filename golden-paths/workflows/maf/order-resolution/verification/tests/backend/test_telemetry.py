@@ -518,6 +518,27 @@ class TelemetryTests(unittest.TestCase):
             )
         self.assertNotIn(CANARY, json.dumps(records) + "".join(span.to_json() for span in spans))
 
+    def test_unreported_cached_tokens_are_not_fabricated(self):
+        telemetry = Telemetry()
+        self.addCleanup(telemetry.shutdown)
+        exporter = InMemorySpanExporter()
+        telemetry.provider.add_span_processor(SimpleSpanProcessor(exporter))
+        with self.assertLogs("blueprint.telemetry", level="INFO") as logs:
+            with telemetry.operation("model.invoke") as operation:
+                operation.record_model_usage(
+                    provider="synthetic", model="model", input_tokens=7, output_tokens=3
+                )
+        span = exporter.get_finished_spans()[-1]
+        self.assertEqual(span.attributes["gen_ai.usage.input_tokens"], 7)
+        self.assertEqual(span.attributes["gen_ai.usage.output_tokens"], 3)
+        self.assertNotIn("gen_ai.usage.cached_tokens", span.attributes)
+        usage = next(
+            record
+            for record in (json.loads(line.split(":", 2)[2]) for line in logs.output)
+            if record["event"] == "model.usage"
+        )
+        self.assertNotIn("cached_tokens", usage)
+
     def test_cors_preflight_allows_traceparent_and_exposes_correlation_id(self):
         origin = "https://client.example"
         app = self.app(cors_origins=(origin,))
