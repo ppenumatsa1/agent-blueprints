@@ -226,7 +226,6 @@ class TokenWaitError extends Error {}
 
 function waitForToken(token: Promise<string>, signal: AbortSignal): Promise<string> {
   return new Promise((resolve, reject) => {
-    let timer: ReturnType<typeof setTimeout>;
     const cleanup = () => {
       clearTimeout(timer);
       signal.removeEventListener("abort", aborted);
@@ -235,7 +234,7 @@ function waitForToken(token: Promise<string>, signal: AbortSignal): Promise<stri
       cleanup();
       reject(new TokenWaitError("Token acquisition was cancelled."));
     };
-    timer = setTimeout(() => {
+    const timer = setTimeout(() => {
       cleanup();
       reject(new TokenWaitError("Token acquisition timed out."));
     }, 15_000);
@@ -514,7 +513,7 @@ export class HttpWorkflowClient implements WorkflowClient {
       return await (signal ? waitForToken(token, signal) : token);
     } catch (reason) {
       if (reason instanceof TokenWaitError) throw new WorkflowClientError(reason.message);
-      throw new WorkflowClientError("Sign in again or grant the required permission.", true);
+      throw new WorkflowClientError("Unable to obtain a session token. Check your sign-in and try again.", true);
     }
   }
 
@@ -547,7 +546,9 @@ export class HttpWorkflowClient implements WorkflowClient {
         signal: options.signal,
       });
     } catch {
-      throw new WorkflowClientError("The service could not be reached. Check the record before retrying.");
+      throw new WorkflowClientError(options.body === undefined
+        ? "The service could not be reached."
+        : "The request outcome is unknown. Check the case before taking further action; do not resubmit blindly.");
     }
     if (!response.ok) {
       if (response.status === 401) throw new WorkflowClientError("Your session is invalid or expired.", true);
@@ -573,26 +574,43 @@ export class HttpWorkflowClient implements WorkflowClient {
         throw new WorkflowEventCursorError();
       }
       if (response.status === 409) throw new WorkflowClientError("The request conflicts with the current record.");
-      if (response.status === 503 && path === "/api/cases" && options.body !== undefined) {
+      if (response.status === 503 && options.body !== undefined) {
         let body: unknown;
-        try { body = await response.json(); } catch { /* Other failures remain generic. */ }
-        if (isRecord(body) && hasExactKeys(body, ["detail"])
+        try { body = await response.json(); } catch { /* Unrecognized errors remain generic. */ }
+        if (isRecord(body) && hasExactKeys(body, ["code", "detail"])) {
+          const messages: Record<string, string> = {
+            hosted_authentication_failed: "The hosted service could not authenticate. Contact your administrator.",
+            hosted_access_denied: "The hosted service denied the request. Contact your administrator to check service access.",
+            hosted_execution_failed: "The hosted workflow reported a failure. Review the case before taking further action.",
+            hosted_outcome_unknown: "The hosted workflow outcome is unknown. Check the case before taking further action; do not resubmit blindly.",
+          };
+          if (typeof body.code === "string" && Object.hasOwn(messages, body.code)) {
+            throw new WorkflowClientError(messages[body.code]);
+          }
+        }
+        if (path === "/api/cases" && isRecord(body) && hasExactKeys(body, ["detail"])
           && body.detail === "Requested summary is unavailable.") {
           throw new WorkflowClientError("Requested summary is unavailable.");
         }
       }
-      throw new WorkflowClientError("The request failed. Check the record before retrying.");
+      throw new WorkflowClientError(options.body === undefined
+        ? "The request failed."
+        : "The request outcome is unknown. Check the case before taking further action; do not resubmit blindly.");
     }
     let data: unknown;
     try {
       data = await response.json();
     } catch {
       if (options.eventRoute) throw new WorkflowEventCursorError();
-      throw new WorkflowClientError("The service returned an invalid response.");
+      throw new WorkflowClientError(options.body === undefined
+        ? "The service returned an invalid response."
+        : "The request outcome is unknown. Check the case before taking further action; do not resubmit blindly.");
     }
     if (!validate(data)) {
       if (options.eventRoute) throw new WorkflowEventCursorError();
-      throw new WorkflowClientError("The service returned an invalid response.");
+      throw new WorkflowClientError(options.body === undefined
+        ? "The service returned an invalid response."
+        : "The request outcome is unknown. Check the case before taking further action; do not resubmit blindly.");
     }
     options.onValidResponse?.(response);
     return data;

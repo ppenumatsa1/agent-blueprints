@@ -566,7 +566,7 @@ export function StudioShell({
                     onWorkflowChange={workflowChanged}
                     onAuthorizationDenied={() => {
                       setRecord(null);
-                      setRefreshError("Step observations are no longer authorized.");
+                      setRefreshError("Access to step observations could not be verified.");
                     }}
                   />
                 )}

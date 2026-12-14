@@ -65,6 +65,15 @@ it("reports an authorization failure without reflecting the response", async () 
   expect(fetcher.mock.calls[0][1].signal).toBe(signal);
 });
 
+it.each([
+  [401, "Your session is invalid or expired."],
+  [403, "You are not authorized for this record."],
+])("distinguishes direct API HTTP %i", async (status, message) => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("private", { status })));
+  await expect(new HttpWorkflowClient(async () => "synthetic-token").read("id"))
+    .rejects.toMatchObject({ message, authorizationFailure: true });
+});
+
 it("reports an unavailable requested summary without reflecting other server failures", async () => {
   const fetcher = vi.fn()
     .mockResolvedValueOnce(Response.json({ detail: "Requested summary is unavailable." }, { status: 503 }))
@@ -74,7 +83,39 @@ it("reports an unavailable requested summary without reflecting other server fai
   await expect(client.submit("reviewer", { summary_intent: "payment_summary" }, "one"))
     .rejects.toThrow("Requested summary is unavailable.");
   await expect(client.submit("reviewer", {}, "two"))
-    .rejects.toThrow("The request failed. Check the record before retrying.");
+    .rejects.toThrow("outcome is unknown");
+});
+
+it.each([
+  ["hosted_authentication_failed", "could not authenticate"],
+  ["hosted_access_denied", "hosted service denied"],
+  ["hosted_execution_failed", "workflow reported a failure"],
+  ["hosted_outcome_unknown", "outcome is unknown"],
+])("shows the safe %s category without exposing server details", async (code, message) => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(
+    Response.json({ code, detail: "private-server-detail" }, { status: 503 }),
+  ));
+  await expect(new HttpWorkflowClient(async () => "synthetic-token").submit("reviewer", {}, "key"))
+    .rejects.toMatchObject({ message: expect.stringContaining(message), authorizationFailure: false });
+});
+
+it("does not infer permission failures from token or transport errors", async () => {
+  const fetcher = vi.fn().mockRejectedValue(new Error("private-network-detail"));
+  vi.stubGlobal("fetch", fetcher);
+  const client = new HttpWorkflowClient(async () => "synthetic-token");
+  await expect(client.submit("reviewer", {}, "key")).rejects.toThrow("outcome is unknown");
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  await expect(new HttpWorkflowClient(async () => { throw new Error("private"); }).read("id"))
+    .rejects.toThrow("Unable to obtain a session token.");
+  expect(fetcher).toHaveBeenCalledTimes(1);
+});
+
+it("treats a malformed write acknowledgment as an unknown outcome", async () => {
+  const fetcher = vi.fn().mockResolvedValue(Response.json({ private: "data" }));
+  vi.stubGlobal("fetch", fetcher);
+  await expect(new HttpWorkflowClient(async () => "synthetic-token").submit("reviewer", {}, "key"))
+    .rejects.toThrow("outcome is unknown");
+  expect(fetcher).toHaveBeenCalledTimes(1);
 });
 
 it("uses the read scope and validates the versioned history response", async () => {

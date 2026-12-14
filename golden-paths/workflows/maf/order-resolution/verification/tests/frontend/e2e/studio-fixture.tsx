@@ -88,7 +88,7 @@ if (new URLSearchParams(location.search).has("rich")) {
   client.studioView = async (id, options) => {
     if (id === reviewId && (grant === "approved" || grant === "rejected" || grant === "none")) {
       if (options?.schemaVersion !== 2) throw new Error("The fixture expected the v2 view.");
-      const allowed = grant === "none" ? [] : [grant];
+      const allowed: ("approved" | "rejected")[] = grant === "none" ? [] : [grant];
       return {
         ...fixtureView, schema_version: "workflow-studio/2", case_id: id,
         decision_availability: { allowed: allowed.length > 0, reason: allowed.length ? "eligible" : "not_authorized",
