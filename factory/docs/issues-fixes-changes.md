@@ -20,6 +20,9 @@ the four scoped identity, session and client request attributes. Local
 synthetic checks verify retained correlation, bounded read outcomes and
 reported model usage. This does not establish privacy of arbitrary exception
 events, a standalone Business exporter or Foundry-managed telemetry.
+The integrated review caught type widening in the shared read adapter.
+Separate typed calls preserve the two result contracts and the same runtime
+type and telemetry checks.
 
 The existing evaluation dataset now supports an opt-in native model-quality
 lane for payment and order summaries. It separates deterministic fixture

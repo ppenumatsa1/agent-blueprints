@@ -76,8 +76,11 @@ def create_mcp(
             raise ToolError("Authentication required.")
         try:
             principal = verifier.principal(access)
-            operation = api.get_payment_summary if payment else api.get_order_summary
-            result = await anyio.to_thread.run_sync(operation, principal, request)
+            result: OrderSummary | PaymentSummary
+            if payment:
+                result = await anyio.to_thread.run_sync(api.get_payment_summary, principal, request)
+            else:
+                result = await anyio.to_thread.run_sync(api.get_order_summary, principal, request)
             if not isinstance(result, PaymentSummary if payment else OrderSummary):
                 raise TypeError("Unexpected business read result type.")
             record_outcome("succeeded")

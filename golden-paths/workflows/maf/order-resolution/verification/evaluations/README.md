@@ -102,7 +102,10 @@ evaluation/run IDs. SDK retries are disabled. If submission fails or times out,
 its remote outcome may be unknown: use the operation name and recorded IDs to
 reconcile in Foundry before any authorized retry. If writing an acknowledged ID
 fails, the error includes that ID and operation ID; preserve them for reconciliation.
-Do not copy the sample elsewhere
-to bypass this safeguard; it is not a distributed lock or an attestation.
+Keep the original sample and receipt. After a confirmed terminal failure and
+a verified correction, an authorized new operation uses a new capture from the
+corrected revision; it does not resubmit the acknowledged run. Do not copy the
+sample elsewhere to bypass the receipt; it is not a distributed lock or an
+attestation.
 Successful reports include any returned evaluation and run IDs. No live model
 evaluation has been run by the fixture tests.
