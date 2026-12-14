@@ -8,6 +8,7 @@ import math
 import os
 import re
 import time
+from copy import deepcopy
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
@@ -140,7 +141,8 @@ async def capture(case_id, client, *, source_revision, model):
                         {
                             "name": tool.name,
                             "description": tool.description,
-                            "parameters": tool.parameters(),
+                            # The Responses SDK mutates the cached schema during serialization.
+                            "parameters": deepcopy(tool.parameters()),
                         }
                         for tool in kwargs["tools"]
                     ],

@@ -38,6 +38,8 @@ class FixtureModel(FunctionInvocationLayer, ChatMiddlewareLayer, BaseChatClient)
         self.turn = 0
 
     async def _inner_get_response(self, *, messages, stream, options, **kwargs):
+        for tool in options["tools"]:
+            tool.parameters()["additionalProperties"] = False
         self.turn += 1
         content = (
             Content.from_function_call("call-1", self.tool, arguments={})
@@ -89,7 +91,7 @@ class RealQualityContractTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "outside the repository"):
                     _private_output(checkout / "sample.json")
 
-    def test_capture_is_real_stage_with_fixture_disclosure(self):
+    def test_capture_snapshots_tool_declarations_and_discloses_fixture(self):
         for case, tool in (
             ("ORS-007", "get_payment_summary"),
             ("ORS-010", "get_order_summary"),

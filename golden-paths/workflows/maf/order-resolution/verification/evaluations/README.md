@@ -80,11 +80,13 @@ It is not a deployed Toolbox, authentication, authorization, effect, or
 end-to-end test. Capture preserves the native assistant messages, actual
 function calls/results if present, fixture observations, allowed projection,
 model usage when returned, and stage wall time including fixture transport.
+Tool declarations are snapshotted before the Responses SDK normalizes their
+schemas for the wire; the snapshot is not the serialized HTTP payload.
 Only one matched call, result, observation sequence and final answer are
 accepted. The capture requires a provider response ID and a full source commit
 ID; missing evidence stops the sample. The SHA-256 detects accidental changes,
 not tampering or provenance. Reasoning and unrelated provider fields are not
-exported. The model has zero-argument tools: the case/order binding belongs to the host,
+exported. The Model has zero-argument tools: the case/order binding belongs to the host,
 not the model. `model_origin` and revision are labels, not cryptographic proof
 of provenance; protect and inspect the private evidence before accepting it.
 
