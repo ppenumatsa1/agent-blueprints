@@ -288,3 +288,9 @@ data out of the PR.
   These results cover the working-tree correction, not a live payment or
   model-quality result. Exact-head CI/security and affected rollout remain
   pending.
+- **CI synchronization:** candidate `009a6f3` built both affected images and
+  passed packaged offline checks. Its infrastructure shard caught the stale
+  assertion that azd must expose no services. Update that existing contract
+  to allow only the selected native Toolbox service while keeping runtime
+  image/agent publication separate; do not waive the failed check. Candidate
+  runtime rollout has not started.

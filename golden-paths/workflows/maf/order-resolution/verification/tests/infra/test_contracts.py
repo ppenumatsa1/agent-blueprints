@@ -282,9 +282,12 @@ class InfrastructureContractTests(unittest.TestCase):
         self.assertNotIn("eed3b665-ab3a-47b6-8f48-c9382fb1dad6", self.serialized)
         self.assertNotIn("53ca6127-db72-4b80-b1b0-d745d6d5456d", self.serialized)
 
-    def test_azd_configuration_is_infrastructure_only(self):
+    def test_azd_configuration_keeps_runtime_publication_separate(self):
         text = (ROOT / "azure.yaml").read_text(encoding="utf-8")
-        self.assertNotRegex(text, r"(?m)^services:")
+        self.assertEqual(
+            re.findall(r"(?m)^    host:\s*(\S+)\s*$", text),
+            ["azure.ai.toolbox"],
+        )
         self.assertNotIn("blueprints/maf/workflow", text)
         self.assertIn(
             "deployment/azure/preflight.ps1 -DeploymentMode Azd -FromAzdEnvironment",

@@ -29,6 +29,8 @@ plus all ten deterministic evaluations. Native checkpoint persistence used
 a real isolated PostgreSQL fixture. Affected runtime deployment, fresh Bob
 allow/Alice deny acceptance and exact-head CI/security remain outstanding. See the
 [active plan](../../golden-paths/workflows/maf/order-resolution/deployment/plan.md#replicable-payment-correction-2026-12-14-cst).
+The infrastructure contract now allows the selected native Toolbox service
+instead of forbidding every azd service; runtime publication stays separate.
 
 ## Order Resolution Golden Path cleanup
 
