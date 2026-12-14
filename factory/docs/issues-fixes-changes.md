@@ -24,7 +24,26 @@ events, a standalone Business exporter or Foundry-managed telemetry.
 The existing evaluation dataset now supports an opt-in native model-quality
 lane for payment and order summaries. It separates deterministic fixture
 results from genuine responses, verifies tool evidence, and records remote
-operation IDs without automatic replay. Local fixtures are not provider scores.
+operation IDs without automatic replay. All ten deterministic cases passed
+against isolated PostgreSQL at `808fa00`. Foundry rejected the first
+order-summary evaluation because the pinned SDK omitted the `tool_definitions`
+mapping for groundedness. The corrected evaluation completed, but the
+adapter rejected the observed `completed` item status. Exact readback
+confirmed the scores without replay; the adapter now accepts that status
+only without item errors and still checks each criterion.
+
+The genuine ORS-010 order-summary response (`94a4ad7`) took 4,500 ms in the
+model stage (194 input, 56 output tokens). ORS-007 payment summary (`cedcb2c`)
+took 4,705 ms (214 input, 72 output tokens). Both used the same
+`gpt-4.1-mini-2025-04-14` deployment for generation and judging, and both
+scored relevance and groundedness 5/5, task adherence and tool selection
+1/1. These runs used fixture identities and synthetic tool transport, not
+the deployed Business service or Toolbox.
+
+The clean standalone API/SPA archive at `94a4ad7` built locally in 94.800
+seconds; the complete Compose check took 133.756 seconds. Health, the
+protected route, SPA fallback, cache/CSP and non-root private checkpoint
+checks passed. This is not a deployed revision check.
 
 The new Azure foundation was created in isolation from the existing POC.
 The initial ARM submission failed on `ServerIsBusy` during PostgreSQL
