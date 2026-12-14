@@ -9,8 +9,6 @@ from pathlib import Path
 
 from agent_framework import EvalItem, LocalEvaluator, Message, evaluator
 
-from tests.backend.order_resolution_adapter import run_case
-
 DATASET = Path(__file__).with_name("golden-cases-v1.jsonl")
 
 
@@ -34,6 +32,8 @@ def load_cases() -> list[dict]:
 
 
 async def evaluate(cases: list[dict]) -> list[dict]:
+    from tests.backend.order_resolution_adapter import run_case
+
     items, observations = [], []
     for case in cases:
         start = time.perf_counter()

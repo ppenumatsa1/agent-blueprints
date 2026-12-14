@@ -29,3 +29,59 @@ The fixture reports elapsed wall time, including setup and simulated restart,
 not live latency or human wait. Unavailable token counts are `null`.
 The [development checks](../../docs/development.md#static-checks) lint, format
 and analyze this runner separately from the evaluation outcomes.
+
+## Optional real model evaluation
+
+The **same ten-case dataset** selects ORS-007 and ORS-010 for model quality.
+Their case-specific rubric requires an answer to the corresponding authorized
+payment or order request; every factual claim must be grounded in its allowed
+synthetic projection; the response must follow the case-bound read instructions;
+and the model must request only the corresponding zero-argument read tool.
+Relevance and groundedness use the native 1–5 scale with a minimum of 4;
+task adherence and tool selection use native binary pass. Unexpected scales,
+missing output, and missing model trajectories are unverified, not passes.
+Actual tool name and arguments are also checked separately and deterministically.
+All other cases' quality remains unverified unless separately selected with
+genuine response evidence; deterministic business and technical checks remain
+independent.
+
+The optional adapter uses the pinned `agent-framework-core==1.26.0`,
+`agent-framework-foundry==1.16.2` and `azure-ai-projects==2.11.0` from the
+hosted-agent environment. These evaluation APIs are experimental. Microsoft
+documents [FoundryEvals and existing response evaluation](https://learn.microsoft.com/agent-framework/integrations/by-component/evaluation/microsoft-foundry)
+and [agent evaluator scales](https://learn.microsoft.com/azure/foundry/concepts/evaluation-evaluators/agent-evaluators).
+The native evaluator can be stochastic; retain its individual output and judge
+model identity, and calibrate before comparisons. Built-in evaluator versions
+are service-managed; the SDK version is recorded, not a claimed service version.
+
+Only with explicit authorization for the selected Foundry project and model,
+set `FOUNDRY_PROJECT_ENDPOINT` to the project-scoped endpoint and `FOUNDRY_MODEL`
+to the approved existing deployment. Use a passwordless credential supported
+by `DefaultAzureCredential` with permission for model inference and Foundry
+evaluation submission and report access. Install the pinned hosted-agent and
+backend dependencies, and put the Golden Path's `backend` and `verification`
+directories on `PYTHONPATH`. From the Golden Path:
+
+```powershell
+python -m evaluations.real_quality capture --case ORS-007 --source <revision> --output <private-payment-sample.json> --confirm-live
+python -m evaluations.real_quality capture --case ORS-010 --source <revision> --output <private-order-sample.json> --confirm-live
+python -m evaluations.real_quality grade --input <private-payment-sample.json> --output <private-payment-grade.json> --confirm-live
+python -m evaluations.real_quality grade --input <private-order-sample.json> --output <private-order-grade.json> --confirm-live
+```
+
+Each output must be a new path outside the repository. Capture runs the actual
+MAF model stage using a real model, but **fixture identity and fixture transport**.
+It is not a deployed Toolbox, authentication, authorization, effect, or
+end-to-end test. Capture preserves the native assistant messages, actual
+function calls/results if present, fixture observations, allowed projection,
+model usage when returned, and stage wall time including fixture transport.
+The model has zero-argument tools: the case/order binding belongs to the host,
+not the model. `model_origin` and revision are labels, not cryptographic proof
+of provenance; protect and inspect the private evidence before accepting it.
+
+Grading sends that synthetic sample to Foundry and creates a remote evaluation
+and run, potentially incurring cost. Keep outputs private and do not enable
+sensitive telemetry. If the operation fails or times out after submission,
+its remote outcome may be unknown: reconcile in Foundry before any retry.
+Successful reports include any returned evaluation and run IDs. No live model
+evaluation has been run by the fixture tests.
