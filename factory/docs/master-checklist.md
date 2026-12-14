@@ -9,7 +9,7 @@ formal readiness assessments.
 
 ## Current work
 
-- **Canonical Order Resolution Golden Path ([#68](https://github.com/ppenumatsa1/agent-blueprints/pull/68)): selected functional baseline verified; final review required.**
+- **Canonical Order Resolution Golden Path ([#68](https://github.com/ppenumatsa1/agent-blueprints/pull/68)): merged baseline; not locked.**
   Acceptance: standalone API, SPA and hosted builds; separate database roles;
   ten deterministic evaluations including authorized and denied payment reads;
   unchanged POC security behavior and live acceptance. API candidate `305520c`
@@ -30,8 +30,10 @@ formal readiness assessments.
   [deployment evidence and limits](../../golden-paths/workflows/maf/order-resolution/deployment/plan.md#replicable-payment-correction-2026-12-14-cst).
   Interruption/idempotency and ten-case results are isolated, not fresh live
   restart/replay or model-quality claims. Review latest PR-head checks and
-  private evidence before merge approval; do not merge automatically. Broader
-  engineering cleanup and production telemetry hardening remain deferred.
+  private evidence before any further rollout. The merge at `794fb11` passed
+  post-merge [readiness](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/49335760959).
+  The existing POC remains the verified baseline, not evidence for the
+  new environment.
 
 - **Order Resolution SPA dependency ([#68](https://github.com/ppenumatsa1/agent-blueprints/pull/68)): deployed and smoke-tested.**
   Candidate `993ecfc` passed readiness and security, and its Zod `4.6.6` SPA
@@ -55,7 +57,10 @@ formal readiness assessments.
 
 | Work | Status and acceptance | Evidence and next action |
 | --- | --- | --- |
-| Order Resolution engineering foundations (R1, R2, R9) | Verify local documentation paths and anchors; keep historical evidence separate from operating guidance. Add pinned, component-wide format/lint and explicit type/static coverage within the existing jobs. | [Static checks](../../golden-paths/workflows/maf/order-resolution/docs/development.md#static-checks) and [ownership](agent-blueprints-architecture.md#ownership). Local checks cover the machinery; integrated formatting, existing CI on the integrated revision, and remediation of reported legacy Python type debt remain follow-up. |
+| Order Resolution engineering foundations (R1, R2, R9) | Keep historical evidence separate from operating guidance; verify independent builds and pinned format/lint/type coverage in the existing jobs. | [Static checks](../../golden-paths/workflows/maf/order-resolution/docs/development.md#static-checks) and [ownership](agent-blueprints-architecture.md#ownership). Remediation of reported legacy type debt remains separate from the enforcing type scopes. |
+| Order Resolution runtime and telemetry | Preserve authorization and durable outcomes; distinguish known rejection from ambiguity without replay. Suppress observed sensitive export paths while retaining correlation and reported usage. | Focused bridge and synthetic-export checks passed locally. [Operations and telemetry](../../golden-paths/workflows/maf/order-resolution/docs/operations.md) describes the covered scope. Verify provider-managed exports and actual deployed correlation separately. |
+| Order Resolution native evaluation | Keep the ten-case deterministic dataset; measure genuine model output and matched tool trajectories for selected native cases. | [Native adapter](../../golden-paths/workflows/maf/order-resolution/verification/evaluations/README.md) verified with local fixtures and the pinned SDK. Genuine scores, deployed Toolbox behavior and live latency/usage require separate evidence. |
+| Order Resolution fresh Azure POC | **Foundation only.** ARM provisioning stopped at a PostgreSQL `ServerIsBusy` configuration write; the server's effective TLS already met the requirement. Recovered and verified only the missing database, not its schema or application privileges. | [Foundation procedure and limits](../../golden-paths/workflows/maf/order-resolution/deployment/README.md#new-isolated-environment-foundation-checkpoint). Resolve safe first publication and API/DB/Toolbox ordering, then verify clean deployment and fresh acceptance before proposing a lock or retiring the existing POC. |
 | Shared synthetic POC endpoint cleanup | **Passed for fresh ORS-002.** Removed only the temporary single-user Foundry filter and retained roles, delegated consent, endpoint validation, and exact case authorization. With Bob's authorized per-user Toolbox consent in place, Alice submitted and Bob reviewed the workflow with one verified synthetic effect. | [Change and evidence](issues-fixes-changes.md#2026-12-13---shared-synthetic-poc-endpoint-cleanup). App Insights linked the start and review, including delegated authorization before the checkpoint claim. Retain the existing production-readiness telemetry backlog. Other cases and independent human oversight were not qualified by this run. |
 | Broader native delegated business reads | **Not qualified beyond the scoped review tool.** A fresh distinct-account review completed as noted above; this does not qualify independent oversight, other native read tools, or all recovery cases. | See [historical integration evidence](issues-fixes-changes.md#continued-native-integration-local-results-and-concrete-blocker) and the [shared synthetic POC evidence](issues-fixes-changes.md#2026-12-13---shared-synthetic-poc-endpoint-cleanup). Retain current reviewer authorization and qualify the separate cases before expanding the route or tools. |
 | Browser timing follow-up | **Historical partial result.** One authenticated ORS-001 completed on `ca7b6cd` and hosted v23; the same operation rendered in App Insights and Foundry. The expected `browser.request.prepare` span was absent. | [Browser timing follow-up](https://github.com/ppenumatsa1/agent-blueprints/blob/e9633b982f21df422e649f3702536d5adcb6c779/.azure/deployment-plan.md#browser-timing-follow-up). |

@@ -73,7 +73,8 @@ records the broader diagnostic type checks.
 
 Use `python -m ruff format backend business-service hosted-agent verification deployment`
 and `npm run format` to format source. Confirm with `python -m ruff format --check`
-over those same paths and `npm run format:check`.
+over those same paths and `npm run format:check`. Reformat any files the
+Prettier check still reports, then verify again.
 After importing PSScriptAnalyzer 1.24.0 in PowerShell 7, its formatter
 can be applied to the maintained scripts using:
 

@@ -22,6 +22,7 @@ from agent_framework import (
 from evaluations.real_quality import (
     EvaluationReceipt,
     _digest,
+    _private_output,
     _ReceiptProxy,
     capture,
     grade,
@@ -73,6 +74,21 @@ class RealQualityContractTests(unittest.TestCase):
             capture(case, FixtureModel(tool), source_revision="a" * 40, model="fixture")
         )
 
+    def test_evidence_stays_outside_standalone_copy_and_git_worktree(self):
+        with tempfile.TemporaryDirectory() as path:
+            root = Path(path).resolve()
+            checkout = root / "checkout"
+            project = checkout / "order-resolution"
+            module = project / "verification" / "evaluations" / "real_quality.py"
+            checkout.mkdir()
+            with patch("evaluations.real_quality.__file__", str(module)):
+                with self.assertRaisesRegex(ValueError, "outside the repository"):
+                    _private_output(project / "sample.json")
+                self.assertEqual(_private_output(root / "sample.json"), root / "sample.json")
+                (checkout / ".git").write_text("gitdir: worktree", encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "outside the repository"):
+                    _private_output(checkout / "sample.json")
+
     def test_capture_is_real_stage_with_fixture_disclosure(self):
         for case, tool in (
             ("ORS-007", "get_payment_summary"),
@@ -102,9 +118,7 @@ class RealQualityContractTests(unittest.TestCase):
                         judge_model="fixture",
                     )
                 )
-                self.assertTrue(
-                    all(v["status"] == "passed" for v in report["dimensions"].values())
-                )
+                self.assertTrue(all(v["status"] == "passed" for v in report["dimensions"].values()))
 
     def test_invalid_or_tampered_samples_fail_closed(self):
         sample = self.sample()
@@ -123,20 +137,14 @@ class RealQualityContractTests(unittest.TestCase):
         mutate(sample, lambda s: s.update(model_usage={"input_token_count": -1}))
         mutate(sample, lambda s: s.update(response_model={"unexpected": "metadata"}))
         mutate(sample, lambda s: s["messages"][1].update(call_id="other"))
+        mutate(sample, lambda s: s["tool_observations"][0]["event"].update(call_id="other"))
         mutate(
-            sample, lambda s: s["tool_observations"][0]["event"].update(call_id="other")
+            sample,
+            lambda s: s["declarations"]["tools"][0]["parameters"].update(properties={"x": {}}),
         )
         mutate(
             sample,
-            lambda s: s["declarations"]["tools"][0]["parameters"].update(
-                properties={"x": {}}
-            ),
-        )
-        mutate(
-            sample,
-            lambda s: s["tool_observations"][1]["event"].update(
-                policy_digest="sha256:" + "0" * 64
-            ),
+            lambda s: s["tool_observations"][1]["event"].update(policy_digest="sha256:" + "0" * 64),
         )
         mutate(
             sample,
@@ -160,12 +168,8 @@ class RealQualityContractTests(unittest.TestCase):
             self.sample("ORS-010", "get_payment_summary")
 
     def test_native_scales_need_scores_not_guessed_rationale(self):
-        self.assertEqual(
-            interpret_grade(EvalScoreResult("r", 4, True), "1-5")["status"], "passed"
-        )
-        self.assertEqual(
-            interpret_grade(EvalScoreResult("r", 3, True), "1-5")["status"], "failed"
-        )
+        self.assertEqual(interpret_grade(EvalScoreResult("r", 4, True), "1-5")["status"], "passed")
+        self.assertEqual(interpret_grade(EvalScoreResult("r", 3, True), "1-5")["status"], "failed")
         self.assertEqual(
             interpret_grade(EvalScoreResult("r", None, True), "binary")["status"],
             "unverified",
@@ -200,9 +204,7 @@ class RealQualityContractTests(unittest.TestCase):
             path = Path(directory) / "receipt.json"
             sample = {"sha256": "abc"}
             receipt = EvaluationReceipt(path, sample)
-            runs = SimpleNamespace(
-                create=AsyncMock(side_effect=RuntimeError("ambiguous"))
-            )
+            runs = SimpleNamespace(create=AsyncMock(side_effect=RuntimeError("ambiguous")))
             evals = SimpleNamespace(
                 create=AsyncMock(return_value=SimpleNamespace(id="eval-1")), runs=runs
             )
@@ -236,9 +238,7 @@ class RealQualityContractTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "eval_id eval-ack"):
                     asyncio.run(proxy.evals.create())
             self.assertEqual(create.await_count, 1)
-            self.assertEqual(
-                json.loads(path.read_text())["status"], "evals_create_pending"
-            )
+            self.assertEqual(json.loads(path.read_text())["status"], "evals_create_pending")
             with self.assertRaises(ValueError):
                 EvaluationReceipt(path, sample)
 

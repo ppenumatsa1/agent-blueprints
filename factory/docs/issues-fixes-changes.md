@@ -4,6 +4,36 @@ This log records significant implementation and deployment corrections together
 with their evidence and remaining validation gaps. An entry does not change a
 plan or release status unless the corresponding validation is complete.
 
+## 2026-12-14 - Order Resolution engineering integration and fresh foundation
+
+The existing POC remains intact. PR #68 merged at `794fb11` and passed
+post-merge readiness, including ten deterministic cases. The engineering
+candidate distinguishes caller authorization from downstream service errors
+and known rejection from ambiguous completion. It does not replay a rejected
+or uncertain hosted operation.
+
+Pinned Azure Responses tracing exported a synthetic exception marker even
+with message capture disabled. The hosted runtime disables that emitter and
+retains native MAF model/tool spans. A second local exporter check showed
+FastMCP exporting a synthetic token subject; the cohosted exporter now removes
+the four scoped identity, session and client request attributes. Local
+synthetic checks verify retained correlation, bounded read outcomes and
+reported model usage. This does not establish privacy of arbitrary exception
+events, a standalone Business exporter or Foundry-managed telemetry.
+
+The existing evaluation dataset now supports an opt-in native model-quality
+lane for payment and order summaries. It separates deterministic fixture
+results from genuine responses, verifies tool evidence, and records remote
+operation IDs without automatic replay. Local fixtures are not provider scores.
+
+The new Azure foundation was created in isolation from the existing POC.
+The initial ARM submission failed on `ServerIsBusy` during PostgreSQL
+configuration. Effective Entra-only and TLS settings met the requirements;
+only the missing workflow database was created and read back. The original
+ARM deployment remains failed. This does not establish schema, runtime
+privileges, safely isolated first hosted publication, application deployment
+or end-to-end operation. See the [foundation procedure and limits](../../golden-paths/workflows/maf/order-resolution/deployment/README.md#new-isolated-environment-foundation-checkpoint).
+
 ## 2026-12-14 - Order Resolution engineering foundations
 
 Corrected moved local references and separated recorded POC results from

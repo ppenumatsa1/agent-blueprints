@@ -34,9 +34,7 @@ MAX_TEXT = 8192
 def _digest(sample):
     body = {key: value for key, value in sample.items() if key != "sha256"}
     return hashlib.sha256(
-        json.dumps(
-            body, sort_keys=True, separators=(",", ":"), allow_nan=False
-        ).encode()
+        json.dumps(body, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
     ).hexdigest()
 
 
@@ -85,7 +83,11 @@ def _sample_messages(messages):
 
 def _private_output(path):
     output = Path(path).resolve()
-    root = Path(__file__).resolve().parents[6]
+    project = Path(__file__).resolve().parents[2]
+    root = next(
+        (parent for parent in (project, *project.parents) if (parent / ".git").exists()),
+        project,
+    )
     if output.is_relative_to(root):
         raise ValueError("Evidence must be written outside the repository.")
     if output.exists():
@@ -164,9 +166,7 @@ async def capture(case_id, client, *, source_revision, model):
     async def transport(name, actor, policy, call_id):
         expected = tool_stage._SUMMARY_REQUESTS[MODEL_CASES[case_id]][1]
         if name != expected:
-            raise PermissionError(
-                "The synthetic transport does not implement this read."
-            )
+            raise PermissionError("The synthetic transport does not implement this read.")
         observed.append({"tool": name, "call_id": call_id})
         return tool_stage.VerifiedToolResult(dict(projection), "synthetic-transport")
 
@@ -191,14 +191,10 @@ async def capture(case_id, client, *, source_revision, model):
     )
     started = time.perf_counter()
     with patch.object(tool_stage, "Agent", CaptureAgent):
-        outcome = await stage.run(
-            case_binding, conversation, summary_intent=MODEL_CASES[case_id]
-        )
+        outcome = await stage.run(case_binding, conversation, summary_intent=MODEL_CASES[case_id])
     elapsed_ms = round((time.perf_counter() - started) * 1000)
     if outcome.status != "success" or len(responses) != 1 or len(declarations) != 1:
-        raise RuntimeError(
-            f"Model stage did not produce a successful response: {outcome.status}."
-        )
+        raise RuntimeError(f"Model stage did not produce a successful response: {outcome.status}.")
     response = responses[0]
     prompt, expected_tool = tool_stage._SUMMARY_REQUESTS[MODEL_CASES[case_id]]
     messages = _sample_messages(response.messages)
@@ -283,16 +279,10 @@ def sample_to_item(sample):
     _text(sample.get("model"), "model")
     if sample.get("response_model") is not None:
         _text(sample["response_model"], "provider model")
-    if not re.fullmatch(
-        r"(?:[0-9a-f]{40}|[0-9a-f]{64})", sample.get("source_revision", "")
-    ):
+    if not re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", sample.get("source_revision", "")):
         raise ValueError("Source revision must be a full lowercase Git object ID.")
     latency = sample.get("latency_ms")
-    if (
-        isinstance(latency, bool)
-        or not isinstance(latency, int)
-        or not 0 <= latency <= 120_000
-    ):
+    if isinstance(latency, bool) or not isinstance(latency, int) or not 0 <= latency <= 120_000:
         raise ValueError("Invalid stage latency.")
     usage = sample.get("model_usage")
     if usage is not None and (
@@ -348,9 +338,7 @@ def sample_to_item(sample):
         ):
             raise ValueError("Invalid native tool schema.")
         tools.append(
-            FunctionTool(
-                name=name, description=definition["description"], input_model=schema
-            )
+            FunctionTool(name=name, description=definition["description"], input_model=schema)
         )
     if expected_descriptions:
         raise ValueError("Native tool declaration missing.")
@@ -362,11 +350,7 @@ def sample_to_item(sample):
         if not isinstance(raw, dict):
             raise ValueError("Invalid native message.")
         kind, role = raw.get("type"), raw.get("role")
-        if (
-            kind == "text"
-            and role == "assistant"
-            and set(raw) == {"role", "type", "text"}
-        ):
+        if kind == "text" and role == "assistant" and set(raw) == {"role", "type", "text"}:
             content = Content.from_text(_text(raw["text"], "response", MAX_TEXT))
         elif (
             kind == "function_call"
@@ -407,9 +391,7 @@ def sample_to_item(sample):
         raise ValueError("Exactly one model call and result are required.")
     complete_trajectory = calls[0].call_id in results
     result_count = sum(
-        content.type == "function_result"
-        for message in messages
-        for content in message.contents
+        content.type == "function_result" for message in messages for content in message.contents
     )
     if not complete_trajectory or result_count != 1:
         raise ValueError("Model call and result IDs do not match one-to-one.")
@@ -424,19 +406,14 @@ def sample_to_item(sample):
         ("execution", "succeeded"),
     ]
     events = [
-        entry["event"]
-        for entry in observations
-        if isinstance(entry, dict) and "event" in entry
+        entry["event"] for entry in observations if isinstance(entry, dict) and "event" in entry
     ]
     call_events = [event for event in events if event.get("kind") != "stage_outcome"]
     if (
         len(call_events) != 4
         or [(e.get("kind"), e.get("decision", e.get("state"))) for e in call_events]
         != expected_events
-        or any(
-            e.get("tool") != expected_tool or e.get("call_id") != call_id
-            for e in call_events
-        )
+        or any(e.get("tool") != expected_tool or e.get("call_id") != call_id for e in call_events)
         or [e for e in observations if isinstance(e, dict) and "tool" in e]
         != [{"tool": expected_tool, "call_id": call_id}]
         or [e for e in events if e.get("kind") == "stage_outcome"]
@@ -446,17 +423,13 @@ def sample_to_item(sample):
         raise ValueError("Tool observations do not match the model call.")
     if (
         any(
-            not isinstance(entry, dict)
-            or set(entry) not in ({"event"}, {"tool", "call_id"})
+            not isinstance(entry, dict) or set(entry) not in ({"event"}, {"tool", "call_id"})
             for entry in observations
         )
         or set(call_events[0]) != {"kind", "tool", "call_id"}
         or set(call_events[1])
         != {"kind", "tool", "call_id", "decision", "policy_version", "policy_digest"}
-        or any(
-            set(event) != {"kind", "tool", "call_id", "state"}
-            for event in call_events[2:]
-        )
+        or any(set(event) != {"kind", "tool", "call_id", "state"} for event in call_events[2:])
     ):
         raise ValueError("Invalid tool observation shape.")
     _text(call_events[1]["policy_version"], "policy version")
@@ -493,9 +466,7 @@ def sample_to_item(sample):
                                 "Malformed tool result in model trajectory."
                             ) from error
                     if value != sample["grounding"]:
-                        raise ValueError(
-                            "Model trajectory does not match allowed grounding."
-                        )
+                        raise ValueError("Model trajectory does not match allowed grounding.")
     deterministic_tool = (
         complete_trajectory
         and len(calls) == 1
@@ -503,9 +474,7 @@ def sample_to_item(sample):
         and calls[0].arguments in ({}, "{}", None)
     )
     if not deterministic_tool:
-        raise ValueError(
-            "Model tool name or arguments do not match the authorized fixture."
-        )
+        raise ValueError("Model tool name or arguments do not match the authorized fixture.")
     if [m["type"] for m in raw_messages] != [
         "function_call",
         "function_result",
@@ -524,9 +493,7 @@ def sample_to_item(sample):
             *messages,
         ],
         tools=tools if complete_trajectory else None,
-        context=json.dumps(sample["grounding"], sort_keys=True)
-        if complete_trajectory
-        else None,
+        context=json.dumps(sample["grounding"], sort_keys=True) if complete_trajectory else None,
     )
     return item, complete_trajectory, deterministic_tool
 
@@ -555,11 +522,7 @@ def interpret_grade(grade, scale):
             "native_result": None,
             "rationale": rationale,
         }
-    if (
-        isinstance(score, bool)
-        or not isinstance(score, (int, float))
-        or not math.isfinite(score)
-    ):
+    if isinstance(score, bool) or not isinstance(score, (int, float)) or not math.isfinite(score):
         return {
             "status": "unverified",
             "reason": "Native evaluator score unavailable.",
@@ -600,19 +563,13 @@ def interpret_grade(grade, scale):
     }
 
 
-async def grade(
-    sample, evaluator, *, evaluator_version, judge_model, operation_id=None
-):
+async def grade(sample, evaluator, *, evaluator_version, judge_model, operation_id=None):
     item, has_trajectory, deterministic_tool = sample_to_item(sample)
     if sample.get("model_origin") != "foundry":
-        raise ValueError(
-            "Fixture or unknown model output cannot be graded as real model quality."
-        )
+        raise ValueError("Fixture or unknown model output cannot be graded as real model quality.")
     rubrics = _case(sample["case_id"])["quality_rubric"]
     if set(rubrics) != set(SCALES):
-        raise ValueError(
-            "Case quality rubric does not match native evaluator dimensions."
-        )
+        raise ValueError("Case quality rubric does not match native evaluator dimensions.")
     dimensions = list(SCALES) if has_trajectory else ["relevance", "task_adherence"]
     result = await evaluator.evaluate(
         [item],
@@ -654,9 +611,7 @@ async def grade(
         }
     elif not deterministic_tool:
         assessments["tool_selection"]["status"] = "failed"
-        assessments["tool_selection"]["reason"] = (
-            "Actual tool name or arguments did not match."
-        )
+        assessments["tool_selection"]["reason"] = "Actual tool name or arguments did not match."
     return {
         "sample": sample,
         "judge_model": judge_model,
@@ -665,11 +620,7 @@ async def grade(
         "native_run_id": result.run_id,
         "native_report_url": result.report_url,
         "deterministic_model_tool_check": (
-            "passed"
-            if deterministic_tool
-            else "failed"
-            if has_trajectory
-            else "unverified"
+            "passed" if deterministic_tool else "failed" if has_trajectory else "unverified"
         ),
         "dimensions": assessments,
     }
@@ -724,9 +675,7 @@ class _ReceiptProxy:
             identifier = _text(getattr(result, "id", None), self._kind + " ID")
             field = "eval_id" if self._kind == "evals" else "run_id"
             try:
-                self._receipt.update(
-                    **{field: identifier, "status": self._kind + "_created"}
-                )
+                self._receipt.update(**{field: identifier, "status": self._kind + "_created"})
             except OSError as error:
                 raise RuntimeError(
                     f"Could not persist {field} {identifier}; reconcile operation "
@@ -746,13 +695,9 @@ async def main_async(args):
     model = os.environ["FOUNDRY_MODEL"]
     credential = DefaultAzureCredential()
     try:
-        client = FoundryChatClient(
-            project_endpoint=endpoint, model=model, credential=credential
-        )
+        client = FoundryChatClient(project_endpoint=endpoint, model=model, credential=credential)
         if args.command == "capture":
-            result = await capture(
-                args.case, client, source_revision=args.source, model=model
-            )
+            result = await capture(args.case, client, source_revision=args.source, model=model)
             result["model_origin"] = "foundry"
             result["sha256"] = _digest(result)
             sample_to_item(result)
@@ -768,9 +713,7 @@ async def main_async(args):
             )
             receipt = EvaluationReceipt(receipt_path, sample)
             evaluator = FoundryEvals(
-                client=_ReceiptProxy(
-                    client.client.with_options(max_retries=0), receipt, "client"
-                ),
+                client=_ReceiptProxy(client.client.with_options(max_retries=0), receipt, "client"),
                 model=model,
                 evaluators=names,
             )

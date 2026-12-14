@@ -22,6 +22,15 @@ an authorized owner may perform the reviewed subscription deployment. Verify
 the resulting resource IDs and planned domain privately; the planned app FQDNs
 are not evidence that ingress exists. Provisioning can incur ongoing charges.
 
+If PostgreSQL provisioning stops at a `ServerIsBusy` configuration write,
+inspect the terminal deployment operations rather than replaying provisioning.
+Check the server is `Ready` and has the intended Entra administrator,
+`require_secure_transport=on`, and `ssl_min_protocol_version=TLSv1.2`.
+If Azure's effective settings already meet those requirements, do not write
+them again. Recover only the confirmed missing database with its original
+charset and collation, then read it back. A partially recovered resource
+group does not change the original deployment's failed status.
+
 **Not an end-to-end bootstrap yet:** image-mode hosted publication requires an
 existing fixed route; initial publication, Blueprint/connection creation,
 reader identity and database permissions, and the complete API/Toolbox/route

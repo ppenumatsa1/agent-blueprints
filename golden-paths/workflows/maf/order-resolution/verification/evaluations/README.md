@@ -50,9 +50,11 @@ The optional adapter uses the pinned `agent-framework-core==1.26.0`,
 hosted-agent environment. These evaluation APIs are experimental. Microsoft
 documents [FoundryEvals and existing response evaluation](https://learn.microsoft.com/agent-framework/integrations/by-component/evaluation/microsoft-foundry)
 and [agent evaluator scales](https://learn.microsoft.com/azure/foundry/concepts/evaluation-evaluators/agent-evaluators).
-The native evaluator can be stochastic; retain its individual output and judge
-model identity, and calibrate before comparisons. Built-in evaluator versions
-are service-managed; the SDK version is recorded, not a claimed service version.
+The native evaluator can be stochastic. Keep each reported score, pass flag,
+optional bounded rationale and judge model identity. The same deployment
+generates the response and supplies the judge; calibrate before comparisons
+or relying on independent judgment. Built-in evaluator versions are
+service-managed; the SDK version is recorded, not a claimed service version.
 
 Only with explicit authorization for the selected Foundry project and model,
 set `FOUNDRY_PROJECT_ENDPOINT` to the project-scoped endpoint and `FOUNDRY_MODEL`
@@ -69,9 +71,10 @@ python -m evaluations.real_quality grade --input <private-payment-sample.json> -
 python -m evaluations.real_quality grade --input <private-order-sample.json> --output <private-order-grade.json> --confirm-live
 ```
 
-Each output must be a new path outside the repository in a directory restricted
-to the operator; on Windows, configure the directory's inherited ACL before
-running. Capture runs the actual
+Capture and grade at the same source revision, including the tool policy.
+Each output must be a new path outside the repository or standalone copy in a
+directory restricted to the operator; on Windows, configure the directory's
+inherited ACL before running. Capture runs the actual
 MAF model stage using a real model, but **fixture identity and fixture transport**.
 It is not a deployed Toolbox, authentication, authorization, effect, or
 end-to-end test. Capture preserves the native assistant messages, actual
