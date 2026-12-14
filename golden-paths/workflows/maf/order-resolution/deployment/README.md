@@ -8,9 +8,8 @@ assessment, confirm fresh resource and directory names, and use one cloud-write
 owner. Create the API and SPA registrations with unique `-ApiDisplayName` and
 `-SpaDisplayName` values using `azure/configure-entra.ps1`; inspect exact
 identities and permissions before `-Apply`. A directory administrator and
-users complete their own consent and MFA. Do not reuse the script's default
-display names. An interrupted or unconfirmed create requires reconciliation,
-not replay.
+users complete their own consent and MFA. An interrupted or unconfirmed
+create requires reconciliation, not replay.
 
 Create a private JSON ARM parameter file for `infra/main.bicep` containing
 `environmentName`, `resourceGroupName`, `location`, `apiEntraClientId`,
@@ -49,8 +48,9 @@ smoke, or security evidence.
 
 ## Existing POC
 
-The [active plan](plan.md) selects the components, authority, and evidence for
-the existing POC. [`../azure.yaml`](../azure.yaml) and [`../infra`](../infra)
+Select components and operations in the approved task plan. The
+[deployment record](plan.md) retains evidence for the existing POC.
+[`../azure.yaml`](../azure.yaml) and [`../infra`](../infra)
 describe provisioning for a new environment; do not provision or reconcile
 the infrastructure template against the existing POC as part of an image roll.
 

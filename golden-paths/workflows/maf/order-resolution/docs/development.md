@@ -51,10 +51,19 @@ The tests use isolated identities, not an interactive login bypass. Use the
 
 From the Golden Path root, use Python 3.12 for backend and Business, Python
 3.13 for the independent hosted check, and Node 22 for the frontend.
-Use the locked component dependencies and install `requirements-dev.txt` in
-the corresponding development environment, not in the runtime image. The
-[existing CI workflow](../../../../../.github/workflows/ci.yml) supplies the
-exact installation and invocation commands.
+Install the locked component dependencies first. Use a development
+environment, not the runtime image, for the checks:
+
+```text
+python -m pip install -r requirements-dev.txt
+python -m ruff check backend business-service hosted-agent verification deployment
+python -m mypy backend/app/domain verification/verify_framework_supply_chain.py
+npm ci
+npm run lint
+```
+
+The [existing CI workflow](../../../../../.github/workflows/ci.yml) also
+records the broader diagnostic type checks.
 
 | Scope | Enforcing checks in the existing jobs | Diagnostic scope |
 | --- | --- | --- |
@@ -63,10 +72,9 @@ exact installation and invocation commands.
 | Deployment and verification PowerShell | PSScriptAnalyzer 1.24.0 parser, error-severity analysis, and formatter. | Warnings remain visible for operator-script owners to triage, including existing naming and `ShouldProcess` conventions; this is not static type checking. |
 
 Use `python -m ruff format backend business-service hosted-agent verification deployment`
-and `npm run format` to apply the respective formatters to the integrated
-source. Confirm with `npm run format:check`; if Prettier 3.8.1 reports residual
-formatting after the first write, repeat the write and verify again.
-After importing PSScriptAnalyzer 1.24.0 in PowerShell, its formatter
+and `npm run format` to format source. Confirm with `python -m ruff format --check`
+over those same paths and `npm run format:check`.
+After importing PSScriptAnalyzer 1.24.0 in PowerShell 7, its formatter
 can be applied to the maintained scripts using:
 
 ```powershell
@@ -75,7 +83,7 @@ Get-ChildItem deployment,verification -Recurse -Filter *.ps1 -File |
     $scriptText = Get-Content -LiteralPath $_.FullName -Raw
     $formatted = Invoke-Formatter -ScriptDefinition $scriptText
     if ($formatted -cne $scriptText) {
-      Set-Content -LiteralPath $_.FullName -Value $formatted -NoNewline -Encoding utf8
+      Set-Content -LiteralPath $_.FullName -Value $formatted -NoNewline -Encoding utf8NoBOM
     }
   }
 ```

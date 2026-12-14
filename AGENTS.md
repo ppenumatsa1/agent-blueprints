@@ -29,8 +29,6 @@ references only when needed for a selected operation.
 - Use skills for selected operations and their planned dependencies. Add any
   newly required operation to the plan before execution. Record evidence
   separately.
-- The Order Resolution hosted agent uses the `microsoft-foundry` skill. Read
-  that skill before working on or answering questions about Foundry agents.
 - Resume from verified checkpoints when their scope, source, environment, and
   evidence remain applicable. Do not repeat completed work unnecessarily.
 - Diagnose recoverable failures: record the actual error and state, identify

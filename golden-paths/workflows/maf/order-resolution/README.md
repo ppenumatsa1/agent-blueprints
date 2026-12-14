@@ -65,3 +65,4 @@ Follow the [Azure procedure](deployment/README.md) for approved existing-resourc
 updates. A local pass is not evidence of deployed identity, model quality, or
 telemetry export. See [runtime and permissions](docs/order-resolution.md#decisions-and-recovery)
 for roles, endpoint authentication and the two delegated consent hops.
+For selected Foundry operations, use the `microsoft-foundry` Copilot skill if installed.

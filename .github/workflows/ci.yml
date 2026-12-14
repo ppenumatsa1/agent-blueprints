@@ -82,21 +82,6 @@ jobs:
           (cd business-service && uv run --no-sync mypy)
           uv build --wheel business-service --out-dir "$RUNNER_TEMP/business-wheel"
           uv pip install --python backend/.venv/bin/python --no-deps "$RUNNER_TEMP/business-wheel/"*.whl
-          uv pip install --python backend/.venv/bin/python -r requirements-dev.txt
-      - name: Lint, format-check and type-check Golden Path Python boundaries
-        working-directory: ${{ env.ORDER_RESOLUTION }}
-        run: |
-          backend/.venv/bin/python -m ruff check backend business-service hosted-agent verification deployment
-          backend/.venv/bin/python -m ruff format --check backend business-service hosted-agent verification deployment
-          backend/.venv/bin/python -m mypy backend/app/domain verification/verify_framework_supply_chain.py
-      - name: Report backend, deployment and verification Python type debt
-        continue-on-error: true
-        working-directory: ${{ env.ORDER_RESOLUTION }}
-        run: |
-          result=0
-          backend/.venv/bin/python -m mypy backend deployment || result=1
-          (cd verification && ../backend/.venv/bin/python -m mypy --config-file ../mypy.ini .) || result=1
-          exit "$result"
       - name: Run application, database, business and publisher regression tests
         working-directory: ${{ env.ORDER_RESOLUTION }}
         env:
@@ -116,6 +101,21 @@ jobs:
           export PYTHONPATH="$PWD/backend:$PWD/hosted-agent/src:$PWD/verification:$PWD"
           backend/.venv/bin/python verification/evaluations/run.py \
             --source "$(git rev-parse HEAD)" --output "$RUNNER_TEMP/order-resolution-evidence/results.json"
+      - name: Lint, format-check and type-check Golden Path Python boundaries
+        working-directory: ${{ env.ORDER_RESOLUTION }}
+        run: |
+          uv pip install --python backend/.venv/bin/python -r requirements-dev.txt
+          backend/.venv/bin/python -m ruff check backend business-service hosted-agent verification deployment
+          backend/.venv/bin/python -m ruff format --check backend business-service hosted-agent verification deployment
+          backend/.venv/bin/python -m mypy backend/app/domain verification/verify_framework_supply_chain.py
+      - name: Report backend, deployment and verification Python type debt
+        continue-on-error: true
+        working-directory: ${{ env.ORDER_RESOLUTION }}
+        run: |
+          result=0
+          backend/.venv/bin/python -m mypy backend deployment || result=1
+          (cd verification && ../backend/.venv/bin/python -m mypy --config-file ../mypy.ini .) || result=1
+          exit "$result"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
@@ -233,7 +233,7 @@ jobs:
           cp -a "$ORDER_RESOLUTION" "$RUNNER_TEMP/order-resolution"
           cd "$RUNNER_TEMP/order-resolution"
           python -m pip install --require-hashes -r hosted-agent/requirements.txt
-          export PYTHONPATH="$PWD/hosted-agent/src:$PWD/backend"
+          export PYTHONPATH="$PWD/hosted-agent/src:$PWD/backend:$PWD/verification"
           python -m unittest discover -s verification/tests/hosted-agent -v
           python deployment/foundry/publish_order_resolution_hosted.py . \
             --archive "$RUNNER_TEMP/hosted-source.zip" --container-context "$RUNNER_TEMP/hosted-container"
@@ -249,11 +249,12 @@ jobs:
           app.prewarm.assert_called_once()
           assert os.geteuid() != 0
           '
+      - name: Install hosted static-check tools
+        run: python -m pip install -r "$RUNNER_TEMP/order-resolution/requirements-dev.txt"
       - name: Report hosted runtime Python 3.13 type debt
         continue-on-error: true
         run: |
           cd "$RUNNER_TEMP/order-resolution"
-          python -m pip install -r requirements-dev.txt
           python -m mypy hosted-agent/src
 
   maf-browser:
