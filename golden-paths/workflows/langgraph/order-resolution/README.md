@@ -17,6 +17,7 @@ MAF acceptance and its Azure environment do not transfer to this Golden Path.
 | --- | --- |
 | Business outcomes, personas, policy and acceptance | [Business specification](docs/business-specification.md) |
 | Components, state boundaries and topology | [4+1 architecture](docs/architecture.md) |
+| Inspect public routes and hosted bindings | [FastAPI technical specification](docs/technical-specification.md) |
 | Compare the two implementations without inheriting evidence | [Parity matrix](docs/parity-matrix.md) |
 | Review Studio journeys and acceptance | [User flow](docs/user-flow.md), [manual testing](verification/manual-testing.md) |
 | Review Azure declarations and identity boundaries | [Foundation](infra/README.md), [deployment](deployment/README.md), [identity flow](docs/identity-flow.md) |
@@ -64,8 +65,7 @@ it does not configure or permit plaintext Azure database connections.
 
 CI owns distinct `langgraph-*` jobs and retains the existing `maf-*` checks.
 The Compose job verifies configuration, images, migrations and API-only
-smoke. It requires the backend source handoff and does not verify native graph
-execution.
+smoke. It does not verify native graph execution.
 The frontend checks use this project's root npm workspace and lockfile.
 Run the package-owned checks after integrating their source and locks.
 Independent-copy packaging and Compose checks must not reach back into MAF

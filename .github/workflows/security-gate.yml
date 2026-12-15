@@ -69,6 +69,8 @@ jobs:
                   "golden-paths/workflows/maf/order-resolution/hosted-agent/src/order_resolution_hosted/bridge.py",
                   "golden-paths/workflows/maf/order-resolution/hosted-agent/src/order_resolution_hosted/application.py",
                   "golden-paths/workflows/maf/order-resolution/business-service/src/business_service/business_api.py",
+                  "golden-paths/workflows/langgraph/order-resolution/backend/app/api/routes/hosted_service.py",
+                  "golden-paths/workflows/langgraph/order-resolution/backend/app/order_resolution/application.py",
                   "golden-paths/workflows/langgraph/order-resolution/business-service/src/business_service/business_api.py",
               ),
               "javascript-typescript": (

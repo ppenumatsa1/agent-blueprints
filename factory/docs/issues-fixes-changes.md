@@ -26,6 +26,20 @@ See the [master checklist](master-checklist.md#current-work) for current work.
 
 ## 2026-12-15 - LangGraph Order Resolution integration foundation
 
+Integrated the FastAPI boundary and its Responses transport regressions.
+The independent source copy passed 36 locked backend tests on Python 3.12
+and PostgreSQL 17; two subsequent local wire/replay tests passed without
+changing image inputs. The exact-head CI evidence map now requires the
+LangGraph backend shard. In a standalone Docker Compose copy, images built,
+PostgreSQL migrations applied, the web entry point returned `200`, proxied
+health returned `204`, and an anonymous protected case read returned `401`.
+The API ran as non-root. Native policy-failure mapping and deployed OBO
+remain unverified. Business cold-start diagnostics isolated first-use
+FastMCP imports before database entry, but did not explain the original
+long timeout; no timeout or runtime behavior changed. Real cohost
+cold-start remains unverified without the required HTTPS and Entra
+configuration, distinct reader identity, and verified database TLS.
+
 Integrated the authorized Azure foundation and scoped preview, standalone
 Business service, Studio, and evaluation/telemetry source handoffs. Added
 exact-head CI jobs for local Bicep compilation and offline evidence tooling.
@@ -38,7 +52,7 @@ built and passed CSP, lint, format and all 282 unit tests with two workers
 and a 20-second test timeout. Neither fixture suite establishes real
 workflow-node mapping. The API-only Compose smoke is wired to migrate,
 start, check health and anonymous denial, and exercise the web entry point.
-FastAPI/runtime, cohosting against PostgreSQL, full Compose smoke, security
+Native runtime execution, Business cohosting against PostgreSQL, PR security
 scans, configured-model results and exported telemetry remain separate gaps.
 
 Started the independently packaged LangGraph Order Resolution sibling from

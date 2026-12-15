@@ -41,9 +41,10 @@ row below is **unverified** until its own revision-bound evidence is recorded.
 
 | Evidence class | Integration status | Required next action |
 | --- | --- | --- |
-| Documentation and source composition | In progress | Studio, Business, Azure foundation and evidence sources integrated; verify FastAPI/runtime wiring |
-| Functional and protected-boundary tests | Unverified | Run component suites and independent acceptance on integrated source |
-| Compose/browser execution | Unverified | Build independent copy and exercise actual selected entry points |
+| Documentation and source composition | In progress | Studio, FastAPI, Business, Azure foundation and evidence sources integrated; verify native runtime wiring |
+| Functional and protected-boundary tests | Unverified end to end | Local PostgreSQL FastAPI, Responses transport and standalone Business fixtures passed; real cohost, deployed OBO and end-to-end acceptance remain unverified |
+| Independent API-only Compose smoke | Passed locally | Standalone image build, migration, health `204`, protected anonymous `401`, Studio entry point `200`; no execution claim |
+| Signed-in Studio workflow | Unverified | Isolated browser fixtures do not exercise native runtime milestones or live identity |
 | Security scans and exact-head CI | Unverified | Evaluate the pushed integrated candidate; do not inherit MAF scan results |
 | Model evaluations and telemetry export | Unverified | Offline evidence tooling passed its local fixture suite; record actual model and exporter observations separately |
 | Azure deployment and live identity | Not executed by source integration | Obtain separate scoped authorization and run selected live checks |
