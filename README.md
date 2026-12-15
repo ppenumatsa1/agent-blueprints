@@ -20,6 +20,7 @@ Factory orchestrator.
 | Goal | Start with |
 | --- | --- |
 | Run or study the available example | [Order Resolution](golden-paths/workflows/maf/order-resolution/README.md), a Microsoft Agent Framework (MAF) workflow for synthetic refunds and replacements. It demonstrates a React SPA, FastAPI, local workflow execution, and an Azure Foundry hosted lane. |
+| Perform owner-led browser acceptance for Order Resolution | [Manual browser acceptance guide](golden-paths/workflows/maf/order-resolution/verification/manual-testing.md). The owner performs the selected checks. |
 | Compare supported and planned options | [Blueprint catalog](factory/docs/blueprint-catalog.md). Other frameworks such as LangGraph and Deep Agents, SDK or custom harnesses, and regular SPA/API applications are replication targets, not runnable Golden Paths. There is no separate API-only Golden Path. |
 | Create a Golden Path | [Authoring guide](factory/docs/creating-a-golden-path.md): start with customer acceptance, choose the stack and maturity, then build and verify one independent application. |
 | Contribute or operate | Read [AGENTS.md](AGENTS.md) and the [engineering standards](factory/standards/engineering-standards.md), then use the approved plan, selected maturity policy, and relevant procedures. Coding agents follow the same path. |

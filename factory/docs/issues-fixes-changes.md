@@ -24,6 +24,26 @@ See the [master checklist](master-checklist.md#current-work) for current work.
   historical baselines. The [existing-POC rollout record](../../golden-paths/workflows/maf/order-resolution/deployment/plan.md)
   remains at its established path so dated evidence links stay stable.
 
+## 2026-12-15 - Order Resolution manual acceptance preparation
+
+The owner accepted the consolidated documentation baseline at `8559611`.
+[PR #69](https://github.com/ppenumatsa1/agent-blueprints/pull/69) adds the
+[manual browser acceptance guide](../../golden-paths/workflows/maf/order-resolution/verification/manual-testing.md)
+and updates entry-point navigation. The guide separates the owner
+single-user demonstration, Alice/Bob review and protected reads, and
+technical evidence that a browser session cannot reproduce. No business
+acceptance, runtime deployment, merge, lock, or retirement was performed.
+Exact live `ORS-004` and `ORS-005` gaps, the assigned-reviewer boundary, and
+fresh-environment bootstrap limitations are not closed by these changes.
+
+Separately, Entra readback confirmed the existing owner account has the
+isolated API's `Workflow.User` and `Order.Supervisor` roles and its two
+principal-scoped delegated grants for the Blueprint and Business API hops.
+Existing SPA workflow scope configuration was confirmed, and Alice and
+Bob's roles and consent were unchanged. No administrative roles,
+application registrations, or approval modes were changed. This verifies
+access configuration, not the owner's live browser outcomes.
+
 ## 2026-12-15 - Factory and Order Resolution documentation consolidation
 
 Scope: consolidate authoring and replication guidance with the Factory, and

@@ -20,6 +20,7 @@ boundaries.
 | I want to… | Read |
 | --- | --- |
 | Understand what users do and what success means | [Business specification](docs/business-specification.md) · [User flow](docs/user-flow.md) |
+| Perform owner-led acceptance in the browser | [Manual browser acceptance guide](verification/manual-testing.md). The owner performs the selected checks in the authorized environment. |
 | Understand the runtime or change an integration | [Technical specification and API reference](docs/technical-specification.md) · [Technical flow](docs/technical-flow.md) |
 | Locate code, components, and exact versions | [Architecture and component map](docs/architecture.md) · [Technology stack](docs/technology-stack.md) |
 | Run, debug or contribute | [Local development](docs/development.md) · [Project engineering practices](docs/engineering-standards.md) |
@@ -27,6 +28,7 @@ boundaries.
 | Verify a change or understand what the evidence proves | [Verification and evaluations](verification/README.md) |
 | Provision or update Azure | [Deployment flow](deployment/deployment-flow.md) · [Operator procedures](deployment/README.md) |
 | Operate or troubleshoot | [Operations](deployment/operations.md) · [Observability](docs/observability.md) |
+| Look up previous decisions or deployments | [Change history](../../../../factory/docs/issues-fixes-changes.md) · [Historical deployment record](deployment/plan.md) |
 
 For signed-in local development, use Docker Compose and valid development
 Entra configuration. To try the fixed native approval example without

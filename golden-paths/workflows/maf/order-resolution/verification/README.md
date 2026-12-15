@@ -8,6 +8,14 @@ for changes. Formal [Factory readiness](../../../../../factory/docs/readiness-co
 applies only when selected or otherwise required. Local, CI and historical
 evidence do not qualify a different deployed revision.
 
+## Owner-led manual browser acceptance
+
+The owner performs the selected checks in the authorized environment using
+the [manual browser acceptance guide](manual-testing.md). The guide is a
+procedure, not a record of results. These checks are separate from the
+[isolated browser fixtures](#frontend-and-isolated-browser) and the live API
+harness.
+
 ## Evidence matrix
 
 | Check | Isolated or CI | Selected live evidence |
