@@ -32,8 +32,12 @@ exact-head CI jobs for local Bicep compilation and offline evidence tooling.
 The integrated Bicep compile, preview-script parse and 11 evidence-tool
 tests passed without contacting Azure resources. The Business lock exported
 unchanged; the first local locked run installed hash-verified wheels from
-the package mirror but timed out during one concurrent MCP test. Studio's
-isolated owner checks are not evidence of actual workflow-node mapping.
+the package mirror but timed out during one concurrent MCP test. The
+bounded repeat passed all 28 tests and lint. The independent Studio copy
+built and passed CSP, lint, format and all 282 unit tests with two workers
+and a 20-second test timeout. Neither fixture suite establishes real
+workflow-node mapping. The API-only Compose smoke is wired to migrate,
+start, check health and anonymous denial, and exercise the web entry point.
 FastAPI/runtime, cohosting against PostgreSQL, full Compose smoke, security
 scans, configured-model results and exported telemetry remain separate gaps.
 

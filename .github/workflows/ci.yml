@@ -375,12 +375,19 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Build self-contained LangGraph Compose images
+      - name: Build and smoke-test an independent LangGraph API-only copy
         run: |
           cp -a "$LANGGRAPH_ORDER_RESOLUTION" "$RUNNER_TEMP/langgraph-order-resolution"
           cd "$RUNNER_TEMP/langgraph-order-resolution"
           POSTGRES_PASSWORD="$(openssl rand -hex 24)"
           echo "::add-mask::$POSTGRES_PASSWORD"
           export POSTGRES_PASSWORD
+          trap 'docker compose -p langgraph-order-resolution-ci down --volumes' EXIT
           docker compose -p langgraph-order-resolution-ci config --quiet
           docker compose -p langgraph-order-resolution-ci build
+          docker compose -p langgraph-order-resolution-ci run --rm api python -m app.order_resolution.migrations upgrade
+          docker compose -p langgraph-order-resolution-ci up --wait --wait-timeout 300
+          origin=http://127.0.0.1:18082
+          test "$(curl -sS -o /dev/null -w '%{http_code}' "$origin/healthz")" = 204
+          test "$(curl -sS -o /dev/null -w '%{http_code}' "$origin/api/cases/40000000-0000-4000-8000-000000000004")" = 401
+          curl --fail --silent --show-error --output /dev/null "$origin/"

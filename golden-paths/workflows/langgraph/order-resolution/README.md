@@ -40,8 +40,9 @@ neither the browser nor model output is authoritative for these records.
 
 ## Local configuration
 
-The local Compose lane uses synthetic data and real development Entra sign-in.
-It is not an anonymous authentication bypass or evidence of Azure deployment.
+The local Compose lane deliberately selects `WORKFLOW_HOST=api-only`: it
+starts Studio and the authenticated API without accepting workflow execution.
+It is not an authentication bypass, a native graph fixture, or Azure evidence.
 Copy `.env.example` to `.env`, replace every placeholder, and generate a
 local URL-safe database password. Never commit the resulting file.
 
@@ -49,11 +50,12 @@ local URL-safe database password. Never commit the resulting file.
 Copy-Item .env.example .env
 docker compose config --quiet
 docker compose build
+docker compose run --rm api python -m app.order_resolution.migrations upgrade
+docker compose up --wait
 ```
 
-The Compose service commands, migrations and signed-in smoke remain subject
-to the runtime/API/Studio integration handoff. Do not treat successful YAML
-parsing or an image build as a functional run. The web port binds only to
+The smoke verifies web, API health and protected-route denial; it does not
+exercise graph execution or a signed-in workflow. The web port binds only to
 loopback; PostgreSQL and API ports remain on the internal Compose network.
 Local plaintext database transport is limited to that development network;
 it does not configure or permit plaintext Azure database connections.
@@ -61,8 +63,9 @@ it does not configure or permit plaintext Azure database connections.
 ## Verification and evidence
 
 CI owns distinct `langgraph-*` jobs and retains the existing `maf-*` checks.
-The initial Compose job validates configuration and builds images only;
-migration and running-service checks await the confirmed API/runtime commands.
+The Compose job verifies configuration, images, migrations and API-only
+smoke. It requires the backend source handoff and does not verify native graph
+execution.
 The frontend checks use this project's root npm workspace and lockfile.
 Run the package-owned checks after integrating their source and locks.
 Independent-copy packaging and Compose checks must not reach back into MAF

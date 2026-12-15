@@ -75,9 +75,11 @@ Factory modules, MAF source or another worktree.
 
 **Local development.** A loopback-only web endpoint serves Studio and proxies
 API calls. The API and PostgreSQL communicate on the Compose network.
-Database persistence survives process restarts. Graph checkpoints and
-application records use native PostgreSQL persistence with distinct ownership
-even when they share a server; there is no legacy file-checkpoint volume.
+The default Compose topology is explicitly `api-only`; it does not run
+the graph or create a checkpointer. Database persistence survives process
+restarts. In the target runtime topology, native PostgreSQL checkpoints
+and application records have distinct ownership even if they share a server.
+There is no legacy file-checkpoint volume.
 The API and database do not expose host ports by default. Local development
 still requires server-validated identity for protected operations.
 
