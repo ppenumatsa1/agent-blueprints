@@ -26,7 +26,38 @@ The report lists only supplied cases; missing cases are not a pass. It reports
 model quality as unverified. For the selected real-model quality cases
 evaluation v1 `ORS-007` and `ORS-010`, require relevance and groundedness
 at least 4/5, binary task adherence and tool selection pass, plus an actual
-matched zero-argument expected tool call. Grading fixtures is not model
-evaluation. A configured-model graph capture and native evaluator entry point
-remain unimplemented until the actual LangGraph runtime and tool interface are
-available; do not claim model or hosted coverage from this comparator.
+matched zero-argument expected tool call.
+
+## Configured Azure model
+
+`model_quality.py` exercises Azure OpenAI's native Responses API with a real
+configured model and structured model judge. It advertises both case-bound
+read tools, verifies the actual selected call, and only then supplies the
+approved synthetic projection as the tool result. It uses no deployed graph,
+trusted business identity, or protected transport. Use `compare.py` with
+actual protected boundary observations to verify allow and deny separately.
+Do not treat this model fixture lane as evidence of hosted runtime behavior.
+
+Use Python 3.12 and install `model-requirements.txt` in an isolated environment.
+Only after explicit authorization for inference, set
+`ORDER_RESOLUTION_EVAL_ENDPOINT` to the approved resource's
+`https://<resource>.openai.azure.com/openai/v1/` endpoint and set
+`ORDER_RESOLUTION_EVAL_MODEL` and `ORDER_RESOLUTION_EVAL_JUDGE` to existing
+deployments that support Responses tool calls and structured output,
+respectively. The runner uses Microsoft Entra authentication through
+`DefaultAzureCredential`. It neither creates evaluation jobs nor deploys
+resources, but inference incurs cost:
+
+```powershell
+python .\verification\evaluations\model_quality.py --case ORS-007 --case ORS-010 --source $SourceRevision --output $NewPrivateReport --confirm-live
+```
+
+Keep the output in a restricted directory outside Git. The report retains
+per-dimension status, scores, bounded response IDs, usage when returned,
+and wall time, not raw provider messages or credentials. The model judge can
+vary across runs; calibrate it before comparison and do not claim independent
+judgment when using the same deployment. Incomplete or invalid responses do
+not pass. Run without HTTP/SDK debug logging or application content capture.
+`store=False` requests stateless Responses handling, not a promise about
+platform telemetry or retention. The local mock-transport tests verify SDK
+request serialization and scoring logic, not cloud inference.

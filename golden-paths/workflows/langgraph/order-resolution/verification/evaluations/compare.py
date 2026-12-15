@@ -19,7 +19,11 @@ READ_TOOLS = {
 def load_dataset(name):
     path = DATASETS[name]
     if name == "evaluation-v1":
-        cases = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
+        cases = [
+            json.loads(line)
+            for line in path.read_text(encoding="utf-8").splitlines()
+            if line
+        ]
     else:
         cases = json.loads(path.read_text(encoding="utf-8"))["cases"]
     result = {case["id"]: case for case in cases}
@@ -43,8 +47,10 @@ def compare(name, observations):
         checks = {}
         for dimension in ("business_outcome", "technical_execution"):
             checks[dimension] = (
-                "unverified" if dimension not in observation
-                else "passed" if json.dumps(observation[dimension], sort_keys=True)
+                "unverified"
+                if dimension not in observation
+                else "passed"
+                if json.dumps(observation[dimension], sort_keys=True)
                 == json.dumps(expected[dimension], sort_keys=True)
                 else "failed"
             )
@@ -59,7 +65,8 @@ def compare(name, observations):
                     if isinstance(actual, dict)
                     and actual.get("invoked") is True
                     and type(actual.get("projection_calls")) is int
-                    and actual == {
+                    and actual
+                    == {
                         "invoked": True,
                         "tool": tool,
                         "authorization": authorization,
@@ -67,12 +74,14 @@ def compare(name, observations):
                     }
                     else "failed"
                 )
-        results.append({
-            "dataset": name,
-            "id": case_id,
-            "checks": checks,
-            "model_quality": "unverified",
-        })
+        results.append(
+            {
+                "dataset": name,
+                "id": case_id,
+                "checks": checks,
+                "model_quality": "unverified",
+            }
+        )
     return results
 
 
@@ -81,7 +90,9 @@ def main():
     parser.add_argument("--dataset", choices=DATASETS, required=True)
     parser.add_argument("--input", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--source", required=True, help="Caller-supplied source revision label.")
+    parser.add_argument(
+        "--source", required=True, help="Caller-supplied source revision label."
+    )
     args = parser.parse_args()
     results = compare(args.dataset, json.loads(args.input.read_text(encoding="utf-8")))
     report = {
@@ -94,7 +105,13 @@ def main():
     with args.output.open("x", encoding="utf-8") as output:
         json.dump(report, output, indent=2)
         output.write("\n")
-    return int(any(status != "passed" for result in results for status in result["checks"].values()))
+    return int(
+        any(
+            status != "passed"
+            for result in results
+            for status in result["checks"].values()
+        )
+    )
 
 
 if __name__ == "__main__":

@@ -8,9 +8,13 @@ union withsource=tableName AppRequests, AppDependencies, AppTraces, AppException
 | where isnotempty(operationId) and OperationId == operationId
 | extend inspected = strcat(tostring(Properties), " ", tostring(column_ifexists("Message", "")),
     " ", tostring(column_ifexists("OuterMessage", "")),
-    " ", tostring(column_ifexists("Data", "")), " ", tostring(Name))
+    " ", tostring(column_ifexists("InnermostMessage", "")),
+    " ", tostring(column_ifexists("Details", "")),
+    " ", tostring(column_ifexists("Url", "")), " ", tostring(column_ifexists("Data", "")),
+    " ", tostring(column_ifexists("Name", "")))
 | summarize rows = count(),
     bearerMatches = countif(inspected matches regex @"(?i)bearer\s+[a-z0-9._~+/\-]+=*"),
     credentialKeyMatches = countif(inspected matches regex @"(?i)(client_secret|access_token|refresh_token|authorization)\s*[""':=]"),
-    consentUrlMatches = countif(inspected matches regex @"(?i)https?://[^ \t""']+/(adminconsent|consent)([/?#]|$)")
+    consentUrlMatches = countif(inspected matches regex @"(?i)https?://[^ \t""']+/(adminconsent|consent)([/?#""']|$)"
+        or inspected matches regex @"(?i)https?://[^ \t""']+/authorize\?[^ \t""']*prompt=consent")
     by tableName, AppRoleName
