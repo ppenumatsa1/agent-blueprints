@@ -202,7 +202,9 @@ export function TestTools({ catalog, client, disabled, onLoad, demo }: TestTools
                       Open demo {item.id}
                     </button>
                   ) : caseId === null ? (
-                    <p role="status">Start not confirmed. Check Workflow history before retrying.</p>
+                    <p role="status">
+                      Start not confirmed. Check Workflow history before retrying.
+                    </p>
                   ) : (
                     <button
                       type="button"

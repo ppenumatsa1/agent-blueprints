@@ -54,7 +54,8 @@ function workspace(api: WorkflowClient) {
 
 describe("server-selected submission policy", () => {
   it("stops a demo batch on an unconfirmed start and does not resend that case", async () => {
-    const submit = vi.fn()
+    const submit = vi
+      .fn()
       .mockResolvedValueOnce(record)
       .mockRejectedValueOnce(new WorkflowClientError("Hosted outcome unknown."));
     const api = client({

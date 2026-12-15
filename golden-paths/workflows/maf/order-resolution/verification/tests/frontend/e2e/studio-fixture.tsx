@@ -309,7 +309,11 @@ if (new URLSearchParams(location.search).has("demo")) {
       case_id: id,
       latest_output: {
         ...fixtureView.latest_output,
-        state: pending ? "awaiting_review" : record.decision === "approved" ? "applied" : "rejected",
+        state: pending
+          ? "awaiting_review"
+          : record.decision === "approved"
+            ? "applied"
+            : "rejected",
       },
       decision_availability: pending
         ? { allowed: true, reason: "eligible", allowed_decisions: ["approved", "rejected"] }
