@@ -34,7 +34,19 @@ markers have been implemented or exported.
    [transaction.kql](../verification/telemetry/transaction.kql). Repeat for
    each start or resume trace. Inspect actual parentage and API, Responses,
    graph, tool, and effect signals; absence remains unverified. Neither native
-   span naming nor cross-process export is assumed.
+   span naming nor cross-process export is assumed. For a single invocation,
+   export the query results privately as a JSON array and compare explicit
+   span IDs and expected outcomes:
+
+   ```powershell
+   python .\verification\telemetry\check.py --input $PrivateRows --trace-id $TraceId --api-span $ApiSpan --responses-span $ResponsesSpan --case-id $OpaqueCaseId --tool get_payment_summary --tool-outcome denied
+   ```
+
+   Add `--effect-outcome` when an effect marker is expected. The checker
+   follows recorded parents, not timestamps, tool HTTP status, or case ID
+   alone. Review cross-trace links separately. The durable case and tool
+   observations establish authorization and effects, including an expected
+   absence of effects; no marker is not standalone proof of no effect.
 3. Run [privacy.kql](../verification/telemetry/privacy.kql) on each trace and
    inspect relevant exported telemetry through authorized access. It returns
    counts of a few patterns and cannot prove absence of all sensitive data.
