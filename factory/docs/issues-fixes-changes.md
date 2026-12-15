@@ -24,6 +24,26 @@ See the [master checklist](master-checklist.md#current-work) for current work.
   historical baselines. The [existing-POC rollout record](../../golden-paths/workflows/maf/order-resolution/deployment/plan.md)
   remains at its established path so dated evidence links stay stable.
 
+## 2026-12-15 - Previous POC environment retirement
+
+The owner separately authorized retirement of the previous isolated POC resource
+group, while preserving the accepted Golden Path environment. A pre-deletion
+inventory and dependency review found no old-environment references outside
+the group in the accessible subscription and Foundry projects inspected.
+External application registrations and grants were retained. The deletion was
+submitted once, and Azure confirmed the resource group absent at 21:18 UTC.
+The private inventory and identity snapshots remain outside the repository.
+Provider-managed soft deletion and retention were not assessed.
+
+After deletion, the accepted frontend returned HTTP 200, API health returned
+204, and an authenticated database-backed case-history read returned 200.
+PostgreSQL reported Ready. Foundry routing remained at version 3 and 100%;
+Toolbox version 2 and its delegated connection still target the accepted API.
+The accepted API and Blueprint identity assignments and delegated grants
+matched the pre-deletion snapshot. This is configuration and read-path
+evidence, not a new end-to-end agent invocation or business acceptance run.
+The accepted live recovery and bootstrap limitations remain unchanged.
+
 ## 2026-12-15 - Order Resolution POC acceptance and closure
 
 The owner reported completion and explicitly accepted the manual business
