@@ -8,8 +8,8 @@ and metrics for HTTP, workflow, selected database operations and OBO. The
 web server disables access logs. The request's server-generated
 `X-Correlation-ID` matches its log; a case correlation identifier is separate.
 Only W3C `traceparent` is accepted from clients; baggage and tracestate are
-discarded. Correlation is diagnostic, not authorization. Outbound and Foundry
-host propagation remain unimplemented.
+discarded. Correlation is diagnostic, not authorization. Verify outbound and
+hosted correlation from exported spans in the selected environment.
 
 `TELEMETRY_MODE=local` is the default: no telemetry is exported and no local
 collector is required. Explicit `TELEMETRY_MODE=azure-monitor` requires an
@@ -54,6 +54,19 @@ ingestion/query, but include no private connectivity or application exporter.
 An ingestion cap may discard telemetry. Their presence does not establish
 cloud signal delivery or privacy-safe application instrumentation.
 
+### Synthetic Azure POC telemetry
+
+For the selected isolated Azure POC, native Foundry and MAF telemetry may
+retain synthetic model inputs and outputs, tool definitions and arguments,
+and request IDs. This is not permission to enable additional capture or
+process customer data. Keep native instrumentation and distributed
+correlation; do not add exporters or filters solely to suppress this accepted
+content. Continue to protect credentials, secrets and access tokens, and
+restrict telemetry access and retention. Stricter content minimization is
+deferred to Prototype or Production. The isolated #69 rollout observed
+exported decision correlation in App Insights. That evidence does not establish
+privacy or signal coverage across all flows.
+
 ## Troubleshooting
 
 | Symptom | Check |
@@ -61,10 +74,10 @@ cloud signal delivery or privacy-safe application instrumentation.
 | Compose reports a missing variable | Review [setup](setup.md), especially required Entra IDs, factory and URL-safe database password. |
 | API does not start | Check PostgreSQL reachability, private checkpoint directory, factory import and validated settings. For existing volumes, the supplied password must match the one already stored; changing the variable is not rotation. |
 | Telemetry startup fails | Check the selected mode and connection string without exposing the secret; initialization errors are deliberately sanitized. |
-| Telemetry export failure signal | Inspect the hosted export path using approved operational access; failures do not imply workflow failure, and lost telemetry may not be recoverable. Cloud ingestion is unverified. |
+| Telemetry export failure signal | Inspect the hosted export path using approved operational access; failures do not imply workflow failure, and lost telemetry may not be recoverable. Verify ingestion in the affected environment. |
 | Telemetry instrumentation failure signal | Check SDK health without logging exception details; missing diagnostic context does not imply the operation was retried. |
 | Schema validation fails | Run a reviewed migration using the schema-owner identity; investigate drift or an unknown revision rather than stamping or deleting state. See the [deployment guide](../deployment/README.md) for authorized Azure migrations. |
-| Browser configuration or sign-in fails | Rebuild after public configuration changes; check UUIDs, API URI, redirect origin, registration permissions and consent. Live sign-in remains unverified. |
+| Browser configuration or sign-in fails | Rebuild after public configuration changes; check UUIDs, API URI, redirect origin, registration permissions and consent. Verify sign-in in the affected environment. |
 | Protected request returns 401 or 403 | Check token audience, tenant, delegated scope, approver role, and case authorization; never paste tokens into logs. |
 | Recovery or action returns 503 | Inspect privacy-safe API logs and checkpoint/database health. Do not delete state or retry external effects blindly; investigate reconciliation and downstream idempotency first. |
 | Test database is unavailable | Set `MAF_TEST_DATABASE_URL` to an isolated reachable PostgreSQL database. Tests fail instead of skipping. |

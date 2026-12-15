@@ -6,6 +6,42 @@ plan or release status unless the corresponding validation is complete.
 
 ## 2026-12-14 - Order Resolution engineering integration and fresh foundation
 
+In [#69](https://github.com/ppenumatsa1/agent-blueprints/pull/69), the user
+accepted provider-native capture of synthetic model inputs, outputs, tool
+definitions, tool arguments, and request IDs for the isolated POC.
+The [operations guidance](../../golden-paths/workflows/maf/order-resolution/docs/operations.md#synthetic-azure-poc-telemetry)
+records the scope without changing instrumentation, credential safeguards or
+correlation. Stricter minimization is deferred; this is not a production or
+customer-data decision.
+
+The isolated deployed order answer was graded without replaying the workflow.
+Using the two stored model turns and the actual bound tool call and result,
+Foundry scored the interaction's relevance and groundedness 5/5 and task
+adherence and tool selection 1/1. The direct payment Toolbox path did not
+generate a model answer. The trace-source validator and an earlier tool-schema
+submission did not produce scores; the corrected run used the same stored
+interaction.
+
+The existing pending proposal expired before it could be reviewed after
+normal host idleness. On a fresh synthetic case, a scoped native session
+stop moved the verified start session from active to idle. The subsequent
+authorized review reached checkpoint claim but received HTTP 500.
+Authoritative state showed zero decisions, claims, effects, and terminal
+events; the approval was not repeated. The root cause, the exact
+post-decision fault window, and live same-key replay remain unverified.
+
+The canonical deployment grants permit reading and inserting immutable
+hosted decision intents, not updating them. The real PostgreSQL regression
+reproduced `InsufficientPrivilege` when the claim tried to lock that row.
+The claim now reads the intent under the existing case lock, which also
+serializes intent creation. It retains the binding, proposal and checkpoint
+locks. A concurrent regression using the deployment grants verifies one
+successful claim, a denied duplicate, and one effect after completion. No
+grant, schema, hosted agent, frontend or authentication change is needed.
+Live results are tracked in [#69](https://github.com/ppenumatsa1/agent-blueprints/pull/69);
+fixture results do not prove the original live exception class or an
+interruption after decision commit.
+
 The public Container Apps template no longer configures platform authentication.
 Removed the unused Easy Auth client allowlist helper and its tests. FastAPI and
 the cohosted Business service retain their existing Entra token validation and

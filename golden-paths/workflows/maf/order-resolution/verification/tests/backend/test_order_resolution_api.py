@@ -175,6 +175,41 @@ class OrderResolutionApiTests(unittest.TestCase):
             )
         )
 
+    def canonical_writer(self) -> OrderResolutionStore:
+        grants_path = (
+            Path(__file__).resolve().parents[3] / "deployment" / "azure" / "database-grants.sql"
+        )
+        # Skip the psql directive and apply the deployment grants to the isolated schema.
+        grants = grants_path.read_text(encoding="utf-8").split("\n", 1)[1]
+        writer, reader = f"{self.schema}_writer", f"{self.schema}_reader"
+
+        def drop_roles():
+            with psycopg.connect(self.dsn) as connection:
+                roles = sql.SQL(", ").join(map(sql.Identifier, (writer, reader)))
+                connection.execute(sql.SQL("DROP OWNED BY {}").format(roles))
+                connection.execute(sql.SQL("DROP ROLE {}").format(roles))
+
+        with psycopg.connect(self.settings.database_url) as connection:
+            connection.execute(sql.SQL("CREATE ROLE {}").format(sql.Identifier(writer)))
+            connection.execute(sql.SQL("CREATE ROLE {} LOGIN").format(sql.Identifier(reader)))
+        self.addCleanup(drop_roles)
+        with psycopg.connect(self.settings.database_url, autocommit=True) as connection:
+            schema = sql.Identifier(self.schema).as_string(connection)
+            grants = grants.replace("public.", f"{schema}.").replace(
+                "SCHEMA public", f"SCHEMA {schema}"
+            )
+            grants = grants.replace("'public'", sql.Literal(self.schema).as_string(connection))
+            for name, value in (("writer_role", writer), ("reader_role", reader)):
+                grants = grants.replace(f":'{name}'", sql.Literal(value).as_string(connection))
+                grants = grants.replace(f':"{name}"', sql.Identifier(value).as_string(connection))
+            database = sql.Identifier(connection.info.dbname).as_string(connection)
+            connection.execute(grants.replace(':"database_name"', database))
+
+        dsn = psycopg.conninfo.make_conninfo(
+            self.settings.database_url, options=f"-csearch_path={self.schema} -crole={writer}"
+        )
+        return OrderResolutionStore(dsn)
+
     def test_hosted_start_claim_migration_is_required_and_idempotent(self):
         upgrade(self.settings.database_url)
         with self.store.connect() as connection:
@@ -3102,6 +3137,14 @@ class OrderResolutionApiTests(unittest.TestCase):
             "decision": command.decision.value,
         }
         claim_path = f"{base}/review/claim"
+        writer = self.canonical_writer()
+        with writer.connect() as connection:
+            self.assertFalse(
+                connection.execute(
+                    "SELECT has_any_column_privilege("
+                    "'order_resolution_hosted_decision_intents', 'UPDATE') AS can_update"
+                ).fetchone()["can_update"]
+            )
         with patch.dict(os.environ, {"ORDER_RESOLUTION_NATIVE_RESUME_REVIEW_ENABLED": "false"}):
             self.assertEqual(client.post(claim_path, headers=headers, json=review).status_code, 403)
         with patch.dict(os.environ, {"ORDER_RESOLUTION_NATIVE_RESUME_REVIEW_ENABLED": "true"}):
@@ -3114,7 +3157,10 @@ class OrderResolutionApiTests(unittest.TestCase):
             self.assertEqual(
                 client.post(f"{base}/review/read", headers=headers, json=review).status_code, 403
             )
-            with ThreadPoolExecutor(max_workers=2) as pool:
+            with (
+                patch.object(self.store, "connect", writer.connect),
+                ThreadPoolExecutor(max_workers=2) as pool,
+            ):
                 calls = [review, {**review, "platform_call_id": "concurrent-call"}]
                 attempts = list(
                     pool.map(

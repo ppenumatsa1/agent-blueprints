@@ -12,23 +12,34 @@ formal readiness assessments.
 - **Order Resolution application-owned authentication ([#69](https://github.com/ppenumatsa1/agent-blueprints/pull/69)):** The public template must not deploy Container Apps Easy Auth.
   Keep HTTPS and the existing Python token, scope, role and case policies.
   The compiled infrastructure contracts and 14 focused Python authentication
-  and authorization tests passed with isolated fixtures. Azure confirmed no
-  platform auth configuration on the non-serving API stage.
-  Confirm protected HTTP and Business requests in the isolated live rollout.
+  and authorization tests passed with isolated fixtures. The isolated serving
+  API had no platform auth configuration and rejected anonymous protected
+  requests directly and through the SPA. Business MCP rejected anonymous
+  initialization.
 
 - **Order Resolution public app bootstrap ([#69](https://github.com/ppenumatsa1/agent-blueprints/pull/69)):**
   Pass the verified review Blueprint scope to the API and retain the assigned
   reviewer default; explicitly select `app_users` for the authorized isolated
   POC. Keep the Business mount distinct from its `/mcp` transport endpoint.
-  Verify the compiled bindings, then verify both approval paths and the
-  exact protected Toolbox target in the isolated rollout.
+  The isolated rollout verified distinct-user and same-user approval and
+  exercised the protected Toolbox target with authorized and denied users.
 
 - **Order Resolution hosted summary admission ([#69](https://github.com/ppenumatsa1/agent-blueprints/pull/69)):**
   Set both existing tool flags for an explicitly selected hosted summary
   rollout; leave them disabled by default. The first isolated live requests
-  failed before case creation. After the correction, verify Bob's payment
-  read and Alice's protected denial without granting her additional rights,
-  plus the order-summary path and actual exported telemetry.
+  failed before case creation. The corrected isolated rollout verified Bob's
+  payment read, Alice's actual protected-tool denial, and the MAF order read
+  without adding user rights. App Insights correlated sampled decision
+  traces. The accepted [synthetic POC telemetry scope](../../golden-paths/workflows/maf/order-resolution/docs/operations.md#synthetic-azure-poc-telemetry)
+  preserves native signals and does not permit credential capture. The
+  deployed order answer passed native relevance and groundedness (5/5)
+  and task adherence and tool selection (1/1). API-restart continuation
+  passed separately. After a scoped hosted session stop, checkpoint claim
+  returned HTTP 500; no decision or effect was committed. The canonical
+  least-privilege fixture reproduced the checkpoint claim error and verified
+  the correction retains exactly one concurrent claim without widening grants.
+  Review isolated live recovery and same-key replay evidence in #69 before
+  proposing a lock.
 
 - **Canonical Order Resolution Golden Path ([#68](https://github.com/ppenumatsa1/agent-blueprints/pull/68)): merged baseline; not locked.**
   Acceptance: standalone API, SPA and hosted builds; separate database roles;
@@ -79,9 +90,9 @@ formal readiness assessments.
 | Work | Status and acceptance | Evidence and next action |
 | --- | --- | --- |
 | Order Resolution engineering foundations (R1, R2, R9) | Keep historical evidence separate from operating guidance; verify independent builds and pinned format/lint/type coverage in the existing jobs. | Clean-archive API/SPA build and local Compose smoke passed at `94a4ad7`. See [static checks](../../golden-paths/workflows/maf/order-resolution/docs/development.md#static-checks) and [ownership](agent-blueprints-architecture.md#ownership). Confirm exact-head CI and security separately; legacy type diagnostics remain outside the enforcing scopes. |
-| Order Resolution runtime and telemetry | Preserve authorization and durable outcomes; distinguish known rejection from ambiguity without replay. Suppress observed sensitive export paths while retaining correlation and reported usage. | Focused bridge and synthetic-export checks passed locally. [Operations and telemetry](../../golden-paths/workflows/maf/order-resolution/docs/operations.md) describes the covered scope. Verify provider-managed exports and actual deployed correlation separately. |
-| Order Resolution native evaluation | **Passed in isolation.** Keep one ten-case dataset and verify genuine model output, matched tool trajectories and the native quality thresholds for both selected cases. | Isolated PostgreSQL: 10/10 deterministic at `808fa00`. Native Foundry: ORS-010 at `94a4ad7` and ORS-007 at `cedcb2c` each scored relevance and groundedness 5/5, adherence and tool selection 1/1. [Evidence and limits](issues-fixes-changes.md#2026-12-14---order-resolution-engineering-integration-and-fresh-foundation). Verify deployed Toolbox behavior, authorization and telemetry separately. |
-| Order Resolution fresh Azure POC | **Foundation only.** ARM provisioning stopped at a PostgreSQL `ServerIsBusy` configuration write; the server's effective TLS already met the requirement. Recovered and verified only the missing database, not its schema or application privileges. | [Foundation procedure and limits](../../golden-paths/workflows/maf/order-resolution/deployment/README.md#new-isolated-environment-foundation-checkpoint). Resolve safe first publication and API/DB/Toolbox ordering, then verify clean deployment and fresh acceptance before proposing a lock or retiring the existing POC. |
+| Order Resolution runtime and telemetry | Preserve authorization and durable outcomes; distinguish known rejection from ambiguity without replay. Protect credentials and keep native correlation and reported usage. | Focused bridge and synthetic-export checks passed locally. The isolated #69 rollout verified exported decision correlation; [operations guidance](../../golden-paths/workflows/maf/order-resolution/docs/operations.md) distinguishes accepted synthetic capture from credential protection. |
+| Order Resolution native evaluation | **Passed in isolation and for the deployed order answer.** The deployed direct Toolbox payment read produced no model answer to grade. | The isolated #69 regression baseline passed 10/10. Both fixture-transport model runs and the deployed order grounded in the actual tool call scored relevance and groundedness 5/5, adherence and tool selection 1/1. See [evidence and limits](issues-fixes-changes.md#2026-12-14---order-resolution-engineering-integration-and-fresh-foundation). |
+| Order Resolution fresh Azure POC | **Deployed; live acceptance partial.** Public API/SPA, Foundry v3, and Entra-only PostgreSQL serve the isolated POC. Schema and reader/writer separation were verified. | The earlier [foundation procedure](../../golden-paths/workflows/maf/order-resolution/deployment/README.md#new-isolated-environment-foundation-checkpoint) is a checkpoint, not the current state. Exact-head readiness and security passed at `5037ea0`. Resolve hosted-worker recovery and verify live replay before proposing a lock. Preserve the existing POC. |
 | Shared synthetic POC endpoint cleanup | **Passed for fresh ORS-002.** Removed only the temporary single-user Foundry filter and retained roles, delegated consent, endpoint validation, and exact case authorization. With Bob's authorized per-user Toolbox consent in place, Alice submitted and Bob reviewed the workflow with one verified synthetic effect. | [Change and evidence](issues-fixes-changes.md#2026-12-13---shared-synthetic-poc-endpoint-cleanup). App Insights linked the start and review, including delegated authorization before the checkpoint claim. Retain the existing production-readiness telemetry backlog. Other cases and independent human oversight were not qualified by this run. |
 | Broader native delegated business reads | **Not qualified beyond the scoped review tool.** A fresh distinct-account review completed as noted above; this does not qualify independent oversight, other native read tools, or all recovery cases. | See [historical integration evidence](issues-fixes-changes.md#continued-native-integration-local-results-and-concrete-blocker) and the [shared synthetic POC evidence](issues-fixes-changes.md#2026-12-13---shared-synthetic-poc-endpoint-cleanup). Retain current reviewer authorization and qualify the separate cases before expanding the route or tools. |
 | Browser timing follow-up | **Historical partial result.** One authenticated ORS-001 completed on `ca7b6cd` and hosted v23; the same operation rendered in App Insights and Foundry. The expected `browser.request.prepare` span was absent. | [Browser timing follow-up](https://github.com/ppenumatsa1/agent-blueprints/blob/e9633b982f21df422e649f3702536d5adcb6c779/.azure/deployment-plan.md#browser-timing-follow-up). |
@@ -106,7 +117,7 @@ does not establish current deployment or production readiness.
 | Independent readiness and evaluation | [#21](https://github.com/ppenumatsa1/agent-blueprints/issues/21), [#25](https://github.com/ppenumatsa1/agent-blueprints/issues/25) | Obtain authorized trust and actual evaluation evidence. |
 | Azure, database, telemetry, identity, and deployment | [#18](https://github.com/ppenumatsa1/agent-blueprints/issues/18), [#24](https://github.com/ppenumatsa1/agent-blueprints/issues/24), [#26](https://github.com/ppenumatsa1/agent-blueprints/issues/26), [#27](https://github.com/ppenumatsa1/agent-blueprints/issues/27), [#28](https://github.com/ppenumatsa1/agent-blueprints/issues/28), [#38](https://github.com/ppenumatsa1/agent-blueprints/issues/38) | Complete applicable offline prerequisites and obtain scoped authorization; live work produces its own evidence. |
 | POC policy and privacy findings | [#65](https://github.com/ppenumatsa1/agent-blueprints/issues/65), [#66](https://github.com/ppenumatsa1/agent-blueprints/issues/66) | Retain their dispositions and unresolved evidence gaps. |
-| Production readiness: Order Resolution telemetry payload capture | [December 11 rollout finding](https://github.com/ppenumatsa1/agent-blueprints/blob/e9633b982f21df422e649f3702536d5adcb6c779/.azure/deployment-plan.md#december-11-checkpoint-backed-review-rollout); nonblocking for the synthetic POC. | Maintainers: identify the emitters, suppress captured model content and tool arguments, and verify export while preserving trace correlation. Credential and access token protection is not deferred. |
+| Prototype/Production: Order Resolution telemetry payload capture | [December 11 rollout finding](https://github.com/ppenumatsa1/agent-blueprints/blob/e9633b982f21df422e649f3702536d5adcb6c779/.azure/deployment-plan.md#december-11-checkpoint-backed-review-rollout); nonblocking for the synthetic POC. | Defer stricter content minimization and its export verification to the selected Prototype or Production scope. Preserve correlation. Credential and access token protection is not deferred. |
 | Developer experience, extensions, and demonstration | [#23](https://github.com/ppenumatsa1/agent-blueprints/issues/23), [#29](https://github.com/ppenumatsa1/agent-blueprints/issues/29), [#35](https://github.com/ppenumatsa1/agent-blueprints/issues/35) | Verify supported environments, native extensions, and a measured synthetic demonstration. |
 | Separately scoped work | [#30](https://github.com/ppenumatsa1/agent-blueprints/issues/30), [#31](https://github.com/ppenumatsa1/agent-blueprints/issues/31), [#33](https://github.com/ppenumatsa1/agent-blueprints/issues/33), [#34](https://github.com/ppenumatsa1/agent-blueprints/issues/34) | Obtain separate repository authorization for the required P1 reference app; select the ACA alternative or later work only when needed. |
 
