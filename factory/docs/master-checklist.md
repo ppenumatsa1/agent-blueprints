@@ -9,10 +9,12 @@ or establish production readiness.
 
 ## Current work
 
-[PR #69](https://github.com/ppenumatsa1/agent-blueprints/pull/69) remains a
-draft for owner acceptance, not a merge or Golden Path lock. The owner
-accepted the documentation baseline at `8559611`. The Phase 1 PR change
-is documentation only; isolated POC access is configured separately.
+[PR #69](https://github.com/ppenumatsa1/agent-blueprints/pull/69) remains
+draft and unlocked pending owner agreement on the three technical
+limitations below. The owner has accepted the documentation baseline at
+`8559611` and the completed manual business testing results. The accepted
+scope is the existing isolated synthetic POC, not a first deployment or
+production readiness claim.
 See [verification and evidence boundaries](../../golden-paths/workflows/maf/order-resolution/verification/README.md).
 `ORS-004` and `ORS-005` below refer to the executable
 [golden scenarios](../../golden-paths/workflows/maf/order-resolution/verification/scenarios/order-resolution/golden-cases.json).
@@ -20,17 +22,17 @@ See [verification and evidence boundaries](../../golden-paths/workflows/maf/orde
 | Work | Status and acceptance | Evidence and next action |
 | --- | --- | --- |
 | Documentation consolidation | **Accepted at `8559611`.** Both README entry points distinguish current guidance from historical evidence. | [Scope and evidence record](issues-fixes-changes.md#2026-12-15---factory-and-order-resolution-documentation-consolidation). Extend the accepted structure without reopening the review. |
-| Manual business acceptance | **Owner execution pending.** Record the observable synthetic scenarios, owner self-review, Alice/Bob review and protected reads separately from technical checks. | [Manual browser acceptance guide](../../golden-paths/workflows/maf/order-resolution/verification/manual-testing.md). The owner runs the browser cases and records the results privately. |
-| Interactive POC demos | **Pending-submission regression passes in the browser fixture.** Started cases stay available for review and manual decisions during a batch; new submissions remain serial and rule checks stay isolated. | [Demo flow](../../golden-paths/workflows/maf/order-resolution/docs/user-flow.md#4-run-demos-or-isolated-rule-checks) and [#69](https://github.com/ppenumatsa1/agent-blueprints/pull/69). Verify the corrected Azure frontend before owner acceptance. |
-| Isolated POC owner access | **Configuration verified; browser behavior pending.** Use existing application roles and per-user consent with `app_users`; keep Alice and Bob unchanged. | [Access and evidence record](issues-fixes-changes.md#2026-12-15---order-resolution-manual-acceptance-preparation). Sign in again as the owner before the single-user demonstration. |
-| Isolated Azure POC baseline | **Selected checks passed; live acceptance remains partial.** Use the correct environment and runtime source for each claim. The prior POC remains separate. | [Isolated POC evidence](issues-fixes-changes.md#2026-12-15---isolated-poc-baseline-and-evidence-limits) distinguishes application-owned authentication, live approvals and protected reads, restart and replay results, deterministic and model-quality results, and scoped telemetry. Review only the recorded scope; no new live run is implied by the documentation change. |
-| Exact live `ORS-005` interruption | **Unverified; owner disposition pending.** Verify recovery after decision commit but before native resume acknowledgment, with the original decision and no duplicate effects. | The isolated native crash fixture covered the exact window; the successful live hosted stop before review did not. The fixture-based POC disposition and deferral of the exact live check to Prototype are proposals only. |
-| Live `ORS-004` sequential pre-completion replay | **Unverified; owner disposition pending.** Evidence must show that sequential submissions with the same request and key both returned the same nonterminal case. | Concurrent return-or-reconcile, sequential post-completion return, and changed-payload conflict were observed. They do not establish the separate pre-completion step. See the [live reconciliation record](issues-fixes-changes.md#2026-12-15---order-resolution-concurrent-submission-reconciliation). |
-| Fresh-environment bootstrap | **Incomplete; owner disposition pending.** Existing-environment operation does not establish reproducible first deployment. | The [foundation checkpoint](../../golden-paths/workflows/maf/order-resolution/deployment/README.md#new-isolated-environment-foundation-checkpoint) records the remaining dependencies. Do not count browser acceptance as bootstrap evidence. |
+| Manual business acceptance | **Accepted by the owner on December 15, 2026.** This is owner sign-off on the completed business testing, not a Copilot rerun or a per-scenario evidence claim. | [Manual guide](../../golden-paths/workflows/maf/order-resolution/verification/manual-testing.md) and [acceptance record](issues-fixes-changes.md#2026-12-15---order-resolution-poc-acceptance-and-closure). Keep detailed case evidence private. |
+| Interactive POC demos | **Reported UI defects fixed and deployed.** Test Tools starts reviewable cases, leaves history and decisions available during a batch, and refreshes outcomes without reloading. Rule checks remain separate. | [Demo flow](../../golden-paths/workflows/maf/order-resolution/docs/user-flow.md#4-run-demos-or-isolated-rule-checks). The held-submission browser regression and Azure smoke passed for frontend source `f79623e`. |
+| Isolated POC owner access | **Configuration verified.** Existing `Workflow.User`, `Order.Supervisor`, workflow scopes, per-user consent and `app_users` support the owner's submission, same-user review and both summaries. Alice retains support access; Bob retains supervisor access. | [Access record](issues-fixes-changes.md#2026-12-15---order-resolution-manual-acceptance-preparation). This configuration is not a new browser run and does not change assigned-reviewer behavior in other environments. |
+| Isolated Azure POC baseline | **Operational; owner business acceptance recorded.** Frontend source `f79623e`; API source `c60ef3c` unchanged. The prior POC remains separate. | [Current checks](issues-fixes-changes.md#2026-12-15---order-resolution-poc-acceptance-and-closure) and [live evidence limits](issues-fixes-changes.md#2026-12-15---isolated-poc-baseline-and-evidence-limits). Keep serving-image evidence separate from later records-only commits. |
+| Exact live `ORS-005` interruption | **Unverified; proposed POC disposition pending.** Accept the isolated native post-decision/pre-acknowledgment crash fixture as recovery evidence; defer the exact live hosted interruption to Prototype. | The live stop before review is supplemental only. It did not demonstrate the exact fault window, recovery of the original decision, or no duplicate effect under that interruption. |
+| Live `ORS-004` sequential pre-completion replay | **Unverified; proposed POC disposition pending.** Accept the tested return-or-reconcile behavior only and defer the separate sequential pre-completion step. | The [live reconciliation record](issues-fixes-changes.md#2026-12-15---order-resolution-concurrent-submission-reconciliation) covers concurrent return-or-reconcile, sequential post-completion return, and changed-payload conflict. It does not show two sequential responses for the same nonterminal case before completion. |
+| Fresh-environment bootstrap | **Incomplete; proposed POC disposition pending.** Accept operation of the existing isolated environment only; defer a full clean-environment bootstrap. | The [foundation checkpoint](../../golden-paths/workflows/maf/order-resolution/deployment/README.md#new-isolated-environment-foundation-checkpoint) records remaining first-publication, route, connection and live dependency verification. |
 
-Keep both live gaps unverified unless directly established. No owner
-acceptance, pass, waiver, lock, or authorization for another live run follows
-from the proposed disposition.
+Keep the live gaps unverified unless directly established. Business sign-off
+does not approve the proposed technical dispositions or authorize any
+additional Azure operation.
 
 ## Engineering backlog
 

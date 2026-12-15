@@ -24,6 +24,32 @@ See the [master checklist](master-checklist.md#current-work) for current work.
   historical baselines. The [existing-POC rollout record](../../golden-paths/workflows/maf/order-resolution/deployment/plan.md)
   remains at its established path so dated evidence links stay stable.
 
+## 2026-12-15 - Order Resolution POC acceptance and closure
+
+The owner reported completion and explicitly accepted the manual business
+testing results and documentation baseline `8559611` for [PR #69](https://github.com/ppenumatsa1/agent-blueprints/pull/69).
+This records business sign-off, not a new live execution or a reconstructed
+per-scenario result. The root and project README indexes and the manual
+guide match the final workflow and retain the accepted structure.
+
+The reported Test Tools and refresh defects are fixed in frontend source
+`f79623e`. The held-submission Chromium regression verified opening and
+approving a started demo while another was still starting, and rejection
+after the batch resumed. The isolated Azure SPA serves the corrected bundle;
+smoke returned `200` for the page, `204` for proxied health, and `401` for an
+anonymous protected read. The healthy serving API remains at source
+`c60ef3c`. The owner configuration supports submission, self-review, and
+order and payment summaries without changing Alice or Bob's access or
+relaxing assigned-reviewer behavior outside the isolated POC.
+
+At frontend source `f79623e`, [existing CI](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/49611189861)
+and [security](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/49611189905)
+passed, including the isolated deterministic evaluation at 10/10. This is
+not live model-quality evidence. [Three technical dispositions](master-checklist.md#current-work)
+remain open before merge and lock: live sequential pre-completion `ORS-004`,
+exact live post-decision/pre-acknowledgment `ORS-005`, and full fresh-environment
+bootstrap. Neither environment was modified during closure verification.
+
 ## 2026-12-15 - Allow review during a POC demo batch
 
 The deployed batch held the shared workspace busy flag until every case
