@@ -28,6 +28,7 @@ row below is **unverified** until its own revision-bound evidence is recorded.
 | API route and schema parity | Case creation/history/detail/decision/activity, Studio history/detail/steps/events and error contracts exercised against the API | API + Studio |
 | Authenticated Studio | Sign-in, authorized history, current proposal, pending review, approval/rejection and outcome refresh; no client-supplied actor authority | Studio + identity |
 | Native workflow | LangGraph state/checkpointer and interrupt/resume, not a MAF wrapper or home-grown checkpoint protocol | Runtime |
+| Stored/background failure reconciliation | Strict failure-message and authority-binding fixtures pass locally; verify the deployed Responses conversation and operation metadata before claiming live parity | Runtime + API |
 | State separation | Durable case, decision, audit/effect and checkpoint records; actor/case binding, uniqueness and safe recovery | Runtime + API |
 | Independent copy | Locked package builds/tests from a copy with no MAF, Factory or repository-root runtime dependencies | Integration + component owners |
 | Compose | All contexts inside project, health and anonymous denial, internal database/API, loopback-only web; no production auth bypass | Integration + API + Studio |

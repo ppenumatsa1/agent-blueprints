@@ -26,6 +26,14 @@ See the [master checklist](master-checklist.md#current-work) for current work.
 
 ## 2026-12-15 - LangGraph Order Resolution integration foundation
 
+Integrated the Responses failure-message parser. Focused synthetic transport
+tests passed, including rejection of missing or mismatched authority bindings,
+ambiguous non-replay and malformed failure messages. The local adapter was
+observed only with storage and background processing disabled. Deployed
+stored/background reconciliation remains unverified until the conversation,
+response and operation metadata are exercised together; unmatched evidence
+does not become a terminal failure.
+
 Integrated the FastAPI boundary and its Responses transport regressions.
 The independent source copy passed 36 locked backend tests on Python 3.12
 and PostgreSQL 17; two subsequent local wire/replay tests passed without
