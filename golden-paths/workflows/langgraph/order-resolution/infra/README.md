@@ -22,6 +22,13 @@ and Foundry telemetry; review their principals and scopes. A successful build
 or what-if is not deployment authorization or proof of service availability.
 Do not use this template to reconcile an existing resource group.
 
+The read-only `deployment\preview-foundation.ps1` accepts explicit subscription,
+tenant, fresh resource group and private ARM JSON parameter file. It checks
+the current account and requires every previewed change to be a create within
+that group. Its resource-ID-only output does not review resource properties:
+inspect the full parameter file and a full-payload preview separately before
+an authorized deployment. It does not create resources.
+
 PostgreSQL permits no clients until reviewed egress IP ranges are supplied.
 Do not use the Azure-services-wide firewall exception as a substitute for
 reviewed egress. Runtime identities need separately verified database
