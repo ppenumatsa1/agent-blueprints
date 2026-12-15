@@ -38,7 +38,7 @@ one runnable Golden Path, automated checks and evaluations, and documented
 Azure POC operations. It does not automate end-to-end delivery or establish
 production readiness. POC evidence covers only the cases and environments
 actually verified; the [current tracker](factory/docs/master-checklist.md)
-records open dispositions.
+records their disposition and limits.
 
 ## Factory reference
 

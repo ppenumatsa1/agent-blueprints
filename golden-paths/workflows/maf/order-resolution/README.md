@@ -45,4 +45,5 @@ model quality, or Azure telemetry export. The [verification index](verification/
 distinguishes these and records the unverified live ORS-005 interruption
 and ORS-004 sequential pre-completion replay.
 The [Factory tracker](../../../../factory/docs/master-checklist.md) records the
-proposed POC disposition; it remains subject to owner acceptance.
+accepted POC evidence limits, including the incomplete clean-environment
+bootstrap.

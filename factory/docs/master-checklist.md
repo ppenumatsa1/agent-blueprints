@@ -9,12 +9,12 @@ or establish production readiness.
 
 ## Current work
 
-[PR #69](https://github.com/ppenumatsa1/agent-blueprints/pull/69) remains
-draft and unlocked pending owner agreement on the three technical
-limitations below. The owner has accepted the documentation baseline at
-`8559611` and the completed manual business testing results. The accepted
-scope is the existing isolated synthetic POC, not a first deployment or
-production readiness claim.
+The owner accepted the documentation baseline at `8559611`, completed
+manual business testing results, and the three POC dispositions below on
+December 15, 2026. The accepted scope is the existing isolated synthetic POC,
+not a first deployment or production readiness claim. The Golden Path lock
+follows [PR #69](https://github.com/ppenumatsa1/agent-blueprints/pull/69) merge
+and post-merge verification.
 See [verification and evidence boundaries](../../golden-paths/workflows/maf/order-resolution/verification/README.md).
 `ORS-004` and `ORS-005` below refer to the executable
 [golden scenarios](../../golden-paths/workflows/maf/order-resolution/verification/scenarios/order-resolution/golden-cases.json).
@@ -26,13 +26,13 @@ See [verification and evidence boundaries](../../golden-paths/workflows/maf/orde
 | Interactive POC demos | **Reported UI defects fixed and deployed.** Test Tools starts reviewable cases, leaves history and decisions available during a batch, and refreshes outcomes without reloading. Rule checks remain separate. | [Demo flow](../../golden-paths/workflows/maf/order-resolution/docs/user-flow.md#4-run-demos-or-isolated-rule-checks). The held-submission browser regression and Azure smoke passed for frontend source `f79623e`. |
 | Isolated POC owner access | **Configuration verified.** Existing `Workflow.User`, `Order.Supervisor`, workflow scopes, per-user consent and `app_users` support the owner's submission, same-user review and both summaries. Alice retains support access; Bob retains supervisor access. | [Access record](issues-fixes-changes.md#2026-12-15---order-resolution-manual-acceptance-preparation). This configuration is not a new browser run and does not change assigned-reviewer behavior in other environments. |
 | Isolated Azure POC baseline | **Operational; owner business acceptance recorded.** Frontend source `f79623e`; API source `c60ef3c` unchanged. The prior POC remains separate. | [Current checks](issues-fixes-changes.md#2026-12-15---order-resolution-poc-acceptance-and-closure) and [live evidence limits](issues-fixes-changes.md#2026-12-15---isolated-poc-baseline-and-evidence-limits). Keep serving-image evidence separate from later records-only commits. |
-| Exact live `ORS-005` interruption | **Unverified; proposed POC disposition pending.** Accept the isolated native post-decision/pre-acknowledgment crash fixture as recovery evidence; defer the exact live hosted interruption to Prototype. | The live stop before review is supplemental only. It did not demonstrate the exact fault window, recovery of the original decision, or no duplicate effect under that interruption. |
-| Live `ORS-004` sequential pre-completion replay | **Unverified; proposed POC disposition pending.** Accept the tested return-or-reconcile behavior only and defer the separate sequential pre-completion step. | The [live reconciliation record](issues-fixes-changes.md#2026-12-15---order-resolution-concurrent-submission-reconciliation) covers concurrent return-or-reconcile, sequential post-completion return, and changed-payload conflict. It does not show two sequential responses for the same nonterminal case before completion. |
-| Fresh-environment bootstrap | **Incomplete; proposed POC disposition pending.** Accept operation of the existing isolated environment only; defer a full clean-environment bootstrap. | The [foundation checkpoint](../../golden-paths/workflows/maf/order-resolution/deployment/README.md#new-isolated-environment-foundation-checkpoint) records remaining first-publication, route, connection and live dependency verification. |
+| Exact live `ORS-005` interruption | **Unverified; deferred to Prototype.** The owner accepted the isolated native post-decision/pre-acknowledgment crash fixture as POC recovery evidence. | The live stop before review is supplemental only. It did not demonstrate the exact fault window, recovery of the original decision, or no duplicate effect under that interruption. |
+| Live `ORS-004` sequential pre-completion replay | **Unverified; deferred.** The owner accepted the tested replay and reconciliation behavior only. | The [live reconciliation record](issues-fixes-changes.md#2026-12-15---order-resolution-concurrent-submission-reconciliation) covers concurrent return-or-reconcile, sequential post-completion return, and changed-payload conflict. It does not show two sequential responses for the same nonterminal case before completion. |
+| Fresh-environment bootstrap | **Incomplete; deferred.** The owner accepted operation of the existing isolated environment only, not a full clean-environment bootstrap. | The [foundation checkpoint](../../golden-paths/workflows/maf/order-resolution/deployment/README.md#new-isolated-environment-foundation-checkpoint) records remaining first-publication, route, connection and live dependency verification. |
 
-Keep the live gaps unverified unless directly established. Business sign-off
-does not approve the proposed technical dispositions or authorize any
-additional Azure operation.
+The accepted dispositions do not turn the live gaps into passes or authorize
+any additional Azure operation. Preserve both environments; retirement is
+separate.
 
 ## Engineering backlog
 

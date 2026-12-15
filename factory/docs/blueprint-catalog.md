@@ -8,7 +8,7 @@ There is no Factory generator or shared application runtime.
 
 | Priority | Blueprint | Framework / execution | Availability |
 | --- | --- | --- | --- |
-| P0 | MAF Workflow | Microsoft Agent Framework / explicit workflow | Implemented; owner business acceptance recorded for the isolated POC. [Technical dispositions and lock pending](master-checklist.md#current-work). |
+| P0 | MAF Workflow | Microsoft Agent Framework / explicit workflow | Accepted for the existing isolated POC. See [dispositions and lock status](master-checklist.md#current-work). |
 | P1 | MAF Harness | Microsoft Agent Framework / harness | Planned |
 | P1 | Foundry Project SDK Agent | Foundry SDK / single agent | Planned; prompt-agent versus application-owned definition undecided |
 | P1 | LangGraph Workflow | LangGraph / stateful graph | Planned; see the [unverified replication thought experiment](creating-a-golden-path.md#replication-thought-experiment-langgraph) |

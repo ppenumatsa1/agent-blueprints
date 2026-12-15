@@ -45,10 +45,13 @@ relaxing assigned-reviewer behavior outside the isolated POC.
 At frontend source `f79623e`, [existing CI](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/49611189861)
 and [security](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/49611189905)
 passed, including the isolated deterministic evaluation at 10/10. This is
-not live model-quality evidence. [Three technical dispositions](master-checklist.md#current-work)
-remain open before merge and lock: live sequential pre-completion `ORS-004`,
-exact live post-decision/pre-acknowledgment `ORS-005`, and full fresh-environment
-bootstrap. Neither environment was modified during closure verification.
+not live model-quality evidence. The owner accepted the
+[three technical dispositions](master-checklist.md#current-work): defer the
+unverified live sequential pre-completion `ORS-004`; accept isolated native
+recovery evidence for POC and defer the unverified exact live `ORS-005`
+interruption to Prototype; and accept operation of the existing isolated POC
+only, with clean-environment bootstrap incomplete. Neither environment was
+modified during closure verification.
 
 ## 2026-12-15 - Allow review during a POC demo batch
 
