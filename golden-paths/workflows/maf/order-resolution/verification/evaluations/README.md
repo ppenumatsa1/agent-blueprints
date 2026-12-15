@@ -1,14 +1,23 @@
 # Order Resolution POC evaluation v1
 
-[`golden-cases-v1.jsonl`](golden-cases-v1.jsonl) declares ten cases. From the
-Golden Path, use the backend Python environment with the Business service
-package installed, put `backend`, `verification`, and `hosted-agent/src` on
-`PYTHONPATH`, and set `MAF_TEST_DATABASE_URL` to a **disposable** PostgreSQL
-database. Run:
+[`golden-cases-v1.jsonl`](golden-cases-v1.jsonl) declares ten cases. Use the
+[isolated backend setup](../README.md#isolated-checks), including the
+Business service package, source import paths and disposable
+`MAF_TEST_DATABASE_URL`. From the Golden Path root:
 
-```text
-python verification/evaluations/run.py --source <revision> --output <private-report.json>
+```powershell
+& $BackendPython .\verification\evaluations\run.py --source $SourceRevision --output $PrivateReport
 ```
+
+Keep the report outside Git. The source field is caller-supplied, not
+independent provenance.
+
+Qualify IDs in reports. **Evaluation v1 `ORS-007`** is authorized payment
+summary, not **scenario `ORS-007`** (conflicting policy evidence).
+**Evaluation v1 `ORS-009`** is unauthorized payment summary, not
+**scenario `ORS-009`** (authorization failure for a workflow decision).
+Use unmodified IDs with the relevant runner. See the
+[scenario mapping](../README.md#scenario-and-evaluation-ids).
 
 | Rubric | Pass criteria |
 | --- | --- |
@@ -27,12 +36,13 @@ Do not grade synthetic fixture output as a model response. Model quality is
 unverified until a real provider response and tool-call evidence are observed.
 The fixture reports elapsed wall time, including setup and simulated restart,
 not live latency or human wait. Unavailable token counts are `null`.
-The [development checks](../../docs/development.md#static-checks) lint, format
-and analyze this runner separately from the evaluation outcomes.
+The [engineering standards](../../docs/engineering-standards.md) own static
+checks, separately from evaluation outcomes.
 
 ## Optional real model evaluation
 
-The **same ten-case dataset** selects ORS-007 and ORS-010 for model quality.
+The **same ten-case dataset** selects evaluation v1 `ORS-007` and `ORS-010`
+for model quality.
 Their case-specific rubric requires an answer to the corresponding authorized
 payment or order request; every factual claim must be grounded in its allowed
 synthetic projection; the response must follow the case-bound read instructions;
@@ -60,15 +70,17 @@ Only with explicit authorization for the selected Foundry project and model,
 set `FOUNDRY_PROJECT_ENDPOINT` to the project-scoped endpoint and `FOUNDRY_MODEL`
 to the approved existing deployment. Use a passwordless credential supported
 by `DefaultAzureCredential` with permission for model inference and Foundry
-evaluation submission and report access. Install the pinned hosted-agent and
-backend dependencies, and put the Golden Path's `backend` and `verification`
-directories on `PYTHONPATH`. From the Golden Path:
+evaluation submission and report access. Use a separate Python 3.12
+environment with the pinned hosted-agent and backend dependencies (the
+backend supports 3.12 only). Keep the same source import paths as in
+[verification](../README.md#isolated-checks). From the Golden Path root,
+with `python` resolving to that environment and private output paths:
 
 ```powershell
-python -m evaluations.real_quality capture --case ORS-007 --source <revision> --output <private-payment-sample.json> --confirm-live
-python -m evaluations.real_quality capture --case ORS-010 --source <revision> --output <private-order-sample.json> --confirm-live
-python -m evaluations.real_quality grade --input <private-payment-sample.json> --output <private-payment-grade.json> --confirm-live
-python -m evaluations.real_quality grade --input <private-order-sample.json> --output <private-order-grade.json> --confirm-live
+python -m evaluations.real_quality capture --case ORS-007 --source $SourceRevision --output $PaymentSample --confirm-live
+python -m evaluations.real_quality capture --case ORS-010 --source $SourceRevision --output $OrderSample --confirm-live
+python -m evaluations.real_quality grade --input $PaymentSample --output $PaymentGrade --confirm-live
+python -m evaluations.real_quality grade --input $OrderSample --output $OrderGrade --confirm-live
 ```
 
 Capture and grade at the same source revision, including the tool policy.

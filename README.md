@@ -1,80 +1,50 @@
-# Agent Blueprints
+# Software Factory
 
-Agent Blueprints gives teams independently buildable examples for developing,
-operating, and verifying agentic applications. The **Factory** owns shared
-engineering safeguards, maturity policy, and verification tooling. Each
-**Golden Path** is a self-contained reference application with its own
-framework, runtime, configuration, deployment assets, tests, and evaluations.
-No Golden Path needs a generator or Factory code at runtime.
+The Software Factory helps application developers, engineering leads, and
+coding agents turn a customer's requirements into a working reference
+application with a documented build, deployment, and verification path. It
+exists so the next project can reuse proven decisions and checks instead of
+rediscovering them. The vision is to deliver **85–95% production-ready
+prototypes in 2–3 hours**. That's an aspiration, not a measured delivery
+benchmark or a production-readiness claim.
 
-## Getting started
+The **Factory** supplies engineering standards, maturity policies,
+verification tooling, and a catalog. A **Golden Path** is a concrete,
+independently buildable and deployable application. It owns its business
+rules, framework, dependencies, configuration, infrastructure, tests, and
+operations. There is no generator, shared application runtime, or automatic
+Factory orchestrator.
 
-- **Run or adapt an example:** Start with the [Order Resolution Golden
-  Path](golden-paths/workflows/maf/order-resolution/README.md), a Microsoft Agent
-  Framework (MAF) workflow for synthetic refunds and replacements. Its project
-  index leads to local setup, architecture, verification, and Azure operations.
-- **Compare options:** The [blueprint catalog and hosting
-  matrix](factory/docs/blueprint-catalog.md) separate available implementations
-  from planned or unverified combinations. LangGraph workflows, harnesses,
-  and web applications have reserved directories but no runnable Golden Path
-  here yet.
-- **Contribute or operate:** Start with [AGENTS.md](AGENTS.md) and the
-  [engineering standards](factory/standards/engineering-standards.md).
-  Select the scope and checks in the approved task plan before making changes.
+## Start here
 
-## Architecture
-
-```mermaid
-flowchart LR
-    subgraph Factory
-        Standards["Instructions and engineering standards"]
-        Policy["Maturity policy"]
-        Verification["Contracts and verification tools"]
-    end
-    subgraph GoldenPath["Independent Golden Path"]
-        App["Application: identity, business policy and durable state"]
-        Runtime["Native agent, workflow or harness runtime"]
-        Delivery["Project tests, evaluations and deployment assets"]
-        App --> Runtime
-        Delivery --> App
-    end
-    Standards -.->|guides| App
-    Policy -.->|governs selected maturity scope| Delivery
-    Verification -.->|checks applicable evidence| Delivery
-```
-
-The dotted lines are guidance and verification boundaries, not runtime
-dependencies. See [component and ownership
-boundaries](factory/docs/agent-blueprints-architecture.md) and the
-[Factory overview](factory/docs/software-factory-overview.md) for design
-context. The [original architecture HTML](docs/software-factory.html) is a
-historical reference.
-
-## Delivery lifecycle
-
-```mermaid
-flowchart LR
-    Scope["Select scope, policy, cases and checks"] --> Auth["Confirm scoped authorization"]
-    Auth --> Work["Implement the selected change"]
-    Work --> Check["Run selected and applicable checks"]
-    Check --> Live{"Authorized deployment in scope?"}
-    Live -->|Yes| Deploy["Deploy affected components and verify selected live cases"]
-    Live -->|No| Report["Record evidence, limits and next action"]
-    Deploy --> Report
-```
-
-This is an orientation map, not a gate list. The selected maturity policy and
-applicable contracts own their requirements. A plan selects work; it does not
-grant authorization, waive safeguards, or turn an earlier result into a
-current pass.
-
-## Governance, verification, and evidence
-
-| What you need | Source of truth |
+| Goal | Start with |
 | --- | --- |
-| Contributor workflow and universal safeguards | [Repository instructions](AGENTS.md), [Copilot entry point](.github/copilot-instructions.md), and [engineering standards](factory/standards/engineering-standards.md). |
-| Maturity-specific flows and gates | Select [POC](factory/maturity/poc.yaml) or [Prototype](factory/maturity/prototype.yaml); see the [maturity guide](factory/maturity/README.md) for applicability. These YAML policies are not deployment scripts or approvals. |
-| Procedures and plans | Use the approved task plan to select operations, dependencies, and checks. Use only the skills and project procedures relevant to those operations, such as the [Azure POC deployment skill](.github/skills/azure-poc-deploy/SKILL.md) for an authorized, selected Azure update. The [Factory implementation plan](factory/docs/implementation-plan.md) maps work packages; it does not select the current task. |
-| Verification and evaluations | Use the [Factory verification commands](factory/verification/README.md) and [contract inventory](factory/verification/contracts/README.md) for Factory work. Each Golden Path owns its application checks, evals, and live evidence; see Order Resolution's [checks](golden-paths/workflows/maf/order-resolution/README.md#verify-changes) and [dataset and rubric](golden-paths/workflows/maf/order-resolution/verification/evaluations/README.md). Fixture results are not provider model, live identity, or telemetry evidence. |
-| Formal readiness, when applicable | The [readiness contract](factory/docs/readiness-contract.md) defines evidence and decision semantics; the [validator guide](factory/docs/readiness-validator.md) describes the tooling. A POC result is not a formal readiness assessment. |
-| Status and historical evidence | The [master checklist](factory/docs/master-checklist.md) tracks acceptance and next actions; the [change history](factory/docs/issues-fixes-changes.md) records dated findings and limits. Neither is authorization or a source of extra gates. |
+| Run or study the available example | [Order Resolution](golden-paths/workflows/maf/order-resolution/README.md), a Microsoft Agent Framework (MAF) workflow for synthetic refunds and replacements. It demonstrates a React SPA, FastAPI, local workflow execution, and an Azure Foundry hosted lane. |
+| Compare supported and planned options | [Blueprint catalog](factory/docs/blueprint-catalog.md). Other frameworks such as LangGraph and Deep Agents, SDK or custom harnesses, and regular SPA/API applications are replication targets, not runnable Golden Paths. There is no separate API-only Golden Path. |
+| Create a Golden Path | [Authoring guide](factory/docs/creating-a-golden-path.md): start with customer acceptance, choose the stack and maturity, then build and verify one independent application. |
+| Contribute or operate | Read [AGENTS.md](AGENTS.md) and the [engineering standards](factory/standards/engineering-standards.md), then use the approved plan, selected maturity policy, and relevant procedures. Coding agents follow the same path. |
+
+## How delivery works
+
+Customer requirements → business specification and acceptance criteria →
+technical specification and architecture → approved implementation plan →
+implementation → verification and evaluations → authorized deployment →
+live acceptance → observability and operations → owner acceptance.
+
+This is the intended [delivery lifecycle](factory/docs/delivery-lifecycle.md),
+not a mandatory checklist for every change. The repository currently provides
+one runnable Golden Path, automated checks and evaluations, and documented
+Azure POC operations. It does not automate end-to-end delivery or establish
+production readiness. POC evidence covers only the cases and environments
+actually verified; the [current tracker](factory/docs/master-checklist.md)
+records open dispositions.
+
+## Factory reference
+
+| Topic | Authoritative source |
+| --- | --- |
+| Purpose, responsibilities, and design | [Overview](factory/docs/software-factory-overview.md) · [Factory architecture](factory/docs/agent-blueprints-architecture.md) |
+| Universal behavior and security | [Contributor workflow](AGENTS.md) · [Copilot entry point](.github/copilot-instructions.md) · [Engineering standards](factory/standards/engineering-standards.md) |
+| Maturity and execution | [Maturity policies](factory/maturity/README.md) define applicable flows and gates. An approved task plan selects the scope, relevant skills and checks; it does not grant authorization. |
+| Verification and formal readiness | [Verification commands and contracts](factory/verification/README.md) · [Readiness contract](factory/docs/readiness-contract.md) when applicable |
+| Decisions and previous evidence | [Change history](factory/docs/issues-fixes-changes.md) · [Original architecture illustration](docs/software-factory.html) (historical) |

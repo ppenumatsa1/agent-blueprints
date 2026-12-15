@@ -1,18 +1,16 @@
-# Implementation plan
+# Implementation planning
 
-The [master checklist](master-checklist.md) tracks project deliverables.
-An approved task plan selects operations and checks; the [Order Resolution
-deployment guide](../../golden-paths/workflows/maf/order-resolution/deployment/README.md)
-owns the reusable procedure, not authorization or current task status.
+Create an approved task plan for each change. This page maps planning inputs
+to their owners; it is neither an active task plan nor a set of release gates.
+Use the [lightweight task plan](creating-a-golden-path.md#lightweight-task-plan)
+and the [delivery lifecycle](delivery-lifecycle.md) as references.
 
-## Cross-cutting PR acceptance gates
-
-The links below map historical work-package labels to their current owners.
-They do not define additional gates. See [engineering
-standards](../standards/engineering-standards.md#authorization-and-change-control)
-for universal authorization and change-control requirements.
-
-| Work package | Governing requirement |
+| Planning decision | Source or record |
 | --- | --- |
-| P0: consequential external side effects | [Engineering standards](../standards/engineering-standards.md#correctness-and-recovery) |
-| P1-07 | [Master checklist](master-checklist.md#tracked-deliverables-and-dependencies). |
+| Define scope and authority | Follow the [contributor workflow](../../AGENTS.md), [engineering standards](../standards/engineering-standards.md), and selected [POC](../maturity/poc.yaml) or [Prototype](../maturity/prototype.yaml) policy. Record goals, non-goals, acceptance scenarios, dependencies, authorization, and stop conditions in the task plan. |
+| Choose the implementation slice | Use the selected [Golden Path](blueprint-catalog.md) and its business and technical specifications. Record affected components, required operations, selected procedures, and which checks apply. |
+| Choose evidence and recovery | Use [Factory verification](../verification/README.md), project verification guidance, and applicable contracts. For a deployment, the owning project's procedures describe prerequisites, sequencing, and recovery, not what is authorized for the task. |
+| Review the outcome | Record acceptance criteria, evidence or gaps, owner decisions, and the next action in the [master checklist](master-checklist.md). Keep dated results in [change history](issues-fixes-changes.md). |
+
+Prior work-package labels and release sequences are [historical records](issues-fixes-changes.md#historical-sources),
+not requirements to import into a new task.

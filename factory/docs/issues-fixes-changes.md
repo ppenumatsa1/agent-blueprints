@@ -1,21 +1,91 @@
 # Issues, Fixes, and Changes
 
-This log records significant implementation and deployment corrections together
-with their evidence and remaining validation gaps. An entry does not change a
-plan or release status unless the corresponding validation is complete.
+This log records dated decisions, changes, results, and evidence limits.
+Past targets, commands, and statements of pending work describe their original
+scope. They are not current instructions, authorization, or gate results.
+See the [master checklist](master-checklist.md#current-work) for current work.
+
+## Historical sources
+
+- The [Order Resolution engineering issues and fixes](https://github.com/ppenumatsa1/agent-blueprints/blob/69a262d761d2edb9a99debea0d59cfd38932f9bc/golden-paths/workflows/maf/order-resolution/docs/design/issues-changes-fixes.md)
+  are archived at the pre-consolidation revision. Its [design documents](https://github.com/ppenumatsa1/agent-blueprints/tree/69a262d761d2edb9a99debea0d59cfd38932f9bc/golden-paths/workflows/maf/order-resolution/docs/design),
+  [other former guides](https://github.com/ppenumatsa1/agent-blueprints/tree/69a262d761d2edb9a99debea0d59cfd38932f9bc/golden-paths/workflows/maf/order-resolution/docs),
+  and [deployment directory](https://github.com/ppenumatsa1/agent-blueprints/tree/69a262d761d2edb9a99debea0d59cfd38932f9bc/golden-paths/workflows/maf/order-resolution/deployment)
+  preserve the original context without duplicating retired guidance.
+- The [archived application-security evidence](https://github.com/ppenumatsa1/agent-blueprints/blob/69a262d761d2edb9a99debea0d59cfd38932f9bc/golden-paths/workflows/maf/order-resolution/docs/azure-foundry/application-security.md#evidence-and-remaining-live-checks)
+  includes the isolated PostgreSQL 17 container TLS fixture. Normal API
+  startup returned health `204` and protected anonymous access `401`;
+  `pg_stat_ssl` confirmed TLS. The same image rejected a wrong-host
+  certificate signed by the trusted CA and a correct-host certificate signed
+  by an untrusted CA. These were local checks, not Azure deployment evidence.
+- The [earlier Factory checklist](https://github.com/ppenumatsa1/agent-blueprints/blob/ab79eb084c12051cc8e56459bb2de1bf06bfa3e5/docs/master-checklist.md),
+  [work-package plan](https://github.com/ppenumatsa1/agent-blueprints/blob/ab79eb084c12051cc8e56459bb2de1bf06bfa3e5/docs/implementation-plan.md#cross-cutting-pr-acceptance-gates),
+  and [original architecture HTML](../../docs/software-factory.html) are
+  historical baselines. The [existing-POC rollout record](../../golden-paths/workflows/maf/order-resolution/deployment/plan.md)
+  remains at its established path so dated evidence links stay stable.
+
+## 2026-12-15 - Factory and Order Resolution documentation consolidation
+
+Scope: consolidate authoring and replication guidance with the Factory, and
+put the live behavior, specifications, procedures, and verification boundaries
+with the Order Resolution Golden Path. Retain dated evidence at pinned
+revisions when its originating guide is retired. Keep the original architecture
+HTML unchanged. No runtime, acceptance contract, maturity policy, Azure
+change, merge, or Golden Path lock is selected by this documentation work.
+
+The documentation review covers both README entry points, the authoring
+thought experiment, local links and diagram syntax, and current guidance
+against the implementation. Existing CI and security results for the
+integrated candidate are linked from [PR #69's checks](https://github.com/ppenumatsa1/agent-blueprints/pull/69/checks).
+Prior results are listed separately and do not qualify this candidate or
+any new deployment.
+
+The exact live `ORS-005` interruption after decision commit and before
+native resume acknowledgment and the separate live `ORS-004` sequential
+pre-completion replay are still **unverified**, pending owner disposition.
+No acceptance, waiver, lock, or further live authorization is recorded.
+
+## 2026-12-15 - Isolated POC baseline and evidence limits
+
+The isolated synthetic POC in [#69](https://github.com/ppenumatsa1/agent-blueprints/pull/69)
+verified HTTPS and application-owned authorization, same- and distinct-user
+approvals, rejection, actual protected Toolbox payment allow and deny,
+API-replica restart continuation, and sampled decision trace correlation.
+This did not validate independent human oversight or production readiness.
+The deployed order answer scored relevance and groundedness 5/5 and adherence
+and tool selection 1/1. The direct Toolbox payment read generated no model
+answer to grade. Scoped native synthetic payload capture did not authorize
+credential logging or real customer data.
+
+The API-only least-privilege checkpoint fix at `c60ef3c` did not expand
+grants. In a fresh `ORS-002`, the selected hosted start session changed from
+active to idle before review. The later authorized approval recorded one
+checkpoint claim, one effect, and one terminal event. It did not establish
+worker replacement or exercise a post-decision interruption.
+
+At prior documentation head `69a262d`, [readiness](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/49568074346)
+passed 8/8 jobs, [security](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/49568074535)
+passed 14/14, and the isolated deterministic evaluation passed 10/10.
+The isolated native `ORS-005` fixture exercised the post-decision,
+pre-native-acknowledgment window and preserved the original decision and
+audit with one effect and one terminal event. That fixture is proposed POC
+recovery evidence, not an exact live result. The hosted pre-review stop
+is supplemental only. Deferral of the exact live interruption to Prototype
+has not been approved. The documentation head was not deployed and does
+not change the provenance of serving API source `c60ef3c`.
 
 ## 2026-12-15 - Factory and Order Resolution documentation indexes
 
-The [repository README](../../README.md) now connects Factory purpose and
+The [repository README at that revision](https://github.com/ppenumatsa1/agent-blueprints/blob/69a262d761d2edb9a99debea0d59cfd38932f9bc/README.md) connected Factory purpose and
 delivery to the applicable instructions, maturity YAML, verification, and
 Golden Path catalog. The [Order Resolution
-README](../../golden-paths/workflows/maf/order-resolution/README.md) indexes
-the current architecture, workflow, identity, checks, and operations.
-Local startup and verification procedures stay with their owning guides.
+README](https://github.com/ppenumatsa1/agent-blueprints/blob/69a262d761d2edb9a99debea0d59cfd38932f9bc/golden-paths/workflows/maf/order-resolution/README.md) indexed
+architecture, workflow, identity, checks, and operations.
+Local startup and verification procedures stayed with their owning guides.
 The [POC disposition
-proposal](../../golden-paths/workflows/maf/order-resolution/README.md#poc-disposition-proposal)
-proposes the isolated native ORS-005 crash fixture as POC recovery evidence
-and treats the later successful pre-review hosted stop as supplemental live
+proposal at that revision](https://github.com/ppenumatsa1/agent-blueprints/blob/69a262d761d2edb9a99debea0d59cfd38932f9bc/golden-paths/workflows/maf/order-resolution/README.md#poc-disposition-proposal)
+proposed the isolated native ORS-005 crash fixture as POC recovery evidence
+and treated the later successful pre-review hosted stop as supplemental live
 evidence. The exact live post-decision/pre-native-acknowledgment interruption
 remains unverified; any deferral to Prototype needs owner approval. The local
 documentation check passed for 96 relative links, including 23 Markdown
@@ -35,20 +105,26 @@ HTTP request, one matching request and binding, one verified USD 7.90
 synthetic effect, one action, and one terminal event.
 
 The [return-or-reconcile
-contract](../../golden-paths/workflows/maf/order-resolution/docs/azure-foundry/application-security.md)
+contract as documented then](https://github.com/ppenumatsa1/agent-blueprints/blob/69a262d761d2edb9a99debea0d59cfd38932f9bc/golden-paths/workflows/maf/order-resolution/docs/azure-foundry/application-security.md)
 neither authorizes a resend nor promises two simultaneous HTTP 200 responses.
 The observed cases reconciled without a duplicate start or effect. Six
 existing focused regressions passed separately (3.794 s). There was no
 runtime fix or deployment. This evidence does not exercise interruption
 after a decision commits and before native acknowledgment.
 
+A separate sequential replay after completion returned the original
+completed case (HTTP 200); a valid changed payload with the same key
+returned HTTP 409. Neither that result nor overlapping initial requests
+establishes the distinct sequential pre-completion check. It remains
+unverified live.
+
 ## 2026-12-14 - Order Resolution engineering integration and fresh foundation
 
 In [#69](https://github.com/ppenumatsa1/agent-blueprints/pull/69), the user
 accepted provider-native capture of synthetic model inputs, outputs, tool
 definitions, tool arguments, and request IDs for the isolated POC.
-The [operations guidance](../../golden-paths/workflows/maf/order-resolution/docs/operations.md#synthetic-azure-poc-telemetry)
-records the scope without changing instrumentation, credential safeguards or
+The [historical operations guidance](https://github.com/ppenumatsa1/agent-blueprints/blob/69a262d761d2edb9a99debea0d59cfd38932f9bc/golden-paths/workflows/maf/order-resolution/docs/operations.md#synthetic-azure-poc-telemetry)
+recorded the scope without changing instrumentation, credential safeguards or
 correlation. Stricter minimization is deferred; this is not a production or
 customer-data decision.
 
@@ -148,7 +224,7 @@ configuration. Effective Entra-only and TLS settings met the requirements;
 only the missing workflow database was created and read back. The original
 ARM deployment remains failed. This does not establish schema, runtime
 privileges, safely isolated first hosted publication, application deployment
-or end-to-end operation. See the [foundation procedure and limits](../../golden-paths/workflows/maf/order-resolution/deployment/README.md#new-isolated-environment-foundation-checkpoint).
+or end-to-end operation. See the [recorded foundation checkpoint and limits](https://github.com/ppenumatsa1/agent-blueprints/blob/69a262d761d2edb9a99debea0d59cfd38932f9bc/golden-paths/workflows/maf/order-resolution/deployment/README.md#new-isolated-environment-foundation-checkpoint).
 
 ## 2026-12-14 - Order Resolution engineering foundations
 
@@ -161,7 +237,7 @@ records; the original architecture HTML and maturity requirements are unchanged.
 Existing CI jobs now invoke pinned Ruff, mypy, ESLint, Prettier, strict
 TypeScript/JavaScript checks and PSScriptAnalyzer. Business remains strict;
 legacy Python type errors and PowerShell warnings remain visible rather than
-being reported as passes. See the [static check coverage](../../golden-paths/workflows/maf/order-resolution/docs/development.md#static-checks).
+being reported as passes. See the [static check coverage at that revision](https://github.com/ppenumatsa1/agent-blueprints/blob/69a262d761d2edb9a99debea0d59cfd38932f9bc/golden-paths/workflows/maf/order-resolution/docs/development.md#static-checks).
 The local Markdown path/anchor audit and Factory regressions passed with the
 existing adapter-dependent skip. Mechanical source formatting is verified in
 isolation and belongs on the integrated revision; CI and live readiness for
@@ -191,7 +267,7 @@ Isolated verification passed 566 backend, 202 hosted and 18 publisher tests,
 plus all ten deterministic evaluations. Native checkpoint persistence used
 a real isolated PostgreSQL fixture. Affected runtime deployment, fresh Bob
 allow/Alice deny acceptance and exact-head CI/security remain outstanding. See the
-[active plan](../../golden-paths/workflows/maf/order-resolution/deployment/plan.md#replicable-payment-correction-2026-12-14-cst).
+[rollout record](../../golden-paths/workflows/maf/order-resolution/deployment/plan.md#replicable-payment-correction-2026-12-14-cst).
 The infrastructure contract now allows the selected native Toolbox service
 instead of forbidding every azd service; runtime publication stays separate.
 
@@ -241,7 +317,8 @@ review's first consent failure occurred before hosted submission; only that
 known-not-submitted review continued after reconciliation. Earlier ambiguous
 cases were not replayed. Candidate CI also passed all ten isolated
 deterministic evaluations; this is not live model-quality or live
-interruption/replay evidence. PR #68 remains unmerged for final review.
+interruption/replay evidence. PR #68 was still open at this checkpoint and
+later merged at `794fb11`.
 
 ## Order Resolution Golden Path cleanup
 
@@ -249,7 +326,7 @@ interruption/replay evidence. PR #68 remains unmerged for final review.
 Factory assets from the self-contained application. It retires assembly
 overlays and the generator-era Azure bootstrap, preserves the hosted and
 PostgreSQL verification boundaries, and replaces the formal POC scoring
-pipeline with ten deterministic MAF evaluations. The deployment plan tracks
+pipeline with ten deterministic MAF evaluations. The rollout record tracks
 database permissions, exact-head CI and live verification separately.
 
 Candidate `33b919d` passed readiness and security and was deployed to the
@@ -260,16 +337,17 @@ payment-read selections failed at Foundry v24 Toolbox discovery
 (`tools/list`, HTTP `500`, JSON-RPC `-32007`), before entitlement could be
 verified. Operator discovery reproduced the error with a nested upstream
 `HTTP_400`; the exact Toolbox version read was denied. The upstream cause
-remains unknown. Preserve those cases without replay and follow the
-[current deployment plan](../../golden-paths/workflows/maf/order-resolution/deployment/plan.md)
-for the separate functional, security, evaluation, and telemetry outcomes.
+was not established, and those cases were not selected for replay. The
+[rollout record](../../golden-paths/workflows/maf/order-resolution/deployment/plan.md)
+separates functional, security, evaluation, and telemetry outcomes.
 
 The relocated SPA lock retained Zod `4.2.1`, which is affected by
 [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5).
 The frontend pins `4.6.6` without changing other dependencies. Candidate
 `993ecfc` passed readiness and security; the digest-pinned SPA serves all
-traffic and passed live smoke. The API and Foundry were not changed. The
-default-branch alert is separate from the unmerged fix in #68.
+traffic at that checkpoint and passed live smoke. The API and Foundry were
+not changed. The default-branch alert was separate from the fix while #68
+was unmerged.
 
 The functional baseline follow-up corrected stale ownership and readiness
 directions and documented shared-case access and decision eligibility under

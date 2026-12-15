@@ -1,268 +1,154 @@
-# Architecture and extensions
+# Order Resolution architecture
 
-This project is independently owned. Its local prototype is a React/MSAL
-client, an authenticated FastAPI service, a native Microsoft Agent Framework
-(MAF) workflow, and PostgreSQL. [Setup](setup.md) describes the local stack.
-The included synthetic application is explicitly selected; it is not a
-fallback for a failed model or tool call.
+## Business problem and scope
 
-The browser sends bearer tokens to the API. The API validates identity and
-authorizes each case, while the use case coordinates policy, the native
-workflow, and persistence. The local host uses MAF file checkpoints on a
-private single-host volume. PostgreSQL separately holds business records,
-decisions, audit records, and the action ledger. A per-case database lock
-coordinates transitions; checkpoint and database writes are not one atomic
-transaction. Recovery reconciles them. Neither a conversation nor a
-checkpoint is a human approval.
+The Order Resolution Golden Path turns a synthetic delivery or damage issue
+into a policy-backed refund or replacement proposal. It can record a low-risk
+action automatically, or wait for an authorized human to decide a higher-risk
+case. Developers need to see the difference between a proposal, a recorded
+decision, and a verified effect—even after an interrupted request or restart.
+The effect is a synthetic database record, not a real refund or shipment.
 
-### 4. A database action
+This is the architectural map for the code and infrastructure in **this**
+repository. It uses the logical, process, development, physical and scenario
+views of the [comparative 4+1 architecture](https://github.com/ppenumatsa1/maf-monorepo/blob/main/agents/order-resolution/foundry-public/docs/design/architecture.md)
+for organization only. The reference is not a runtime dependency or evidence
+for this project. See the [business specification](business-specification.md)
+for the supported issues, decisions and scope.
 
-The action and its ledger entry commit in one PostgreSQL transaction.
-Consequential external effects require service-specific authorization,
-downstream idempotency, and authoritative reconciliation; otherwise fail
-closed and use manual resolution. An outbox only persists intent. It cannot
-deduplicate an external effect after a lost acknowledgment.
-The [testing guide](testing.md) describes local verification boundaries.
+## 1. Logical view — who owns what
 
-## Authorized history and activity
+```mermaid
+flowchart LR
+    Human["Submitter or reviewer"] --> UI["Order Resolution Studio"]
+    UI --> API["FastAPI: authentication and case authorization"]
+    API --> Graph["Native MAF: triage → policy → resolution → HITL"]
+    API --> Records[("Authoritative business records")]
+    Graph --> Records
+    Graph --> State[("Host-specific continuation state")]
+    Graph -. "optional, case-bound read" .-> Tools["Order MCP or delegated Business Toolbox"]
+    Tools --> Reads[("Synthetic order and payment projections")]
+    API -->|"Authorized projections"| UI
+```
 
-The generic history API uses the existing PostgreSQL `wf_cases` fields for
-tenant, owner, assigned reviewer, status, decision, and timestamps. Fixed SQL
-predicates filter tenant and `(owner_id = caller OR reviewer_id = caller)`
-before status filtering and bounded candidate batches; they are only a
-coarse prefilter, not the complete application authorization policy. The
-service applies the configured `AccessPolicy.authorize_read` to each complete
-candidate before adding it to the public page. It continues stable descending
-`(created_at, id)` keyset scans until it has an additional authorized record
-or exhausts the candidates, with at most 1,000 candidate authorizations over
-10 batches of at most 100 per request. If the budget is exhausted while further
-candidates remain and the authorized page is not complete, the service raises
-`HistoryScanLimitExceeded`; the API returns a generic 503 without a partial
-page, count, or cursor. Permitted records are never silently dropped. Public
-pages remain capped at 100 rows, contain no counts or
-payload/identity/checkpoint fields, and only expose a versioned, status-bound
-cursor from the last returned authorized record when another authorized
-record exists. Policy input is never converted into SQL.
+| Boundary | Responsibility |
+| --- | --- |
+| Browser Studio | Gets delegated tokens via MSAL, submits commands, and presents authorized history, review controls, execution output and recorded progress. It is not an authority for decisions or effects. |
+| API and case service | Admit callers, choose the host through configuration, enforce case and approval policy, validate bindings, and expose safe projections and errors. |
+| Microsoft Agent Framework (MAF) | Executes native graph stages and request/response continuation. Deterministic application rules own the proposal. An optional tool stage may gather read-only context; neither a tool result nor model text grants approval or changes the action policy. |
+| Business data and effects | PostgreSQL holds authoritative cases, decisions, audit and effect records. A verified database action and its ledger commit in one transaction; this does not establish exactly-once behavior for an external system. |
+| Continuation and hosted transport | The selected host owns workflow restoration. A conversation, a checkpoint, an operation acknowledgment, and an approval are distinct facts. |
 
-The history sidebar bounds initial and paginated reads to 15 seconds, cancels
-obsolete requests, and offers a retry after an error. Cancellation also stops
-waiting for MSAL token acquisition, but cannot cancel MSAL's underlying work.
-Same-account authentication status updates retain the client; an account
-change still replaces it. Token acquisition resolves that same account from
-the current MSAL cache and fails if it is no longer present. The optional
-submission-policy read fails closed and shows safe error details without
-exposing raw service responses.
+See [identity flow](identity-flow.md) for principals and consent,
+[data and state](data-and-state.md) for authority and lifetimes, and
+[observability](observability.md) for what is captured or exported.
+Consequential external effects are outside the synthetic implementation.
+An outbox records intent; it cannot establish whether a remote effect
+actually happened after a lost acknowledgment. Without independently
+verified downstream idempotency and reconciliation, use manual resolution.
 
-Per-record activity reads only committed `wf_audit` rows, repeats the same
-tenant/owner/reviewer predicate in SQL, and filters to a fixed event allowlist
-before pagination. Public activity contains only fixed generic event types
-and timestamps. Unknown event names, actor IDs, payloads, request IDs,
-checkpoint IDs, prompts, model responses, and tool contents are not
-projected. Application audit state and native MAF continuation/checkpoint
-state remain separate. Existing single-case reads and decision endpoints
-remain unchanged.
+## 2. Process view — local, hosted and approval
 
-The studio separately refreshes an incomplete selected case through the
-authorized case-read endpoint at five-second intervals after each completed
-read. Switching cases or signing out invalidates late results; read
-authorization failures clear the displayed case. Refresh stops on read error,
-execution completion or a reported failure; reopening the case retries it.
-This is not a deadline on an in-flight read or proof of cloud availability.
+**Local.** Compose starts the API in local mode. The API executes the native
+graph in-process and keeps private, per-case MAF file checkpoints on the API
+volume. The host coordinates checkpoint and SQL transitions with a per-case
+database lock; file and SQL writes are not atomic together. It reconciles
+durable state on recovery, rather than trusting the last browser response.
+The default local lane requires neither a Foundry agent nor hosted read tools.
 
-### Live activity
+**Hosted.** The API-side `ResponsesWorkflowHost` calls native Foundry
+Conversations and Responses, not a custom run protocol. A separate hosted
+container executes the graph. It calls the API's workload-authenticated
+hosted-state routes for authoritative business reads/writes. Ordinary starts
+use workload authentication. A configured delegated payment start uses the
+authenticated submitter in a fresh synchronous Responses turn, while keeping
+the case's separately bound correlation. Hosted reads use the configured,
+independently authorized MCP or Toolbox path; they are not a local fallback.
+The native hosting provider retains ordinary continuation state. In the
+delegated lane, the host also publishes the case-bound approval checkpoint
+through the API into PostgreSQL; it does not copy a browser conversation into
+a new reviewer session.
 
-The authenticated activity stream sends only fixed refresh signals and
-heartbeats, not audit rows. Each tick revalidates the bearer token and case
-read policy; it returns its database connection before waiting. The browser
-reconciles by rescanning the existing authorized activity pages and replacing
-its snapshot. Reconnects do not resume from a presumed commit watermark: an
-audit identity or transaction timestamp can be assigned before a later
-commit. Concurrent inserts may require another scan before they appear.
+**Human-in-the-loop (HITL).** The decision is bound to a current proposal,
+action, destination and continuation; server policy checks who can submit it.
+Local review restores the exact file checkpoint. Hosted review can use the
+bound native Responses continuation or, in the checkpoint-backed delegated
+lane, a fresh review turn that verifies reviewer authority before claiming and
+restoring the exact persisted MAF checkpoint. Rejection has no action.
+Approval alone is not completion; the authoritative effect and completion
+records are checked separately. The [technical flow](technical-flow.md)
+details dispatch, continuation, failure and read-projection behavior.
 
-Streams end after 30 seconds; a refresh on a stream sustained for 20 seconds
-resets the failure budget. Three short or failed attempts lead to ten-second
-polling; clients without a stream implementation also use polling. Token
-acquisition and connection deadlines are 15 seconds; the idle
-deadline is 20 seconds. Cancellation stops awaiting a token and prevents a
-late fetch, but cannot cancel MSAL's underlying operation. Scans start at most once per 15
-seconds and stop after 50 pages or 60 seconds, surfacing
-an error rather than showing a silently truncated snapshot. A supplied
-`Last-Event-ID` must be a valid activity cursor but is only a hint, never a
-watermark. Switching accounts or cases cancels the stream and reads. Local
-tests do not establish live Entra or cloud proxy behavior. SSE does not submit
-synchronous callbacks to an executor. Per process, at most four async I/O
-operations and 32 streams run, with a five-second cancellation deadline per
-operation. Malformed token headers fail before I/O. Async HTTPS reads a bounded
-signing-key response, cached for five minutes per application identity. A single
-refresh can run at once; unknown-key and failed refreshes are throttled for 30
-seconds. Expired keys are never reused on failure. Rotation to an unknown key
-during that throttle may temporarily deny a stream, which can fall back to
-authorized polling. The existing delegated-token validator still verifies each
-token locally on every tick. Separate async
-PostgreSQL connections use read-only mode and five-second connection, statement,
-and lock deadlines, and never borrow from the synchronous API pool. Each
-connection closes before waiting for another tick.
+## 3. Development view — source ownership
 
-Streaming supports the standard service, PostgreSQL reader, default case policy,
-Entra validator, and password-mode database credentials only. Custom
-implementations, managed-identity database credentials (which require synchronous
-SDK token acquisition), and the Order Resolution service fail closed to polling.
-Tests verify async HTTP cleanup, cancellation of a locked database read,
-server deadlines, read-only enforcement, capacity recovery, and authorization.
-Platform DNS resolution may still use underlying library executor threads;
-DNS hangs, TLS/network black holes, and process-wide shutdown are not proven
-bounded.
+Paths below are relative to the Golden Path root.
 
-The case, activity, and history GET handlers share a nonblocking, per-store
-polling admission limit for PostgreSQL stores, including the generated Order
-Resolution store. At the supported minimum pool size of two, one read is
-admitted so healthy polling remains available. This is a compatibility
-exception, not a two-connection business reservation: a stalled read can
-leave only one connection, while the standard local workflow needs one for its
-advisory lock and another for a nested transaction. In a disposable PostgreSQL
-reproduction, a simulated stalled read caused a business submission to time
-out. Configure at least three connections to leave two outside the polling
-limit; at sizes of three or more the limit is `min(4, pool_max_size - 2)`.
-Those two slots are not exclusively reserved: other traffic can still exhaust
-the pool. At capacity reads return 503 after authentication. A slot stays
-occupied until the synchronous handler actually exits, even if its caller
-stops waiting. Tests exercise repeated stalled reads, rejection, cleanup and
-generated Order Resolution with local PostgreSQL; simulated stalls hold
-connections but do not reproduce network black holes.
-This is containment, not cancellation or an I/O deadline: a stalled worker
-and connection can remain occupied indefinitely. Authentication occurs before
-admission and can itself stall. Non-PostgreSQL stores remain unchanged; custom
-services, stores, policies or connectors may use additional connections or
-spawn work, so their isolation is not established. Managed-identity token
-acquisition, network black holes, worker shutdown, and multi-process capacity
-are unverified. These remain reliability blockers.
+| Responsibility | Source |
+| --- | --- |
+| Authenticated browser and Order Resolution Studio | [`frontend/src/authenticated-app.tsx`](../frontend/src/authenticated-app.tsx), [`order-resolution.tsx`](../frontend/src/order-resolution.tsx), [`api.ts`](../frontend/src/api.ts), [`components/studio-shell.tsx`](../frontend/src/components/studio-shell.tsx) |
+| API composition, identity and HTTP contracts | [`backend/app/composition.py`](../backend/app/composition.py), [`infrastructure/identity.py`](../backend/app/infrastructure/identity.py), [`api/routes/cases.py`](../backend/app/api/routes/cases.py), [`api/routes/studio.py`](../backend/app/api/routes/studio.py) |
+| Case coordination, deterministic policy and native graph | [`backend/app/order_resolution/service.py`](../backend/app/order_resolution/service.py), [`approval_policy.py`](../backend/app/order_resolution/approval_policy.py), [`rules.py`](../backend/app/order_resolution/rules.py), [`workflow.py`](../backend/app/order_resolution/workflow.py) |
+| Local checkpoints, durable business state and synthetic action | [`backend/app/order_resolution/host.py`](../backend/app/order_resolution/host.py), [`persistence.py`](../backend/app/order_resolution/persistence.py), [`durability.py`](../backend/app/order_resolution/durability.py), [`action.py`](../backend/app/order_resolution/action.py), [`backend/migrations`](../backend/migrations) |
+| Hosted API adapter and callback boundary | [`hosted-agent/src/order_resolution_hosted/bridge.py`](../hosted-agent/src/order_resolution_hosted/bridge.py), [`client.py`](../hosted-agent/src/order_resolution_hosted/client.py), [`backend/app/api/routes/hosted_service.py`](../backend/app/api/routes/hosted_service.py), [`hosted_journal.py`](../backend/app/order_resolution/hosted_journal.py) |
+| Hosted entry, graph composition and continuation | [`hosted-agent/main.py`](../hosted-agent/main.py), [`host.py`](../hosted-agent/src/order_resolution_hosted/host.py), [`application.py`](../hosted-agent/src/order_resolution_hosted/application.py), [`business.py`](../hosted-agent/src/order_resolution_hosted/business.py), [`checkpoint_store.py`](../hosted-agent/src/order_resolution_hosted/checkpoint_store.py) |
+| Tool policy and separate Business read service | [`backend/app/order_resolution/order_mcp.py`](../backend/app/order_resolution/order_mcp.py), [`tool_policy.py`](../backend/app/order_resolution/tool_policy.py), [`order_resolution_hosted/tools.py`](../hosted-agent/src/order_resolution_hosted/tools.py), [`business-service/src/business_service`](../business-service/src/business_service) |
 
-An unsupported service receives a 503 from the stream endpoint before stream
-authentication; it sends no activity information. The browser then falls back
-to the existing activity API, which independently authenticates and
-authorizes each polling request. The failure budget and polling behavior are
-client-side recovery, not an exemption from authorization. The UI shows
-activity updates and access errors, but does not indicate that polling is active.
+[`ApplicationComponents`](../backend/app/application.py) is the composition
+seam, not a new workflow framework. The explicitly selected
+[generic synthetic example](../backend/examples/synthetic_application.py)
+demonstrates native MAF extensions; it is neither the Order Resolution graph
+nor a fallback for a failed provider. See [technology stack](technology-stack.md)
+for version sources and rationale, [technical specification](technical-specification.md)
+for contracts, and [development](development.md) and
+[engineering standards](engineering-standards.md) for changes and checks.
 
-## Optional protocol context
+## 4. Physical view — where the processes run
 
-The studio can provide opt-in, read-only AG-UI `Context` to an application-owned
-consumer. It contains a fixed description and an allowlisted status value for
-an already authorized case. It does not expose identity, payload, checkpoint,
-prompt, model or tool content; it is not an event stream, transport, or agent
-run. Context is disabled by default, may be sensitive, and is not authorization.
-The optional CopilotKit adapter follows the same contract. Providers and
-consumers remain trusted application code; cleanup does not prove remote
-revocation or prevent a consumer from transmitting the value.
+```mermaid
+flowchart TB
+    subgraph Local["Local Compose — one host"]
+        LB["Browser"] -->|"Loopback only"| LW["Nginx web"]
+        LW -->|"Internal /api proxy"| LA["FastAPI + MAF local host"]
+        LA --> LP[("PostgreSQL container")]
+        LA --> LF[("Private checkpoint volume")]
+    end
+    subgraph Azure["Azure topology — deployment inputs required"]
+        AB["Browser"] -->|"HTTPS"| AW["Web Container App"]
+        AW -->|"HTTPS /api proxy"| AA["API Container App"]
+        AA -->|"Native Conversations / Responses"| AH["Foundry hosted agent"]
+        AH -->|"Authenticated hosted-state callbacks"| AA
+        AH -. "configured model or Toolbox" .-> AT["Foundry project resources"]
+        AT -. "delegated Business MCP" .-> AA
+        AA -->|"Entra authentication and verified TLS"| AP[("PostgreSQL Flexible Server")]
+        AA -. "scoped export" .-> AM["Application Insights / Log Analytics"]
+        AH -. "scoped export" .-> AM
+    end
+```
 
-## Typed MAF extension patterns
+| Surface | Declared or implemented topology | Evidence boundary |
+| --- | --- | --- |
+| [`compose.yaml`](../compose.yaml) | A loopback-only web port; the API and PostgreSQL remain on the Compose network. PostgreSQL and private checkpoints have separate volumes. | A local run or fixture is not evidence of Azure identities, network access, hosted recovery or model quality. |
+| [`infra/main.bicep`](../infra/main.bicep) | Foundation declares public Foundry, Container Apps environment, ACR, Key Vault, managed identities, monitoring and PostgreSQL 17. `appDeployment` adds HTTPS-only API/web apps; Foundry publication and route selection are separate operations. | Source declarations are not proof of provisioning, ingress, effective RBAC, active images or an end-to-end clean bootstrap. |
+| Configured Azure POC | Browser calls the web origin; Nginx proxies to API HTTPS ingress. FastAPI and the optional cohosted Business REST/MCP service enforce application authentication. Business uses a separate read-only database identity. PostgreSQL has public networking subject to configured firewall rules, Entra-only login and enforced TLS. This is not a private-network or production topology. | Tests and live observations apply only to their recorded component revisions and selected cases; see the [deployment record](../deployment/plan.md). |
 
-Hosted composition is a separate infrastructure adapter, not a second
-application framework. The composition root accepts only an integrated Agent
-A `WorkflowHost` adapter and fails closed when it is absent. This project does
-not invent `/runs` routes or duplicate the native Responses workflow in the
-API. The adapter may use the API UAMI, but it never carries the user's bearer
-token. Agent A owns hosted execution, checkpoint/session bytes, and native
-action invocation; PostgreSQL owns business state, opaque correlation, and
-effect idempotency.
+Use the [deployment runbook](../deployment/README.md) for configuration and
+authorization boundaries; the diagrams do not select or authorize any change.
 
-The contracts in `backend/app/extensions/` compose MAF-native components;
-they are not a second runtime or a guarantee that a provider is configured.
+## +1. Scenario view — decisions that exercise the architecture
 
-- **Model selection:** `ModelSelection` is a small application-owned
-  configuration value with explicit provider and model IDs; it is not a
-  replacement for MAF's client protocol. The application resolves its selected
-  provider-specific client and passes the MAF `SupportsChatGetResponse`
-  directly to `Agent`. The synthetic fixture accepts a provider mapping only
-  to test that selection; it adds no reusable provider registry or factory
-  protocol. No default provider or fake response is installed.
-- **Prompt assets and agent construction:** `PromptAsset` is loaded from an
-  application-owned, explicitly versioned file. Its SHA-256 content digest
-  identifies bytes for reproducibility; it is not a signature, approval, or
-  trust proof. The app supplies `PromptAsset.instructions`, its configured
-  client, and tools directly to MAF `Agent`; the SDK already owns agent
-  construction. Prompts are instructions, not authorization. Principal-bound
-  agents are request-scoped and must not be shared across callers.
-- **Tools and authorization:** The synthetic fixture uses MAF's native
-  `@tool` decorator and gives the resulting `FunctionTool` directly to
-  `Agent`. It binds the authenticated `Principal` in a request-scoped closure.
-  The only custom boundary is application-owned `ToolAuthorization`, because
-  MAF tool registration does not authorize application resources. Each handler
-  must reauthorize the principal and model-supplied resource identifiers before
-  reading protected data or causing an effect; the callback must return exactly
-  `True`, and the example rejects `False` or `None`. The example demonstrates a
-  scope- and resource-gated read-only call; it does not authorize business
-  decisions or external effects. No generic tool registry is needed, and direct
-  registration does not sandbox Python or provide idempotency. Consequential
-  remote effects remain blocked pending service-specific authorization,
-  verified downstream idempotency, authoritative reconciliation, and
-  fault-injection evidence required by [#32](https://github.com/ppenumatsa1/agent-blueprints/issues/32).
-  An outbox persists intent but cannot deduplicate a downstream effect after a
-  lost acknowledgment; without verified idempotency and reconciliation, fail
-  closed and use manual resolution.
-- **Reference alignment:** At pinned `foundry-public` revision
-  [`4543075`](https://github.com/ppenumatsa1/maf-monorepo/tree/45430753c5f3e75716ea3822d2b2b52fbb4f1c34/agents/underwriting/foundry-public/backend),
-  `create_foundry_maf_client` constructs the configured provider client,
-  `build_underwriting_workflow` composes concrete `Executor` instances with
-  `WorkflowBuilder` and host-provided checkpoint storage, and prompt content
-  is built by a direct application function. This blueprint follows those
-  native composition seams rather than copying the reference's separate
-  wrappers. Its model client's synthetic fallback is deliberately not reused;
-  failed or unavailable model calls must not become fabricated output.
-- **Extension limits:** Typed contracts and fixture tests do not sandbox
-  arbitrary trusted Python callbacks or prove that every possible extension
-  cannot bypass authorization, approval, recovery, idempotency, or readiness.
-  That absolute non-bypass acceptance criterion remains unverified; adopters
-  must review and test each callback and keep consequential effects blocked.
-- **Executor/workflow composition:** implement the existing
-  `WorkflowFactory` signature with MAF `Executor` and `WorkflowBuilder`;
-  receive the checkpoint provider selected by the host. Keep workflow name,
-  executor identity, pending request IDs, response contract, and checkpoint
-  ownership stable for the local host. The generated synthetic example uses
-  an application-owned `SyntheticApprovalExecutor` and workflow factory while
-  preserving the host-required workflow name, executor ID, request/response
-  shape, and host-supplied checkpoint provider. Its source/generated
-  integration tests exercise approval, rejection, restart, and both local
-  crash-recovery windows. No generic orchestration layer is added.
-  Foundry-managed hosting/checkpoints and recovery remain unverified
-  under [#19](https://github.com/ppenumatsa1/agent-blueprints/issues/19),
-  [#20](https://github.com/ppenumatsa1/agent-blueprints/issues/20), and
-  [#22](https://github.com/ppenumatsa1/agent-blueprints/issues/22).
-- **Evaluation contracts (#25):** applications define versioned
-  `EvaluationDataset` cases and an `EvaluationRubric` with explicit finite
-  score thresholds. The application invokes MAF's native `Evaluator`,
-  `LocalEvaluator`, `@evaluator`, and `evaluate_agent()` APIs; this extension
-  owns no evaluator protocol or orchestration wrapper. Before mapping or
-  reporting unavailable results, the application passes the unique readiness
-  check IDs from its selected contract to `validate_for`,
-  `map_evaluation_results`, or `unavailable_assessment`. This list is a
-  consistency input, not trusted authorization or a substitute for the
-  independent validator. Unknown, malformed, or duplicate configured check
-  IDs reject before the application invokes the native evaluator.
-  `map_evaluation_results` normalizes native per-item scores to one
-  `CheckEvaluation` per readiness check ID. Scores for a criterion not mapped
-  to that case are rejected rather than ignored. Missing observations or
-  unavailable native results remain unverified; below-threshold, duplicate,
-  unknown, or malformed observations fail. Invalid thresholds, including oversized
-  integers, reject before evaluation; invalid observation scores fail closed.
-  Exceptions from the native evaluator/provider/tool propagate without
-  synthetic fallback. Trace references and scores are not evidence bytes,
-  digests, or authenticated provenance, and do not change the independent
-  readiness validator. The explicitly named synthetic fixture exercises
-  native local evaluation with synthetic responses and result mapping only;
-  no live model quality or browser end-to-end hint was verified. See
-  [evaluation.py](../backend/app/extensions/evaluation.py) and the
-  [evaluation tests](testing.md#evaluation-extension-tests).
+| Scenario | Views exercised | Evidence to look for |
+| --- | --- | --- |
+| Low-risk automatic resolution | Rules, native graph, transactional store | Deterministic proposal, no approval required, one verified synthetic action. |
+| Approval or rejection | Case policy, MAF pause/resume, effect ledger | A bound decision from an eligible actor; approval with one effect, rejection with zero. In shared mode, cross-user success does not prove separation is enforced. |
+| Duplicate delivery or process restart | Host, checkpoint and durable records | Matching requests converge on one case/effect. An ambiguous hosted create is reconciled, not blindly replayed. |
+| Missing, conflicting or invalid policy evidence | Deterministic rules and projections | Safe failure without a verified effect; no model substitution. |
+| Protected summary or decision | Hosted adapter, independent checks, UI observations | A successful protected read or explicit denial at the actual boundary; no-call, upstream authentication failure, and unavailable tools are not a verified denial. |
 
-The generated synthetic application constructs a MAF `Agent` from an
-application-supplied MAF client, prompt asset, and authorization-bound tool,
-but it does not call a model. No real provider credentials or model response
-are available as test evidence. Model input and tool arguments remain
-untrusted; API authorization, persisted human decisions, recovery, idempotency,
-and readiness gates remain outside the model. Consequential external effects
-remain blocked by [#32](https://github.com/ppenumatsa1/agent-blueprints/issues/32).
-
-Application-specific profiles, business rules, acceptance cases, and UI
-behavior belong in the selected project's documentation. The blueprint
-README documents framework extension points; the project profile documents
-Order Resolution behavior and evidence boundaries.
+The [local golden cases](../verification/scenarios/order-resolution/golden-cases.json)
+define automatic, review, replay, recovery, evidence and authorization
+scenarios. The [user flow](user-flow.md) explains how developers see those
+states. The [verification guide](../verification/README.md) owns commands
+and evidence rules. The deployment record retains scoped live approval,
+rejection and payment authorization observations on recorded synthetic POC
+revisions. It does not verify this documentation revision, all actors, other
+deployment profiles or production readiness.

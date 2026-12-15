@@ -8,10 +8,12 @@ result producer, and evidence directory are controlled by an authorized
 operator. A valid signature proves possession of a trusted key, not that the
 signer is a human or that a test actually ran.
 
-## Try the unapproved scenario
+## Try the unapproved validator fixture
 
 Install `requirements-dev.txt` in a Python 3.12+ virtual environment and make
-OpenSSL available on `PATH`. From the repository root:
+OpenSSL available on `PATH`. From [`factory/verification`](../verification/README.md),
+use the synthetic [order-adjustment fixture](../verification/scenarios/order-adjustment/README.md).
+It tests the validator, not a deployed application or a current Golden Path.
 
 ```sh
 python -m readiness \
@@ -132,30 +134,11 @@ runner logs, trace IDs, errors, and privacy-safe supporting artifacts for
 debugging. Do not use a builder-controlled key to attest its own unreviewed
 claims. These integration and operational controls remain future work.
 
-### Historical generated-project example
-
-The retired generator's fixture used the following procedure. It is reference
-material, not an instruction to generate a project or a POC requirement.
-From a generated project's root, after installing both test requirements and
-setting `MAF_TEST_DATABASE_URL`, run `tests.evidence_runner` as shown in the
-project README. Use the generated project's actual source revision and a new
-output directory. Then run the verifier from its `verification` directory:
-
-```powershell
-python -m readiness --contract .\scenarios\order-adjustment\verification-contract.json --baseline .\scenarios\order-adjustment\verification-contract.json --input .\evidence\run\readiness-input.json --trust .\scenarios\order-adjustment\example-trust.json --evidence-root .\evidence\run --output .\evidence\run\readiness-report.json
-```
-
-The runner preserves failed and missing observations as failed or unverified.
-Fixture-formatted explanations and hints do not prove the contract's agent
-evaluation or browser end-to-end check, so both checks remain **unverified**.
-The runner may return exit 0 when the executable fixture and crash tests pass
-with only those disclosed limitations; that exit code is not a readiness
-gate. Unexpected failures or missing observations make the runner nonzero.
-It records a synthetic approval observation, not an authorized decision, and
-does not sign result attestations. With the provided empty trust store the CLI
-must return exit 1 and **unverified**, even if every local test passed.
-Independent trust administration and reviewed, signed decisions remain
-prerequisites for any release claim.
+For current application checks and their evidence limits, see the
+[Order Resolution verification index](../../golden-paths/workflows/maf/order-resolution/verification/README.md).
+Local fixture output is not a signed result attestation or an authorized
+decision. Use the [readiness contract](readiness-contract.md) when an
+applicable policy calls for a formal assessment.
 
 An explicit failed result stays failed even if its evidence is invalid; a
 purported pass with missing, invalid, stale, or mismatched evidence becomes
