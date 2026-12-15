@@ -1,0 +1,16 @@
+// Use only an observed trace ID and narrow UTC bounds. Results contain counts, not content.
+// This targeted check is not proof that every possible secret is absent.
+let operationId = "";
+let windowStart = ago(1h);
+let windowEnd = now();
+union withsource=tableName AppRequests, AppDependencies, AppTraces, AppExceptions
+| where TimeGenerated between (windowStart .. windowEnd)
+| where isnotempty(operationId) and OperationId == operationId
+| extend inspected = strcat(tostring(Properties), " ", tostring(column_ifexists("Message", "")),
+    " ", tostring(column_ifexists("OuterMessage", "")),
+    " ", tostring(column_ifexists("Data", "")), " ", tostring(Name))
+| summarize rows = count(),
+    bearerMatches = countif(inspected matches regex @"(?i)bearer\s+[a-z0-9._~+/\-]+=*"),
+    credentialKeyMatches = countif(inspected matches regex @"(?i)(client_secret|access_token|refresh_token|authorization)\s*[""':=]"),
+    consentUrlMatches = countif(inspected matches regex @"(?i)https?://[^ \t""']+/(adminconsent|consent)([/?#]|$)")
+    by tableName, AppRoleName
