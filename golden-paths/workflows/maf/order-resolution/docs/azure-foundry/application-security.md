@@ -121,12 +121,20 @@ Workstream C supplies two narrow integration adapters:
 
 Agent A must call `prepare_hosted_approval` before native
 `ctx.request_info`, route resume through `claim_hosted_decision`, and call
-`finish_hosted` after the native output/action commits. Agent A's native workflow owns action invocation. The API does not replay it
-or apply the action after receiving a synthetic hosted result. The application
-journal claims each Responses create before network send; a lost
-acknowledgment becomes `unknown` and is reconciled authoritatively rather than
-replayed. PostgreSQL projects the verified business outcome, while hosted
-`checkpoint_id` and `terminal_checkpoint_id` remain null.
+`finish_hosted` after the native output/action commits. Agent A's native
+workflow owns action invocation. The API does not replay it or apply the
+action after receiving a synthetic hosted result. PostgreSQL projects the
+verified business outcome, while hosted `checkpoint_id` and
+`terminal_checkpoint_id` remain null.
+
+The application journal claims each hosted conversation or response create
+before sending it. A matching submission returns the original case when the
+hosted operation can be acknowledged. If a concurrent caller encounters a
+pending or unknown create, it can receive HTTP `503` with
+`hosted_outcome_unknown` without sending a second create. The original caller
+can still acknowledge the operation. Reconcile against the original case and
+journal; do not retry an unresolved create or change the idempotency key to
+bypass it. A different payload under the same key returns HTTP `409`.
 
 ## Internal hosted-state HTTP contract
 

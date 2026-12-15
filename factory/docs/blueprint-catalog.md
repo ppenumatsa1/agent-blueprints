@@ -1,6 +1,7 @@
 # Blueprint catalog and compatibility
 
-The local MAF workflow blueprint is in progress; the other entries are
+[Order Resolution](../../golden-paths/workflows/maf/order-resolution/README.md)
+is the available standalone MAF workflow Golden Path. The other entries are
 planned. A documented platform integration is not a verified blueprint
 deployment, and no entry is represented as ready for customer use.
 
@@ -23,7 +24,7 @@ blueprint. `N/A` means the combination is not the selected architecture.
 
 | Blueprint | Local development | Foundry Hosted Agent | Azure Container Apps | Foundry prompt agent |
 | --- | --- | --- | --- | --- |
-| MAF Workflow | Compose smoke checked; independent project and live identity require validation | Requires validation; native Python workflow hosting is documented | Requires validation; fallback | N/A: prompt agents do not host the custom workflow |
+| MAF Workflow | Independent Compose smoke checked; fixture checks do not prove live identity | Scoped synthetic POC evidence only; see [recorded results and limits](master-checklist.md#current-work) | Workflow hosting fallback requires validation; this is separate from the deployed API/SPA | N/A: prompt agents do not host the custom workflow |
 | MAF Harness | Requires validation | Requires validation | Requires validation | N/A |
 | Foundry Project SDK Agent | Requires validation | Requires validation if custom container selected | Requires validation if application-owned | Requires validation; prompt-agent runtime is documented |
 | LangGraph Workflow | Requires validation | Requires validation; LangGraph hosting is documented | Requires validation | N/A |

@@ -9,16 +9,16 @@ direct backend inputs in the launching environment. From `backend`:
 uv run --locked uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload --no-access-log
 ```
 
-On Windows, explicitly select Python's native Selector loop for Psycopg's
-asynchronous activity-stream connections, including runs without reload:
+On Windows, when developing the optional asynchronous PostgreSQL activity
+stream, explicitly select Python's native Selector loop, including runs
+without reload:
 
 ```text
 uv run --locked uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload --no-access-log --loop asyncio:SelectorEventLoop
 ```
 
-The Windows VS Code backend launch uses the same Uvicorn option. Other
-platforms retain Uvicorn's default loop selection. This does not change the
-process-wide asyncio policy or replace an already running loop. An embedded
+Other platforms retain Uvicorn's default loop selection. This does not change
+the process-wide asyncio policy or replace an already running loop. An embedded
 ASGI host on Windows must also select a compatible loop before starting;
 the default Proactor loop is unsupported by Psycopg async connections.
 Windows Selector loops have Python's socket-count and asynchronous
@@ -37,12 +37,9 @@ Interactive sign-in requires valid existing Entra configuration; the
 synthetic application does not require a model. Do not expose the reload
 server publicly or put credentials in Vite configuration.
 
-The project includes VS Code tasks and launch configurations in `.vscode/`.
-Open the project root, select `backend/.venv`, and use the backend or Chrome
-launch configurations as described in the [README](../README.md). Interactive
-debugger operation is unverified. Be careful not to inspect or record tokens,
-payloads, or secrets. Check startup failures and recovery messages in the
-local process or Compose service logs. See [operations](operations.md).
+Check startup failures and recovery messages in the local process or Compose
+service logs. Do not inspect or record tokens, payloads, or secrets. See
+[operations](operations.md).
 
 The tests use isolated identities, not an interactive login bypass. Use the
 [test guide](testing.md) to validate extensions, including recovery.
@@ -60,6 +57,7 @@ python -m ruff check backend business-service hosted-agent verification deployme
 python -m mypy backend/app/domain verification/verify_framework_supply_chain.py
 npm ci
 npm run lint
+npm run format:check
 ```
 
 The [existing CI workflow](../../../../../.github/workflows/ci.yml) also

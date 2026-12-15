@@ -4,6 +4,44 @@ This log records significant implementation and deployment corrections together
 with their evidence and remaining validation gaps. An entry does not change a
 plan or release status unless the corresponding validation is complete.
 
+## 2026-12-15 - Factory and Order Resolution documentation indexes
+
+The [repository README](../../README.md) now connects Factory purpose and
+delivery to the applicable instructions, maturity YAML, verification, and
+Golden Path catalog. The [Order Resolution
+README](../../golden-paths/workflows/maf/order-resolution/README.md) indexes
+the current architecture, workflow, identity, checks, and operations.
+Local startup and verification procedures stay with their owning guides.
+The [POC disposition
+proposal](../../golden-paths/workflows/maf/order-resolution/README.md#poc-disposition-proposal)
+proposes the isolated native ORS-005 crash fixture as POC recovery evidence
+and treats the later successful pre-review hosted stop as supplemental live
+evidence. The exact live post-decision/pre-native-acknowledgment interruption
+remains unverified; any deferral to Prototype needs owner approval. The local
+documentation check passed for 96 relative links, including 23 Markdown
+anchors, across both indexes and the changed references. The original
+architecture HTML stayed byte-identical. The index work did not run
+runtime, live, or readiness checks.
+
+## 2026-12-15 - Order Resolution concurrent submission reconciliation
+
+The original concurrent HTTP 503 ended after the winning `:conversation`
+claim began, before its acknowledgment and before a `:start` existed. A
+fresh synthetic ORS-004 using the isolated functional CLI profile deliberately
+overlapped the same-key submissions by 0.324 s and returned HTTP 503
+`hosted_outcome_unknown` and HTTP 200. Authoritative PostgreSQL readback for
+each case showed one conversation, one native start bound to the winning
+HTTP request, one matching request and binding, one verified USD 7.90
+synthetic effect, one action, and one terminal event.
+
+The [return-or-reconcile
+contract](../../golden-paths/workflows/maf/order-resolution/docs/azure-foundry/application-security.md)
+neither authorizes a resend nor promises two simultaneous HTTP 200 responses.
+The observed cases reconciled without a duplicate start or effect. Six
+existing focused regressions passed separately (3.794 s). There was no
+runtime fix or deployment. This evidence does not exercise interruption
+after a decision commits and before native acknowledgment.
+
 ## 2026-12-14 - Order Resolution engineering integration and fresh foundation
 
 In [#69](https://github.com/ppenumatsa1/agent-blueprints/pull/69), the user

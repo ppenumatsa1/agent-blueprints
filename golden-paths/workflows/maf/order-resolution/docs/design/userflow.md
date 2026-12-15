@@ -1,11 +1,14 @@
 # User flows
 
+These local user journeys are a historical baseline, not a description of
+the current Azure or Entra capabilities. See the [Golden Path
+index](../../README.md#business-workflow-and-identity) for the current flow.
+
 ## Submit, review, and complete
 
-The current UI supports one request at a time and requires existing,
-authorized Entra SPA/API registrations. CI uses synthetic identities and does
-not perform interactive sign-in. These are local workflow journeys; no
-Foundry-hosted or cloud deployment path is implemented.
+The baseline UI supported one request at a time and required existing,
+authorized Entra SPA/API registrations. Its CI used synthetic identities
+without interactive sign-in. These journeys predate the Foundry-hosted path.
 Before users can reach the API, an operator applies reviewed migrations;
 runtime startup validates the expected revision and rejects an outdated or
 drifted schema without running DDL.
