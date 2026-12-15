@@ -24,6 +24,17 @@ See the [master checklist](master-checklist.md#current-work) for current work.
   historical baselines. The [existing-POC rollout record](../../golden-paths/workflows/maf/order-resolution/deployment/plan.md)
   remains at its established path so dated evidence links stay stable.
 
+## 2026-12-15 - Allow review during a POC demo batch
+
+The deployed batch held the shared workspace busy flag until every case
+started, disabling history and **Open demo** even for cases already created.
+The frontend now shows which scenario is starting independently of workspace
+actions and uses compact rows for demo actions. The isolated Chromium fixture
+reproduced the disabled control on the old implementation, then passed opening
+and approving an earlier case with the third submission held, and rejection
+after the batch resumed. The unconfirmed-start regression still passes.
+The server's submission, approval and authorization rules are unchanged.
+
 ## 2026-12-15 - Interactive POC demos and workspace refresh
 
 The deployed **Run case** action returned a rule result, not a reviewable

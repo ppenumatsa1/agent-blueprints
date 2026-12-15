@@ -52,7 +52,11 @@ review boundaries](../docs/identity-flow.md#assigned-reviewer-and-isolated-poc).
 For a quick demonstration in the isolated POC, open **Test Tools** and
 choose **Start all demo cases** or **Start demo** for a single scenario.
 These are new synthetic workflow records, not a preview. **Open demo**
-opens the original case; you still decide whether to approve or reject it.
+opens the original case as soon as it is available, even while another demo
+case is starting. Workflow history and review remain available; wait for the
+batch to finish before starting another submission. You still decide whether
+to approve or reject each case. If a start is not confirmed, check Workflow
+history before attempting another submission for that scenario.
 For independent acceptance runs use the steps below and record each Case ID.
 
 1. To start a fresh case, choose **New Run** if a case is selected. Under

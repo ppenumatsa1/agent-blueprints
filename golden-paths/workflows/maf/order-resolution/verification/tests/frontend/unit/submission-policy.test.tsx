@@ -66,6 +66,7 @@ describe("server-selected submission policy", () => {
     fireEvent.click(screen.getByText("Test Tools", { selector: "summary" }));
     fireEvent.click(await screen.findByRole("button", { name: "Start all demo cases" }));
     await screen.findByText("Start not confirmed. Check Workflow history before retrying.");
+    expect(screen.getByRole("alert")).toHaveTextContent("ORS-002: Hosted outcome unknown.");
     expect(screen.getByRole("button", { name: "Open demo ORS-001" })).toBeVisible();
     expect(screen.queryByRole("button", { name: "Start demo ORS-002" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Start demo ORS-003" })).toBeEnabled();

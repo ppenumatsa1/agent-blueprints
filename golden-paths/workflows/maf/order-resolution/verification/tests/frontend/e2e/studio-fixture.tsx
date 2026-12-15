@@ -261,13 +261,19 @@ if (new URLSearchParams(location.search).has("durable")) {
 }
 
 const root = document.getElementById("root");
-if (new URLSearchParams(location.search).has("demo")) {
+const demoQuery = new URLSearchParams(location.search);
+if (demoQuery.has("demo")) {
   client.studioSubmissionCapabilities = async () => ({
     schema_version: "workflow-studio-capabilities/1",
     approval_mode: "app_users",
   });
   client.submit = async (reviewer, payload) => {
     if (reviewer !== null) throw new Error("Demo cases must not assign a reviewer.");
+    if (demoQuery.has("holdThird") && cases.length === 4) {
+      await new Promise<void>((resolve) => {
+        window.addEventListener("release-demo-submission", () => resolve(), { once: true });
+      });
+    }
     const id = crypto.randomUUID();
     const record: WorkflowCase = {
       ...cases[1],

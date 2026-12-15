@@ -80,6 +80,8 @@ export function StudioShell({
   const demoCaseToFocus = useRef<string | null>(null);
   const selectedRunHeading = useRef<HTMLHeadingElement>(null);
   const [demoRuns, setDemoRuns] = useState<Partial<Record<string, string | null>>>({});
+  const [startingDemo, setStartingDemo] = useState<string | null>(null);
+  const [demoError, setDemoError] = useState("");
   const submission = useRef<{ fingerprint: string; key: string } | null>(null);
   const recordRequest = useRef(0);
   const projectionGeneration = useRef(0);
@@ -115,7 +117,12 @@ export function StudioShell({
 
   useEffect(() => {
     setDemoRuns({});
-    return () => demoSubmission.current?.abort();
+    setStartingDemo(null);
+    setDemoError("");
+    return () => {
+      demoSubmission.current?.abort();
+      demoSubmission.current = null;
+    };
   }, [client, signedIn]);
 
   useEffect(() => {
@@ -351,6 +358,7 @@ export function StudioShell({
 
   async function create(event: FormEvent) {
     event.preventDefault();
+    if (demoSubmission.current) return;
     await run(async () => {
       if (!submissionMode)
         throw new WorkflowClientError("Submission policy is unavailable. Retry before submitting.");
@@ -420,30 +428,32 @@ export function StudioShell({
     if (busy || demoSubmission.current || submissionMode !== "app_users") return;
     const controller = new AbortController();
     demoSubmission.current = controller;
+    setDemoError("");
     try {
-      await run(async () => {
-        for (const item of items) {
+      for (const item of items) {
+        if (controller.signal.aborted) return;
+        if (item.id in demoRuns || !demoCases.includes(item)) continue;
+        setStartingDemo(item.id);
+        try {
+          const result = await client.submit(null, item.payload, crypto.randomUUID(), {
+            signal: AbortSignal.any([controller.signal, AbortSignal.timeout(120_000)]),
+          });
           if (controller.signal.aborted) return;
-          if (item.id in demoRuns || !demoCases.includes(item)) continue;
-          try {
-            const result = await client.submit(null, item.payload, crypto.randomUUID(), {
-              signal: AbortSignal.any([controller.signal, AbortSignal.timeout(120_000)]),
-            });
-            if (controller.signal.aborted) return;
-            setDemoRuns((values) => ({ ...values, [item.id]: result.id }));
-          } catch (reason) {
-            if (controller.signal.aborted) return;
-            setDemoRuns((values) => ({ ...values, [item.id]: null }));
-            throw new WorkflowClientError(
-              `${item.id}: ${message(reason)} Check Workflow history; the batch stopped.`,
-            );
-          } finally {
-            if (!controller.signal.aborted) setHistoryRefresh((value) => value + 1);
-          }
+          setDemoRuns((values) => ({ ...values, [item.id]: result.id }));
+        } catch (reason) {
+          if (controller.signal.aborted) return;
+          setDemoRuns((values) => ({ ...values, [item.id]: null }));
+          setDemoError(`${item.id}: ${message(reason)} The demo launch stopped.`);
+          return;
+        } finally {
+          if (!controller.signal.aborted) setHistoryRefresh((value) => value + 1);
         }
-      });
+      }
     } finally {
-      demoSubmission.current = null;
+      if (demoSubmission.current === controller) {
+        demoSubmission.current = null;
+        setStartingDemo(null);
+      }
     }
   }
 
@@ -691,7 +701,7 @@ export function StudioShell({
                   payload={payload}
                   busy={busy}
                   reviewerRequired={submissionMode === "assigned_reviewer"}
-                  submissionReady={!!submissionMode}
+                  submissionReady={!!submissionMode && !startingDemo}
                   sharedSubmission={submissionMode === "app_users"}
                   exampleId={exampleId}
                   focusOnMount={composerRevision > 0}
@@ -727,7 +737,8 @@ export function StudioShell({
                     ? {
                         cases: demoCases,
                         runs: demoRuns,
-                        starting: busy && demoSubmission.current !== null,
+                        starting: startingDemo,
+                        error: demoError,
                         start: (items) => void startDemoCases(items),
                         open: (id) => {
                           demoCaseToFocus.current = id;

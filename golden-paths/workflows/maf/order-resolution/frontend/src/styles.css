@@ -211,6 +211,13 @@ textarea { resize: vertical; }
   overflow-wrap: anywhere;
 }
 .test-case-list > li p { margin: 0; font-size: 0.88rem; }
+.demo-case-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem 1rem;
+}
 .test-case-list details summary { font-size: 0.84rem; font-weight: 600; color: var(--cp-text-muted); }
 .test-result-panel {
   display: grid;

@@ -17,7 +17,8 @@ interface TestToolsProps {
   demo?: {
     cases: readonly StudioUseCase[];
     runs: Readonly<Partial<Record<string, string | null>>>;
-    starting: boolean;
+    starting: string | null;
+    error: string;
     start(cases: readonly StudioUseCase[]): void;
     open(caseId: string): void;
   };
@@ -25,7 +26,6 @@ interface TestToolsProps {
 type Result = { result: IsolatedResult } | { error: string };
 const statusLabel = { passed: "Rules passed", failed: "Rules failed", not_covered: "Not covered" };
 
-/** Uses only the isolated read-scope producer. Never accepts submit/decide callbacks. */
 export function TestTools({ catalog, client, disabled, onLoad, demo }: TestToolsProps) {
   const [open, setOpen] = useState(false);
   const [fixtures, setFixtures] = useState<IsolatedCatalog | null>(null);
@@ -86,8 +86,9 @@ export function TestTools({ catalog, client, disabled, onLoad, demo }: TestTools
   const cases = fixtures?.status === "available" ? fixtures.cases : fallback;
   const available =
     open && !loading && !error && fixtures?.status === "available" && !!client.runIsolatedCase;
+  const startsDisabled = disabled || !!running || !!demo?.starting;
   async function execute(items: IsolatedCase[]) {
-    if (!available || inFlight.current || disabled) return;
+    if (!available || inFlight.current || startsDisabled) return;
     inFlight.current = true;
     const current = generation.current;
     const controller = new AbortController();
@@ -178,25 +179,33 @@ export function TestTools({ catalog, client, disabled, onLoad, demo }: TestTools
         <section aria-labelledby="demo-heading">
           <h3 id="demo-heading">Interactive demo workflows</h3>
           <p className="hint">
-            Start fresh synthetic workflows. Open each case to inspect its timeline and make any
-            required decision yourself. Replay, worker interruption, and assigned-reviewer denial
-            are not demo workflows.
+            Start fresh synthetic workflows. Open and review cases as soon as they appear, even
+            while the next case is starting. Replay, worker interruption, and assigned-reviewer
+            denial are not demo workflows.
           </p>
           <button
             type="button"
-            disabled={disabled || !!running || demo.cases.every((item) => item.id in demo.runs)}
+            disabled={startsDisabled || demo.cases.every((item) => item.id in demo.runs)}
             onClick={() => demo.start(demo.cases)}
           >
-            {demo.starting ? "Starting demo cases..." : "Start all demo cases"}
+            Start all demo cases
           </button>
-          <ul className="test-case-list" aria-label="Interactive demo cases">
+          {demo.starting && (
+            <p role="status">Starting {demo.starting}… You can open and review started cases.</p>
+          )}
+          {demo.error && (
+            <p className="alert" role="alert">
+              {demo.error}
+            </p>
+          )}
+          <ul className="test-case-list demo-case-list" aria-label="Interactive demo cases">
             {demo.cases.map((item) => {
               const caseId = demo.runs[item.id];
               return (
                 <li key={item.id}>
                   <strong>
                     {item.id}: {item.title}
-                  </strong>{" "}
+                  </strong>
                   {caseId ? (
                     <button type="button" disabled={disabled} onClick={() => demo.open(caseId)}>
                       Open demo {item.id}
@@ -208,7 +217,7 @@ export function TestTools({ catalog, client, disabled, onLoad, demo }: TestTools
                   ) : (
                     <button
                       type="button"
-                      disabled={disabled || !!running}
+                      disabled={startsDisabled}
                       onClick={() => demo.start([item])}
                     >
                       Start demo {item.id}
@@ -241,7 +250,7 @@ export function TestTools({ catalog, client, disabled, onLoad, demo }: TestTools
       )}
       <button
         type="button"
-        disabled={!available || disabled || !!running}
+        disabled={!available || startsDisabled}
         onClick={() => void execute(fixtures?.cases ?? [])}
       >
         Run all
@@ -281,7 +290,7 @@ export function TestTools({ catalog, client, disabled, onLoad, demo }: TestTools
                   </button>
                   <button
                     type="button"
-                    disabled={!available || !fixture?.runnable || disabled || !!running}
+                    disabled={!available || !fixture?.runnable || startsDisabled}
                     aria-label={`Run case ${item.id}`}
                     onClick={() => fixture && void execute([fixture])}
                   >

@@ -110,9 +110,11 @@ In the isolated `app_users` POC, **Test Tools → Start all demo cases** starts
 the supported synthetic browser scenarios one at a time. It creates new
 workflow records, including the automatic refund case. Use **Start demo**
 for a single scenario and **Open demo** to inspect or make a decision on the
-original case. The launcher never decides for you. If a start is not
-confirmed, check history before retrying. Replay, worker interruption and
-assigned-reviewer denial remain integration checks.
+original case. The panel names the scenario that is starting, and you can
+open and review previously started cases without waiting for the rest of the
+batch. The launcher never decides for you. If a start is not confirmed, check
+history before retrying. Replay, worker interruption and assigned-reviewer
+denial remain integration checks.
 
 Under **Isolated rule checks**, **Run case** or
 **Run all** checks the runnable proposal-rule fixtures; inspect **View
