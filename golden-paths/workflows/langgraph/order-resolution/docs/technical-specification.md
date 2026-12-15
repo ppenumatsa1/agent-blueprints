@@ -62,8 +62,9 @@ bindings, typed approval and rejection, concurrent claims, invocation mismatch,
 and one-time application of approved effects. They do not prove live Entra OBO,
 Toolbox, Responses, or deployed PostgreSQL behavior.
 
-Verification on the locked `e1e0d5f` baseline plus this backend change: 36
-backend tests passed on Python 3.12 and isolated PostgreSQL 17. Runtime-level
-policy-failure reconciliation still requires verification against the native
-Responses output envelope; the API does not infer a terminal outcome from an
-unrecognized envelope.
+Verification on the locked `e1e0d5f` baseline plus this backend change: 38
+backend tests passed on Python 3.12 and isolated PostgreSQL 17, including native
+Responses request shapes and non-replay after an ambiguous acknowledgment.
+Runtime-level policy-failure reconciliation still requires verification against
+the native Responses output envelope; the API does not infer a terminal outcome
+from an unrecognized envelope.
