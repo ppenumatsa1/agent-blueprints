@@ -1,5 +1,6 @@
 import json
 import unittest
+from copy import deepcopy
 from unittest.mock import Mock
 
 from app.order_resolution.responses.client import (
@@ -102,3 +103,91 @@ class ResponsesTransportTests(unittest.TestCase):
                 )
         self.post.assert_called_once()
         self.delegation.assert_called_once()
+
+    def test_native_policy_failure_reconciliation_requires_all_bindings(self):
+        case_id = "00000000-0000-0000-0000-000000000001"
+        operation_id = f"case:{case_id}:start"
+        failure = "policy_evidence_invalid"
+        self.client.start(operation_id=operation_id, binding=self.binding, case_id=case_id)
+        get = Mock()
+        self.client._get = get
+        get.return_value.status_code = 200
+        content = {
+            "type": "output_text",
+            "text": json.dumps({"case_id": case_id, "decision": "failed", "failure_code": failure}),
+            "annotations": [],
+            "logprobs": [],
+        }
+        response = {
+            "id": "response_fixture",
+            "object": "response",
+            "status": "completed",
+            "conversation": {"id": self.binding.conversation_id},
+            "metadata": {"operation_id": operation_id},
+            "output": [
+                {
+                    "type": "message",
+                    "id": "msg_fixture",
+                    "role": "assistant",
+                    "status": "completed",
+                    "response_id": "response_fixture",
+                    "content": [content],
+                }
+            ],
+        }
+
+        def verify(body):
+            get.return_value.json.return_value = body
+            return self.client.completed_policy_failure(
+                operation_id=operation_id,
+                binding=self.binding,
+                case_id=case_id,
+                failure_code=failure,
+            )
+
+        self.assertEqual(verify(response), "response_fixture")
+        variants = []
+        for field, value in (
+            ("id", "other"),
+            ("status", "in_progress"),
+            ("error", {"message": "failure"}),
+            ("conversation", {"id": "other"}),
+            ("metadata", {"operation_id": "other"}),
+        ):
+            variant = deepcopy(response)
+            variant[field] = value
+            variants.append(variant)
+        local_adapter = deepcopy(response)
+        del local_adapter["conversation"]
+        del local_adapter["metadata"]
+        variants.append(local_adapter)
+        for field, value in (
+            ("type", "structured_outputs"),
+            ("role", "user"),
+            ("status", "in_progress"),
+            ("response_id", "other"),
+            ("content", [content, content]),
+        ):
+            variant = deepcopy(response)
+            variant["output"][0][field] = value
+            variants.append(variant)
+        for text in (
+            '{"case_id":"other","decision":"failed","failure_code":"policy_evidence_invalid"}',
+            '{"case_id":"%s","decision":"approved","failure_code":"%s"}' % (case_id, failure),
+            '{"case_id":"%s","decision":"failed","failure_code":"%s","extra":1}'
+            % (case_id, failure),
+            '{"case_id":"%s","decision":"failed","failure_code":"%s","decision":"failed"}'
+            % (case_id, failure),
+            "{",
+            " " * 4097,
+            "[" * 1000 + "]" * 1000,
+        ):
+            variant = deepcopy(response)
+            variant["output"][0]["content"][0]["text"] = text
+            variants.append(variant)
+        variant = deepcopy(response)
+        variant["output"].append(deepcopy(variant["output"][0]))
+        variants.append(variant)
+        for variant in variants:
+            with self.subTest(variant=variant):
+                self.assertIsNone(verify(variant))
