@@ -1,0 +1,254 @@
+import hashlib
+import os
+import time
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+from types import SimpleNamespace
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+from uuid import UUID, uuid4
+from unittest.mock import Mock
+
+import jwt
+import psycopg
+from cryptography.hazmat.primitives.asymmetric import rsa
+from fastapi.testclient import TestClient
+from psycopg import sql
+
+from app.composition import create_app
+from app.config import HOSTED_SERVICE_APP_ROLE, Settings
+from app.domain.models import Principal
+from app.infrastructure.identity import EntraIdentity
+from app.order_resolution.application import build_application
+from app.order_resolution.approval_policy import DELEGATED_APPROVAL_PREFIX
+from app.order_resolution.durability import Decision, DecisionCommand
+from app.order_resolution.migrations import upgrade
+from app.order_resolution.persistence import HOSTED_CHANNEL, OrderResolutionStore
+from app.order_resolution.rules import OrderResolutionRules
+
+TENANT = str(UUID(int=1))
+API = str(UUID(int=2))
+OWNER = str(UUID(int=3))
+REVIEWER = str(UUID(int=4))
+WORKLOAD = str(UUID(int=5))
+
+
+@unittest.skipUnless(os.environ.get("LANGGRAPH_TEST_DATABASE_URL"), "isolated PostgreSQL required")
+class HostedThreadClaimTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        source = os.environ["LANGGRAPH_TEST_DATABASE_URL"]
+        schema = "langgraph_case_" + uuid4().hex
+
+        def schema_statement(command):
+            with psycopg.connect(source, autocommit=True) as connection:
+                connection.execute(sql.SQL(command).format(sql.Identifier(schema)))
+
+        schema_statement("CREATE SCHEMA {}")
+        cls.addClassCleanup(schema_statement, "DROP SCHEMA {} CASCADE")
+        parts = urlsplit(source)
+        query = [*parse_qsl(parts.query), ("options", f"-csearch_path={schema}")]
+        cls.dsn = urlunsplit(parts._replace(query=urlencode(query)))
+        upgrade(cls.dsn)
+        settings_query = [(key, value) for key, value in query if key != "sslmode"]
+        cls.settings = Settings(
+            TENANT,
+            API,
+            urlunsplit(parts._replace(query=urlencode(settings_query))),
+            host_mode="hosted",
+            hosted_workflow_endpoint="https://synthetic.example/responses?api-version=fixture",
+            hosted_conversation_endpoint="https://synthetic.example/conversations?api-version=fixture",
+            hosted_workflow_scope="https://ai.azure.com/.default",
+            api_managed_identity_client_id=str(UUID(int=6)),
+            hosted_service_principal_id=WORKLOAD,
+            hosted_service_app_role=HOSTED_SERVICE_APP_ROLE,
+            database_tls_mode="verify-full",
+            database_tls_root_cert="system",
+        )
+        cls.key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        cls.identity = EntraIdentity(
+            cls.settings,
+            SimpleNamespace(
+                get_signing_key_from_jwt=lambda _: SimpleNamespace(key=cls.key.public_key())
+            ),
+        )
+
+    def headers(self, subject=WORKLOAD, *, delegated=False):
+        now = int(time.time())
+        claims = {
+            "iss": f"https://login.microsoftonline.com/{TENANT}/v2.0",
+            "aud": API,
+            "tid": TENANT,
+            "oid": subject,
+            "sub": "synthetic",
+            "ver": "2.0",
+            "iat": now,
+            "nbf": now,
+            "exp": now + 300,
+            "roles": [HOSTED_SERVICE_APP_ROLE],
+        }
+        if delegated:
+            claims["scp"] = "workflow.read workflow.approve"
+        token = jwt.encode(claims, self.key, algorithm="RS256", headers={"kid": "synthetic"})
+        return {"Authorization": f"Bearer {token}"}
+
+    def setUp(self):
+        self.store = OrderResolutionStore(self.dsn)
+        self.addCleanup(self.store.close)
+        self.client = TestClient(
+            create_app(
+                self.settings,
+                build_application(),
+                store=self.store,
+                identity=self.identity,
+                hosted_host=Mock(),
+            )
+        )
+        self.addCleanup(self.client.close)
+        self.owner = Principal(TENANT, OWNER, frozenset({"workflow.read"}), frozenset())
+        self.reviewer = Principal(
+            TENANT,
+            REVIEWER,
+            frozenset({"workflow.read", "workflow.approve"}),
+            frozenset({"Workflow.Approver"}),
+        )
+
+    def create_case(self):
+        order_id = "ORDER-" + uuid4().hex
+        value = OrderResolutionRules().validate(
+            {
+                "order": {
+                    "id": order_id,
+                    "amount": "185.00",
+                    "currency": "USD",
+                    "issue": "late_delivery",
+                    "delay_days": 5,
+                },
+                "policy_evidence": [
+                    {
+                        "policy": "POLICY-LATE@1",
+                        "current": True,
+                        "applicable": True,
+                        "digest_valid": True,
+                    }
+                ],
+            }
+        )
+        case = self.store.create(
+            self.owner,
+            REVIEWER,
+            value,
+            order_id,
+            hashlib.sha256(order_id.encode()).hexdigest(),
+        )
+        proposal = self.store.persist_proposal(case.id)
+        self.assertTrue(proposal.approval_required)
+        binding = {
+            "platform_user_id": "start-caller",
+            "platform_session_id": "start-session",
+            "platform_call_id": "start-call",
+            "conversation_id": "conversation-" + uuid4().hex,
+            "channel": HOSTED_CHANNEL,
+        }
+        self.store.bind_hosted_principal(
+            case.id, self.owner, conversation_id=binding["conversation_id"], principal_kind="owner"
+        )
+        path = f"/api/internal/hosted/v1/cases/{case.id}"
+        response = self.post(path, "/bindings/start", binding)
+        self.assertEqual(response.status_code, 200, response.text)
+        return case, proposal, binding, path
+
+    def post(self, path, operation, body, *, key=None):
+        headers = self.headers()
+        if key is not None:
+            headers["Idempotency-Key"] = f"case:{path.rsplit('/', 1)[1]}:{key}"
+        return self.client.post(path + operation, headers=headers, json=body)
+
+    def test_api_thread_requires_workload_and_case_bound_start(self):
+        case, _, binding, path = self.create_case()
+        route = path + "/workflow/thread"
+        response = self.client.post(route, json=binding, headers=self.headers(delegated=True))
+        self.assertEqual(response.status_code, 401, response.text)
+        response = self.post(path, "/workflow/thread", {**binding, "thread_id": str(uuid4())})
+        self.assertEqual(response.status_code, 422, response.text)
+        for field in ("conversation_id", "platform_user_id", "platform_session_id"):
+            response = self.post(path, "/workflow/thread", {**binding, field: "foreign"})
+            self.assertEqual(response.status_code, 403, response.text)
+        first = self.post(path, "/workflow/thread", binding)
+        second = self.post(path, "/workflow/thread", binding)
+        self.assertEqual(first.status_code, 200, first.text)
+        self.assertEqual(first.headers["cache-control"], "no-store")
+        self.assertEqual(first.json(), second.json())
+        self.assertNotEqual(UUID(first.json()["thread_id"]), case.id)
+        self.assertEqual(self.client.get("/healthz").status_code, 204)
+        self.assertEqual(self.client.get(f"/api/cases/{case.id}").status_code, 401)
+
+    def test_decision_is_atomic_and_callbacks_bind_the_exact_invocation(self):
+        for decision in Decision:
+            with self.subTest(decision=decision):
+                self.assert_review(decision)
+
+    def assert_review(self, decision):
+        case, proposal, binding, path = self.create_case()
+        thread_response = self.post(path, "/workflow/thread", binding)
+        self.assertEqual(thread_response.status_code, 200, thread_response.text)
+        handle = DELEGATED_APPROVAL_PREFIX + uuid4().hex
+        prepared = self.post(
+            path, "/approvals/prepare", {**binding, "request_id": handle}, key="prepare"
+        )
+        self.assertEqual(prepared.status_code, 200, prepared.text)
+        command = DecisionCommand(
+            case_id=str(case.id),
+            proposal_version=proposal.proposal_version,
+            action=proposal.action,
+            destination_id=proposal.destination_id,
+            handle=handle,
+            decision=decision,
+            scope="workflow.approve",
+            channel=HOSTED_CHANNEL,
+        )
+        body = {
+            **binding,
+            "platform_user_id": "fresh-reviewer",
+            "platform_session_id": "review-session",
+            "platform_call_id": "review-call",
+            "proposal_version": proposal.proposal_version,
+            "action": proposal.action,
+            "destination_id": proposal.destination_id,
+            "handle": handle,
+            "decision": decision.value,
+        }
+        denied = self.post(path, "/review/claim", body)
+        self.assertEqual(denied.status_code, 403, denied.text)
+        self.store.bind_hosted_resume_authority(
+            case.id,
+            self.reviewer,
+            conversation_id=binding["conversation_id"],
+            channel=HOSTED_CHANNEL,
+            decision_command=command,
+        )
+        wrong = self.post(path, "/review/claim", {**body, "destination_id": "foreign"})
+        self.assertEqual(wrong.status_code, 403, wrong.text)
+        self.assertIsNone(self.store.get_decision(case.id))
+        with ThreadPoolExecutor(max_workers=2) as workers:
+            results = list(workers.map(lambda _: self.post(path, "/review/claim", body), range(2)))
+        self.assertEqual(
+            sorted(r.status_code for r in results), [200, 403], [r.text for r in results]
+        )
+        winner = next(r for r in results if r.status_code == 200)
+        self.assertEqual(winner.json(), thread_response.json())
+        self.assertEqual(self.store.get_decision(case.id).actor_id, REVIEWER)
+        foreign_call = self.post(
+            path, "/review/effect", {**body, "platform_call_id": "other"}, key="review-effect"
+        )
+        self.assertEqual(foreign_call.status_code, 403, foreign_call.text)
+        for operation, key in (("/review/effect", "review-effect"), ("/review/finish", "finish")):
+            for _ in range(2):
+                response = self.post(path, operation, body, key=key)
+                self.assertEqual(response.status_code, 200, response.text)
+        self.assertTrue(self.store.get(case.id).execution_complete)
+        with self.store.connect() as connection:
+            count = connection.execute(
+                "SELECT count(*) AS total FROM order_resolution_actions WHERE case_id = %s",
+                (case.id,),
+            ).fetchone()["total"]
+        self.assertEqual(count, int(decision == Decision.APPROVED))
