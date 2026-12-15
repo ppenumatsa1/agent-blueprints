@@ -1,0 +1,27 @@
+# Responses and PostgreSQL compatibility probe
+
+This synthetic local integration test uses the native Azure AgentServer
+Responses adapter, LangGraph interrupts, and `AsyncPostgresSaver`. It starts a
+new server process for each request and verifies that the SDK sees distinct
+caller IDs while the same application-mapped thread accepts typed approval
+and rejection. Invalid decisions are rejected before resumption.
+
+The test host is **not a deployable agent**. Its thread mapping is a test
+fixture and its headers are not authenticated. Passing this probe does not
+establish application authorization, Toolbox delegation, Foundry hosting,
+production recovery, or telemetry export.
+
+Use an isolated PostgreSQL database with a dedicated test identity. The test
+creates LangGraph checkpoint tables and leaves synthetic checkpoint records in
+that database. Do not point it at a shared or production database.
+
+From the repository root, in a Python 3.12 environment:
+
+```powershell
+python -m pip install --require-hashes -r golden-paths\workflows\langgraph\order-resolution\verification\tests\hosted\requirements.txt
+$env:PROBE_DATABASE_URL = '<isolated PostgreSQL connection string>'
+python -m unittest discover -s golden-paths\workflows\langgraph\order-resolution\verification\tests\hosted -p test_compatibility.py -v
+```
+
+Without `PROBE_DATABASE_URL` the test is skipped, not passed. On Windows the
+test host selects an event loop supported by psycopg.
