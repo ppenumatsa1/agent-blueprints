@@ -586,9 +586,32 @@ class ResponsesClient:
             not isinstance(output, list)
             or len(output) != 1
             or not isinstance(output[0], dict)
-            or output[0].get("type") != "structured_outputs"
-            or output[0].get("output") != expected
+            or output[0].get("type") != "message"
+            or output[0].get("role") != "assistant"
+            or output[0].get("status") != "completed"
+            or output[0].get("response_id") != record.remote_id
         ):
+            return None
+        content = output[0].get("content")
+        if (
+            not isinstance(content, list)
+            or len(content) != 1
+            or not isinstance(content[0], dict)
+            or content[0].get("type") != "output_text"
+            or not isinstance(content[0].get("text"), str)
+            or len(content[0]["text"]) > 4096
+        ):
+            return None
+        try:
+            pairs = json_module.loads(content[0]["text"], object_pairs_hook=list)
+            if not isinstance(pairs, list) or len(pairs) != len(expected):
+                return None
+            if any(not isinstance(pair, tuple) or len(pair) != 2 for pair in pairs):
+                return None
+            result = dict(pairs)
+        except (ValueError, TypeError, RecursionError):
+            return None
+        if len(result) != len(pairs) or result != expected:
             return None
         return record.remote_id
 

@@ -65,6 +65,10 @@ Toolbox, Responses, or deployed PostgreSQL behavior.
 Verification on the locked `e1e0d5f` baseline plus this backend change: 38
 backend tests passed on Python 3.12 and isolated PostgreSQL 17, including native
 Responses request shapes and non-replay after an ambiguous acknowledgment.
-Runtime-level policy-failure reconciliation still requires verification against
-the native Responses output envelope; the API does not infer a terminal outcome
-from an unrecognized envelope.
+Policy-failure reconciliation accepts a single completed assistant
+`message`/`output_text` containing the exact case, failed decision, and failure
+code, after validating the acknowledged operation and response bindings.
+The message shape was observed on the synthetic local Responses adapter with
+`store=false` and `background=false`; the production background/stored envelope
+and Foundry's conversation and metadata augmentation remain unverified. Missing
+or mismatched authority evidence leaves the outcome unverified.
