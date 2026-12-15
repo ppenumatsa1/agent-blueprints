@@ -49,6 +49,12 @@ review boundaries](../docs/identity-flow.md#assigned-reviewer-and-isolated-poc).
 
 ## Browser controls and recording
 
+For a quick demonstration in the isolated POC, open **Test Tools** and
+choose **Start all demo cases** or **Start demo** for a single scenario.
+These are new synthetic workflow records, not a preview. **Open demo**
+opens the original case; you still decide whether to approve or reject it.
+For independent acceptance runs use the steps below and record each Case ID.
+
 1. To start a fresh case, choose **New Run** if a case is selected. Under
    **Start Workflow**, choose the exact **Synthetic use case** and select
    **Load use case**. Check the preview against the inputs below. Do not edit

@@ -199,6 +199,7 @@ export interface WorkflowClient {
     reviewer: string | null,
     payload: Record<string, unknown>,
     idempotencyKey: string,
+    options?: { signal?: AbortSignal },
   ): Promise<WorkflowCase>;
   read(id: string, options?: { signal?: AbortSignal }): Promise<WorkflowCase>;
   listHistory(options?: {
@@ -998,11 +999,13 @@ export class HttpWorkflowClient implements WorkflowClient {
     reviewer: string | null,
     payload: Record<string, unknown>,
     idempotencyKey: string,
+    options: { signal?: AbortSignal } = {},
   ): Promise<WorkflowCase> {
     return this.request("write", "/api/cases", isWorkflowCase, {
       body: { reviewer_id: reviewer, payload },
       idempotencyKey,
       measurePreparation: true,
+      signal: options.signal,
     });
   }
 

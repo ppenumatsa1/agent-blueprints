@@ -10,6 +10,32 @@ declare global {
 
 const require = createRequire(import.meta.url);
 
+test("starts all supported demo cases and refreshes individual decisions without a reload", async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  await page.goto("/verification/tests/frontend/e2e/studio-fixture.html?demo");
+  await page.locator("#test-tools > summary").click();
+  await page.getByRole("button", { name: "Start all demo cases" }).click();
+  await expect(page.getByRole("button", { name: /^Open demo/ })).toHaveCount(8);
+  await expect(page.getByRole("button", { name: /demo ORS-00[459]/ })).toHaveCount(0);
+  const approval = page.getByRole("region", { name: "Approval" });
+  const output = page.getByRole("region", { name: "Latest Output" });
+  for (const [id, action, state] of [
+    ["ORS-002", "Approve", "Applied"],
+    ["ORS-003", "Reject", "Rejected"],
+  ]) {
+    await page.getByRole("button", { name: `Open demo ${id}` }).click();
+    await expect(output.getByRole("heading", { name: "Awaiting review" })).toBeVisible();
+    await approval.getByRole("button", { name: action, exact: true }).click();
+    await expect(output.getByRole("heading", { name: state, exact: true })).toBeVisible();
+    const status = state === "Applied" ? "completed" : "rejected";
+    await expect(page.getByRole("status", { name: `Case status: ${status}` })).toBeVisible({
+      timeout: 10_000,
+    });
+  }
+});
+
 test("synthetic launcher is accessible and responsive without executing a case", async ({
   page,
 }) => {

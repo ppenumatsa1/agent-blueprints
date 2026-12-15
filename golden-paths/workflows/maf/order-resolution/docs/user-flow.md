@@ -57,7 +57,7 @@ flowchart TD
     F --> G
     G --> H["Check Latest Output for verified applied actions"]
     I["History or open by case ID"] --> D
-    J["Test Tools"] -. "Load input only" .-> B
+    J["Test Tools"] -. "Load input or start a POC demo" .-> B
 ```
 
 - **Selected run** shows a case status, current decision and whether the
@@ -104,9 +104,17 @@ The AG-UI observer describes the read-only connection, not workflow execution.
 Use the authoritative case and Latest Output for decisions and effect state;
 use [observability](observability.md) for approved evidence collection.
 
-## 4. Run isolated checks without touching workflow history
+## 4. Run demos or isolated rule checks
 
-Open **Test Tools** to view the synthetic fixture catalog. **Run case** or
+In the isolated `app_users` POC, **Test Tools → Start all demo cases** starts
+the supported synthetic browser scenarios one at a time. It creates new
+workflow records, including the automatic refund case. Use **Start demo**
+for a single scenario and **Open demo** to inspect or make a decision on the
+original case. The launcher never decides for you. If a start is not
+confirmed, check history before retrying. Replay, worker interruption and
+assigned-reviewer denial remain integration checks.
+
+Under **Isolated rule checks**, **Run case** or
 **Run all** checks the runnable proposal-rule fixtures; inspect **View
 result** for **Rules passed**, **Rules failed** or **Not covered**. Integration
 scenarios are not runnable here; a timeout, denial or unavailable fixture

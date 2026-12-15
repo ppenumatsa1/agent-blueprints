@@ -14,12 +14,19 @@ interface TestToolsProps {
   client: WorkflowClient;
   disabled: boolean;
   onLoad(input: StudioUseCase): void;
+  demo?: {
+    cases: readonly StudioUseCase[];
+    runs: Readonly<Partial<Record<string, string | null>>>;
+    starting: boolean;
+    start(cases: readonly StudioUseCase[]): void;
+    open(caseId: string): void;
+  };
 }
 type Result = { result: IsolatedResult } | { error: string };
 const statusLabel = { passed: "Rules passed", failed: "Rules failed", not_covered: "Not covered" };
 
 /** Uses only the isolated read-scope producer. Never accepts submit/decide callbacks. */
-export function TestTools({ catalog, client, disabled, onLoad }: TestToolsProps) {
+export function TestTools({ catalog, client, disabled, onLoad, demo }: TestToolsProps) {
   const [open, setOpen] = useState(false);
   const [fixtures, setFixtures] = useState<IsolatedCatalog | null>(null);
   const [loading, setLoading] = useState(false);
@@ -167,6 +174,51 @@ export function TestTools({ catalog, client, disabled, onLoad }: TestToolsProps)
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
       <summary>Test Tools</summary>
+      {demo && demo.cases.length > 0 && (
+        <section aria-labelledby="demo-heading">
+          <h3 id="demo-heading">Interactive demo workflows</h3>
+          <p className="hint">
+            Start fresh synthetic workflows. Open each case to inspect its timeline and make any
+            required decision yourself. Replay, worker interruption, and assigned-reviewer denial
+            are not demo workflows.
+          </p>
+          <button
+            type="button"
+            disabled={disabled || !!running || demo.cases.every((item) => item.id in demo.runs)}
+            onClick={() => demo.start(demo.cases)}
+          >
+            {demo.starting ? "Starting demo cases..." : "Start all demo cases"}
+          </button>
+          <ul className="test-case-list" aria-label="Interactive demo cases">
+            {demo.cases.map((item) => {
+              const caseId = demo.runs[item.id];
+              return (
+                <li key={item.id}>
+                  <strong>
+                    {item.id}: {item.title}
+                  </strong>{" "}
+                  {caseId ? (
+                    <button type="button" disabled={disabled} onClick={() => demo.open(caseId)}>
+                      Open demo {item.id}
+                    </button>
+                  ) : caseId === null ? (
+                    <p role="status">Start not confirmed. Check Workflow history before retrying.</p>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={disabled || !!running}
+                      onClick={() => demo.start([item])}
+                    >
+                      Start demo {item.id}
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+      <h3>Isolated rule checks</h3>
       <p className="hint">
         Isolated proposal rules only. These do not submit workflows, make review decisions, or prove
         live Foundry execution, external effects or native HITL.

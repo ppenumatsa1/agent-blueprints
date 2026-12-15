@@ -24,6 +24,16 @@ See the [master checklist](master-checklist.md#current-work) for current work.
   historical baselines. The [existing-POC rollout record](../../golden-paths/workflows/maf/order-resolution/deployment/plan.md)
   remains at its established path so dated evidence links stay stable.
 
+## 2026-12-15 - Interactive POC demos and workspace refresh
+
+The deployed **Run case** action returned a rule result, not a reviewable
+workflow. The frontend candidate adds separate single-case and batch demo
+actions using existing authenticated submission and review in the isolated
+`app_users` POC. Unconfirmed starts stop the batch; no automated decision
+or technical fault case is run. Workspace refresh no longer allows
+event-triggered and periodic case reads to compete. No API service change,
+authorization change, or acceptance run is implied.
+
 ## 2026-12-15 - Order Resolution manual acceptance preparation
 
 The owner accepted the consolidated documentation baseline at `8559611`.

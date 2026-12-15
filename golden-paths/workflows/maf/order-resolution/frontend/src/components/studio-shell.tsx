@@ -36,6 +36,16 @@ export interface StudioShellProps {
 }
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const demoScenarioIds = new Set([
+  "ORS-001",
+  "ORS-002",
+  "ORS-003",
+  "ORS-006",
+  "ORS-007",
+  "ORS-008-digest-invalid",
+  "ORS-008-expired",
+  "ORS-008-non-applicable",
+]);
 
 function message(error: unknown): string {
   return error instanceof WorkflowClientError
@@ -65,6 +75,11 @@ export function StudioShell({
   const [historyRefresh, setHistoryRefresh] = useState(0);
   const [activityRefresh, setActivityRefresh] = useState(0);
   const [eventRefresh, setEventRefresh] = useState(0);
+  const handledEventRefresh = useRef(0);
+  const demoSubmission = useRef<AbortController | null>(null);
+  const demoCaseToFocus = useRef<string | null>(null);
+  const selectedRunHeading = useRef<HTMLHeadingElement>(null);
+  const [demoRuns, setDemoRuns] = useState<Partial<Record<string, string | null>>>({});
   const submission = useRef<{ fingerprint: string; key: string } | null>(null);
   const recordRequest = useRef(0);
   const projectionGeneration = useRef(0);
@@ -89,10 +104,26 @@ export function StudioShell({
       ? submissionPolicy
       : null;
   const submissionMode = policyEnabled ? (currentPolicy?.mode ?? null) : "assigned_reviewer";
+  const demoCases =
+    submissionMode === "app_users" && profile.useCaseCatalog?.status === "available"
+      ? profile.useCaseCatalog.cases.filter((item) => demoScenarioIds.has(item.id))
+      : [];
   const studioViewVersion = profile.studioViewVersion;
   const studioEnabled = !!profile.studio && (!!client.studioView || studioViewVersion === 2);
   const selectedCaseId = record?.id;
   const view = studio?.case_id === selectedCaseId ? studio : null;
+
+  useEffect(() => {
+    setDemoRuns({});
+    return () => demoSubmission.current?.abort();
+  }, [client, signedIn]);
+
+  useEffect(() => {
+    if (selectedCaseId && demoCaseToFocus.current === selectedCaseId) {
+      demoCaseToFocus.current = null;
+      selectedRunHeading.current?.focus();
+    }
+  }, [selectedCaseId]);
 
   useEffect(() => {
     if (!signedIn || !policyEnabled) {
@@ -231,41 +262,17 @@ export function StudioShell({
   );
 
   useEffect(() => {
-    if (!eventRefresh || !signedIn || !selectedCaseId) return;
-    const request = new AbortController();
-    const requestNumber = recordRequest.current;
-    let active = true;
-    const timeout = setTimeout(() => request.abort(), 15_000);
-    void abortableRead(client.read(selectedCaseId, { signal: request.signal }), request.signal)
-      .then((updated) => {
-        if (!active || request.signal.aborted || recordRequest.current !== requestNumber) return;
-        if (updated.id !== selectedCaseId)
-          throw new WorkflowClientError("The service returned a mismatched case.");
-        setRecord(updated);
-        setRefreshError("");
-      })
-      .catch((reason: unknown) => {
-        if (!active || recordRequest.current !== requestNumber) return;
-        if (reason instanceof WorkflowClientError && reason.accessUnverified) setRecord(null);
-        setRefreshError(request.signal.aborted ? "Case refresh timed out." : message(reason));
-      })
-      .finally(() => clearTimeout(timeout));
-    return () => {
-      active = false;
-      clearTimeout(timeout);
-      request.abort();
-    };
-  }, [eventRefresh, selectedCaseId, signedIn, client]);
-
-  useEffect(() => {
-    if (!signedIn || busy || !record || record.execution_complete) return;
+    if (!signedIn || busy || !record) return;
+    const refreshNow = eventRefresh !== handledEventRefresh.current;
+    handledEventRefresh.current = eventRefresh;
+    if (!refreshNow && record.execution_complete) return;
     const current = record;
     const requestNumber = recordRequest.current;
     let active = true;
     let timer: ReturnType<typeof setTimeout>;
     let timeout: ReturnType<typeof setTimeout>;
     let controller: AbortController | undefined;
-    function schedule() {
+    function schedule(delay = 5_000) {
       timer = setTimeout(() => {
         const request = new AbortController();
         controller = request;
@@ -281,6 +288,8 @@ export function StudioShell({
         void Promise.race([read, expired])
           .then((updated) => {
             if (active && recordRequest.current === requestNumber) {
+              if (updated.id !== current.id)
+                throw new WorkflowClientError("The service returned a mismatched case.");
               setRefreshError("");
               setRecord(updated);
               if (
@@ -291,7 +300,7 @@ export function StudioShell({
                 setHistoryRefresh((value) => value + 1);
                 setActivityRefresh((value) => value + 1);
               }
-              schedule();
+              if (!updated.execution_complete) schedule();
             }
           })
           .catch((reason: unknown) => {
@@ -299,7 +308,7 @@ export function StudioShell({
               if (reason instanceof WorkflowClientError && reason.accessUnverified) {
                 setRecord(null);
               } else {
-                schedule();
+                if (!current.execution_complete) schedule();
               }
               setRefreshError(message(reason));
             }
@@ -307,16 +316,25 @@ export function StudioShell({
           .finally(() => {
             clearTimeout(timeout);
           });
-      }, 5_000);
+      }, delay);
     }
-    schedule();
+    schedule(refreshNow ? 0 : 5_000);
     return () => {
       active = false;
       clearTimeout(timer);
       clearTimeout(timeout);
       controller?.abort();
     };
-  }, [signedIn, busy, record, client]);
+  }, [signedIn, busy, record, client, eventRefresh]);
+
+  useEffect(() => {
+    if (!signedIn || busy) return;
+    const refreshVisible = () => {
+      if (document.visibilityState === "visible") setHistoryRefresh((value) => value + 1);
+    };
+    document.addEventListener("visibilitychange", refreshVisible);
+    return () => document.removeEventListener("visibilitychange", refreshVisible);
+  }, [signedIn, busy]);
 
   async function run(operation: () => Promise<void>) {
     setError("");
@@ -398,6 +416,37 @@ export function StudioShell({
     });
   }
 
+  async function startDemoCases(items: readonly StudioUseCase[]) {
+    if (busy || demoSubmission.current || submissionMode !== "app_users") return;
+    const controller = new AbortController();
+    demoSubmission.current = controller;
+    try {
+      await run(async () => {
+        for (const item of items) {
+          if (controller.signal.aborted) return;
+          if (item.id in demoRuns || !demoCases.includes(item)) continue;
+          try {
+            const result = await client.submit(null, item.payload, crypto.randomUUID(), {
+              signal: AbortSignal.any([controller.signal, AbortSignal.timeout(120_000)]),
+            });
+            if (controller.signal.aborted) return;
+            setDemoRuns((values) => ({ ...values, [item.id]: result.id }));
+          } catch (reason) {
+            if (controller.signal.aborted) return;
+            setDemoRuns((values) => ({ ...values, [item.id]: null }));
+            throw new WorkflowClientError(
+              `${item.id}: ${message(reason)} Check Workflow history; the batch stopped.`,
+            );
+          } finally {
+            if (!controller.signal.aborted) setHistoryRefresh((value) => value + 1);
+          }
+        }
+      });
+    } finally {
+      demoSubmission.current = null;
+    }
+  }
+
   async function decide(decision: "approved" | "rejected") {
     if (
       !record ||
@@ -459,13 +508,22 @@ export function StudioShell({
   }
 
   async function refreshWorkspace() {
+    recordRequest.current += 1;
+    projectionGeneration.current += 1;
     await run(async () => {
       if (policyEnabled) setCapabilityRetry((value) => value + 1);
       setHistoryRefresh((value) => value + 1);
       setActivityRefresh((value) => value + 1);
       if (record) {
-        const updated = await client.read(record.id);
-        setRecord(updated);
+        try {
+          const updated = await client.read(record.id);
+          if (updated.id !== record.id)
+            throw new WorkflowClientError("The service returned a mismatched case.");
+          setRecord(updated);
+        } catch (reason) {
+          if (reason instanceof WorkflowClientError && reason.accessUnverified) setRecord(null);
+          throw reason;
+        }
       }
     });
   }
@@ -664,6 +722,20 @@ export function StudioShell({
                 client={client}
                 disabled={busy}
                 onLoad={loadTestInput}
+                demo={
+                  demoCases.length
+                    ? {
+                        cases: demoCases,
+                        runs: demoRuns,
+                        starting: busy && demoSubmission.current !== null,
+                        start: (items) => void startDemoCases(items),
+                        open: (id) => {
+                          demoCaseToFocus.current = id;
+                          void selectHistoryRecord(id);
+                        },
+                      }
+                    : undefined
+                }
               />
             )}
             {newRun ? (
@@ -686,7 +758,9 @@ export function StudioShell({
             ) : record && status ? (
               <section className="card run-workspace" aria-labelledby="run-heading">
                 <div className="run-heading">
-                  <h2 id="run-heading">Selected run</h2>
+                  <h2 id="run-heading" ref={selectedRunHeading} tabIndex={-1}>
+                    Selected run
+                  </h2>
                   <span
                     className={`status-badge status-${status}`}
                     role="status"

@@ -261,6 +261,62 @@ if (new URLSearchParams(location.search).has("durable")) {
 }
 
 const root = document.getElementById("root");
+if (new URLSearchParams(location.search).has("demo")) {
+  client.studioSubmissionCapabilities = async () => ({
+    schema_version: "workflow-studio-capabilities/1",
+    approval_mode: "app_users",
+  });
+  client.submit = async (reviewer, payload) => {
+    if (reviewer !== null) throw new Error("Demo cases must not assign a reviewer.");
+    const id = crypto.randomUUID();
+    const record: WorkflowCase = {
+      ...cases[1],
+      id,
+      correlation_id: id,
+      payload: {
+        ...payload,
+        proposal: {
+          version: 1,
+          action: "partial_refund_10",
+          destination_id: "synthetic",
+          approval_required: true,
+        },
+      },
+      decision_handle: "demo-handle",
+      decision_channel: "api",
+    };
+    cases.push(record);
+    return record;
+  };
+  client.decide = async (id, decision) => {
+    const index = cases.findIndex((item) => item.id === id);
+    if (index < 2) throw new Error("Expected a newly created demo case.");
+    const before = cases[index];
+    cases[index] = {
+      ...before,
+      decision,
+      status: decision === "approved" ? "completed" : "rejected",
+      execution_complete: true,
+    };
+    return before;
+  };
+  client.studioView = async (id) => {
+    const record = await client.read(id);
+    const pending = record.decision === "pending";
+    return {
+      ...fixtureView,
+      schema_version: "workflow-studio/2",
+      case_id: id,
+      latest_output: {
+        ...fixtureView.latest_output,
+        state: pending ? "awaiting_review" : record.decision === "approved" ? "applied" : "rejected",
+      },
+      decision_availability: pending
+        ? { allowed: true, reason: "eligible", allowed_decisions: ["approved", "rejected"] }
+        : { allowed: false, reason: "not_pending", allowed_decisions: [] },
+    };
+  };
+}
 if (!root) throw new Error("Missing fixture root.");
 createRoot(root).render(
   <WorkflowWorkspace

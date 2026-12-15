@@ -53,6 +53,26 @@ function workspace(api: WorkflowClient) {
 }
 
 describe("server-selected submission policy", () => {
+  it("stops a demo batch on an unconfirmed start and does not resend that case", async () => {
+    const submit = vi.fn()
+      .mockResolvedValueOnce(record)
+      .mockRejectedValueOnce(new WorkflowClientError("Hosted outcome unknown."));
+    const api = client({
+      studioSubmissionCapabilities: vi.fn().mockResolvedValue(capability("app_users")),
+      submit,
+    });
+    render(workspace(api));
+    fireEvent.click(screen.getByText("Test Tools", { selector: "summary" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Start all demo cases" }));
+    await screen.findByText("Start not confirmed. Check Workflow history before retrying.");
+    expect(screen.getByRole("button", { name: "Open demo ORS-001" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Start demo ORS-002" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Start demo ORS-003" })).toBeEnabled();
+    expect(submit).toHaveBeenCalledTimes(2);
+    expect(submit.mock.calls[0][2]).not.toBe(submit.mock.calls[1][2]);
+    expect(api.decide).not.toHaveBeenCalled();
+  });
+
   it("uses shared mode without a reviewer and reuses an ambiguous submission key", async () => {
     const submit = vi.fn().mockRejectedValue(new WorkflowClientError("Try again."));
     const api = client({
@@ -79,6 +99,7 @@ describe("server-selected submission policy", () => {
     });
     render(workspace(api));
     const input = await screen.findByLabelText("Reviewer object ID");
+    expect(screen.queryByText("Interactive demo workflows")).not.toBeInTheDocument();
     expect(input).toBeRequired();
     fireEvent.change(input, { target: { value: reviewer } });
     fireEvent.click(screen.getByRole("button", { name: "Submit issue" }));
