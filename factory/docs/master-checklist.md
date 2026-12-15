@@ -13,14 +13,15 @@ The owner accepted the documentation baseline at `8559611`, completed
 manual business testing results, and the three POC dispositions below on
 December 15, 2026. The accepted scope is the existing isolated synthetic POC,
 not a first deployment or production readiness claim. The Golden Path lock
-follows [PR #69](https://github.com/ppenumatsa1/agent-blueprints/pull/69) merge
-and post-merge verification.
+is recorded below after [PR #69](https://github.com/ppenumatsa1/agent-blueprints/pull/69)
+merged and post-merge verification passed.
 See [verification and evidence boundaries](../../golden-paths/workflows/maf/order-resolution/verification/README.md).
 `ORS-004` and `ORS-005` below refer to the executable
 [golden scenarios](../../golden-paths/workflows/maf/order-resolution/verification/scenarios/order-resolution/golden-cases.json).
 
 | Work | Status and acceptance | Evidence and next action |
 | --- | --- | --- |
+| MAF Order Resolution Golden Path | **Accepted and locked at POC maturity on December 15, 2026.** Applies only to the existing isolated synthetic POC. | [Merged baseline `488bcde`](https://github.com/ppenumatsa1/agent-blueprints/commit/488bcde2d216c9b9523991968cc69f3e3738b740) and [closure evidence](issues-fixes-changes.md#2026-12-15---order-resolution-poc-acceptance-and-closure). Environment retirement requires separate approval. |
 | Documentation consolidation | **Accepted at `8559611`.** Both README entry points distinguish current guidance from historical evidence. | [Scope and evidence record](issues-fixes-changes.md#2026-12-15---factory-and-order-resolution-documentation-consolidation). Extend the accepted structure without reopening the review. |
 | Manual business acceptance | **Accepted by the owner on December 15, 2026.** This is owner sign-off on the completed business testing, not a Copilot rerun or a per-scenario evidence claim. | [Manual guide](../../golden-paths/workflows/maf/order-resolution/verification/manual-testing.md) and [acceptance record](issues-fixes-changes.md#2026-12-15---order-resolution-poc-acceptance-and-closure). Keep detailed case evidence private. |
 | Interactive POC demos | **Reported UI defects fixed and deployed.** Test Tools starts reviewable cases, leaves history and decisions available during a batch, and refreshes outcomes without reloading. Rule checks remain separate. | [Demo flow](../../golden-paths/workflows/maf/order-resolution/docs/user-flow.md#4-run-demos-or-isolated-rule-checks). The held-submission browser regression and Azure smoke passed for frontend source `f79623e`. |
