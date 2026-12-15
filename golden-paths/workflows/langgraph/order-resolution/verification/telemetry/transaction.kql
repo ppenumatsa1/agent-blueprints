@@ -1,0 +1,14 @@
+// Supply an observed W3C trace ID and narrow UTC window. Empty ID returns no rows.
+let operationId = "";
+let windowStart = ago(1h);
+let windowEnd = now();
+union withsource=tableName AppRequests, AppDependencies
+| where TimeGenerated between (windowStart .. windowEnd)
+| where isnotempty(operationId) and OperationId == operationId
+| extend caseId = tostring(Properties["order_resolution.case_id"]),
+    toolName = tostring(Properties["order_resolution.tool.name"]),
+    toolOutcome = tostring(Properties["order_resolution.tool.outcome"]),
+    effectOutcome = tostring(Properties["order_resolution.effect.outcome"])
+| project TimeGenerated, tableName, AppRoleName, OperationId, Id, ParentId,
+    Name, Success, ResultCode, DurationMs, caseId, toolName, toolOutcome, effectOutcome
+| order by TimeGenerated asc
