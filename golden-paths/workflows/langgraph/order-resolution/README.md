@@ -18,6 +18,9 @@ MAF acceptance and its Azure environment do not transfer to this Golden Path.
 | Business outcomes, personas, policy and acceptance | [Business specification](docs/business-specification.md) |
 | Components, state boundaries and topology | [4+1 architecture](docs/architecture.md) |
 | Compare the two implementations without inheriting evidence | [Parity matrix](docs/parity-matrix.md) |
+| Review Studio journeys and acceptance | [User flow](docs/user-flow.md), [manual testing](verification/manual-testing.md) |
+| Review Azure declarations and identity boundaries | [Foundation](infra/README.md), [deployment](deployment/README.md), [identity flow](docs/identity-flow.md) |
+| Understand evaluation and telemetry evidence | [Synthetic evaluation](verification/evaluations/README.md), [observability](docs/observability.md) |
 | Locate maturity and contributor safeguards | [Contributor workflow](../../../../AGENTS.md), [POC policy](../../../../factory/maturity/poc.yaml) |
 
 ## Standalone boundary

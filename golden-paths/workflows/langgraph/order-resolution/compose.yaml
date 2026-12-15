@@ -23,6 +23,7 @@ services:
       DATABASE_URL: postgresql://blueprint:${POSTGRES_PASSWORD:?Set a URL-safe local POSTGRES_PASSWORD}@postgres:5432/blueprint
       DATABASE_AUTH_MODE: password
       DATABASE_TLS_MODE: disable
+      WORKFLOW_HOST: local
       ENTRA_TENANT_ID: ${ENTRA_TENANT_ID:?Set the development Entra tenant ID}
       ENTRA_API_CLIENT_ID: ${ENTRA_API_CLIENT_ID:?Set the development Entra API client ID}
     depends_on:

@@ -429,6 +429,8 @@ def ci(repo, sha, number, attempts=60, pause=30):
         "maf-independent",
         "maf-browser",
         "langgraph-business",
+        "langgraph-evidence-tools",
+        "langgraph-infrastructure",
         "langgraph-frontend",
         "langgraph-browser",
         "langgraph-compose",

@@ -26,6 +26,17 @@ See the [master checklist](master-checklist.md#current-work) for current work.
 
 ## 2026-12-15 - LangGraph Order Resolution integration foundation
 
+Integrated the authorized Azure foundation and scoped preview, standalone
+Business service, Studio, and evaluation/telemetry source handoffs. Added
+exact-head CI jobs for local Bicep compilation and offline evidence tooling.
+The integrated Bicep compile, preview-script parse and 11 evidence-tool
+tests passed without contacting Azure resources. The Business lock exported
+unchanged; the first local locked run installed hash-verified wheels from
+the package mirror but timed out during one concurrent MCP test. Studio's
+isolated owner checks are not evidence of actual workflow-node mapping.
+FastAPI/runtime, cohosting against PostgreSQL, full Compose smoke, security
+scans, configured-model results and exported telemetry remain separate gaps.
+
 Started the independently packaged LangGraph Order Resolution sibling from
 `e1e0d5f`, without changing the accepted MAF runtime or authoring-playbook
 ownership. Added project entry points, a 4+1 architecture, business acceptance
