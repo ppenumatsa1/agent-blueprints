@@ -918,7 +918,9 @@ class AcceptanceFaultTests(unittest.TestCase):
             ),
             patch("tests.backend.live_acceptance.LiveClient", return_value=client) as factory,
             patch("tests.backend.live_acceptance._payload", return_value={}),
-            patch("tests.backend.live_acceptance._result", return_value={"observed": True}) as result,
+            patch(
+                "tests.backend.live_acceptance._result", return_value={"observed": True}
+            ) as result,
         ):
             client.snapshot.return_value = snapshot
             results = create_results(
@@ -1157,7 +1159,8 @@ class AcceptanceFaultTests(unittest.TestCase):
                     self.subTest(case=case_id, variant=name),
                     patch.dict("os.environ", env, clear=True),
                     patch(
-                        "tests.backend.live_acceptance.create_results", return_value={case_id: observation}
+                        "tests.backend.live_acceptance.create_results",
+                        return_value={case_id: observation},
                     ),
                     redirect_stdout(output),
                 ):

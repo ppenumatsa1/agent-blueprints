@@ -132,9 +132,9 @@ the verification and readiness schemas are proposed at `0.3.0`:
 
 | Schema | Purpose |
 | --- | --- |
-| [Blueprint manifest](../contracts/blueprint-manifest.schema.json) | Names a blueprint, framework, execution strategy, capabilities, and per-host compatibility with evidence. |
-| [Verification contract](../contracts/verification-contract.schema.json) | Describes requirements, criticality, domains, checks, evidence and freshness policy, maturity gates, and optional production controls. |
-| [Readiness report](../contracts/readiness-report.schema.json) | Records disclosures, per-requirement results, evidence, approval, applicable risk acceptance, and the gate outcome. |
+| [Blueprint manifest](../verification/contracts/blueprint-manifest.schema.json) | Names a blueprint, framework, execution strategy, capabilities, and per-host compatibility with evidence. |
+| [Verification contract](../verification/contracts/verification-contract.schema.json) | Describes requirements, criticality, domains, checks, evidence and freshness policy, maturity gates, and optional production controls. |
+| [Readiness report](../verification/contracts/readiness-report.schema.json) | Records disclosures, per-requirement results, evidence, approval, applicable risk acceptance, and the gate outcome. |
 
 Version `0.3.0` is a breaking change from `0.2.0`: classify and tag every
 requirement through human review, supply the report disclosure arrays, and
@@ -176,6 +176,6 @@ Track that blocked handoff in
 [#33](https://github.com/ppenumatsa1/agent-blueprints/issues/33). This
 reference contract does not authorize implementation of the producer.
 
-The [examples](../contracts/examples/), `fixture://` references, and placeholder
+The [examples](../verification/contracts/examples/), `fixture://` references, and placeholder
 digests are entirely synthetic. They are not evidence that a blueprint,
 customer, or deployment has been validated.

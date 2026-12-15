@@ -3,10 +3,14 @@ targetScope = 'resourceGroup'
 param namePrefix string
 param location string
 param tags object
-param workspaceName string
+param environmentId string
+param environmentDefaultDomain string
 param apiIdentityId string
 param apiIdentityClientId string
 param apiIdentityName string
+param readerIdentityId string
+param readerIdentityClientId string
+param readerIdentityName string
 param webIdentityId string
 param apiEntraClientId string
 param apiEntraAppIdUri string
@@ -22,6 +26,13 @@ param modelDeploymentName string
 param postgresHost string
 param postgresDatabaseName string
 param hostedWorkflowEndpoint string
+param hostedConversationEndpoint string
+param hostedServicePrincipalId string
+param businessAllowedClientIds string
+param oboAllowedScopes string
+param reviewBlueprintScope string
+param hostedToolsEnabled bool = false
+param approvalMode 'assigned_reviewer' | 'app_users'
 param agentVersion string
 param deploymentRevision string
 param acceptanceMode bool
@@ -52,33 +63,6 @@ var apiSecrets = concat([
   }
 ], keyVaultSecrets)
 
-resource workspace 'Microsoft.OperationalInsights/workspaces@2025-07-01' existing = {
-  name: workspaceName
-}
-
-resource environment 'Microsoft.App/managedEnvironments@2025-07-01' = {
-  name: '${namePrefix}-cae'
-  location: location
-  tags: tags
-  properties: {
-    appLogsConfiguration: {
-      destination: 'log-analytics'
-      logAnalyticsConfiguration: {
-        customerId: workspace.properties.customerId
-        sharedKey: workspace.listKeys().primarySharedKey
-      }
-    }
-    publicNetworkAccess: 'Enabled'
-    workloadProfiles: [
-      {
-        name: 'Consumption'
-        workloadProfileType: 'Consumption'
-      }
-    ]
-    zoneRedundant: false
-  }
-}
-
 resource api 'Microsoft.App/containerApps@2025-07-01' = {
   name: '${namePrefix}-api'
   location: location
@@ -89,10 +73,11 @@ resource api 'Microsoft.App/containerApps@2025-07-01' = {
     type: 'UserAssigned'
     userAssignedIdentities: {
       '${apiIdentityId}': {}
+      '${readerIdentityId}': {}
     }
   }
   properties: {
-    environmentId: environment.id
+    environmentId: environmentId
     workloadProfileName: 'Consumption'
     configuration: {
       activeRevisionsMode: 'Single'
@@ -157,6 +142,26 @@ resource api 'Microsoft.App/containerApps@2025-07-01' = {
               value: 'https://${web.properties.configuration.ingress.fqdn}'
             }
             {
+              name: 'BUSINESS_ALLOWED_CLIENT_IDS'
+              value: businessAllowedClientIds
+            }
+            {
+              name: 'BUSINESS_ALLOWED_HOSTS'
+              value: '${namePrefix}-api.${environmentDefaultDomain}'
+            }
+            {
+              name: 'BUSINESS_DATABASE_DSN'
+              value: 'postgresql://${uriComponent(readerIdentityName)}@${postgresHost}:5432/${postgresDatabaseName}?sslmode=verify-full&sslrootcert=system'
+            }
+            {
+              name: 'BUSINESS_DATABASE_MI_CLIENT_ID'
+              value: readerIdentityClientId
+            }
+            {
+              name: 'BUSINESS_RESOURCE_URL'
+              value: 'https://${namePrefix}-api.${environmentDefaultDomain}/api/business'
+            }
+            {
               name: 'DATABASE_URL'
               value: 'postgresql://${uriComponent(apiIdentityName)}@${postgresHost}:5432/${postgresDatabaseName}?sslmode=verify-full&sslrootcert=system'
             }
@@ -209,6 +214,10 @@ resource api 'Microsoft.App/containerApps@2025-07-01' = {
               value: apiEntraClientId
             }
             {
+              name: 'ENTRA_API_APP_ID_URI'
+              value: apiEntraAppIdUri
+            }
+            {
               name: 'ENTRA_TENANT_ID'
               value: tenant().tenantId
             }
@@ -217,12 +226,60 @@ resource api 'Microsoft.App/containerApps@2025-07-01' = {
               value: hostedWorkflowEndpoint
             }
             {
+              name: 'HOSTED_CONVERSATION_ENDPOINT'
+              value: hostedConversationEndpoint
+            }
+            {
+              name: 'HOSTED_SERVICE_PRINCIPAL_ID'
+              value: hostedServicePrincipalId
+            }
+            {
+              name: 'HOSTED_SERVICE_APP_ROLE'
+              value: 'Hosted.Workflow.Invoke'
+            }
+            {
               name: 'HOSTED_WORKFLOW_SCOPE'
               value: 'https://ai.azure.com/.default'
             }
             {
               name: 'OBO_ENABLED'
-              value: 'false'
+              value: 'true'
+            }
+            {
+              name: 'OBO_MANAGED_IDENTITY_CLIENT_ID'
+              value: apiIdentityClientId
+            }
+            {
+              name: 'OBO_ALLOWED_SCOPES'
+              value: oboAllowedScopes
+            }
+            {
+              name: 'ORDER_RESOLUTION_NATIVE_BUSINESS_ENABLED'
+              value: 'true'
+            }
+            {
+              name: 'ORDER_RESOLUTION_TOOL_MCP_ENABLED'
+              value: string(hostedToolsEnabled)
+            }
+            {
+              name: 'ORDER_RESOLUTION_HOSTED_TOOLS_ENABLED'
+              value: string(hostedToolsEnabled)
+            }
+            {
+              name: 'ORDER_RESOLUTION_NATIVE_RESUME_REVIEW_ENABLED'
+              value: 'true'
+            }
+            {
+              name: 'ORDER_RESOLUTION_REVIEW_BLUEPRINT_SCOPE'
+              value: reviewBlueprintScope
+            }
+            {
+              name: 'ORDER_RESOLUTION_APPROVAL_MODE'
+              value: approvalMode
+            }
+            {
+              name: 'ORDER_RESOLUTION_POC_SCOPE'
+              value: approvalMode == 'app_users' ? 'isolated-development' : ''
             }
             {
               name: 'PGSSLROOTCERT'
@@ -251,45 +308,6 @@ resource api 'Microsoft.App/containerApps@2025-07-01' = {
   }
 }
 
-resource apiAuthentication 'Microsoft.App/containerApps/authConfigs@2025-07-01' = {
-  parent: api
-  name: 'current'
-  properties: {
-    globalValidation: {
-      excludedPaths: [
-        '/healthz'
-      ]
-      unauthenticatedClientAction: 'Return401'
-    }
-    httpSettings: {
-      requireHttps: true
-    }
-    identityProviders: {
-      azureActiveDirectory: {
-        enabled: true
-        registration: {
-          clientId: apiEntraClientId
-          openIdIssuer: '${az.environment().authentication.loginEndpoint}${tenant().tenantId}/v2.0'
-        }
-        validation: {
-          allowedAudiences: [
-            apiEntraClientId
-            apiEntraAppIdUri
-          ]
-        }
-      }
-    }
-    login: {
-      tokenStore: {
-        enabled: false
-      }
-    }
-    platform: {
-      enabled: true
-    }
-  }
-}
-
 resource web 'Microsoft.App/containerApps@2025-07-01' = {
   name: '${namePrefix}-web'
   location: location
@@ -303,7 +321,7 @@ resource web 'Microsoft.App/containerApps@2025-07-01' = {
     }
   }
   properties: {
-    environmentId: environment.id
+    environmentId: environmentId
     workloadProfileName: 'Consumption'
     configuration: {
       activeRevisionsMode: 'Single'
@@ -332,7 +350,7 @@ resource web 'Microsoft.App/containerApps@2025-07-01' = {
             }
             {
               name: 'API_UPSTREAM_HOST'
-              value: '${namePrefix}-api.${environment.properties.defaultDomain}'
+              value: '${namePrefix}-api.${environmentDefaultDomain}'
             }
           ]
           resources: {
@@ -349,8 +367,6 @@ resource web 'Microsoft.App/containerApps@2025-07-01' = {
   }
 }
 
-output environmentName string = environment.name
-output environmentId string = environment.id
 output apiName string = api.name
 output apiFqdn string = api.properties.configuration.ingress.fqdn
 output webName string = web.name

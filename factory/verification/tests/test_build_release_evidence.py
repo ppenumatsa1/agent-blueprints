@@ -21,8 +21,7 @@ class BuildReleaseEvidenceTests(unittest.TestCase):
                 {
                     **metadata,
                     "cases": {
-                        f"ORS-{number:03d}": {"outcome": "passed"}
-                        for number in range(1, 10)
+                        f"ORS-{number:03d}": {"outcome": "passed"} for number in range(1, 10)
                     },
                 }
             ),
@@ -106,9 +105,7 @@ class BuildReleaseEvidenceTests(unittest.TestCase):
             )
             report = validate_release_evidence(output, root)
         self.assertEqual(manifest["dimensions"]["implementation"]["status"], "passed")
-        self.assertEqual(
-            manifest["dimensions"]["azure_runtime"]["status"], "unverified"
-        )
+        self.assertEqual(manifest["dimensions"]["azure_runtime"]["status"], "unverified")
         self.assertEqual(manifest["dimensions"]["production"]["status"], "blocked")
         self.assertEqual(report["dimensions"]["implementation"]["status"], "passed")
         self.assertEqual(report["overall_status"], "blocked")

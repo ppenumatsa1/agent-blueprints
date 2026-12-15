@@ -2,5 +2,18 @@
   "name": "order-resolution",
   "private": true,
   "type": "module",
-  "workspaces": ["frontend"]
+  "workspaces": ["frontend"],
+  "scripts": {
+    "lint": "eslint frontend/src \"frontend/*.ts\" verification/tests/frontend \"verification/*.mjs\"",
+    "format:check": "prettier --check \"frontend/src/**/*.{ts,tsx}\" \"frontend/*.ts\" \"verification/tests/frontend/**/*.{ts,tsx}\" \"verification/*.mjs\"",
+    "format": "prettier --write \"frontend/src/**/*.{ts,tsx}\" \"frontend/*.ts\" \"verification/tests/frontend/**/*.{ts,tsx}\" \"verification/*.mjs\""
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.4",
+    "eslint": "9.39.4",
+    "globals": "16.5.0",
+    "prettier": "3.8.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.75.0"
+  }
 }

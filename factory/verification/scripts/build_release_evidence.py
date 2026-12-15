@@ -45,9 +45,7 @@ def _artifact_state(kind, document):
     return outcome if outcome in STATE_PRECEDENCE else "unverified"
 
 
-def _check_metadata(
-    document, source_revision, *, deployment_revision=None, environment=None
-):
+def _check_metadata(document, source_revision, *, deployment_revision=None, environment=None):
     if document.get("source_revision") != source_revision:
         raise ValueError("Evidence source revision mismatch.")
     if (
@@ -318,9 +316,7 @@ def main():
             human_review=args.human_review,
         )
     except (OSError, ValueError, json.JSONDecodeError) as error:
-        print(
-            f"Release evidence build failed: {type(error).__name__}.", file=sys.stderr
-        )
+        print(f"Release evidence build failed: {type(error).__name__}.", file=sys.stderr)
         return 2
     return 0
 

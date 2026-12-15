@@ -114,9 +114,7 @@ def graph_url(value: str, *, expected_path: str | None = None) -> str:
         parsed = urlsplit(url)
         port = parsed.port
     except ValueError:
-        raise ReviewerError(
-            "Microsoft Graph returned an invalid continuation URL."
-        ) from None
+        raise ReviewerError("Microsoft Graph returned an invalid continuation URL.") from None
     if (
         parsed.scheme != "https"
         or parsed.hostname != "graph.microsoft.com"
@@ -137,9 +135,7 @@ class GraphClient:
         self._opener = build_opener(NoRedirect())
         self.allow_demo_cleanup = False
 
-    def request(
-        self, method: str, path: str, body: dict[str, Any] | None = None
-    ) -> dict[str, Any]:
+    def request(self, method: str, path: str, body: dict[str, Any] | None = None) -> dict[str, Any]:
         url = graph_url(path)
         route = urlsplit(url).path
         cleanup_disable = (
@@ -160,14 +156,10 @@ class GraphClient:
         if not (method in ("GET", "POST") or cleanup_disable or cleanup_assignment) or (
             method == "POST"
             and route != "/v1.0/users"
-            and not re.fullmatch(
-                r"/v1\.0/servicePrincipals/[0-9a-f-]{36}/appRoleAssignedTo", route
-            )
+            and not re.fullmatch(r"/v1\.0/servicePrincipals/[0-9a-f-]{36}/appRoleAssignedTo", route)
         ):
             raise ReviewerError("This Graph operation is outside the reviewer scope.")
-        if route.endswith("/appRoleAssignments") or route.endswith(
-            "/appRoleAssignedTo"
-        ):
+        if route.endswith("/appRoleAssignments") or route.endswith("/appRoleAssignedTo"):
             operation = "app-role assignment"
         elif route.startswith("/v1.0/users"):
             operation = "user"
@@ -193,9 +185,7 @@ class GraphClient:
         )
         try:
             with self._opener.open(request, timeout=30) as response:
-                status = (
-                    getattr(response, "status", None) if method == "DELETE" else None
-                )
+                status = getattr(response, "status", None) if method == "DELETE" else None
                 raw = response.read(MAX_RESPONSE_BYTES + 1)
         except HTTPError as error:
             status = error.code
@@ -285,9 +275,7 @@ class GraphClient:
         url = graph_url(path)
         expected_path = urlsplit(url).path
         is_user_assignments = bool(
-            re.fullmatch(
-                r"/v1\.0/users/[0-9a-f-]{36}/appRoleAssignments", expected_path
-            )
+            re.fullmatch(r"/v1\.0/users/[0-9a-f-]{36}/appRoleAssignments", expected_path)
         )
         seen: set[str] = set()
         items: list[dict[str, Any]] = []
@@ -300,22 +288,16 @@ class GraphClient:
             if is_user_assignments and page_number == 0:
                 count = page.get("@odata.count")
                 if type(count) is not int or count < 0:
-                    raise GraphError(
-                        "Microsoft Graph did not return an assignment count."
-                    )
+                    raise GraphError("Microsoft Graph did not return an assignment count.")
                 expected_count = count
             values = page.get("value")
-            if not isinstance(values, list) or not all(
-                isinstance(item, dict) for item in values
-            ):
+            if not isinstance(values, list) or not all(isinstance(item, dict) for item in values):
                 raise ReviewerError("Microsoft Graph returned an invalid collection.")
             items.extend(values)
             next_link = page.get("@odata.nextLink")
             if next_link is None:
                 if is_user_assignments and len(items) != expected_count:
-                    raise GraphError(
-                        "Microsoft Graph assignment count changed or was incomplete."
-                    )
+                    raise GraphError("Microsoft Graph assignment count changed or was incomplete.")
                 return items
             if not isinstance(next_link, str):
                 raise ReviewerError("Microsoft Graph returned an invalid continuation.")
@@ -363,14 +345,10 @@ class ReviewerJournal:
         self.lock = self.path.with_name(self.path.name + ".lock")
         roots = [Path(__file__).resolve().parents[2]]
         roots.extend(
-            parent
-            for parent in Path(__file__).resolve().parents
-            if (parent / ".git").exists()
+            parent for parent in Path(__file__).resolve().parents if (parent / ".git").exists()
         )
         if any(self.path.is_relative_to(root) for root in roots):
-            raise ReviewerError(
-                "The reviewer journal must be outside the project and checkout."
-            )
+            raise ReviewerError("The reviewer journal must be outside the project and checkout.")
         self.target_hash = fingerprint(
             target.tenant_id,
             target.api_client_id,
@@ -396,9 +374,7 @@ class ReviewerJournal:
                 "The reviewer journal is locked; inspect the previous operation before retrying."
             ) from None
         except OSError:
-            raise ReviewerError(
-                "The private reviewer journal cannot be opened."
-            ) from None
+            raise ReviewerError("The private reviewer journal cannot be opened.") from None
         try:
             if self.path.is_symlink():
                 raise ReviewerError("The reviewer journal cannot be a symbolic link.")
@@ -409,9 +385,7 @@ class ReviewerJournal:
                     or (os.name == "posix" and details.st_mode & 0o077)
                     or (hasattr(os, "getuid") and details.st_uid != os.getuid())
                 ):
-                    raise ReviewerError(
-                        "The reviewer journal must be private to the operator."
-                    )
+                    raise ReviewerError("The reviewer journal must be private to the operator.")
                 try:
                     self.data = json.loads(self.path.read_text(encoding="utf-8"))
                 except (OSError, UnicodeDecodeError, json.JSONDecodeError):
@@ -437,9 +411,7 @@ class ReviewerJournal:
         try:
             self.lock.rmdir()
         except OSError:
-            raise ReviewerError(
-                "The reviewer journal lock could not be released."
-            ) from None
+            raise ReviewerError("The reviewer journal lock could not be released.") from None
 
     def _validate(self) -> None:
         if (
@@ -448,9 +420,7 @@ class ReviewerJournal:
             or self.data["schema_version"] not in ("1", "2")
             or self.data["target_hash"] != self.target_hash
         ):
-            raise ReviewerError(
-                "The reviewer journal does not match the selected target."
-            )
+            raise ReviewerError("The reviewer journal does not match the selected target.")
         for key in ("user", "assignment"):
             record = self.data[key]
             if record is None:
@@ -468,9 +438,7 @@ class ReviewerJournal:
                     or normalized is None
                     or normalized != record["request_id"]
                 ):
-                    raise ReviewerError(
-                        "The reviewer journal contains an invalid operation."
-                    )
+                    raise ReviewerError("The reviewer journal contains an invalid operation.")
                 allowed_keys.add("request_id")
             if (
                 not isinstance(record, dict)
@@ -480,9 +448,7 @@ class ReviewerJournal:
                 or not isinstance(record["binding_hash"], str)
                 or not re.fullmatch(r"[a-f0-9]{64}", record["binding_hash"])
             ):
-                raise ReviewerError(
-                    "The reviewer journal contains an invalid operation."
-                )
+                raise ReviewerError("The reviewer journal contains an invalid operation.")
 
     def _save(self) -> None:
         temporary = self.path.with_name(f".{self.path.name}.{secrets.token_hex(8)}.tmp")
@@ -500,9 +466,7 @@ class ReviewerJournal:
                 finally:
                     os.close(directory)
         except OSError:
-            raise ReviewerError(
-                "The reviewer journal could not be persisted."
-            ) from None
+            raise ReviewerError("The reviewer journal could not be persisted.") from None
         finally:
             if temporary.exists():
                 temporary.unlink()
@@ -515,20 +479,14 @@ class ReviewerJournal:
             return
         if record["binding_hash"] == binding_hash and (
             (operation == "user" and record["status"] == "rejected")
-            or (
-                operation == "assignment"
-                and record["status"] == "confirmed"
-                and confirm_removed
-            )
+            or (operation == "assignment" and record["status"] == "confirmed" and confirm_removed)
         ):
             return
         raise ReviewerError(
             f"The prior {operation} write is not safely repeatable; inspect it first."
         )
 
-    def pending(
-        self, operation: str, binding_hash: str, *, confirm_removed: bool = False
-    ) -> None:
+    def pending(self, operation: str, binding_hash: str, *, confirm_removed: bool = False) -> None:
         self.require_new(operation, binding_hash, confirm_removed=confirm_removed)
         self.data[operation] = {"status": "pending", "binding_hash": binding_hash}
         self._save()
@@ -550,9 +508,7 @@ class ReviewerJournal:
     def confirmed(self, operation: str, binding_hash: str) -> None:
         record = self.data[operation]
         if record is not None and record["binding_hash"] != binding_hash:
-            raise ReviewerError(
-                f"The reviewer journal has a different {operation} binding."
-            )
+            raise ReviewerError(f"The reviewer journal has a different {operation} binding.")
         self.data[operation] = {"status": "confirmed", "binding_hash": binding_hash}
         self._save()
 
@@ -614,16 +570,12 @@ def load_spec(path: Path) -> Spec:
         or not isinstance(value["mail_nickname"], str)
         or not re.fullmatch(r"[A-Za-z0-9._-]{1,64}", value["mail_nickname"])
     ):
-        raise ReviewerError(
-            "Reviewer specification is not an isolated development reviewer."
-        )
+        raise ReviewerError("Reviewer specification is not an isolated development reviewer.")
     return Spec(value["enabled"], value["display_name"], value["mail_nickname"])
 
 
 def target_from_args(args: argparse.Namespace) -> Target:
-    if not all(
-        (args.tenant_id, args.api_client_id, args.requester_id, args.reviewer_upn)
-    ):
+    if not all((args.tenant_id, args.api_client_id, args.requester_id, args.reviewer_upn)):
         raise ReviewerError(
             "Tenant, existing API client, requester object ID and reviewer UPN are required."
         )
@@ -659,9 +611,7 @@ def az_json(*arguments: str) -> dict[str, Any]:
     except (OSError, subprocess.TimeoutExpired):
         raise ReviewerError("Azure CLI could not complete authentication.") from None
     if result.returncode:
-        raise ReviewerError(
-            "Azure CLI authentication failed; check the selected identity."
-        )
+        raise ReviewerError("Azure CLI authentication failed; check the selected identity.")
     try:
         output = json.loads(result.stdout)
     except json.JSONDecodeError:
@@ -692,11 +642,7 @@ def graph_client(target: Target) -> GraphClient:
         target.tenant_id,
     )
     token = credential.get("accessToken")
-    if (
-        not isinstance(token, str)
-        or not token
-        or credential.get("tokenType") != "Bearer"
-    ):
+    if not isinstance(token, str) or not token or credential.get("tokenType") != "Bearer":
         raise ReviewerError("Azure CLI did not return a Microsoft Graph bearer token.")
     return GraphClient(token)
 
@@ -716,8 +662,7 @@ def checked_user(
     upn = value.get("userPrincipalName")
     if (
         not isinstance(upn, str)
-        or value.get("userType")
-        not in (("Member", "Guest") if allow_guest else ("Member",))
+        or value.get("userType") not in (("Member", "Guest") if allow_guest else ("Member",))
         or value.get("accountEnabled") is not True
         or (
             require_cloud_only
@@ -753,9 +698,7 @@ def reviewer_lookup(client: GraphClient, target: Target) -> dict[str, Any] | Non
         raise
 
 
-def assignments(
-    client: GraphClient, reviewer_id: str, resource_id: str, role_id: str
-) -> bool:
+def assignments(client: GraphClient, reviewer_id: str, resource_id: str, role_id: str) -> bool:
     query = urlencode({"$filter": f"resourceId eq {resource_id}", "$count": "true"})
     values = client.collection(f"/users/{reviewer_id}/appRoleAssignments?{query}")
     for item in values:
@@ -770,9 +713,7 @@ def assignments(
                 "review it without removing it automatically."
             )
     if len(values) > 1:
-        raise ReviewerError(
-            "Duplicate reviewer assignments require manual reconciliation."
-        )
+        raise ReviewerError("Duplicate reviewer assignments require manual reconciliation.")
     return bool(values)
 
 
@@ -816,9 +757,7 @@ def inspect_target(
         len(organizations) != 1
         or str(organizations[0].get("id", "")).casefold() != target.tenant_id
     ):
-        raise ReviewerError(
-            "Microsoft Graph tenant does not match the selected tenant."
-        )
+        raise ReviewerError("Microsoft Graph tenant does not match the selected tenant.")
     domain = target.reviewer_upn.rsplit("@", 1)[1].casefold()
     domains = organizations[0].get("verifiedDomains")
     if not isinstance(domains, list) or not any(
@@ -856,25 +795,19 @@ def inspect_target(
         or service.get("accountEnabled") is not True
         or service.get("servicePrincipalType") != "Application"
     ):
-        raise ReviewerError(
-            "The selected API must be an existing single-tenant application."
-        )
+        raise ReviewerError("The selected API must be an existing single-tenant application.")
     service_id = guid(service.get("id"), "API service principal object ID")
     roles = service.get("appRoles")
     if not isinstance(roles, list):
         raise ReviewerError("The API app roles could not be verified.")
-    matches = [
-        role for role in roles if isinstance(role, dict) and role.get("value") == ROLE
-    ]
+    matches = [role for role in roles if isinstance(role, dict) and role.get("value") == ROLE]
     if (
         len(matches) != 1
         or matches[0].get("isEnabled") is not True
         or not isinstance(matches[0].get("allowedMemberTypes"), list)
         or "User" not in matches[0].get("allowedMemberTypes", [])
     ):
-        raise ReviewerError(
-            "The API must expose exactly one enabled user approver role."
-        )
+        raise ReviewerError("The API must expose exactly one enabled user approver role.")
     role_id = guid(matches[0].get("id"), "Approver role ID")
     if (
         sum(
@@ -911,22 +844,13 @@ def inspect_target(
     reviewer = reviewer_lookup(client, target)
     if reviewer is None:
         if target.expected_reviewer_id:
-            raise ReviewerError(
-                "The expected reviewer was not found; do not recreate it blindly."
-            )
+            raise ReviewerError("The expected reviewer was not found; do not recreate it blindly.")
         return Snapshot(service_id, role_id, None, False)
     reviewer_id, reviewer_upn = checked_user(reviewer, "Reviewer")
-    if (
-        reviewer_upn.casefold() != target.reviewer_upn.casefold()
-        or reviewer_id == requester_id
-    ):
-        raise ReviewerError(
-            "The reviewer does not match the distinct requested identity."
-        )
+    if reviewer_upn.casefold() != target.reviewer_upn.casefold() or reviewer_id == requester_id:
+        raise ReviewerError("The reviewer does not match the distinct requested identity.")
     if require_adoption and target.expected_reviewer_id != reviewer_id:
-        raise ReviewerError(
-            "An existing reviewer requires its independently verified object ID."
-        )
+        raise ReviewerError("An existing reviewer requires its independently verified object ID.")
     if target.expected_reviewer_id and target.expected_reviewer_id != reviewer_id:
         raise ReviewerError("The existing reviewer object ID does not match.")
     return Snapshot(
@@ -946,9 +870,7 @@ def prompt_password(label: str = "reviewer") -> str:
             password = getpass.getpass(f"Initial {label} password (not echoed): ")
             confirmation = getpass.getpass(f"Confirm initial {label} password: ")
     except getpass.GetPassWarning:
-        raise ReviewerError(
-            "Password entry cannot safely disable terminal echo."
-        ) from None
+        raise ReviewerError("Password entry cannot safely disable terminal echo.") from None
     if password != confirmation or not 16 <= len(password) <= 256:
         raise ReviewerError("Passwords must match and contain 16 to 256 characters.")
     return password
@@ -1001,9 +923,7 @@ def reconcile(
             del password
         reviewer_id = guid(created.get("id"), "Created reviewer object ID")
         if reviewer_id == target.requester_id:
-            raise ReviewerError(
-                "The created reviewer is not distinct from the requester."
-            )
+            raise ReviewerError("The created reviewer is not distinct from the requester.")
         reviewer = client.get(
             selected_path(
                 f"/users/{reviewer_id}",
@@ -1015,10 +935,7 @@ def reconcile(
             )
         )
         verified_id, verified_upn = checked_user(reviewer, "Reviewer")
-        if (
-            verified_id != reviewer_id
-            or verified_upn.casefold() != target.reviewer_upn.casefold()
-        ):
+        if verified_id != reviewer_id or verified_upn.casefold() != target.reviewer_upn.casefold():
             raise ReviewerError("The created reviewer could not be verified.")
         journal.confirm_user(target.reviewer_upn, reviewer_id)
         user_status = "created"
@@ -1029,9 +946,7 @@ def reconcile(
         client, reviewer_id, snapshot.service_principal_id, snapshot.role_id
     )
     assignment_status = "existing"
-    assignment_binding = fingerprint(
-        reviewer_id, snapshot.service_principal_id, snapshot.role_id
-    )
+    assignment_binding = fingerprint(reviewer_id, snapshot.service_principal_id, snapshot.role_id)
     if not present:
         journal.pending(
             "assignment", assignment_binding, confirm_removed=confirm_removed_assignment
@@ -1129,12 +1044,8 @@ def load_demo_spec(path: Path) -> dict[str, tuple[bool, tuple[str, ...]]]:
 class DemoJournal(ReviewerJournal):
     """Reuse the protected, locked and atomically persisted reviewer journal."""
 
-    def __init__(
-        self, path: Path, tenant: str, api: str, service: str, domain: str, prefix: str
-    ):
-        super().__init__(
-            path, Target(tenant, api, tenant, f"{prefix or 'alice'}@{domain}", None)
-        )
+    def __init__(self, path: Path, tenant: str, api: str, service: str, domain: str, prefix: str):
+        super().__init__(path, Target(tenant, api, tenant, f"{prefix or 'alice'}@{domain}", None))
         self.target_hash = (
             fingerprint("demo-1", tenant, api, service, domain, prefix)
             if prefix
@@ -1176,9 +1087,7 @@ class DemoJournal(ReviewerJournal):
                     "disable_pending",
                     "disabled",
                 )
-                or (
-                    item["status"] in ("pending", "rejected") and item["id"] is not None
-                )
+                or (item["status"] in ("pending", "rejected") and item["id"] is not None)
             ):
                 raise ReviewerError("The demo journal contains an invalid user record.")
             if item["status"] not in ("pending", "rejected"):
@@ -1189,8 +1098,7 @@ class DemoJournal(ReviewerJournal):
         for key, item in data["assignments"].items():
             if (
                 not isinstance(item, dict)
-                or set(item)
-                != {"alias", "role", "principal", "role_id", "status", "receipt"}
+                or set(item) != {"alias", "role", "principal", "role_id", "status", "receipt"}
                 or item["alias"] not in DEMO_MATRIX
                 or item["role"] not in DEMO_MATRIX[item["alias"]][1]
                 or key != f"{item['alias']}:{item['role']}"
@@ -1204,9 +1112,7 @@ class DemoJournal(ReviewerJournal):
                     "deleted",
                 )
             ):
-                raise ReviewerError(
-                    "The demo journal contains an invalid assignment record."
-                )
+                raise ReviewerError("The demo journal contains an invalid assignment record.")
             guid(item["principal"], "Journal principal ID")
             guid(item["role_id"], "Journal role ID")
             user = data["users"].get(item["alias"])
@@ -1215,20 +1121,14 @@ class DemoJournal(ReviewerJournal):
                 or user["id"] != item["principal"]
                 or user["status"] in ("pending", "rejected")
             ):
-                raise ReviewerError(
-                    "A demo assignment does not match its journal user."
-                )
+                raise ReviewerError("A demo assignment does not match its journal user.")
             if item["status"] in ("received", "created", "delete_pending", "deleted"):
                 if not isinstance(item["receipt"], str) or not re.fullmatch(
                     r"[A-Za-z0-9_-]{1,256}", item["receipt"]
                 ):
-                    raise ReviewerError(
-                        "The demo journal contains an invalid assignment receipt."
-                    )
+                    raise ReviewerError("The demo journal contains an invalid assignment receipt.")
             elif item["receipt"] is not None:
-                raise ReviewerError(
-                    "The demo journal contains an invalid assignment receipt."
-                )
+                raise ReviewerError("The demo journal contains an invalid assignment receipt.")
 
     def put_user(self, alias: str, status: str, identifier: str | None) -> None:
         self.data["users"][alias] = {"status": status, "id": identifier}
@@ -1270,17 +1170,10 @@ def inspect_demo(
     adoptions: dict[str, str] | None = None,
     *,
     cleanup: bool = False,
-) -> tuple[
-    dict[str, str], dict[str, dict[str, Any] | None], dict[str, list[dict[str, Any]]]
-]:
+) -> tuple[dict[str, str], dict[str, dict[str, Any] | None], dict[str, list[dict[str, Any]]]]:
     organizations = client.collection("/organization?$select=id,verifiedDomains")
-    if (
-        len(organizations) != 1
-        or str(organizations[0].get("id", "")).casefold() != tenant
-    ):
-        raise ReviewerError(
-            "Microsoft Graph tenant does not match the selected tenant."
-        )
+    if len(organizations) != 1 or str(organizations[0].get("id", "")).casefold() != tenant:
+        raise ReviewerError("Microsoft Graph tenant does not match the selected tenant.")
     domains = organizations[0].get("verifiedDomains")
     if not isinstance(domains, list) or not any(
         isinstance(item, dict)
@@ -1312,19 +1205,13 @@ def inspect_demo(
         or service.get("accountEnabled") is not True
         or service.get("servicePrincipalType") != "Application"
     ):
-        raise ReviewerError(
-            "The selected API application and service principal do not match."
-        )
+        raise ReviewerError("The selected API application and service principal do not match.")
     roles = service.get("appRoles")
     if not isinstance(roles, list):
         raise ReviewerError("The API app roles could not be verified.")
     role_ids = {}
     for role in ("Workflow.User", "Order.Support", "Order.Supervisor"):
-        matches = [
-            item
-            for item in roles
-            if isinstance(item, dict) and item.get("value") == role
-        ]
+        matches = [item for item in roles if isinstance(item, dict) and item.get("value") == role]
         if (
             len(matches) != 1
             or matches[0].get("isEnabled") is not True
@@ -1351,23 +1238,17 @@ def inspect_demo(
         )
         return client.collection(f"/users?{query}")
 
-    inventory = (
-        inventory_for(f"startswith(userPrincipalName,'{prefix}-')") if prefix else None
-    )
+    inventory = inventory_for(f"startswith(userPrincipalName,'{prefix}-')") if prefix else None
     adoptions = adoptions or {}
     users = {}
     grants = {}
     for alias, (enabled, _) in DEMO_MATRIX.items():
         upn = f"{demo_local_name(prefix, alias)}@{domain}"
         candidates = (
-            inventory
-            if inventory is not None
-            else inventory_for(f"userPrincipalName eq '{upn}'")
+            inventory if inventory is not None else inventory_for(f"userPrincipalName eq '{upn}'")
         )
         matches = [
-            item
-            for item in candidates
-            if str(item.get("userPrincipalName", "")).casefold() == upn
+            item for item in candidates if str(item.get("userPrincipalName", "")).casefold() == upn
         ]
         if len(matches) > 1:
             raise ReviewerError(f"Duplicate demo user UPN for {alias}.")
@@ -1389,9 +1270,7 @@ def inspect_demo(
                 raise
             direct = None
         if matches and (direct is None or matches[0].get("id") != direct.get("id")):
-            raise ReviewerError(
-                f"Inconsistent demo inventory for {alias}; retry inspection."
-            )
+            raise ReviewerError(f"Inconsistent demo inventory for {alias}; retry inspection.")
         if direct is not None:
             identifier = guid(direct.get("id"), "Demo user object ID")
             if adoptions.get(alias) != identifier:
@@ -1410,15 +1289,9 @@ def inspect_demo(
                     and direct["onPremisesSyncEnabled"] is not None
                 )
             ):
-                raise ReviewerError(
-                    f"Demo user {alias} has incompatible account properties."
-                )
-            query = urlencode(
-                {"$filter": f"resourceId eq {service_id}", "$count": "true"}
-            )
-            assigned = client.collection(
-                f"/users/{identifier}/appRoleAssignments?{query}"
-            )
+                raise ReviewerError(f"Demo user {alias} has incompatible account properties.")
+            query = urlencode({"$filter": f"resourceId eq {service_id}", "$count": "true"})
+            assigned = client.collection(f"/users/{identifier}/appRoleAssignments?{query}")
             allowed = {role_ids[role] for role in DEMO_MATRIX[alias][1]}
             seen = set()
             for item in assigned:
@@ -1452,9 +1325,7 @@ def demo_snapshot(
     adoptions: dict[str, str],
     *,
     cleanup: bool = False,
-) -> tuple[
-    dict[str, str], dict[str, dict[str, Any] | None], dict[str, list[dict[str, Any]]]
-]:
+) -> tuple[dict[str, str], dict[str, dict[str, Any] | None], dict[str, list[dict[str, Any]]]]:
     expected = dict(adoptions)
     for alias, item in journal.data["users"].items():
         identifier = item["id"]
@@ -1462,9 +1333,7 @@ def demo_snapshot(
             if alias in expected and expected[alias] != identifier:
                 raise ReviewerError(f"Adoption conflicts with the journal for {alias}.")
             expected[alias] = identifier
-    return inspect_demo(
-        client, tenant, api, service, domain, prefix, expected, cleanup=cleanup
-    )
+    return inspect_demo(client, tenant, api, service, domain, prefix, expected, cleanup=cleanup)
 
 
 def demo_apply(
@@ -1479,14 +1348,10 @@ def demo_apply(
     password_provider: Callable[[str], str],
 ) -> list[dict[str, Any]]:
     def snapshot():
-        return demo_snapshot(
-            client, journal, tenant, api, service, domain, prefix, adoptions
-        )
+        return demo_snapshot(client, journal, tenant, api, service, domain, prefix, adoptions)
 
     def confirm_receipt(principal: str, role_id: str, receipt: str) -> dict[str, Any]:
-        if not isinstance(receipt, str) or not re.fullmatch(
-            r"[A-Za-z0-9_-]{1,256}", receipt
-        ):
+        if not isinstance(receipt, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,256}", receipt):
             raise ReviewerError("Invalid demo assignment receipt.")
         try:
             observed = client.get(
@@ -1603,18 +1468,12 @@ def demo_apply(
             ]
             if not matches and key in confirmed_receipts:
                 matches = [confirmed_receipts[key]]
-            if record and (
-                record["principal"] != identifier or record["role_id"] != role_id
-            ):
-                raise ReviewerError(
-                    "A demo assignment does not match its journal binding."
-                )
+            if record and (record["principal"] != identifier or record["role_id"] != role_id):
+                raise ReviewerError("A demo assignment does not match its journal binding.")
             if matches:
                 if record and record["status"] == "received":
                     if matches[0].get("id") != record["receipt"]:
-                        raise ReviewerError(
-                            "The observed assignment does not match its receipt."
-                        )
+                        raise ReviewerError("The observed assignment does not match its receipt.")
                     journal.put_assignment(
                         alias, role, identifier, role_id, "created", record["receipt"]
                     )
@@ -1623,9 +1482,7 @@ def demo_apply(
                         raise ReviewerError("The owned assignment receipt has changed.")
                 elif record is None or record["status"] == "pending":
                     # A lost acknowledgement cannot establish ownership.
-                    journal.put_assignment(
-                        alias, role, identifier, role_id, "observed", None
-                    )
+                    journal.put_assignment(alias, role, identifier, role_id, "observed", None)
                 continue
             if record is not None:
                 raise ReviewerError(
@@ -1641,9 +1498,7 @@ def demo_apply(
                 },
             )
             receipt = checked_assignment_receipt(response, identifier, service, role_id)
-            journal.put_assignment(
-                alias, role, identifier, role_id, "received", receipt
-            )
+            journal.put_assignment(alias, role, identifier, role_id, "received", receipt)
             roles, users, grants = snapshot()
             confirm_receipt(identifier, role_id, receipt)
             journal.put_assignment(alias, role, identifier, role_id, "created", receipt)
@@ -1685,35 +1540,23 @@ def demo_cleanup(
         for record in journal.data["assignments"].values():
             if record["alias"] != alias:
                 continue
-            if (
-                record["principal"] != user["id"]
-                or record["role_id"] != roles[record["role"]]
-            ):
-                raise ReviewerError(
-                    "Cleanup assignment no longer matches its journal binding."
-                )
+            if record["principal"] != user["id"] or record["role_id"] != roles[record["role"]]:
+                raise ReviewerError("Cleanup assignment no longer matches its journal binding.")
             if record["status"] in ("pending", "received"):
-                raise ReviewerError(
-                    "Cleanup cannot use an unresolved assignment receipt."
-                )
+                raise ReviewerError("Cleanup cannot use an unresolved assignment receipt.")
             if record["status"] == "delete_pending":
                 raise ReviewerError(
                     "Assignment deletion has an unresolved outcome; independently reconcile it before cleanup."
                 )
             if record["status"] == "created":
                 observed = [
-                    item
-                    for item in grants.get(alias, [])
-                    if item.get("id") == record["receipt"]
+                    item for item in grants.get(alias, []) if item.get("id") == record["receipt"]
                 ]
                 if observed and (
                     len(observed) != 1
-                    or str(observed[0].get("appRoleId", "")).casefold()
-                    != record["role_id"]
+                    or str(observed[0].get("appRoleId", "")).casefold() != record["role_id"]
                 ):
-                    raise ReviewerError(
-                        "Cleanup receipt no longer matches its assignment."
-                    )
+                    raise ReviewerError("Cleanup receipt no longer matches its assignment.")
                 if not observed:
                     raise ReviewerError(
                         "Owned assignment is not observable; reconcile before cleanup."
@@ -1735,9 +1578,7 @@ def demo_cleanup(
             and users[alias]["accountEnabled"]
         ):
             if user["status"] == "disable_pending":
-                raise ReviewerError(
-                    "Account disablement has an unresolved outcome; do not retry."
-                )
+                raise ReviewerError("Account disablement has an unresolved outcome; do not retry.")
             actions.append({"alias": alias, "action": "disable owned account"})
     if not apply:
         return actions
@@ -1769,9 +1610,7 @@ def demo_cleanup(
                 client.disable_demo_user(user["id"])
             _, users, grants = snapshot()
             if users[alias]["accountEnabled"]:
-                raise ReviewerError(
-                    "Disabled account remains enabled; inspect before retrying."
-                )
+                raise ReviewerError("Disabled account remains enabled; inspect before retrying.")
             journal.put_user(alias, "disabled", user["id"])
     return actions
 
@@ -1818,9 +1657,7 @@ def demo_main(argv: list[str]) -> int:
         action="store_true",
         help="Opt in to shared Alice/Bob/Charlie/Dana names; cleanup retains accounts.",
     )
-    parser.add_argument(
-        "--adopt", action="append", default=[], metavar="ALIAS=OBJECT_ID"
-    )
+    parser.add_argument("--adopt", action="append", default=[], metavar="ALIAS=OBJECT_ID")
     args = parser.parse_args(argv)
     try:
         matrix = load_demo_spec(args.spec)
@@ -1828,12 +1665,8 @@ def demo_main(argv: list[str]) -> int:
             raise ReviewerError("Choose generic names or a prefix, not both.")
         if args.inspect and (args.apply or args.cleanup):
             raise ReviewerError("Choose inspection, apply, or cleanup.")
-        if args.discard_generated_passwords and (
-            not args.apply or args.cleanup or args.inspect
-        ):
-            raise ReviewerError(
-                "Discarded generated passwords require demo apply without cleanup."
-            )
+        if args.discard_generated_passwords and (not args.apply or args.cleanup or args.inspect):
+            raise ReviewerError("Discarded generated passwords require demo apply without cleanup.")
         if args.confirm_cleanup and not (args.cleanup and args.apply):
             raise ReviewerError("Cleanup confirmation requires --cleanup --apply.")
         if args.cleanup_alias and not args.cleanup:
@@ -1852,9 +1685,7 @@ def demo_main(argv: list[str]) -> int:
             and (args.cleanup or args.inspect)
             and not args.journal.is_file()
         ):
-            raise ReviewerError(
-                "Read-only inspection and cleanup require an existing journal."
-            )
+            raise ReviewerError("Read-only inspection and cleanup require an existing journal.")
         result: dict[str, Any] = {
             "mode": "offline-plan",
             "users": [
@@ -1868,9 +1699,7 @@ def demo_main(argv: list[str]) -> int:
         }
         if connected:
             if not args.confirm_isolated_development:
-                raise ReviewerError(
-                    "Connected inspection requires --confirm-isolated-development."
-                )
+                raise ReviewerError("Connected inspection requires --confirm-isolated-development.")
             tenant = guid(args.tenant_id, "Tenant ID")
             api = guid(args.api_client_id, "API client ID")
             service_id = guid(args.service_principal_id, "Service principal ID")
@@ -1896,17 +1725,13 @@ def demo_main(argv: list[str]) -> int:
                     )
                 adoptions[alias] = guid(identifier, "Expected demo user object ID")
             if len(set(adoptions.values())) != len(adoptions):
-                raise ReviewerError(
-                    "Demo aliases must use distinct expected object IDs."
-                )
+                raise ReviewerError("Demo aliases must use distinct expected object IDs.")
             target = Target(tenant, api, tenant, f"{prefix or 'alice'}@{domain}", None)
             client = graph_client(target)
             if args.cleanup:
                 if args.apply:
                     client.allow_demo_cleanup = True
-                with DemoJournal(
-                    args.journal, tenant, api, service_id, domain, prefix
-                ) as journal:
+                with DemoJournal(args.journal, tenant, api, service_id, domain, prefix) as journal:
                     actions = demo_cleanup(
                         client,
                         journal,
@@ -1927,9 +1752,7 @@ def demo_main(argv: list[str]) -> int:
                 if args.generic_names:
                     result["accounts"] = "retained; may be shared by other applications"
             elif args.apply:
-                with DemoJournal(
-                    args.journal, tenant, api, service_id, domain, prefix
-                ) as journal:
+                with DemoJournal(args.journal, tenant, api, service_id, domain, prefix) as journal:
                     actions = demo_apply(
                         client,
                         journal,
@@ -2000,12 +1823,8 @@ def main(argv: list[str] | None = None) -> int:
         return demo_main(argv[1:])
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--spec", type=Path, default=SPEC_PATH)
-    parser.add_argument(
-        "--enable", action="store_true", help="Opt in to the development reviewer."
-    )
-    parser.add_argument(
-        "--inspect", action="store_true", help="Inspect Graph without changing it."
-    )
+    parser.add_argument("--enable", action="store_true", help="Opt in to the development reviewer.")
+    parser.add_argument("--inspect", action="store_true", help="Inspect Graph without changing it.")
     parser.add_argument(
         "--apply",
         action="store_true",
@@ -2064,17 +1883,11 @@ def main(argv: list[str] | None = None) -> int:
             )
             return 0
         if not enabled:
-            raise ReviewerError(
-                "The reviewer is disabled; explicitly opt in with --enable."
-            )
+            raise ReviewerError("The reviewer is disabled; explicitly opt in with --enable.")
         if not args.confirm_isolated_development:
-            raise ReviewerError(
-                "Connected operations require --confirm-isolated-development."
-            )
+            raise ReviewerError("Connected operations require --confirm-isolated-development.")
         if args.apply and not args.enable:
-            raise ReviewerError(
-                "Apply requires --enable and --confirm-isolated-development."
-            )
+            raise ReviewerError("Apply requires --enable and --confirm-isolated-development.")
         if args.apply and args.journal is None:
             raise ReviewerError("Apply requires a private journal outside the project.")
         target = target_from_args(args)
@@ -2113,9 +1926,7 @@ def main(argv: list[str] | None = None) -> int:
                 )
             result = {"mode": "applied", "reviewer": user, "assignment": assignment}
             if args.owner_attested_personal_poc:
-                result["environment_isolation"] = (
-                    "owner-attested; not independently verified"
-                )
+                result["environment_isolation"] = "owner-attested; not independently verified"
             if args.show_reviewer_id:
                 result["reviewer_object_id"] = reviewer_id
         print(json.dumps(result, indent=2))

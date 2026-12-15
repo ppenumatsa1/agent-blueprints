@@ -1,6 +1,7 @@
 # Optional build-attestation preflight
 
-`scripts/verify_build_attestations.py` checks attestations for three pinned
+[`deployment/verify_build_attestations.py`](../deployment/verify_build_attestations.py)
+checks attestations for three pinned
 OCI image digests. It is an optional online evidence check, not a gate for
 every POC build. It does not deploy, authorize release, or prove which image
 is running.
@@ -17,7 +18,7 @@ script uses GitHub's online trust configuration; GitHub Enterprise Server and
 offline verification are not supported.
 
 ```text
-python scripts/verify_build_attestations.py --policy <absolute-external-policy.json>
+python deployment/verify_build_attestations.py --policy <absolute-external-policy.json>
 ```
 
 For each digest, the script runs `gh attestation verify` and checks the

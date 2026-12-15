@@ -153,6 +153,7 @@ class PostgresCheckpointStorage:
         checkpoints = await self.list_checkpoints(workflow_name=workflow_name)
         if not checkpoints:
             return None
+
         def timestamp(item: WorkflowCheckpoint) -> datetime:
             parsed = datetime.fromisoformat(item.timestamp)
             return parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=timezone.utc)

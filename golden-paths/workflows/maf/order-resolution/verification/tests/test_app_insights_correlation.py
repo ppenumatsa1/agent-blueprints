@@ -502,10 +502,7 @@ class AppInsightsCorrelationTests(unittest.TestCase):
             },
         )
         self.assertEqual(
-            {
-                item["external_parent_count"]
-                for item in artifact["validated_hosted_traces"]
-            },
+            {item["external_parent_count"] for item in artifact["validated_hosted_traces"]},
             {2},
         )
 
@@ -520,9 +517,7 @@ class AppInsightsCorrelationTests(unittest.TestCase):
             if "foundry_marker=coalesce(" in command[-3]:
                 capture_started.set()
                 if not detail_queried.wait(5):
-                    raise RuntimeError(
-                        "App Insights detail query did not overlap capture"
-                    )
+                    raise RuntimeError("App Insights detail query did not overlap capture")
                 rows = [
                     {
                         "trace_id": item["trace_id"],
@@ -755,11 +750,7 @@ class AppInsightsCorrelationTests(unittest.TestCase):
     def test_workflow_transaction_kql_stays_bounded_and_surfaces_callback_and_failure_signals(
         self,
     ):
-        query_path = (
-            Path(__file__).resolve().parents[1]
-            / "queries"
-            / "workflow-transaction.kql"
-        )
+        query_path = Path(__file__).resolve().parents[1] / "queries" / "workflow-transaction.kql"
         query = query_path.read_text(encoding="utf-8")
         self.assertIn('let operationId = "";', query)
         self.assertIn("isnotempty(operationId) and OperationId == operationId", query)

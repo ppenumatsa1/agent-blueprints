@@ -1,78 +1,44 @@
-# Order Resolution POC deployment plan
+# Order Resolution rollout record: existing POC
 
-## Scope
+This record describes the December 2026 existing-environment rollout for
+[#68](https://github.com/ppenumatsa1/agent-blueprints/pull/68), not the later
+isolated environment in #69. The recorded targets, procedures, statuses, and
+follow-up selections were scoped to that rollout. They do not select or
+authorize new work. For reusable procedures see the [deployment flow](deployment-flow.md)
+and [operations guide](operations.md). For current evidence and owner
+disposition see the [master checklist](../../../../../factory/docs/master-checklist.md#current-work).
 
-Use the existing Order Resolution Azure POC and synthetic data only. The
-implementation branch is based on `e9633b9`; deployment uses the exact
-verified candidate, not this base revision. Keep the PR open for review.
-The authorized operations include building, publishing, deploying, and
-verifying affected components and the required scoped identity and database
-configuration. Do not provision a new environment, delete existing
-resources or data, or apply Prototype checks.
+## Historical scope and acceptance
 
-Use the existing `app_users` approval mode and delegated native Toolbox
-transport. The same authorized actor may submit and review; use other
-authorized identities only where a selected case needs different permissions.
+The authorized target was the existing Azure resource group, PostgreSQL,
+API and SPA, with synthetic data and the selected Alice, Bob, and owner
+profiles. The rollout used the verified candidate rather than base revision
+`e9633b9`. Its scope covered independent API, SPA, hosted runtime, and Business
+REST/MCP verification; scoped identity and database preparation; affected
+component publication; and selected live acceptance. The existing `app_users`
+approval mode and delegated native Toolbox transport were retained. It did
+not select a new environment, resource or data deletion, or Prototype checks.
 
-## Sequence and acceptance
+The selected acceptance separated ten isolated deterministic cases from
+fresh signed-in checks and native model quality. Live cases included
+protected payment allow and deny on each submitter's own case, `app_users`
+approval and rejection, and `ORS-002` with **Order summary** for testing native
+checkpoint restore. A no-summary approval exercised the ordinary hosted
+decision lane, not the delegated checkpoint lane. Earlier pending or
+ambiguous operations were excluded from fresh interruption/replay checks.
 
-1. Establish one canonical Golden Path. Verify an independent copy, including
-   the existing API, SPA, hosted runtime, and Business REST/MCP.
-2. Align runtime configuration, passwordless database roles, publication and
-   recovery. Verify PostgreSQL state and effective permissions before any
-   dependent change. Never replace an unverified database principal with a
-   more privileged fallback.
-3. Run existing regression and security checks and the ten-case POC baseline.
-   Include authorized and denied payment reads. Report deterministic results
-   separately from native model-quality scores; no fixture substitutes for a
-   live model or identity result.
-4. Publish approved images and update only affected components. Check active
-   cases and mixed revisions before changing live traffic; no old checkpoint
-   conversion or destructive cleanup. Reconcile uncertain writes before retry.
-5. Smoke the resulting deployment, exercise selected cases and record
-   functional, security, evaluation, and telemetry results separately.
+The separate SPA follow-up addressed
+[GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5) in
+the relocated npm lock. It selected the SPA image only, with frontend,
+browser, image, CI/security, and protected-boundary checks. It did not change
+the API, Entra, PostgreSQL, or Foundry, or resolve payment discovery.
 
-The rollout follow-up also covers a frontend-only dependency fix for
-[GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5).
-The relocated npm lock still pins the affected Zod version. Verify the
-patched release, refresh only the affected dependency, and run the existing
-frontend, browser, image and security checks. If the exact candidate passes
-and its package is reproducible in CI, replace only the SPA image in the
-existing POC and verify the live UI, proxied health, and protected boundary.
-Keep API, Entra, PostgreSQL, and Foundry unchanged for this follow-up; it does
-not resolve the payment discovery failure.
+The [pre-consolidation plan](https://github.com/ppenumatsa1/agent-blueprints/blob/69a262d761d2edb9a99debea0d59cfd38932f9bc/golden-paths/workflows/maf/order-resolution/deployment/plan.md)
+preserves the original sequence, acceptance criteria, and historical wording.
+Target, identity, and case details and rollback evidence were retained
+privately, outside Git.
 
-The live selection is the SPA and API authentication smoke, Bob's case-bound
-synthetic payment read, Alice's denial for the same requested capability on
-her own case, and a new high-risk approval in the existing `app_users` lane.
-Verify a real delegated call, zero protected output on denial, and one
-recorded effect on an allowed approval. For the functional baseline also
-select fresh Alice-to-Bob approval, rejection, and authorized same-user
-approval; verify their durable decisions and effect counts. Observe native
-checkpoint restore during review by submitting ORS-002 with **Order summary**
-selected; a no-summary approval exercises the ordinary hosted decision lane,
-not the PostgreSQL-backed delegated checkpoint lane. Use existing bounded idempotency and
-recovery regression cases. A live replay or interruption is permitted only
-when the exact fresh case, idempotency key and reconciliation method are
-established and no shared workload is disrupted. Never reuse an earlier
-ambiguous or pending case. Check scoped distributed traces and run the ten
-deterministic evaluations in an isolated database. Separate local, prior
-live and newly observed evidence; distinguish selected tool calls from formal
-provider quality scores. Broader engineering review and additional Golden
-Paths remain deferred.
-
-The existing resource group, PostgreSQL, API and SPA are the authorized
-target; Alice, Bob and the owner's signed-in browser profiles are the
-selected actors. These operations do not authorize bypassing MFA, browser
-consent, identity boundaries or user decisions. Do not delete resources or
-data, or merge the PR. Fix confirmed defects separately; if an operation is
-blocked, continue independent checks and record the precise limitation.
-
-Record target/identity details, source and deployed digests, permission
-observations, and browser evidence outside Git. Keep credentials and tenant
-data out of the PR.
-
-## Progress and open items
+## Recorded rollout outcomes
 
 - Canonical source materialized once from the tracked base and moved to this
   Golden Path. The original architecture HTML remains at its original path.
@@ -423,5 +389,8 @@ data out of the PR.
   remain isolated regression evidence, not fresh live worker interruption or
   same-key replay. Formal live model-quality, model comparison and token/cost
   baselines remain unqualified. The Foundry article comparison is a separate
-  private review artifact, not new POC gates. Keep PR #68 open and unmerged
-  for the user's final review; broader Golden Path optimization follows later.
+  private review artifact, not new POC gates. PR #68 was open for review at
+  the conclusion of these checks, then merged at `794fb11`; its post-merge
+  [readiness run](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/49335760959)
+  passed. These results are not acceptance evidence for the later isolated
+  environment.

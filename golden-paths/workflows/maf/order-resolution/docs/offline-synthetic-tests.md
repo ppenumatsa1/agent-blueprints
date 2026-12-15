@@ -5,13 +5,13 @@ not a browser capability, application sandbox, approval exception, or release
 gate. Production authorization, separation of duties and business execution
 are unchanged. Do not send customer data, credentials or application code.
 
-From the blueprint or independently generated project root, with Python 3.12
-and an operator-owned local Linux Docker engine using default seccomp:
+From the Golden Path root, with Python 3.12 and an operator-owned Docker
+engine running Linux containers with default seccomp:
 
 ```text
-python scripts/run_synthetic_manual_test.py
-python scripts/run_synthetic_manual_test.py --decision approved
-python scripts/run_synthetic_manual_test.py --decision rejected
+python deployment/run_synthetic_manual_test.py
+python deployment/run_synthetic_manual_test.py --decision approved
+python deployment/run_synthetic_manual_test.py --decision rejected
 ```
 
 Default execution runs both decisions in separate containers. The operator
@@ -77,20 +77,16 @@ there is no automatic broad Docker cleanup.
 ## Evidence and limits
 
 ```text
-python -m unittest discover -s scripts/tests -v
+python -m unittest discover -s verification/tests -p test_synthetic_manual_test.py -v
 ```
 
-These explicit tests require real Docker; unavailable Docker is a failure,
-not a skip. They build the image, exercise native approval/rejection and
-runtime denial probes, inject inert caller credential/application canaries,
-and verify that actual network, writable-root, root-user, tmpfs, credential
-environment and entrypoint alterations are rejected **before** Docker start.
-The repository's `tests/test_synthetic_manual_test.py` also checks the
-allowlisted build context, symlinks, remote endpoints, resource/capability
-mutations, timeout cleanup, and absence of success on denied inspection.
-CI repeats real Docker checks in independently instantiated base and Order
-Resolution projects while the source checkout is temporarily unavailable.
-The profile's domain workflow is intentionally **not** loaded by this runner.
+The [launcher tests](../verification/tests/test_synthetic_manual_test.py) cover
+the allowlisted build context, credential exclusion, symlinks, Docker endpoint
+restrictions, inspected runtime policy, and cleanup. The
+[CI job](../../../../../.github/workflows/ci.yml) runs them from an independent
+copy of this Golden Path. This is separate from running the fixture against a
+real Docker engine with the commands above. The runner does not load the
+application's Order Resolution business workflow.
 
 Output is JSON explicitly marked `offline-synthetic-native-approval`,
 `business_effects: 0` and `durable: false`. It is only evidence about this

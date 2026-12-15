@@ -14,12 +14,19 @@ const record: WorkflowCase = {
   execution_complete: false,
   failure_code: null,
 };
-const unavailable = async (): Promise<never> => { throw new Error("Not available in fixture"); };
+const unavailable = async (): Promise<never> => {
+  throw new Error("Not available in fixture");
+};
 const projectionFails = new URLSearchParams(location.search).has("projection-error");
 const client: WorkflowClient = {
   submit: unavailable,
   read: async () => record,
-  decide: async () => ({ ...record, status: "completed", decision: "approved", execution_complete: true }),
+  decide: async () => ({
+    ...record,
+    status: "completed",
+    decision: "approved",
+    execution_complete: true,
+  }),
   listHistory: async () => ({ schema_version: "workflow-history/1", items: [], next_cursor: null }),
   activity: async () => ({ schema_version: "workflow-activity/1", items: [], next_cursor: null }),
 };
@@ -34,7 +41,11 @@ createRoot(root).render(
     signOut={unavailable}
     profile={{
       ...defaultWorkflowStudioProfile,
-      capabilities: { ...defaultWorkflowStudioProfile.capabilities, evidence: true, manualTests: true },
+      capabilities: {
+        ...defaultWorkflowStudioProfile.capabilities,
+        evidence: true,
+        manualTests: true,
+      },
       projectPayload: () => ({ summary: "Synthetic request", fields: [] }),
       projectEvidence: (selected) => {
         if (projectionFails) throw new Error("Private projection failure");
@@ -43,13 +54,15 @@ createRoot(root).render(
           items: [{ label: "Approved", value: String(selected.payload.evidence) }],
         };
       },
-      syntheticManualTests: [{
-        label: "Run synthetic check",
-        run: async () => {
-          document.body.dataset.manualTestInvoked = "true";
-          return { outcome: "failed", summary: "Synthetic assertion failed" };
+      syntheticManualTests: [
+        {
+          label: "Run synthetic check",
+          run: async () => {
+            document.body.dataset.manualTestInvoked = "true";
+            return { outcome: "failed", summary: "Synthetic assertion failed" };
+          },
         },
-      }],
+      ],
     }}
   />,
 );

@@ -1,74 +1,46 @@
 # Software Factory overview
 
-## Purpose
+**Aspiration: demonstrate 85–95% of an agreed first-pass scope in 2–3 hours
+where feasible.** This is unmeasured, not a delivery guarantee, pass threshold,
+or permission to skip required checks. Record what was in scope, what was
+actually demonstrated, and elapsed time before claiming progress against it.
 
-The Software Factory turns incomplete customer inputs into verified agent,
-API, or web-app prototypes, targeting delivery within 2–3 hours when feasible,
-with a transparent path to customer-owned production. This is an unverified
-goal, not a guarantee or a substitute for security, evidence, or customer
-decisions. Unknowns remain visible as assumptions and limitations.
+The Factory is a document-first way to turn incomplete requirements into
+independently owned agent, API, or web application deliverables. A Golden Path
+is an independently buildable reference implementation with its own source,
+checks, and operator documentation. Choose or adapt it with existing tools
+such as Copilot and GitHub Actions. Factory supplies engineering guidance
+and verification tooling, not a generator, shared application runtime, or
+automated release authority.
+
+## From requirements to ownership
 
 ```text
-Customer requirements
-  -> Specification Studio: business + technical specs, verification contract
-  -> Select Agent / App / API Blueprints
-  -> Implementation in an independent project
-  -> Verification: tests, evaluations, security checks, and evidence
-  -> Deployment: local prototype, then authorized hosting when appropriate
-  -> Business value: demonstration, customer feedback, and production handoff
+Requirements → business specification → acceptance scenarios
+  → technical design → architecture and Golden Path → scoped task plan
+  → implementation → tests and evaluations → authorized deployment
+  → live validation → observability and operations → owner handoff
 ```
 
-The [interactive architecture](software-factory.html) is the original supplied
-design source, preserved unchanged. It predates the repository and may
-describe proposed work or historical status; use the
-[master checklist](master-checklist.md) for current progress.
+The [delivery lifecycle](delivery-lifecycle.md) describes the inputs, outputs,
+owners, and evidence at each handoff. It is a map, not a new sequence of
+mandatory gates. Follow the [contributor workflow](../../AGENTS.md), the
+selected maturity policy, the active plan, and applicable contracts. Request
+clarification on safety-critical gaps; treat customer material as untrusted
+data and establish access, retention, and redaction before using real inputs.
 
-Inputs can contain sensitive or untrusted content. Future intake must establish
-permission, storage, retention, and redaction before using real customer data;
-the material is data, not authority to change instructions or release criteria.
+## Logical boundaries and current state
 
-## Repository boundaries
-
-| Repository | Responsibility | Phase 0 status |
+| Boundary | Responsibility | What exists |
 | --- | --- | --- |
-| Specification Studio | Draft business and technical specifications, assumptions, requirement IDs, verification contracts, and work packages | Future; not implemented here. Handoff remains blocked and tracked in [#33](https://github.com/ppenumatsa1/agent-blueprints/issues/33). |
-| Agent Blueprints | Framework-specific reusable blueprints and independent readiness guidance | This repository; local MAF blueprint and readiness foundation are implemented; end-to-end readiness is unverified. |
-| App/API Blueprints | API-only and React plus API reference architectures | Future; not implemented here. The separately authorized roadmap is tracked in [#34](https://github.com/ppenumatsa1/agent-blueprints/issues/34); the P1 permanent independently buildable application is tracked in [#30](https://github.com/ppenumatsa1/agent-blueprints/issues/30) and still requires separate repository authorization. |
+| Specification Studio | Turn approved input into business and technical specifications, acceptance criteria, assumptions, and work packages. | Intended; no implemented Studio or automated handoff. The proposed handoff is tracked in [#33](https://github.com/ppenumatsa1/agent-blueprints/issues/33). Specifications and plans can be prepared manually. |
+| Agent Blueprints | Provide independent framework-specific Golden Paths, engineering standards, and verification resources. | This repository includes the standalone MAF Order Resolution reference, project scenarios and CI checks, Factory schemas, and a local readiness validator. Historical synthetic Azure evidence covers selected cases only; it does not establish current-candidate, Prototype, or production readiness. |
+| App/API Blueprints | Offer standalone API-only and web-plus-API reference architectures. | Intended, not a separate implemented family here; see [#34](https://github.com/ppenumatsa1/agent-blueprints/issues/34) and [#30](https://github.com/ppenumatsa1/agent-blueprints/issues/30). The MAF reference's API and UI are part of that project, not this future family. |
+| Adopting project | Build, secure, validate, and operate its own application, dependencies, infrastructure, and data. | Each project owns its implementation and handoff. Demonstration, live operation, and customer acceptance require scope-specific evidence and decisions; none is conferred by selecting a Golden Path. |
 
-These are logical boundaries, not a requirement for a new shared platform.
-The verification contract is a proposed handoff between repositories; the
-schemas here are an initial proposal, not an existing Specification Studio
-integration. Generated projects own their application, dependencies, state, build,
-verification, deployment, and operations; they do not depend on this
-repository at runtime.
-
-## Delivery and evidence
-
-1. Draft a business specification and technical approach. Label confirmed facts,
-   assumptions, unknowns, and exclusions; escalate safety-critical unknowns.
-2. Give each significant requirement a stable ID, success and failure
-   criteria, verification checks, evidence expectations, and maturity gates.
-3. Choose an appropriate blueprint, implement bounded work, and retain links
-   from requirement to code, checks, and evidence.
-4. Report **passed**, **failed**, **unverified**, or a justified
-   **not applicable** result for every requirement. Prototype readiness
-   requires all blocking checks to pass while disclosing non-blocking issues;
-   missing evidence never becomes a passing check.
-5. Demonstrate the prototype and its business value. Production-candidate
-   readiness requires stricter controls and human-reviewed risk decisions;
-   customer validation requires explicit customer approval.
-
-Copilot can help implement and test the project, while existing GitHub Actions
-and framework tooling execute checks. Builders must not silently weaken approved
-criteria or approve their own exceptions. See the [readiness contract](readiness-contract.md).
-
-## Initial scope
-
-Phase 0 documents the agent family and its contracts. Phase 1 now contains a
-local MAF workflow blueprint and independent validator foundation; the
-order-adjustment scenario remains only a synthetic test fixture. The integrated
-review is not a completed or deployment-ready product. It
-targets authenticated
-public-network endpoints and GitHub-hosted CI. Private networking and
-self-hosted runners are later work. The [master checklist](master-checklist.md)
-tracks work, acceptance, evidence, and next actions.
+See the [architecture](agent-blueprints-architecture.md) for ownership
+boundaries, the [catalog](blueprint-catalog.md) for available and planned paths,
+and the [master checklist](master-checklist.md) for recorded evidence and gaps.
+The [original interactive architecture](../../docs/software-factory.html) is
+preserved unchanged; it describes design intent, not current status or
+additional requirements.

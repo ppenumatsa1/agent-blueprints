@@ -38,6 +38,26 @@ class HostedWorkflowError(BlueprintError):
     pass
 
 
+class HostedAuthenticationFailed(HostedWorkflowError):
+    pass
+
+
+class HostedAccessDenied(HostedWorkflowError):
+    pass
+
+
+class HostedExecutionFailed(HostedWorkflowError):
+    pass
+
+
+class HostedOutcomeUnknown(HostedWorkflowError):
+    pass
+
+
+class HostedOperationPreviouslyRejected(HostedWorkflowError):
+    pass
+
+
 class ToolReadUnavailable(BlueprintError):
     pass
 

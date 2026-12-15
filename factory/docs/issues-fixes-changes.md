@@ -1,8 +1,317 @@
 # Issues, Fixes, and Changes
 
-This log records significant implementation and deployment corrections together
-with their evidence and remaining validation gaps. An entry does not change a
-plan or release status unless the corresponding validation is complete.
+This log records dated decisions, changes, results, and evidence limits.
+Past targets, commands, and statements of pending work describe their original
+scope. They are not current instructions, authorization, or gate results.
+See the [master checklist](master-checklist.md#current-work) for current work.
+
+## Historical sources
+
+- The [Order Resolution engineering issues and fixes](https://github.com/ppenumatsa1/agent-blueprints/blob/69a262d761d2edb9a99debea0d59cfd38932f9bc/golden-paths/workflows/maf/order-resolution/docs/design/issues-changes-fixes.md)
+  are archived at the pre-consolidation revision. Its [design documents](https://github.com/ppenumatsa1/agent-blueprints/tree/69a262d761d2edb9a99debea0d59cfd38932f9bc/golden-paths/workflows/maf/order-resolution/docs/design),
+  [other former guides](https://github.com/ppenumatsa1/agent-blueprints/tree/69a262d761d2edb9a99debea0d59cfd38932f9bc/golden-paths/workflows/maf/order-resolution/docs),
+  and [deployment directory](https://github.com/ppenumatsa1/agent-blueprints/tree/69a262d761d2edb9a99debea0d59cfd38932f9bc/golden-paths/workflows/maf/order-resolution/deployment)
+  preserve the original context without duplicating retired guidance.
+- The [archived application-security evidence](https://github.com/ppenumatsa1/agent-blueprints/blob/69a262d761d2edb9a99debea0d59cfd38932f9bc/golden-paths/workflows/maf/order-resolution/docs/azure-foundry/application-security.md#evidence-and-remaining-live-checks)
+  includes the isolated PostgreSQL 17 container TLS fixture. Normal API
+  startup returned health `204` and protected anonymous access `401`;
+  `pg_stat_ssl` confirmed TLS. The same image rejected a wrong-host
+  certificate signed by the trusted CA and a correct-host certificate signed
+  by an untrusted CA. These were local checks, not Azure deployment evidence.
+- The [earlier Factory checklist](https://github.com/ppenumatsa1/agent-blueprints/blob/ab79eb084c12051cc8e56459bb2de1bf06bfa3e5/docs/master-checklist.md),
+  [work-package plan](https://github.com/ppenumatsa1/agent-blueprints/blob/ab79eb084c12051cc8e56459bb2de1bf06bfa3e5/docs/implementation-plan.md#cross-cutting-pr-acceptance-gates),
+  and [original architecture HTML](../../docs/software-factory.html) are
+  historical baselines. The [existing-POC rollout record](../../golden-paths/workflows/maf/order-resolution/deployment/plan.md)
+  remains at its established path so dated evidence links stay stable.
+
+## 2026-12-15 - Order Resolution POC acceptance and closure
+
+The owner reported completion and explicitly accepted the manual business
+testing results and documentation baseline `8559611` for [PR #69](https://github.com/ppenumatsa1/agent-blueprints/pull/69).
+This records business sign-off, not a new live execution or a reconstructed
+per-scenario result. The root and project README indexes and the manual
+guide match the final workflow and retain the accepted structure.
+
+The reported Test Tools and refresh defects are fixed in frontend source
+`f79623e`. The held-submission Chromium regression verified opening and
+approving a started demo while another was still starting, and rejection
+after the batch resumed. The isolated Azure SPA serves the corrected bundle;
+smoke returned `200` for the page, `204` for proxied health, and `401` for an
+anonymous protected read. The healthy serving API remains at source
+`c60ef3c`. The owner configuration supports submission, self-review, and
+order and payment summaries without changing Alice or Bob's access or
+relaxing assigned-reviewer behavior outside the isolated POC.
+
+At frontend source `f79623e`, [existing CI](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/49611189861)
+and [security](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/49611189905)
+passed, including the isolated deterministic evaluation at 10/10. This is
+not live model-quality evidence. The owner accepted the
+[three technical dispositions](master-checklist.md#current-work): defer the
+unverified live sequential pre-completion `ORS-004`; accept isolated native
+recovery evidence for POC and defer the unverified exact live `ORS-005`
+interruption to Prototype; and accept operation of the existing isolated POC
+only, with clean-environment bootstrap incomplete. Neither environment was
+modified during closure verification.
+
+## 2026-12-15 - Allow review during a POC demo batch
+
+The deployed batch held the shared workspace busy flag until every case
+started, disabling history and **Open demo** even for cases already created.
+The frontend now shows which scenario is starting independently of workspace
+actions and uses compact rows for demo actions. The isolated Chromium fixture
+reproduced the disabled control on the old implementation, then passed opening
+and approving an earlier case with the third submission held, and rejection
+after the batch resumed. The unconfirmed-start regression still passes.
+The server's submission, approval and authorization rules are unchanged.
+
+## 2026-12-15 - Interactive POC demos and workspace refresh
+
+The deployed **Run case** action returned a rule result, not a reviewable
+workflow. The frontend candidate adds separate single-case and batch demo
+actions using existing authenticated submission and review in the isolated
+`app_users` POC. Unconfirmed starts stop the batch; no automated decision
+or technical fault case is run. Workspace refresh no longer allows
+event-triggered and periodic case reads to compete. No API service change,
+authorization change, or acceptance run is implied.
+
+## 2026-12-15 - Order Resolution manual acceptance preparation
+
+The owner accepted the consolidated documentation baseline at `8559611`.
+[PR #69](https://github.com/ppenumatsa1/agent-blueprints/pull/69) adds the
+[manual browser acceptance guide](../../golden-paths/workflows/maf/order-resolution/verification/manual-testing.md)
+and updates entry-point navigation. The guide separates the owner
+single-user demonstration, Alice/Bob review and protected reads, and
+technical evidence that a browser session cannot reproduce. No business
+acceptance, runtime deployment, merge, lock, or retirement was performed.
+Exact live `ORS-004` and `ORS-005` gaps, the assigned-reviewer boundary, and
+fresh-environment bootstrap limitations are not closed by these changes.
+
+Separately, Entra readback confirmed the existing owner account has the
+isolated API's `Workflow.User` and `Order.Supervisor` roles and its two
+principal-scoped delegated grants for the Blueprint and Business API hops.
+Existing SPA workflow scope configuration was confirmed, and Alice and
+Bob's roles and consent were unchanged. No administrative roles,
+application registrations, or approval modes were changed. This verifies
+access configuration, not the owner's live browser outcomes.
+
+## 2026-12-15 - Factory and Order Resolution documentation consolidation
+
+Scope: consolidate authoring and replication guidance with the Factory, and
+put the live behavior, specifications, procedures, and verification boundaries
+with the Order Resolution Golden Path. Retain dated evidence at pinned
+revisions when its originating guide is retired. Keep the original architecture
+HTML unchanged. No runtime, acceptance contract, maturity policy, Azure
+change, merge, or Golden Path lock is selected by this documentation work.
+
+The documentation review covers both README entry points, the authoring
+thought experiment, local links and diagram syntax, and current guidance
+against the implementation. Existing CI and security results for the
+integrated candidate are linked from [PR #69's checks](https://github.com/ppenumatsa1/agent-blueprints/pull/69/checks).
+Prior results are listed separately and do not qualify this candidate or
+any new deployment.
+
+The exact live `ORS-005` interruption after decision commit and before
+native resume acknowledgment and the separate live `ORS-004` sequential
+pre-completion replay are still **unverified**, pending owner disposition.
+No acceptance, waiver, lock, or further live authorization is recorded.
+
+## 2026-12-15 - Isolated POC baseline and evidence limits
+
+The isolated synthetic POC in [#69](https://github.com/ppenumatsa1/agent-blueprints/pull/69)
+verified HTTPS and application-owned authorization, same- and distinct-user
+approvals, rejection, actual protected Toolbox payment allow and deny,
+API-replica restart continuation, and sampled decision trace correlation.
+This did not validate independent human oversight or production readiness.
+The deployed order answer scored relevance and groundedness 5/5 and adherence
+and tool selection 1/1. The direct Toolbox payment read generated no model
+answer to grade. Scoped native synthetic payload capture did not authorize
+credential logging or real customer data.
+
+The API-only least-privilege checkpoint fix at `c60ef3c` did not expand
+grants. In a fresh `ORS-002`, the selected hosted start session changed from
+active to idle before review. The later authorized approval recorded one
+checkpoint claim, one effect, and one terminal event. It did not establish
+worker replacement or exercise a post-decision interruption.
+
+At prior documentation head `69a262d`, [readiness](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/49568074346)
+passed 8/8 jobs, [security](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/49568074535)
+passed 14/14, and the isolated deterministic evaluation passed 10/10.
+The isolated native `ORS-005` fixture exercised the post-decision,
+pre-native-acknowledgment window and preserved the original decision and
+audit with one effect and one terminal event. That fixture is proposed POC
+recovery evidence, not an exact live result. The hosted pre-review stop
+is supplemental only. Deferral of the exact live interruption to Prototype
+has not been approved. The documentation head was not deployed and does
+not change the provenance of serving API source `c60ef3c`.
+
+## 2026-12-15 - Factory and Order Resolution documentation indexes
+
+The [repository README at that revision](https://github.com/ppenumatsa1/agent-blueprints/blob/69a262d761d2edb9a99debea0d59cfd38932f9bc/README.md) connected Factory purpose and
+delivery to the applicable instructions, maturity YAML, verification, and
+Golden Path catalog. The [Order Resolution
+README](https://github.com/ppenumatsa1/agent-blueprints/blob/69a262d761d2edb9a99debea0d59cfd38932f9bc/golden-paths/workflows/maf/order-resolution/README.md) indexed
+architecture, workflow, identity, checks, and operations.
+Local startup and verification procedures stayed with their owning guides.
+The [POC disposition
+proposal at that revision](https://github.com/ppenumatsa1/agent-blueprints/blob/69a262d761d2edb9a99debea0d59cfd38932f9bc/golden-paths/workflows/maf/order-resolution/README.md#poc-disposition-proposal)
+proposed the isolated native ORS-005 crash fixture as POC recovery evidence
+and treated the later successful pre-review hosted stop as supplemental live
+evidence. The exact live post-decision/pre-native-acknowledgment interruption
+remains unverified; any deferral to Prototype needs owner approval. The local
+documentation check passed for 96 relative links, including 23 Markdown
+anchors, across both indexes and the changed references. The original
+architecture HTML stayed byte-identical. The index work did not run
+runtime, live, or readiness checks.
+
+## 2026-12-15 - Order Resolution concurrent submission reconciliation
+
+The original concurrent HTTP 503 ended after the winning `:conversation`
+claim began, before its acknowledgment and before a `:start` existed. A
+fresh synthetic ORS-004 using the isolated functional CLI profile deliberately
+overlapped the same-key submissions by 0.324 s and returned HTTP 503
+`hosted_outcome_unknown` and HTTP 200. Authoritative PostgreSQL readback for
+each case showed one conversation, one native start bound to the winning
+HTTP request, one matching request and binding, one verified USD 7.90
+synthetic effect, one action, and one terminal event.
+
+The [return-or-reconcile
+contract as documented then](https://github.com/ppenumatsa1/agent-blueprints/blob/69a262d761d2edb9a99debea0d59cfd38932f9bc/golden-paths/workflows/maf/order-resolution/docs/azure-foundry/application-security.md)
+neither authorizes a resend nor promises two simultaneous HTTP 200 responses.
+The observed cases reconciled without a duplicate start or effect. Six
+existing focused regressions passed separately (3.794 s). There was no
+runtime fix or deployment. This evidence does not exercise interruption
+after a decision commits and before native acknowledgment.
+
+A separate sequential replay after completion returned the original
+completed case (HTTP 200); a valid changed payload with the same key
+returned HTTP 409. Neither that result nor overlapping initial requests
+establishes the distinct sequential pre-completion check. It remains
+unverified live.
+
+## 2026-12-14 - Order Resolution engineering integration and fresh foundation
+
+In [#69](https://github.com/ppenumatsa1/agent-blueprints/pull/69), the user
+accepted provider-native capture of synthetic model inputs, outputs, tool
+definitions, tool arguments, and request IDs for the isolated POC.
+The [historical operations guidance](https://github.com/ppenumatsa1/agent-blueprints/blob/69a262d761d2edb9a99debea0d59cfd38932f9bc/golden-paths/workflows/maf/order-resolution/docs/operations.md#synthetic-azure-poc-telemetry)
+recorded the scope without changing instrumentation, credential safeguards or
+correlation. Stricter minimization is deferred; this is not a production or
+customer-data decision.
+
+The isolated deployed order answer was graded without replaying the workflow.
+Using the two stored model turns and the actual bound tool call and result,
+Foundry scored the interaction's relevance and groundedness 5/5 and task
+adherence and tool selection 1/1. The direct payment Toolbox path did not
+generate a model answer. The trace-source validator and an earlier tool-schema
+submission did not produce scores; the corrected run used the same stored
+interaction.
+
+The existing pending proposal expired before it could be reviewed after
+normal host idleness. On a fresh synthetic case, a scoped native session
+stop moved the verified start session from active to idle. The subsequent
+authorized review reached checkpoint claim but received HTTP 500.
+Authoritative state showed zero decisions, claims, effects, and terminal
+events; the approval was not repeated. The root cause, the exact
+post-decision fault window, and live same-key replay remain unverified.
+
+The canonical deployment grants permit reading and inserting immutable
+hosted decision intents, not updating them. The real PostgreSQL regression
+reproduced `InsufficientPrivilege` when the claim tried to lock that row.
+The claim now reads the intent under the existing case lock, which also
+serializes intent creation. It retains the binding, proposal and checkpoint
+locks. A concurrent regression using the deployment grants verifies one
+successful claim, a denied duplicate, and one effect after completion. No
+grant, schema, hosted agent, frontend or authentication change is needed.
+Live results are tracked in [#69](https://github.com/ppenumatsa1/agent-blueprints/pull/69);
+fixture results do not prove the original live exception class or an
+interruption after decision commit.
+
+The public Container Apps template no longer configures platform authentication.
+Removed the unused Easy Auth client allowlist helper and its tests. FastAPI and
+the cohosted Business service retain their existing Entra token validation and
+authorization; HTTPS ingress is unchanged. The infrastructure contract checks
+that platform authentication is not deployed. The isolated live rollout still
+needs authenticated acceptance evidence.
+
+The public template now supplies the Blueprint scope already required for
+delegated review and exposes the existing approval mode without changing its
+assigned-reviewer default. The deployment guide distinguishes the Business
+resource mount from the MCP transport target. This changes deployment
+configuration only; deployed approval and tool authorization still need live
+verification.
+
+The isolated app initially rejected summary requests before creating a case
+because the API omitted both existing hosted-tool flags. The public template
+now sets them together for an explicit hosted-summary rollout and keeps them
+disabled by default. This does not change business roles, delegated scopes,
+agent routing, or the Business MCP endpoint.
+
+The existing POC remains intact. PR #68 merged at `794fb11` and passed
+post-merge readiness, including ten deterministic cases. The engineering
+candidate distinguishes caller authorization from downstream service errors
+and known rejection from ambiguous completion. It does not replay a rejected
+or uncertain hosted operation.
+
+Pinned Azure Responses tracing exported a synthetic exception marker even
+with message capture disabled. The hosted runtime disables that emitter and
+retains native MAF model/tool spans. A second local exporter check showed
+FastMCP exporting a synthetic token subject; the cohosted exporter now removes
+the four scoped identity, session and client request attributes. Local
+synthetic checks verify retained correlation, bounded read outcomes and
+reported model usage. This does not establish privacy of arbitrary exception
+events, a standalone Business exporter or Foundry-managed telemetry.
+The integrated review caught type widening in the shared read adapter.
+Separate typed calls preserve the two result contracts and the same runtime
+type and telemetry checks.
+
+The existing evaluation dataset now supports an opt-in native model-quality
+lane for payment and order summaries. It separates deterministic fixture
+results from genuine responses, verifies tool evidence, and records remote
+operation IDs without automatic replay. All ten deterministic cases passed
+against isolated PostgreSQL at `808fa00`. Foundry rejected the first
+order-summary evaluation because the pinned SDK omitted the `tool_definitions`
+mapping for groundedness. The corrected evaluation completed, but the
+adapter rejected the observed `completed` item status. Exact readback
+confirmed the scores without replay; the adapter now accepts that status
+only without item errors and still checks each criterion.
+
+The genuine ORS-010 order-summary response (`94a4ad7`) took 4,500 ms in the
+model stage (194 input, 56 output tokens). ORS-007 payment summary (`cedcb2c`)
+took 4,705 ms (214 input, 72 output tokens). Both used the same
+`gpt-4.1-mini-2025-04-14` deployment for generation and judging, and both
+scored relevance and groundedness 5/5, task adherence and tool selection
+1/1. These runs used fixture identities and synthetic tool transport, not
+the deployed Business service or Toolbox.
+
+The clean standalone API/SPA archive at `94a4ad7` built locally in 94.800
+seconds; the complete Compose check took 133.756 seconds. Health, the
+protected route, SPA fallback, cache/CSP and non-root private checkpoint
+checks passed. This is not a deployed revision check.
+
+The new Azure foundation was created in isolation from the existing POC.
+The initial ARM submission failed on `ServerIsBusy` during PostgreSQL
+configuration. Effective Entra-only and TLS settings met the requirements;
+only the missing workflow database was created and read back. The original
+ARM deployment remains failed. This does not establish schema, runtime
+privileges, safely isolated first hosted publication, application deployment
+or end-to-end operation. See the [recorded foundation checkpoint and limits](https://github.com/ppenumatsa1/agent-blueprints/blob/69a262d761d2edb9a99debea0d59cfd38932f9bc/golden-paths/workflows/maf/order-resolution/deployment/README.md#new-isolated-environment-foundation-checkpoint).
+
+## 2026-12-14 - Order Resolution engineering foundations
+
+Corrected moved local references and separated recorded POC results from
+current procedures. The application-security guide distinguishes delegated
+payment/review from workload starts and the Business database reader from the
+workflow writer. Historical rollout references point to their archived
+records; the original architecture HTML and maturity requirements are unchanged.
+
+Existing CI jobs now invoke pinned Ruff, mypy, ESLint, Prettier, strict
+TypeScript/JavaScript checks and PSScriptAnalyzer. Business remains strict;
+legacy Python type errors and PowerShell warnings remain visible rather than
+being reported as passes. See the [static check coverage at that revision](https://github.com/ppenumatsa1/agent-blueprints/blob/69a262d761d2edb9a99debea0d59cfd38932f9bc/golden-paths/workflows/maf/order-resolution/docs/development.md#static-checks).
+The local Markdown path/anchor audit and Factory regressions passed with the
+existing adapter-dependent skip. Mechanical source formatting is verified in
+isolation and belongs on the integrated revision; CI and live readiness for
+that revision have not been established here.
 
 ## 2026-12-14 - Reproducible delegated payment correction
 
@@ -28,7 +337,7 @@ Isolated verification passed 566 backend, 202 hosted and 18 publisher tests,
 plus all ten deterministic evaluations. Native checkpoint persistence used
 a real isolated PostgreSQL fixture. Affected runtime deployment, fresh Bob
 allow/Alice deny acceptance and exact-head CI/security remain outstanding. See the
-[active plan](../../golden-paths/workflows/maf/order-resolution/deployment/plan.md#replicable-payment-correction-2026-12-14-cst).
+[rollout record](../../golden-paths/workflows/maf/order-resolution/deployment/plan.md#replicable-payment-correction-2026-12-14-cst).
 The infrastructure contract now allows the selected native Toolbox service
 instead of forbidding every azd service; runtime publication stays separate.
 
@@ -78,7 +387,8 @@ review's first consent failure occurred before hosted submission; only that
 known-not-submitted review continued after reconciliation. Earlier ambiguous
 cases were not replayed. Candidate CI also passed all ten isolated
 deterministic evaluations; this is not live model-quality or live
-interruption/replay evidence. PR #68 remains unmerged for final review.
+interruption/replay evidence. PR #68 was still open at this checkpoint and
+later merged at `794fb11`.
 
 ## Order Resolution Golden Path cleanup
 
@@ -86,7 +396,7 @@ interruption/replay evidence. PR #68 remains unmerged for final review.
 Factory assets from the self-contained application. It retires assembly
 overlays and the generator-era Azure bootstrap, preserves the hosted and
 PostgreSQL verification boundaries, and replaces the formal POC scoring
-pipeline with ten deterministic MAF evaluations. The deployment plan tracks
+pipeline with ten deterministic MAF evaluations. The rollout record tracks
 database permissions, exact-head CI and live verification separately.
 
 Candidate `33b919d` passed readiness and security and was deployed to the
@@ -97,16 +407,17 @@ payment-read selections failed at Foundry v24 Toolbox discovery
 (`tools/list`, HTTP `500`, JSON-RPC `-32007`), before entitlement could be
 verified. Operator discovery reproduced the error with a nested upstream
 `HTTP_400`; the exact Toolbox version read was denied. The upstream cause
-remains unknown. Preserve those cases without replay and follow the
-[current deployment plan](../../golden-paths/workflows/maf/order-resolution/deployment/plan.md)
-for the separate functional, security, evaluation, and telemetry outcomes.
+was not established, and those cases were not selected for replay. The
+[rollout record](../../golden-paths/workflows/maf/order-resolution/deployment/plan.md)
+separates functional, security, evaluation, and telemetry outcomes.
 
 The relocated SPA lock retained Zod `4.2.1`, which is affected by
 [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5).
 The frontend pins `4.6.6` without changing other dependencies. Candidate
 `993ecfc` passed readiness and security; the digest-pinned SPA serves all
-traffic and passed live smoke. The API and Foundry were not changed. The
-default-branch alert is separate from the unmerged fix in #68.
+traffic at that checkpoint and passed live smoke. The API and Foundry were
+not changed. The default-branch alert was separate from the fix while #68
+was unmerged.
 
 The functional baseline follow-up corrected stale ownership and readiness
 directions and documented shared-case access and decision eligibility under
@@ -443,7 +754,7 @@ Trajectories matched three fresh traces, but the v23 list label disagreed
 with the v22 detail root; App Insights recorded v23 on both invocation spans
 for each match. Two historical state item 404s remain unclassified. Browser
 export, actual model/tool/token visibility, and evaluation are blocked. See the
-[live verification](../.azure/deployment-plan.md#december-9-live-verification)
+[live verification](https://github.com/ppenumatsa1/agent-blueprints/blob/e9633b982f21df422e649f3702536d5adcb6c779/.azure/deployment-plan.md#december-9-live-verification)
 for results and next actions. No additional deployment, configuration,
 permission changes, or historical replay occurred during verification;
 #62 remains draft.
@@ -456,7 +767,7 @@ the existing trace after an authenticated, successful same-origin submit or
 decision. Its Azure Monitor exporters reuse the configured managed identity.
 No telemetry endpoint or permissions were added. This does not measure
 page views or network round-trip time, and it does not suppress managed
-identity dependencies. See the [browser timing follow-up](../.azure/deployment-plan.md#browser-timing-follow-up)
+identity dependencies. See the [browser timing follow-up](https://github.com/ppenumatsa1/agent-blueprints/blob/e9633b982f21df422e649f3702536d5adcb6c779/.azure/deployment-plan.md#browser-timing-follow-up)
 for the remaining live check.
 
 The approved `ca7b6cd` API/web rollout passed exact-head readiness and
@@ -477,7 +788,7 @@ revision were healthy; public smoke passed. The acceptance driver rejected
 the candidate/deployment revision mismatch before submission. No new cases
 ran, baseline telemetry did not establish benchmark telemetry, and the
 1h28m53s approval wait alone exceeded the 15-minute end-to-end budget.
-See the [benchmark outcome](../.azure/deployment-plan.md#end-of-day-outcome)
+See the [benchmark outcome](https://github.com/ppenumatsa1/agent-blueprints/blob/e9633b982f21df422e649f3702536d5adcb6c779/.azure/deployment-plan.md#end-of-day-outcome)
 for timing, evidence limits and next-session backlog. The private adapter
 and recovery tests remain outside Git; draft #62 is unchanged.
 
@@ -500,14 +811,14 @@ A pinned native GitHub Actions cache stores only dependency downloads, keyed
 by runner platform, shard and manifests. Locked installs and supply-chain
 verification still run on cache hits; no virtual environments or evidence
 are cached. The full isolated root suite and applicable local checks are
-recorded in the [deployment plan](../.azure/deployment-plan.md).
+recorded in the [archived deployment plan](https://github.com/ppenumatsa1/agent-blueprints/blob/e9633b982f21df422e649f3702536d5adcb6c779/.azure/deployment-plan.md#phase-4-implementation-and-ci-qualification-history).
 
 At `04b5040`, matched dependency-cold and dependency-warm runs both passed
 all 14 readiness and 16 security jobs. Cold readiness/security were
 3m53s/4m16s; warm were 3m18s/3m45s, or 3m53s combined including the 8s
 rerun handoff. Exact-key cache misses/saves and later hits were verified on
 the same head and hosted-runner image. This single pair does not attribute
-the full time difference to caching. See the [deployment plan](../.azure/deployment-plan.md)
+the full time difference to caching. See the [archived deployment plan](https://github.com/ppenumatsa1/agent-blueprints/blob/e9633b982f21df422e649f3702536d5adcb6c779/.azure/deployment-plan.md#phase-4-implementation-and-ci-qualification-history)
 for queue, critical-path and cache-overhead details. Live concurrency,
 telemetry ingestion and the 15-minute end-to-end target require a separately
 approved rollout.
@@ -535,7 +846,7 @@ Application Insights verified sanitized HTTP names and path data, visible
 404s, native workflow parentage and the HITL resume link. Foundry UI trace
 retrieval was blocked by tab discovery cancellation. The model/tool probe
 and evaluation were not run because Alice's usable session and the live
-synthetic order binding were not established. See the [deployment plan](../.azure/deployment-plan.md)
+synthetic order binding were not established. See the [archived deployment plan](https://github.com/ppenumatsa1/agent-blueprints/blob/e9633b982f21df422e649f3702536d5adcb6c779/.azure/deployment-plan.md#historical-package-1-qualification-and-rollout)
 and [draft #62](https://github.com/ppenumatsa1/agent-blueprints/pull/62).
 
 ## 2026-12-08 — ORS observability qualification and scan fixtures
@@ -555,7 +866,7 @@ The local Foundry relevance input selects one authorized synthetic order
 summary and excludes order data and authored responses. The project data plane
 listed the existing judge; the evaluation still requires explicit approval
 and a real bounded observation. Browser export still needs approved
-same-origin ingestion. See the [deployment plan](../.azure/deployment-plan.md)
+same-origin ingestion. See the [archived deployment plan](https://github.com/ppenumatsa1/agent-blueprints/blob/e9633b982f21df422e649f3702536d5adcb6c779/.azure/deployment-plan.md#historical-package-1-qualification-and-rollout)
 for qualification and intermediate versus final acceptance on [draft #62](https://github.com/ppenumatsa1/agent-blueprints/pull/62).
 
 ## 2026-12-08 — ORS dependency export and model trace privacy
@@ -723,7 +1034,7 @@ code, gates, maturity policy, or Azure resources changed.
 Reviewed all seven schemas, twelve examples, maturity policies, validators,
 producers, generator copies, consumers, and dependent tests. The detailed
 per-contract audit is preserved at `b82aff2:contracts/README.md`; the current
-[inventory](../contracts/README.md) summarizes applicability and consumers.
+[inventory](../verification/contracts/README.md) summarizes applicability and consumers.
 Clarified that POC 1 does not inherit prototype, production, signed readiness,
 or release-diagnostic gates merely because those assets exist. Preserved
 applicable component provenance, independent outcome checking, protected-tool
@@ -801,7 +1112,7 @@ Separated universal safeguards, selected operations, application procedures
 and execution evidence. Reused scoped authorization without repeated
 approval; made migrations, reviewer preparation, publication and verification
 conditional on the plan and its dependencies. The concise
-[active plan](../.azure/deployment-plan.md) distinguishes authorized
+[then-active plan](https://github.com/ppenumatsa1/agent-blueprints/blob/e9633b982f21df422e649f3702536d5adcb6c779/.azure/deployment-plan.md) distinguishes authorized
 application-mediated synthetic writes from excluded schema and infrastructure
 changes. The [prior plan](https://github.com/ppenumatsa1/agent-blueprints/blob/f5d6be6cc37930169388d401f2a309b4bd65730f/.azure/deployment-plan.md)
 preserves the historical record without making its status or instructions current.
@@ -911,7 +1222,7 @@ deployed. Next: exact-head CI and live verification.
 ### Browser profile exception
 
 The owner authorized a scoped exception for dedicated Edge test profiles in
-the [deployment skill](../.github/skills/azure-poc-deploy/SKILL.md#live-browser-authentication).
+the [deployment skill at the historical baseline](https://github.com/ppenumatsa1/agent-blueprints/blob/e9633b982f21df422e649f3702536d5adcb6c779/.github/skills/azure-poc-deploy/SKILL.md#live-browser-authentication).
 The exception retains browser approvals, user-handled authentication,
 credential and storage privacy, separate actor contexts, and strict-mode
 authorization. Local Playwright remains isolated. Acceptance requires a
@@ -1658,7 +1969,7 @@ authorized retry.
 
 - **Decision:** approved local implementation and verification of two
   permissioned read tools and four demo actors; design and measurable
-  acceptance are in the [profile design](../profiles/order-resolution/overlay/docs/order-resolution.md#permissioned-read-tool-increment).
+  acceptance are in the [archived profile design](https://github.com/ppenumatsa1/agent-blueprints/blob/e9633b982f21df422e649f3702536d5adcb6c779/profiles/order-resolution/overlay/docs/order-resolution.md#permissioned-read-tool-increment).
   Preserve existing deterministic resolution and approval behavior. No
   provider-side tool execution may bypass the application interceptor.
 - **Status:** in progress; source remains uncommitted on baseline `8166f213`.
@@ -1867,7 +2178,7 @@ MFA, and verify exact-head CI before the scoped rollout.
 
 - The user selected GitHub Advanced Security capabilities plus application
   security tests and human finding triage as the future
-  [security gate](azure-foundry/application-security.md#github-and-application-security-gate);
+  [archived security gate description](https://github.com/ppenumatsa1/agent-blueprints/blob/e9633b982f21df422e649f3702536d5adcb6c779/docs/azure-foundry/application-security.md#github-and-application-security-gate);
   an AI-model assessment is not required. The earlier model-review attempt
   was blocked and returned no verdict, not a clean result.
 - The new gate is backlog for the iteration after the synthetic development
@@ -2145,8 +2456,8 @@ Insights trace showing 0 duplicate spans and 0 unresolved internal hops):
 
 ## PR #62 - Root `AGENTS.md` playbook and Wave 1 local verification triage
 
-Added root [`AGENTS.md`](../AGENTS.md) and linked it from
-[`README.md`](../README.md) to document the end-to-end Software Factory
+Added root [`AGENTS.md`](../../AGENTS.md) and linked it from
+[`README.md`](../../README.md) to document the end-to-end Software Factory
 contributor flow (spec intake, full local-stack testing, validation/security
 review, separately authorized POC deployment/observation, and automation-ready
 reuse of existing CI and readiness contracts), emphasizing out-of-the-box

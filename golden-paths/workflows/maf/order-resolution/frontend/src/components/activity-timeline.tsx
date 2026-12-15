@@ -35,10 +35,21 @@ export function ActivityTimeline(props: ActivityTimelineProps) {
   if (props.profile.durableEvents && props.client.events && props.client.eventStream) {
     return <DurableEventTimeline {...props} />;
   }
-  return props.profile.studio && props.client.steps ? <StageTimeline {...props} /> : <LegacyActivityTimeline {...props} />;
+  return props.profile.studio && props.client.steps ? (
+    <StageTimeline {...props} />
+  ) : (
+    <LegacyActivityTimeline {...props} />
+  );
 }
 
-export function LegacyActivityTimeline({ caseId, client, profile, refreshKey = 0, onAuthorizationDenied, refreshStatus }: ActivityTimelineProps) {
+export function LegacyActivityTimeline({
+  caseId,
+  client,
+  profile,
+  refreshKey = 0,
+  onAuthorizationDenied,
+  refreshStatus,
+}: ActivityTimelineProps) {
   const headingId = useId();
   const notifyDenied = useEffectEvent(() => onAuthorizationDenied?.());
   const [items, setItems] = useState<WorkflowActivityItem[]>([]);
@@ -72,22 +83,26 @@ export function LegacyActivityTimeline({ caseId, client, profile, refreshKey = 0
     setLoadingMore(false);
     setError(false);
     setLoadedCaseId(caseId);
-    void client.activity(caseId, { limit: pageSize, signal: controller.signal }).then((page) => {
-      if (active && generation.current === requestGeneration) {
-        setItems(page.items);
-        setCursor(page.next_cursor);
-      }
-    }).catch((reason: unknown) => {
-      if (active && generation.current === requestGeneration) {
-        setError("history");
-        if (reason instanceof WorkflowClientError && reason.authorizationFailure) notifyDenied();
-      }
-    }).finally(() => {
-      if (active && generation.current === requestGeneration) {
-        ready.current = true;
-        setLoading(false);
-      }
-    });
+    void client
+      .activity(caseId, { limit: pageSize, signal: controller.signal })
+      .then((page) => {
+        if (active && generation.current === requestGeneration) {
+          setItems(page.items);
+          setCursor(page.next_cursor);
+        }
+      })
+      .catch((reason: unknown) => {
+        if (active && generation.current === requestGeneration) {
+          setError("history");
+          if (reason instanceof WorkflowClientError && reason.authorizationFailure) notifyDenied();
+        }
+      })
+      .finally(() => {
+        if (active && generation.current === requestGeneration) {
+          ready.current = true;
+          setLoading(false);
+        }
+      });
     return () => {
       active = false;
       controller.abort();
@@ -160,7 +175,12 @@ export function LegacyActivityTimeline({ caseId, client, profile, refreshKey = 0
           items.push(...page.items);
           next = page.next_cursor;
           if (!next) {
-            if (!controller.signal.aborted && !currentScan.signal.aborted && generation.current === requestGeneration && pageRevision.current === currentRevision) {
+            if (
+              !controller.signal.aborted &&
+              !currentScan.signal.aborted &&
+              generation.current === requestGeneration &&
+              pageRevision.current === currentRevision
+            ) {
               setItems(items);
               setCursor(null);
               setSnapshotComplete(true);
@@ -177,7 +197,11 @@ export function LegacyActivityTimeline({ caseId, client, profile, refreshKey = 0
       } catch (reason) {
         if (!controller.signal.aborted) {
           if (!accessFailure(reason)) {
-            setError(reason instanceof SnapshotLimitError || currentScan.signal.aborted ? "limit" : "history");
+            setError(
+              reason instanceof SnapshotLimitError || currentScan.signal.aborted
+                ? "limit"
+                : "history",
+            );
           }
         }
       } finally {
@@ -207,14 +231,19 @@ export function LegacyActivityTimeline({ caseId, client, profile, refreshKey = 0
         let refreshed = false;
         const startedAt = Date.now();
         try {
-          await client.activityStream!(caseId, controller.signal, () => {
-            if (controller.signal.aborted) return;
-            refreshed = true;
-            setConnection("live");
-            requestReconcile();
-          }, () => {
-            if (!controller.signal.aborted) setConnection("live");
-          });
+          await client.activityStream!(
+            caseId,
+            controller.signal,
+            () => {
+              if (controller.signal.aborted) return;
+              refreshed = true;
+              setConnection("live");
+              requestReconcile();
+            },
+            () => {
+              if (!controller.signal.aborted) setConnection("live");
+            },
+          );
         } catch (reason) {
           if (controller.signal.aborted || accessFailure(reason)) return;
         }
@@ -254,7 +283,11 @@ export function LegacyActivityTimeline({ caseId, client, profile, refreshKey = 0
     loadingMoreRef.current = true;
     setLoadingMore(true);
     try {
-      const page = await client.activity(caseId, { limit: pageSize, cursor, signal: controller.signal });
+      const page = await client.activity(caseId, {
+        limit: pageSize,
+        cursor,
+        signal: controller.signal,
+      });
       if (generation.current === requestGeneration) {
         setItems((current) => [...current, ...page.items]);
         setCursor(page.next_cursor);
@@ -263,7 +296,8 @@ export function LegacyActivityTimeline({ caseId, client, profile, refreshKey = 0
     } catch (reason) {
       if (generation.current === requestGeneration) {
         setError("history");
-        if (reason instanceof WorkflowClientError && reason.authorizationFailure) onAuthorizationDenied?.();
+        if (reason instanceof WorkflowClientError && reason.authorizationFailure)
+          onAuthorizationDenied?.();
       }
     } finally {
       if (loadMoreController.current === controller) {
@@ -276,16 +310,27 @@ export function LegacyActivityTimeline({ caseId, client, profile, refreshKey = 0
 
   const mode = stale ? "connecting" : connection;
   return (
-    <section className="activity-timeline" aria-labelledby={headingId} aria-busy={loading || loadingMore}>
+    <section
+      className="activity-timeline"
+      aria-labelledby={headingId}
+      aria-busy={loading || loadingMore}
+    >
       <div className="history-heading">
         <h3 id={headingId}>{profile.history.activityHeading}</h3>
         <p className={`connection-badge connection-${mode}`} role="status">
-          Activity: {refreshStatus ?? (profile.capabilities.liveActivity ? connectionLabel[mode] : "Manual refresh")}
+          Activity:{" "}
+          {refreshStatus ??
+            (profile.capabilities.liveActivity ? connectionLabel[mode] : "Manual refresh")}
         </p>
       </div>
-      <p className="hint">Activity may not include every workflow event. Event times are shown in your browser’s time zone.</p>
+      <p className="hint">
+        Activity may not include every workflow event. Event times are shown in your browser’s time
+        zone.
+      </p>
       {!loading && !stale && !error && items.length > 0 && (
-        <p className="activity-count">Showing {Math.min(items.length, visibleCount)} of {items.length} loaded events</p>
+        <p className="activity-count">
+          Showing {Math.min(items.length, visibleCount)} of {items.length} loaded events
+        </p>
       )}
       {(loading || stale) && <p role="status">{profile.history.loading}</p>}
       {!loading && !stale && error && (
@@ -296,9 +341,14 @@ export function LegacyActivityTimeline({ caseId, client, profile, refreshKey = 0
         </p>
       )}
       {!loading && !stale && !error && items.length === 0 && <p>{profile.history.activityEmpty}</p>}
-      {!loading && !stale && !error && (cursor || (snapshotComplete && visibleCount < items.length)) && (
-        <p role="status">Activity history is incomplete; load more to review additional events.</p>
-      )}
+      {!loading &&
+        !stale &&
+        !error &&
+        (cursor || (snapshotComplete && visibleCount < items.length)) && (
+          <p role="status">
+            Activity history is incomplete; load more to review additional events.
+          </p>
+        )}
       {!loading && !stale && !error && items.length > 0 && (
         <ol className="activity-list" aria-label={profile.history.activityHeading}>
           {items.slice(0, visibleCount).map((item, index) => (
@@ -314,11 +364,19 @@ export function LegacyActivityTimeline({ caseId, client, profile, refreshKey = 0
           ))}
         </ol>
       )}
-      {!loading && !stale && !error && (cursor || (snapshotComplete && visibleCount < items.length)) && (
-        <button className="secondary" type="button" disabled={loadingMore} onClick={() => void loadMore()}>
-          {loadingMore ? profile.history.loading : profile.history.loadMore}
-        </button>
-      )}
+      {!loading &&
+        !stale &&
+        !error &&
+        (cursor || (snapshotComplete && visibleCount < items.length)) && (
+          <button
+            className="secondary"
+            type="button"
+            disabled={loadingMore}
+            onClick={() => void loadMore()}
+          >
+            {loadingMore ? profile.history.loading : profile.history.loadMore}
+          </button>
+        )}
     </section>
   );
 }

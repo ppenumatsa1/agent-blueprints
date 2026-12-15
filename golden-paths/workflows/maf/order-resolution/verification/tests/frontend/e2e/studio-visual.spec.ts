@@ -11,7 +11,9 @@ for (const viewport of [
   { width: 1024, height: 768, name: "small desktop" },
   { width: 1440, height: 900, name: "desktop" },
 ]) {
-  test(`${viewport.name} reflows the structured workspace without horizontal overflow`, async ({ page }) => {
+  test(`${viewport.name} reflows the structured workspace without horizontal overflow`, async ({
+    page,
+  }) => {
     await page.setViewportSize(viewport);
     await page.goto("/verification/tests/frontend/e2e/studio-visual.html");
     const tools = page.locator("details.test-tools");
@@ -24,24 +26,30 @@ for (const viewport of [
     await history.click();
     await expect(history).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByRole("heading", { name: "Latest Output" })).toBeVisible();
-    const approvalTop = await page.getByRole("heading", { name: "Approval", exact: true }).evaluate((node) =>
-      node.getBoundingClientRect().top,
-    );
-    const outputTop = await page.getByRole("heading", { name: "Latest Output" }).evaluate((node) =>
-      node.getBoundingClientRect().top,
-    );
+    const approvalTop = await page
+      .getByRole("heading", { name: "Approval", exact: true })
+      .evaluate((node) => node.getBoundingClientRect().top);
+    const outputTop = await page
+      .getByRole("heading", { name: "Latest Output" })
+      .evaluate((node) => node.getBoundingClientRect().top);
     expect(approvalTop).toBeLessThan(outputTop);
     await expect(page.getByText("Decision actions are unavailable for this case.")).toBeVisible();
     await expect(page.getByRole("button", { name: "Approve" })).toHaveCount(0);
-    await expect(page.getByRole("heading", { name: /Evidence|Run Metadata|Selected Thread/i })).toHaveCount(0);
+    await expect(
+      page.getByRole("heading", { name: /Evidence|Run Metadata|Selected Thread/i }),
+    ).toHaveCount(0);
 
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    const boxes = await page.locator(".header, .history-sidebar, .workflow-main, .review-rail").evaluateAll((nodes) =>
-      nodes.map((node) => {
-        const box = node.getBoundingClientRect();
-        return { left: box.left, right: box.right, top: box.top, width: box.width };
-      }),
-    );
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true);
+    const boxes = await page
+      .locator(".header, .history-sidebar, .workflow-main, .review-rail")
+      .evaluateAll((nodes) =>
+        nodes.map((node) => {
+          const box = node.getBoundingClientRect();
+          return { left: box.left, right: box.right, top: box.top, width: box.width };
+        }),
+      );
     for (const box of boxes) {
       expect(box.left).toBeGreaterThanOrEqual(-1);
       expect(box.right).toBeLessThanOrEqual(viewport.width + 1);
@@ -57,7 +65,11 @@ for (const viewport of [
 
     await page.addScriptTag({ path: axePath });
     const violations = await page.evaluate(async () => {
-      const axe = (window as unknown as { axe: { run(): Promise<{ violations: { id: string; description: string }[] }> } }).axe;
+      const axe = (
+        window as unknown as {
+          axe: { run(): Promise<{ violations: { id: string; description: string }[] }> };
+        }
+      ).axe;
       return (await axe.run()).violations.map(({ id, description }) => ({ id, description }));
     });
     expect(violations).toEqual([]);
@@ -85,7 +97,11 @@ test("skip links appear on keyboard focus and move focus to their targets", asyn
   await page.goto("/verification/tests/frontend/e2e/studio-visual.html");
   const historyLink = page.getByRole("link", { name: "History" });
   await expect(historyLink).toHaveCSS("clip-path", "inset(50%)");
-  for (let i = 0; i < 10 && !(await historyLink.evaluate((node) => node === document.activeElement)); i++) {
+  for (
+    let i = 0;
+    i < 10 && !(await historyLink.evaluate((node) => node === document.activeElement));
+    i++
+  ) {
     await page.keyboard.press("Tab");
   }
   await expect(historyLink).toBeFocused();

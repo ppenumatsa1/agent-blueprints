@@ -3,7 +3,9 @@ import { expect, test } from "@playwright/test";
 test("bearer stream triggers snapshot reconciliation of older activity", async ({ page }) => {
   let updated = false;
   let releaseRefresh: () => void = () => {};
-  const snapshotRendered = new Promise<void>((resolve) => { releaseRefresh = resolve; });
+  const snapshotRendered = new Promise<void>((resolve) => {
+    releaseRefresh = resolve;
+  });
   const authorizations: string[] = [];
   let streamRequests = 0;
   await page.route(/\/api\/cases\/[^/]+\/activity(?:\/stream|\?.*)?$/, async (route) => {

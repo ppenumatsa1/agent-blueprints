@@ -75,9 +75,7 @@ def _expected_pairs(evidence):
                 or isinstance(http_status, bool)
                 or not 100 <= http_status <= 599
             ):
-                raise ValueError(
-                    "HTTP status evidence must be an integer from 100 to 599."
-                )
+                raise ValueError("HTTP status evidence must be an integer from 100 to 599.")
             pair["http_status"] = http_status
         hosted_phase = item.get("hosted_phase")
         if hosted_phase is not None:
@@ -162,11 +160,7 @@ def _query(expected, started_at):
 
 def _trace_query(expected, started_at):
     trace_ids = sorted(
-        {
-            item["trace_id"]
-            for item in expected
-            if item.get("hosted_phase") in {"start", "resume"}
-        }
+        {item["trace_id"] for item in expected if item.get("hosted_phase") in {"start", "resume"}}
     )
     if not trace_ids:
         return None
@@ -223,10 +217,7 @@ def _trace_query(expected, started_at):
 
 def _foundry_trace_ids(path):
     value = _read(path)
-    if (
-        value.get("evidence_kind") != "foundry_trajectory_index"
-        or value.get("outcome") != "passed"
-    ):
+    if value.get("evidence_kind") != "foundry_trajectory_index" or value.get("outcome") != "passed":
         raise ValueError("Foundry trajectory evidence is not a passed index artifact.")
     traces = value.get("trace_ids")
     if not isinstance(traces, list) or not traces:
@@ -234,18 +225,14 @@ def _foundry_trace_ids(path):
     result = set()
     for trace_id in traces:
         if not isinstance(trace_id, str) or len(trace_id) != 32:
-            raise ValueError(
-                "Foundry trace IDs must contain 32 hexadecimal characters."
-            )
+            raise ValueError("Foundry trace IDs must contain 32 hexadecimal characters.")
         int(trace_id, 16)
         result.add(trace_id.lower())
     return result, value
 
 
 def _validate_trace_rows(expected, rows, foundry_trace_ids):
-    hosted = [
-        item for item in expected if item.get("hosted_phase") in {"start", "resume"}
-    ]
+    hosted = [item for item in expected if item.get("hosted_phase") in {"start", "resume"}]
     if not hosted:
         return []
     by_trace = {}
@@ -263,13 +250,9 @@ def _validate_trace_rows(expected, rows, foundry_trace_ids):
         if not trace_rows:
             raise RuntimeError("A required hosted trace is missing from App Insights.")
         if trace_id not in foundry_trace_ids:
-            raise RuntimeError(
-                "A required hosted trace is missing from Foundry trajectories."
-            )
+            raise RuntimeError("A required hosted trace is missing from Foundry trajectories.")
         if any(int(row.get("raw_content", 0)) != 0 for row in trace_rows):
-            raise RuntimeError(
-                "Raw prompt, message, tool, or result content was captured."
-            )
+            raise RuntimeError("Raw prompt, message, tool, or result content was captured.")
         roots = [
             row
             for row in trace_rows
@@ -282,23 +265,16 @@ def _validate_trace_rows(expected, rows, foundry_trace_ids):
         if not roots:
             raise RuntimeError("The trace has no enriched hosted invoke_agent root.")
         if len(roots) != 1:
-            raise RuntimeError(
-                "The trace has multiple enriched hosted invoke_agent roots."
-            )
+            raise RuntimeError("The trace has multiple enriched hosted invoke_agent roots.")
         hosted_root = roots[0]
         if hosted_root.get("deployment_revision") != item["deployment_revision"]:
-            raise RuntimeError(
-                "The hosted invoke_agent root has stale deployment metadata."
-            )
+            raise RuntimeError("The hosted invoke_agent root has stale deployment metadata.")
         if (
             hosted_root.get("anchor_type") != "app-owned-invoke-agent"
-            or hosted_root.get("anchor_source")
-            != "azure.ai.agentserver.responses.create_span_hook"
+            or hosted_root.get("anchor_source") != "azure.ai.agentserver.responses.create_span_hook"
             or str(hosted_root.get("remote_parent", "")).casefold() != "true"
         ):
-            raise RuntimeError(
-                "The app-owned hosted root lacks the required platform-gap marker."
-            )
+            raise RuntimeError("The app-owned hosted root lacks the required platform-gap marker.")
         root_kind = "app-owned-hook"
         names = {str(row.get("span_name", "")) for row in trace_rows}
         required_exact = {
@@ -311,12 +287,9 @@ def _validate_trace_rows(expected, rows, foundry_trace_ids):
             "edge_group.process",
         )
         if not required_exact.issubset(names) or any(
-            not any(name.startswith(prefix) for name in names)
-            for prefix in required_prefixes
+            not any(name.startswith(prefix) for name in names) for prefix in required_prefixes
         ):
-            raise RuntimeError(
-                "The trace is missing required native or business spans."
-            )
+            raise RuntimeError("The trace is missing required native or business spans.")
         span_rows = [
             row
             for row in trace_rows
@@ -330,13 +303,9 @@ def _validate_trace_rows(expected, rows, foundry_trace_ids):
         hosted_role = item["hosted_agent_name"]
         roles = {str(row.get("role_name", "")) for row in trace_rows}
         if api_role not in roles or hosted_role not in roles:
-            raise RuntimeError(
-                "The trace does not cover both API and hosted service roles."
-            )
+            raise RuntimeError("The trace does not cover both API and hosted service roles.")
         unexpected = [
-            row
-            for row in span_rows
-            if row.get("role_name") not in {api_role, hosted_role}
+            row for row in span_rows if row.get("role_name") not in {api_role, hosted_role}
         ]
         if unexpected:
             raise RuntimeError("The trace contains spans from an unexpected role.")
@@ -345,13 +314,9 @@ def _validate_trace_rows(expected, rows, foundry_trace_ids):
         hosted_rows = [row for row in span_rows if row.get("role_name") == hosted_role]
         if not api_rows or not hosted_rows:
             raise RuntimeError("The trace lacks a required service span graph.")
-        boundaries = [
-            row for row in span_rows if str(row.get("parent_id", "")).lower() not in ids
-        ]
+        boundaries = [row for row in span_rows if str(row.get("parent_id", "")).lower() not in ids]
         if len(boundaries) != 2:
-            raise RuntimeError(
-                "The trace must expose exactly two distributed boundary parents."
-            )
+            raise RuntimeError("The trace must expose exactly two distributed boundary parents.")
         api_boundaries = [row for row in boundaries if row.get("role_name") == api_role]
         if len(api_boundaries) != 1:
             raise RuntimeError("The API caller boundary is ambiguous.")
@@ -359,15 +324,12 @@ def _validate_trace_rows(expected, rows, foundry_trace_ids):
             (
                 row
                 for row in boundaries
-                if str(row.get("span_id", "")).lower()
-                == str(hosted_root["span_id"]).lower()
+                if str(row.get("span_id", "")).lower() == str(hosted_root["span_id"]).lower()
             ),
             None,
         )
         if hosted_boundary is None:
-            raise RuntimeError(
-                "The hosted invoke_agent root lacks its propagated platform parent."
-            )
+            raise RuntimeError("The hosted invoke_agent root lacks its propagated platform parent.")
         external_parents = {str(row.get("parent_id", "")).lower() for row in boundaries}
         if "" in external_parents or len(external_parents) != 2:
             raise RuntimeError("The distributed boundary parents are not explicit.")
@@ -411,14 +373,10 @@ def _validate_trace_rows(expected, rows, foundry_trace_ids):
                 None,
             )
             if restart is None or not restart.get("link_span_id"):
-                raise RuntimeError(
-                    "The durable resume is missing its explicit trace link."
-                )
+                raise RuntimeError("The durable resume is missing its explicit trace link.")
             start_trace_id = starts.get(key)
             if start_trace_id is None or restart.get("link_trace_id") != start_trace_id:
-                raise RuntimeError(
-                    "The durable resume trace link does not target its start trace."
-                )
+                raise RuntimeError("The durable resume trace link does not target its start trace.")
         validated.append(
             {
                 "trace_id": trace_id,
@@ -502,9 +460,7 @@ def verify(
         if Path(foundry_evidence).resolve() == Path(evidence_path).resolve():
             raise ValueError("Foundry index must not overwrite hosted evidence.")
         _require_new_output(foundry_evidence)
-        _validate_evidence(
-            _read(evidence_path), source_revision, deployment_revision, environment
-        )
+        _validate_evidence(_read(evidence_path), source_revision, deployment_revision, environment)
         try:
             from verification.capture_foundry_trajectory_evidence import capture
         except ModuleNotFoundError:
@@ -560,9 +516,7 @@ def _verify(
     foundry_future=None,
 ):
     evidence = _read(evidence_path)
-    expected = _validate_evidence(
-        evidence, source_revision, deployment_revision, environment
-    )
+    expected = _validate_evidence(evidence, source_revision, deployment_revision, environment)
     hosted_expected = any(item.get("hosted_phase") for item in expected)
     if hosted_expected and foundry_evidence is None:
         raise ValueError("Foundry trajectory evidence is required for hosted traces.")
@@ -581,9 +535,7 @@ def _verify(
         if hosted_expected and foundry_trace_ids != {
             item["trace_id"].lower() for item in expected if item.get("hosted_phase")
         }:
-            raise ValueError(
-                "Foundry trajectory trace IDs do not match hosted evidence."
-            )
+            raise ValueError("Foundry trajectory trace IDs do not match hosted evidence.")
         return foundry_trace_ids, foundry_value
 
     if foundry_evidence is not None and foundry_future is None:
@@ -695,9 +647,7 @@ def _verify(
         if attempt < attempts:
             time.sleep(wait_seconds)
     else:
-        raise RuntimeError(
-            "App Insights did not corroborate every exact correlation pair."
-        )
+        raise RuntimeError("App Insights did not corroborate every exact correlation pair.")
 
     if foundry_future is not None:
         foundry_future.result()
@@ -773,9 +723,7 @@ def main():
         RuntimeError,
         subprocess.TimeoutExpired,
     ) as error:
-        print(
-            f"App Insights correlation failed: {type(error).__name__}.", file=sys.stderr
-        )
+        print(f"App Insights correlation failed: {type(error).__name__}.", file=sys.stderr)
         return 1
     return 0
 

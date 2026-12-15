@@ -15,7 +15,9 @@ const record: WorkflowCase = {
   execution_complete: false,
   failure_code: null,
 };
-const unavailable = async (): Promise<never> => { throw new Error("Not available in fixture"); };
+const unavailable = async (): Promise<never> => {
+  throw new Error("Not available in fixture");
+};
 const client: WorkflowClient = {
   submit: unavailable,
   read: async () => record,

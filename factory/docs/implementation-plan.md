@@ -1,14 +1,16 @@
-# Implementation plan
+# Implementation planning
 
-The [master checklist](master-checklist.md) is the project plan and tracker.
-Use the [active POC 1 plan](../.azure/deployment-plan.md) for its selected work.
+Create an approved task plan for each change. This page maps planning inputs
+to their owners; it is neither an active task plan nor a set of release gates.
+Use the [lightweight task plan](creating-a-golden-path.md#lightweight-task-plan)
+and the [delivery lifecycle](delivery-lifecycle.md) as references.
 
-## Cross-cutting PR acceptance gates
-
-The authoritative gate is in [engineering standards](engineering-standards.md#authorization-and-change-control).
-The following links preserve existing consumers of this document.
-
-| Work package | Governing requirement |
+| Planning decision | Source or record |
 | --- | --- |
-| P0: consequential external side effects | [Engineering standards](engineering-standards.md#correctness-and-recovery): service-specific authorization, downstream idempotency, authoritative reconciliation, fail closed, manual resolution, outbox only persists intent, deduplication, and lost acknowledgment. |
-| P1-07 | [Master checklist](master-checklist.md#tracked-deliverables-and-dependencies). |
+| Define scope and authority | Follow the [contributor workflow](../../AGENTS.md), [engineering standards](../standards/engineering-standards.md), and selected [POC](../maturity/poc.yaml) or [Prototype](../maturity/prototype.yaml) policy. Record goals, non-goals, acceptance scenarios, dependencies, authorization, and stop conditions in the task plan. |
+| Choose the implementation slice | Use the selected [Golden Path](blueprint-catalog.md) and its business and technical specifications. Record affected components, required operations, selected procedures, and which checks apply. |
+| Choose evidence and recovery | Use [Factory verification](../verification/README.md), project verification guidance, and applicable contracts. For a deployment, the owning project's procedures describe prerequisites, sequencing, and recovery, not what is authorized for the task. |
+| Review the outcome | Record acceptance criteria, evidence or gaps, owner decisions, and the next action in the [master checklist](master-checklist.md). Keep dated results in [change history](issues-fixes-changes.md). |
+
+Prior work-package labels and release sequences are [historical records](issues-fixes-changes.md#historical-sources),
+not requirements to import into a new task.

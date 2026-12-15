@@ -1,16 +1,16 @@
 # Synthetic POC self-decision
 
-**Legacy option, not the shared-mode policy.** Keep self-decision disabled.
-Strict cases use a distinct requester and reviewer. This document describes
-the earlier optional path and does not authorize activation.
+**Legacy option, not the current shared-mode policy.** The
+[identity flow](../../docs/identity-flow.md) describes supported approval
+modes, including authorized same-user review in the isolated shared POC.
+That mode requires this separate database exception to remain disabled.
+This component note describes the retained legacy code and does not authorize
+its activation.
 
-This is not a production feature or permission to deploy. In the generated
-hosted profile, both the API and Agent A default
-`ORDER_RESOLUTION_POC_SELF_DECISION` to off. Leave it off outside the reviewed,
-dedicated synthetic POC. Enabling it also requires
-`ORDER_RESOLUTION_POC_SCOPE=isolated-development` in each workload; the marker
-is not independent proof of nonproduction isolation. Do not copy its `ors_poc`
-schema to another database.
+The legacy exception defaults to off. Its configuration requires
+`ORDER_RESOLUTION_POC_SCOPE=isolated-development`; that marker is not
+independent proof of nonproduction isolation. The normal migration and
+shared POC deployment procedures do not install its `ors_poc` schema.
 
 ## Database owner setup
 
@@ -43,7 +43,7 @@ and verified TLS. Never substitute a developer credential for the API.
 Once activation is separately authorized and verified, submit an
 approval-required synthetic order with the operator as reviewer. Wait for the
 native hosted approval handle. Using the same signed-in Entra user, from the
-generated backend run:
+Golden Path's `backend/` directory run:
 
 ```text
 python -m app.order_resolution.poc_grant --database-url "<passwordless PostgreSQL URL with sslmode=verify-full and sslrootcert=system>" --case-id "<case UUID>" --proposal-version 1 --handle-digest "<SHA-256 of exact native handle>" --action "<proposal action>" --destination-id "<synthetic destination>" --decision approved
@@ -70,8 +70,9 @@ verifies denial, audit, and no effect. Cases not needing a decision use a
 reserved reviewer nil UUID that is not an Entra user. The driver rejects a
 collision with the operator and reuses the same placeholder for idempotent
 submissions. It does not grant approval authority. Same-user results are
-labeled POC-only and do not establish distinct-actor evidence. ORS-005 remains
-blocked until its native recovery boundary can be independently verified.
+labeled POC-only and do not establish distinct-actor evidence. See the
+[verification index](../../verification/README.md) for current recovery
+evidence and gaps.
 
 Inspect `ors_poc.decision_audit` as the database owner. The protected audit
 append and durable decision are atomic. An approved effect is restricted to

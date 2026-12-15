@@ -46,9 +46,7 @@ def runtime_environment(**changes):
         ),
         "SOURCE_REVISION": "a" * 40,
         "DEPLOYMENT_REVISION": "a" * 40,
-        "ORDER_RESOLUTION_API_ENDPOINT": (
-            "https://api.example.test/api/internal/hosted/v1"
-        ),
+        "ORDER_RESOLUTION_API_ENDPOINT": ("https://api.example.test/api/internal/hosted/v1"),
         "ORDER_RESOLUTION_API_SCOPE": "api://order-resolution-api/.default",
         "ORDER_RESOLUTION_API_TIMEOUT_SECONDS": "30",
     }
@@ -58,9 +56,7 @@ def runtime_environment(**changes):
 
 def hosted_definition():
     return SimpleNamespace(
-        environment_variables=publisher.hosted_runtime_environment(
-            runtime_environment()
-        )
+        environment_variables=publisher.hosted_runtime_environment(runtime_environment())
     )
 
 
@@ -139,22 +135,16 @@ class PublisherTests(unittest.TestCase):
     def generated_tree(self, root):
         (root / "hosted-agent" / "src" / "order_resolution_hosted").mkdir(parents=True)
         (root / "backend" / "app").mkdir(parents=True)
-        (root / "hosted-agent" / "main.py").write_text(
-            "print('host')\n", encoding="utf-8"
+        (root / "hosted-agent" / "main.py").write_text("print('host')\n", encoding="utf-8")
+        (root / "hosted-agent" / "requirements.txt").write_text("x==1\n", encoding="utf-8")
+        (root / "hosted-agent" / "src" / "order_resolution_hosted" / "__init__.py").write_text(
+            "", encoding="utf-8"
         )
-        (root / "hosted-agent" / "requirements.txt").write_text(
-            "x==1\n", encoding="utf-8"
-        )
-        (
-            root / "hosted-agent" / "src" / "order_resolution_hosted" / "__init__.py"
-        ).write_text("", encoding="utf-8")
         (root / "backend" / "app" / "__init__.py").write_text("", encoding="utf-8")
         (root / "hosted-agent" / "Dockerfile").write_text(
             "FROM python:3.13-slim\n", encoding="utf-8"
         )
-        (root / "hosted-agent" / ".dockerignore").write_text(
-            "**/.env\n", encoding="utf-8"
-        )
+        (root / "hosted-agent" / ".dockerignore").write_text("**/.env\n", encoding="utf-8")
 
     def image_publish_arguments(self, root, agents):
         return {
@@ -204,12 +194,8 @@ class PublisherTests(unittest.TestCase):
             root = Path(temporary)
             project = root / "project"
             self.generated_tree(project)
-            (project / "backend" / "app" / ".env").write_text(
-                "private", encoding="utf-8"
-            )
-            (project / "hosted-agent" / "not-packaged.txt").write_text(
-                "private", encoding="utf-8"
-            )
+            (project / "backend" / "app" / ".env").write_text("private", encoding="utf-8")
+            (project / "hosted-agent" / "not-packaged.txt").write_text("private", encoding="utf-8")
             archive = root / "agent.zip"
             publisher.build_source_archive(project, archive)
             context = root / "context"
@@ -219,11 +205,7 @@ class PublisherTests(unittest.TestCase):
                 for name in packaged:
                     self.assertEqual((context / name).read_bytes(), source.read(name))
             self.assertEqual(
-                {
-                    p.relative_to(context).as_posix()
-                    for p in context.rglob("*")
-                    if p.is_file()
-                },
+                {p.relative_to(context).as_posix() for p in context.rglob("*") if p.is_file()},
                 packaged | {"Dockerfile", ".dockerignore"},
             )
             self.assertFalse((context / "app" / ".env").exists())
@@ -256,9 +238,7 @@ class PublisherTests(unittest.TestCase):
             publisher.build_source_archive(root, root / "agent.zip")
             agents = ImageAgents()
             arguments = self.image_publish_arguments(root, agents)
-            with patch.object(
-                publisher, "build_definition", return_value=hosted_definition()
-            ):
+            with patch.object(publisher, "build_definition", return_value=hosted_definition()):
                 created = publisher.publish_once(**arguments)
             resolved = publisher.resolve_publish_identity(
                 agents=agents,
@@ -308,9 +288,7 @@ class PublisherTests(unittest.TestCase):
             version="10",
             definition=SdkLikeModel(container_configuration=SdkLikeModel(image=IMAGE)),
         )
-        self.assertEqual(
-            publisher._require_configured_image(version, "10", IMAGE), IMAGE
-        )
+        self.assertEqual(publisher._require_configured_image(version, "10", IMAGE), IMAGE)
 
     def test_invalid_images_and_routes_fail_before_create(self):
         invalid_images = (
@@ -330,17 +308,11 @@ class PublisherTests(unittest.TestCase):
                     publisher.publish_once(**(arguments | {"image_reference": image}))
             for version in (None, "", "@latest", "0"):
                 with self.subTest(version=version), self.assertRaises(ValueError):
-                    publisher.publish_once(
-                        **(arguments | {"expected_route_version": version})
-                    )
+                    publisher.publish_once(**(arguments | {"expected_route_version": version}))
             for route in (
                 None,
                 {},
-                {
-                    "agent_endpoint": {
-                        "version_selector": {"version_selection_rules": []}
-                    }
-                },
+                {"agent_endpoint": {"version_selector": {"version_selection_rules": []}}},
             ):
                 agents.route = route
                 with self.subTest(route=route), self.assertRaises(ValueError):
@@ -353,9 +325,7 @@ class PublisherTests(unittest.TestCase):
             self.generated_tree(root)
             publisher.build_source_archive(root, root / "agent.zip")
             agents = FakeAgents()
-            with patch.object(
-                publisher, "build_definition", return_value=hosted_definition()
-            ):
+            with patch.object(publisher, "build_definition", return_value=hosted_definition()):
                 created = publisher.publish_once(**self.source_arguments(root, agents))
             resolved = publisher.resolve_publish_identity(
                 agents=agents,
@@ -403,15 +373,11 @@ class PublisherTests(unittest.TestCase):
                             agents, "list_versions", wraps=agents.list_versions
                         ) as listing,
                     ):
-                        with self.assertRaisesRegex(
-                            publisher.AmbiguousPublish, "do not retry"
-                        ):
+                        with self.assertRaisesRegex(publisher.AmbiguousPublish, "do not retry"):
                             publisher.publish_once(**arguments)
                         self.assertEqual(listing.call_count, 2)
                     self.assertEqual(len(agents.calls), 1)
-                    with self.assertRaisesRegex(
-                        publisher.AmbiguousPublish, "No matching version"
-                    ):
+                    with self.assertRaisesRegex(publisher.AmbiguousPublish, "No matching version"):
                         publisher.publish_once(**(arguments | {"reconcile_only": True}))
                     self.assertEqual(len(agents.calls), 1)
 
@@ -430,16 +396,12 @@ class PublisherTests(unittest.TestCase):
 
                 def create(**kwargs):
                     agents.calls.append(kwargs)
-                    agents.versions.append(
-                        {"version": "10", "metadata": kwargs["metadata"]}
-                    )
+                    agents.versions.append({"version": "10", "metadata": kwargs["metadata"]})
                     raise TimeoutError("ack lost")
 
                 method = "create_version" if image else "create_version_from_code"
                 with (
-                    patch.object(
-                        publisher, "build_definition", return_value=hosted_definition()
-                    ),
+                    patch.object(publisher, "build_definition", return_value=hosted_definition()),
                     patch.object(agents, method, side_effect=create),
                 ):
                     record = publisher.publish_once(**arguments)
@@ -451,9 +413,7 @@ class PublisherTests(unittest.TestCase):
                         ).agent_version,
                         "10",
                     )
-                    with self.assertRaisesRegex(
-                        publisher.AmbiguousPublish, "already exists"
-                    ):
+                    with self.assertRaisesRegex(publisher.AmbiguousPublish, "already exists"):
                         publisher.publish_once(**arguments)
                 self.assertEqual(len(agents.calls), 1)
                 self.assertTrue(agents.get_calls)
@@ -465,9 +425,7 @@ class PublisherTests(unittest.TestCase):
             publisher.build_source_archive(root, root / "agent.zip")
             agents = ImageAgents()
             arguments = self.image_publish_arguments(root, agents)
-            with patch.object(
-                publisher, "build_definition", return_value=hosted_definition()
-            ):
+            with patch.object(publisher, "build_definition", return_value=hosted_definition()):
                 publisher.publish_once(**arguments)
             metadata = agents.calls[0]["metadata"]
             agents.versions = [{"version": "10", "metadata": metadata}]
@@ -525,9 +483,7 @@ class PublisherTests(unittest.TestCase):
                 return SimpleNamespace(version="10")
 
             with (
-                patch.object(
-                    publisher, "build_definition", return_value=hosted_definition()
-                ),
+                patch.object(publisher, "build_definition", return_value=hosted_definition()),
                 patch.object(agents, "create_version", side_effect=create),
             ):
                 with self.assertRaisesRegex(publisher.AmbiguousPublish, "version 10"):
@@ -535,9 +491,7 @@ class PublisherTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "route"):
                 publisher.publish_once(**(arguments | {"reconcile_only": True}))
             agents.route = ImageAgents().route
-            with patch.object(
-                agents, "list_versions", side_effect=TimeoutError("unavailable")
-            ):
+            with patch.object(agents, "list_versions", side_effect=TimeoutError("unavailable")):
                 with self.assertRaises(TimeoutError):
                     publisher.publish_once(**arguments)
             self.assertEqual(len(agents.calls), 1)
@@ -554,9 +508,7 @@ class PublisherTests(unittest.TestCase):
                 return []
 
             with (
-                patch.object(
-                    publisher, "build_definition", return_value=hosted_definition()
-                ),
+                patch.object(publisher, "build_definition", return_value=hosted_definition()),
                 patch.object(agents, "list_versions", side_effect=change_route),
                 self.assertRaisesRegex(ValueError, "route"),
             ):
@@ -575,9 +527,7 @@ class PublisherTests(unittest.TestCase):
                     self.subTest(operation_id=operation_id),
                     self.assertRaises(ValueError),
                 ):
-                    publisher.publish_once(
-                        **(arguments | {"operation_id": operation_id})
-                    )
+                    publisher.publish_once(**(arguments | {"operation_id": operation_id}))
             with (
                 patch.object(agents, "list_versions", side_effect=TimeoutError),
                 self.assertRaises(TimeoutError),
@@ -649,10 +599,7 @@ class PublisherTests(unittest.TestCase):
             publisher.PRIVACY_RUNTIME_ENVIRONMENT,
         )
         self.assertEqual(
-            {
-                name: environment[name]
-                for name in publisher.OBSERVABILITY_RUNTIME_ENVIRONMENT
-            },
+            {name: environment[name] for name in publisher.OBSERVABILITY_RUNTIME_ENVIRONMENT},
             {
                 "AGENTSERVER_FLUSH_MODE": "async",
                 "APPLICATIONINSIGHTS_AUTH_MODE": "entra",
@@ -672,12 +619,8 @@ class PublisherTests(unittest.TestCase):
             "api://order-resolution-api/.default",
         )
         for invalid in (
-            runtime_environment(
-                ORDER_RESOLUTION_API_ENDPOINT="http://api.example.test"
-            ),
-            runtime_environment(
-                ORDER_RESOLUTION_API_ENDPOINT="https://api.example.test"
-            ),
+            runtime_environment(ORDER_RESOLUTION_API_ENDPOINT="http://api.example.test"),
+            runtime_environment(ORDER_RESOLUTION_API_ENDPOINT="https://api.example.test"),
             runtime_environment(
                 ORDER_RESOLUTION_API_ENDPOINT=(
                     "https://api.example.test/api/internal/hosted/v1/cases"
@@ -699,9 +642,7 @@ class PublisherTests(unittest.TestCase):
                     publisher.hosted_runtime_environment(invalid)
         trailing_slash = publisher.hosted_runtime_environment(
             runtime_environment(
-                ORDER_RESOLUTION_API_ENDPOINT=(
-                    "https://api.example.test/api/internal/hosted/v1/"
-                )
+                ORDER_RESOLUTION_API_ENDPOINT=("https://api.example.test/api/internal/hosted/v1/")
             )
         )
         self.assertTrue(trailing_slash["ORDER_RESOLUTION_API_ENDPOINT"].endswith("/"))
@@ -720,9 +661,7 @@ class PublisherTests(unittest.TestCase):
             environment["AZURE_AI_MODEL_DEPLOYMENT_NAME"],
             "configured-model",
         )
-        self.assertFalse(
-            publisher.PLATFORM_RESERVED_IMAGE_ENVIRONMENT & set(environment)
-        )
+        self.assertFalse(publisher.PLATFORM_RESERVED_IMAGE_ENVIRONMENT & set(environment))
 
     def test_hosted_tool_opt_in_is_explicit_and_bound_to_publication(self):
         base = runtime_environment()
@@ -736,9 +675,7 @@ class PublisherTests(unittest.TestCase):
                 publisher.hosted_runtime_environment(value),
             )
         self.assertEqual(
-            publisher.image_runtime_environment(enabled)[
-                "ORDER_RESOLUTION_HOSTED_TOOLS_ENABLED"
-            ],
+            publisher.image_runtime_environment(enabled)["ORDER_RESOLUTION_HOSTED_TOOLS_ENABLED"],
             "true",
         )
         for invalid in ("yes", "TRUE", ""):
@@ -767,17 +704,13 @@ class PublisherTests(unittest.TestCase):
             "archive_sha256": "a" * 64,
         }
         ordinary = publisher.publication_identity(**arguments, runtime_environment=base)
-        approved = publisher.publication_identity(
-            **arguments, runtime_environment=enabled
-        )
+        approved = publisher.publication_identity(**arguments, runtime_environment=enabled)
         self.assertNotEqual(
             publisher.publication_digest(ordinary),
             publisher.publication_digest(approved),
         )
         self.assertEqual(
-            approved["hosted_definition"]["environment"][
-                "ORDER_RESOLUTION_HOSTED_TOOLS_ENABLED"
-            ],
+            approved["hosted_definition"]["environment"]["ORDER_RESOLUTION_HOSTED_TOOLS_ENABLED"],
             "true",
         )
 
@@ -801,9 +734,7 @@ class PublisherTests(unittest.TestCase):
         disabled = {**enabled, "ORDER_RESOLUTION_NATIVE_RESUME_REVIEW_ENABLED": "false"}
         image_env = publisher.image_runtime_environment(enabled)
         self.assertEqual({key: image_env[key] for key in flags}, flags)
-        self.assertNotIn(
-            "TOOLBOX_ENDPOINT", publisher.image_runtime_environment(disabled)
-        )
+        self.assertNotIn("TOOLBOX_ENDPOINT", publisher.image_runtime_environment(disabled))
         self.assertNotEqual(
             publisher.publication_digest(
                 publisher.publication_identity(**args, runtime_environment=enabled)
@@ -818,6 +749,9 @@ class PublisherTests(unittest.TestCase):
             {"TOOLBOX_ENDPOINT": endpoint.replace("project.example", "other.example")},
             {"TOOLBOX_ENDPOINT": endpoint + "&token=synthetic-secret"},
             {"TOOLBOX_ENDPOINT": endpoint.replace("/review/", "/../")},
+            {"TOOLBOX_ENDPOINT": endpoint.replace("/versions/2", "")},
+            {"TOOLBOX_ENDPOINT": endpoint.replace("/versions/2", "/versions/latest")},
+            {"TOOLBOX_ENDPOINT": endpoint.replace("/versions/2", "/versions/default")},
             {"TOOLBOX_BUSINESS_SERVER_LABEL": "review/business"},
         ):
             with self.subTest(changes=changes), self.assertRaises(ValueError):
@@ -850,9 +784,7 @@ class PublisherTests(unittest.TestCase):
         )
         environment = publisher.image_runtime_environment(poc)
         self.assertEqual(environment["ORDER_RESOLUTION_POC_SELF_DECISION"], "true")
-        self.assertEqual(
-            environment["ORDER_RESOLUTION_POC_SCOPE"], "isolated-development"
-        )
+        self.assertEqual(environment["ORDER_RESOLUTION_POC_SCOPE"], "isolated-development")
         models = ModuleType("azure.ai.projects.models")
         for name in (
             "CodeConfiguration",
@@ -885,9 +817,7 @@ class PublisherTests(unittest.TestCase):
             publisher.publication_digest(approved),
         )
         self.assertEqual(
-            approved["hosted_definition"]["environment"][
-                "ORDER_RESOLUTION_POC_SELF_DECISION"
-            ],
+            approved["hosted_definition"]["environment"]["ORDER_RESOLUTION_POC_SELF_DECISION"],
             "true",
         )
 

@@ -1,77 +1,43 @@
-# Master checklist and implementation plan
+# Master checklist
 
-This is the current project tracker. The [Order Resolution POC plan](../../golden-paths/workflows/maf/order-resolution/deployment/plan.md)
-selects its operations, dependencies, and checks. The
-[POC](../maturity/poc.yaml) and
-[Prototype](../maturity/prototype.yaml) policies define their maturity
-requirements; the [readiness contract](readiness-contract.md) governs selected
-formal readiness assessments.
+This tracker records acceptance criteria, evidence, and next actions. Use the
+approved task plan to select the work (see the [planning map](implementation-plan.md)).
+The selected [POC](../maturity/poc.yaml) or [Prototype](../maturity/prototype.yaml)
+policy defines its maturity requirements. The [readiness contract](readiness-contract.md)
+applies when required. Neither this tracker nor past results authorize work
+or establish production readiness.
 
 ## Current work
 
-- **Canonical Order Resolution Golden Path ([#68](https://github.com/ppenumatsa1/agent-blueprints/pull/68)): selected functional baseline verified; final review required.**
-  Acceptance: standalone API, SPA and hosted builds; separate database roles;
-  ten deterministic evaluations including authorized and denied payment reads;
-  unchanged POC security behavior and live acceptance. API candidate `305520c`
-  passed readiness and security, including all ten isolated deterministic
-  evaluations, and serves the POC by digest. Hosted v25 remains at `570bd5b`
-  with Toolbox v2; SPA remains at `993ecfc`. Fresh signed-in checks on that
-  combination verified Alice-to-Bob Order-summary approval, Bob's permitted
-  payment read and same-user approval, and Alice-to-Bob rejection. Each
-  approval recorded one claimed native checkpoint, one decision and one
-  verified USD 18.50 synthetic effect; rejection recorded one claimed
-  checkpoint and decision with zero effects. Alice's actual protected payment
-  call explicitly returned `Read not authorized.` with zero effects; its
-  failed response ID is now retained without replay. Directory audit exposed
-  the CLI consent helper replacing other users' grants. Exact-principal Graph
-  creates restored the owner's and Bob's audited grants while preserving
-  Alice's; the tracked procedure now preserves unrelated grants. No app-role
-  or Azure-role expansion was needed. See the
-  [deployment evidence and limits](../../golden-paths/workflows/maf/order-resolution/deployment/plan.md#replicable-payment-correction-2026-12-14-cst).
-  Interruption/idempotency and ten-case results are isolated, not fresh live
-  restart/replay or model-quality claims. Review latest PR-head checks and
-  private evidence before merge approval; do not merge automatically. Broader
-  engineering cleanup and production telemetry hardening remain deferred.
-
-- **Order Resolution SPA dependency ([#68](https://github.com/ppenumatsa1/agent-blueprints/pull/68)): deployed and smoke-tested.**
-  Candidate `993ecfc` passed readiness and security, and its Zod `4.6.6` SPA
-  serves all traffic. Verified the exact bundle and unchanged protected API
-  behavior. Review the PR without treating this fix as payment acceptance.
-
-- **Order Resolution PostgreSQL continuation (#62): selected synthetic
-  POC validation passed.** Exact-source readiness
-  and security passed for `e5e9583`; migration `0013`, the qualified API
-  revision and the fixed Foundry v24 route are live. The acceptance criteria
-  were fresh delegated Toolbox authorization before exact checkpoint restore,
-  one effect for approval, zero for rejection, and no new claim or effect on
-  replay. All four were observed for the authorized single user. Both
-  order-summary relevance items scored `5/5` against `3/5`. See the
-  [archived rollout and evidence](https://github.com/ppenumatsa1/agent-blueprints/blob/e9633b982f21df422e649f3702536d5adcb6c779/.azure/deployment-plan.md#december-11-checkpoint-backed-review-rollout).
-  Trace correlation passed. Synthetic payload capture is a production-readiness
-  backlog item and does not block this POC. Existing credential and access
-  token safeguards remain required.
-  That rollout did not test distinct reviewers, workload-identity fallback, or
-  older pending cases.
+The owner accepted the documentation baseline at `8559611`, completed
+manual business testing results, and the three POC dispositions below on
+December 15, 2026. The accepted scope is the existing isolated synthetic POC,
+not a first deployment or production readiness claim. The Golden Path lock
+follows [PR #69](https://github.com/ppenumatsa1/agent-blueprints/pull/69) merge
+and post-merge verification.
+See [verification and evidence boundaries](../../golden-paths/workflows/maf/order-resolution/verification/README.md).
+`ORS-004` and `ORS-005` below refer to the executable
+[golden scenarios](../../golden-paths/workflows/maf/order-resolution/verification/scenarios/order-resolution/golden-cases.json).
 
 | Work | Status and acceptance | Evidence and next action |
 | --- | --- | --- |
-| Shared synthetic POC endpoint cleanup | **Passed for fresh ORS-002.** Removed only the temporary single-user Foundry filter and retained roles, delegated consent, endpoint validation, and exact case authorization. With Bob's authorized per-user Toolbox consent in place, Alice submitted and Bob reviewed the workflow with one verified synthetic effect. | [Change and evidence](issues-fixes-changes.md#2026-12-13---shared-synthetic-poc-endpoint-cleanup). App Insights linked the start and review, including delegated authorization before the checkpoint claim. Retain the existing production-readiness telemetry backlog. Other cases and independent human oversight were not qualified by this run. |
-| Broader native delegated business reads | **Not qualified beyond the scoped review tool.** A fresh distinct-account review completed as noted above; this does not qualify independent oversight, other native read tools, or all recovery cases. | See [historical integration evidence](issues-fixes-changes.md#continued-native-integration-local-results-and-concrete-blocker) and the [shared synthetic POC evidence](issues-fixes-changes.md#2026-12-13---shared-synthetic-poc-endpoint-cleanup). Retain current reviewer authorization and qualify the separate cases before expanding the route or tools. |
-| Browser timing follow-up | **Partial.** One authenticated ORS-001 completed on `ca7b6cd` and hosted v23; the same operation rendered in App Insights and Foundry. The expected `browser.request.prepare` span was absent. | [Browser timing follow-up](../.azure/deployment-plan.md#browser-timing-follow-up). Correct the matched-route check using the production router structure; preserve all authentication, origin, timing and success guards. #62 remains draft. |
-| Combined POC simplification and observability | **Partial.** Exact-head readiness/security and rollout passed at `a334b23`/v23. Eight of nine live executions passed; isolated ORS-004 did not establish its pre-completion boundary. Fresh App Insights hierarchy and HITL linking passed for sampled operations; three exact Foundry traces rendered with conflicting version labels. | See [live verification](../.azure/deployment-plan.md#december-9-live-verification) and draft [#62](https://github.com/ppenumatsa1/agent-blueprints/pull/62). Preserve ORS-004's outcome without replay. Reconcile Foundry labels and retain two unclassified historical state 404s; review secure browser forwarding; establish Alice's exact probe binding before requesting evaluation approval. |
-| Factory performance Phase 4 | Implementation and exact-head CI/security passed at `6e0aa13`; matched cold/warm runs at `04b5040` took 4m16s/3m53s combined. The unchanged deployed runtime remained healthy. The final live benchmark was blocked by the exact source check; no new cases ran, no telemetry pass was claimed, and the 15-minute target was not met. | [Draft #62](https://github.com/ppenumatsa1/agent-blueprints/pull/62) and [benchmark outcome](../.azure/deployment-plan.md#end-of-day-outcome). Preserve the private driver and evidence; review evidence-backed handling of unchanged runtimes before attempting a new benchmark. |
-| ORS Package 1 reliability and observability | Deployed `c825b13` to hosted v22/API only. Nine functional executions passed; exact-head security and the App Insights HTTP naming, privacy and HITL checks passed. Foundry rendering, live model/tool/token visibility and evaluation remain unverified. | [Draft #62](https://github.com/ppenumatsa1/agent-blueprints/pull/62), [rollout result](../.azure/deployment-plan.md), and [evidence summary](issues-fixes-changes.md). Restore Foundry trace tab access, verify Alice's admitted session and existing synthetic order binding, then run the scoped probe and authorized evaluation. No historical replay or new grants. |
-| ORS availability and UI alignment | History and policy reads work on deployed `a52aacc`; the light/blue UI appears with a cache-bypassed URL. The fresh approval's terminal outcome is unverified. | [#62](https://github.com/ppenumatsa1/agent-blueprints/pull/62); verify HTML revalidation and exact-head CI/security, update web only, and reconcile the acknowledged fresh approval without replay. |
-| Maturity simplification | Locally verified: POC and Prototype policies own their maturity requirements; security, contracts, and selected acceptance remain in scope. | Five read-only Copilot scenarios and local regressions passed; see [history](issues-fixes-changes.md). Verify exact-head CI/security and record live results privately. |
-| Cleanup integration | Preserve POC 1 scope, security gates and contract constraints; separate build and dependent update prerequisites. | Combined root 128 run/126 passed/two skips; independent default 54/53/one skip and profile 63/61/two skips. See [history](issues-fixes-changes.md). Obtain exact-head CI/security and live prerequisite evidence. |
-| Procedural simplification | Documentation and schema annotations only; distinguish instructions, selected procedures and plans, applicable contracts, and reference material without changing safeguards, acceptance, or POC 1 scope. | Isolated root suite ran 126 tests: 124 passed and two adapter-dependent tests skipped. Independent default/profile API and web and hosted image builds passed. Exact-head CI is unverified for the uncommitted candidate. Review [history](issues-fixes-changes.md) and obtain current-head checks. |
-| POC 1 | Nine fresh selected executions passed on `1acb85c`; observability acceptance remains partial. Earlier unresolved operations are not resolved by new cases. | See [#62](https://github.com/ppenumatsa1/agent-blueprints/pull/62) and the private checkpoint. Preserve historical operations without replay; complete current telemetry work separately. |
-| POC UI and hosted approval resilience | Bound stalled history reads, preserve the authenticated client for the same account, surface safe policy errors, and safely retry only a verified hosted admission conflict. Existing rejected or ambiguous operations must not be replayed automatically. | Generated frontend and hosted-client regressions passed locally; see [history](issues-fixes-changes.md). Exact-head CI/security, affected deployment, and live verification remain pending. |
+| Documentation consolidation | **Accepted at `8559611`.** Both README entry points distinguish current guidance from historical evidence. | [Scope and evidence record](issues-fixes-changes.md#2026-12-15---factory-and-order-resolution-documentation-consolidation). Extend the accepted structure without reopening the review. |
+| Manual business acceptance | **Accepted by the owner on December 15, 2026.** This is owner sign-off on the completed business testing, not a Copilot rerun or a per-scenario evidence claim. | [Manual guide](../../golden-paths/workflows/maf/order-resolution/verification/manual-testing.md) and [acceptance record](issues-fixes-changes.md#2026-12-15---order-resolution-poc-acceptance-and-closure). Keep detailed case evidence private. |
+| Interactive POC demos | **Reported UI defects fixed and deployed.** Test Tools starts reviewable cases, leaves history and decisions available during a batch, and refreshes outcomes without reloading. Rule checks remain separate. | [Demo flow](../../golden-paths/workflows/maf/order-resolution/docs/user-flow.md#4-run-demos-or-isolated-rule-checks). The held-submission browser regression and Azure smoke passed for frontend source `f79623e`. |
+| Isolated POC owner access | **Configuration verified.** Existing `Workflow.User`, `Order.Supervisor`, workflow scopes, per-user consent and `app_users` support the owner's submission, same-user review and both summaries. Alice retains support access; Bob retains supervisor access. | [Access record](issues-fixes-changes.md#2026-12-15---order-resolution-manual-acceptance-preparation). This configuration is not a new browser run and does not change assigned-reviewer behavior in other environments. |
+| Isolated Azure POC baseline | **Operational; owner business acceptance recorded.** Frontend source `f79623e`; API source `c60ef3c` unchanged. The prior POC remains separate. | [Current checks](issues-fixes-changes.md#2026-12-15---order-resolution-poc-acceptance-and-closure) and [live evidence limits](issues-fixes-changes.md#2026-12-15---isolated-poc-baseline-and-evidence-limits). Keep serving-image evidence separate from later records-only commits. |
+| Exact live `ORS-005` interruption | **Unverified; deferred to Prototype.** The owner accepted the isolated native post-decision/pre-acknowledgment crash fixture as POC recovery evidence. | The live stop before review is supplemental only. It did not demonstrate the exact fault window, recovery of the original decision, or no duplicate effect under that interruption. |
+| Live `ORS-004` sequential pre-completion replay | **Unverified; deferred.** The owner accepted the tested replay and reconciliation behavior only. | The [live reconciliation record](issues-fixes-changes.md#2026-12-15---order-resolution-concurrent-submission-reconciliation) covers concurrent return-or-reconcile, sequential post-completion return, and changed-payload conflict. It does not show two sequential responses for the same nonterminal case before completion. |
+| Fresh-environment bootstrap | **Incomplete; deferred.** The owner accepted operation of the existing isolated environment only, not a full clean-environment bootstrap. | The [foundation checkpoint](../../golden-paths/workflows/maf/order-resolution/deployment/README.md#new-isolated-environment-foundation-checkpoint) records remaining first-publication, route, connection and live dependency verification. |
 
-## Reconciled engineering backlog
+The accepted dispositions do not turn the live gaps into passes or authorize
+any additional Azure operation. Preserve both environments; retirement is
+separate.
 
-Consult the linked issues for current status. Historical CI or local evidence
-does not establish current deployment or production readiness.
+## Engineering backlog
+
+Consult linked issues for current status and select only the dependencies
+that apply to the approved task.
 
 | Area | Tracking | Next action |
 | --- | --- | --- |
@@ -79,61 +45,20 @@ does not establish current deployment or production readiness.
 | Independent readiness and evaluation | [#21](https://github.com/ppenumatsa1/agent-blueprints/issues/21), [#25](https://github.com/ppenumatsa1/agent-blueprints/issues/25) | Obtain authorized trust and actual evaluation evidence. |
 | Azure, database, telemetry, identity, and deployment | [#18](https://github.com/ppenumatsa1/agent-blueprints/issues/18), [#24](https://github.com/ppenumatsa1/agent-blueprints/issues/24), [#26](https://github.com/ppenumatsa1/agent-blueprints/issues/26), [#27](https://github.com/ppenumatsa1/agent-blueprints/issues/27), [#28](https://github.com/ppenumatsa1/agent-blueprints/issues/28), [#38](https://github.com/ppenumatsa1/agent-blueprints/issues/38) | Complete applicable offline prerequisites and obtain scoped authorization; live work produces its own evidence. |
 | POC policy and privacy findings | [#65](https://github.com/ppenumatsa1/agent-blueprints/issues/65), [#66](https://github.com/ppenumatsa1/agent-blueprints/issues/66) | Retain their dispositions and unresolved evidence gaps. |
-| Production readiness: Order Resolution telemetry payload capture | [December 11 rollout finding](../.azure/deployment-plan.md#december-11-checkpoint-backed-review-rollout); nonblocking for the synthetic POC. | Maintainers: identify the emitters, suppress captured model content and tool arguments, and verify export while preserving trace correlation. Credential and access token protection is not deferred. |
+| Prototype/Production: Order Resolution telemetry payload capture | [Accepted synthetic POC scope](../../golden-paths/workflows/maf/order-resolution/docs/observability.md#synthetic-azure-poc-telemetry); see the [December 11 rollout finding](https://github.com/ppenumatsa1/agent-blueprints/blob/e9633b982f21df422e649f3702536d5adcb6c779/.azure/deployment-plan.md#december-11-checkpoint-backed-review-rollout). | Defer stricter content minimization and its export verification to the selected Prototype or Production scope. Preserve correlation. Credential and access token protection is not deferred. |
 | Developer experience, extensions, and demonstration | [#23](https://github.com/ppenumatsa1/agent-blueprints/issues/23), [#29](https://github.com/ppenumatsa1/agent-blueprints/issues/29), [#35](https://github.com/ppenumatsa1/agent-blueprints/issues/35) | Verify supported environments, native extensions, and a measured synthetic demonstration. |
-| Separately scoped work | [#30](https://github.com/ppenumatsa1/agent-blueprints/issues/30), [#31](https://github.com/ppenumatsa1/agent-blueprints/issues/31), [#33](https://github.com/ppenumatsa1/agent-blueprints/issues/33), [#34](https://github.com/ppenumatsa1/agent-blueprints/issues/34) | Obtain separate repository authorization for the required P1 reference app; select the ACA alternative or later work only when needed. |
+| Separately scoped work | [#30](https://github.com/ppenumatsa1/agent-blueprints/issues/30), [#31](https://github.com/ppenumatsa1/agent-blueprints/issues/31), [#33](https://github.com/ppenumatsa1/agent-blueprints/issues/33), [#34](https://github.com/ppenumatsa1/agent-blueprints/issues/34) | A standalone reference app requires separate repository authorization. Select an ACA workflow fallback only as an explicit alternative; assess its compatibility separately. |
 
 ## Tracked deliverables and dependencies
 
-These are the existing project deliverables, not additional POC gates. Select
-task dependencies in the applicable plan. These summaries do not replace the
-existing detailed criteria in the
-[previous checklist](https://github.com/ppenumatsa1/agent-blueprints/blob/ab79eb084c12051cc8e56459bb2de1bf06bfa3e5/docs/master-checklist.md),
-[previous plan](https://github.com/ppenumatsa1/agent-blueprints/blob/ab79eb084c12051cc8e56459bb2de1bf06bfa3e5/docs/implementation-plan.md#cross-cutting-pr-acceptance-gates),
-and [readiness contract](readiness-contract.md). Status, procedures, and
-evidence in the prior documents are historical; see the
-[change history](issues-fixes-changes.md).
+| Area | Where to verify acceptance or dependencies |
+| --- | --- |
+| Factory boundaries and reusable deliverables | [Factory overview](software-factory-overview.md), [Golden Path catalog](blueprint-catalog.md), and [reference analysis](reference-repository-analysis.md). |
+| Standalone Order Resolution application | [Golden Path](../../golden-paths/workflows/maf/order-resolution/README.md), [canonical verification](../../golden-paths/workflows/maf/order-resolution/verification/README.md), and [executable scenarios](../../golden-paths/workflows/maf/order-resolution/verification/scenarios/order-resolution/). |
+| Applicable safeguards and evidence | [Engineering standards](../standards/engineering-standards.md), [Factory verification](../verification/README.md), and the [readiness contract](readiness-contract.md) when applicable. |
 
-| Deliverable | Existing acceptance | Tracked dependency |
-| --- | --- | --- |
-| Three-repository architecture and boundaries | Document Specification Studio, Agent Blueprints, and App/API Blueprints and their handoff. | [Overview](software-factory-overview.md) |
-| Reference analysis, catalog, and engineering standards | Document reference evidence, framework-native Golden Paths, and engineering boundaries without claiming unverified deployments. | [Standards](../standards/engineering-standards.md) |
-| Repository licensing | Select and include a license for the public repository. | [MIT License](../../LICENSE) |
-| Supplied interactive architecture source | Include the original HTML without fabricating a replacement; retain its source bytes and identify it as a historical baseline. | [Original HTML](../../docs/software-factory.html) |
-| Prototype and production readiness contracts | Schemas and fixtures preserve per-requirement results, protect critical gates, disclose prototype limitations, and represent reviewed production risk acceptance. | [Readiness contract](readiness-contract.md) |
-| Living tracker and Phase 1 plan | Track status, acceptance criteria, evidence, and next actions; keep work packages independently verifiable. | This tracker |
-| Cross-framework Order Resolution specification | Define a versioned framework-neutral scenario set for triage, policy retrieval, deterministic resolution, authorized human decisions, idempotency, restart recovery, and evaluations while requiring native framework checkpoints and separate application persistence. | [Specification](order-resolution-specification-proposal.md) |
-| Executable Order Resolution acceptance contract | Preserve versioned functional assertions for `order-resolution-spec/0.1.0` separately from the ten-case POC evaluation. | [Scenarios](../../golden-paths/workflows/maf/order-resolution/verification/scenarios/order-resolution/) |
-| Standalone MAF Order Resolution application | Build the API, SPA, and hosted workflow from the canonical source without a generator or external repository dependencies. Preserve deterministic proposals, authorized decisions, native checkpoints, and durable synthetic effects. | [Golden Path](../../golden-paths/workflows/maf/order-resolution/README.md) |
-| MAF modularity foundation and supply-chain guard | Keep API and SPA build definitions independently verifiable, preserve native recovery, reject the compromised `agent-framework` umbrella distribution, and verify the approved core wheel against the canonical `uv.lock`. | [Development](../../golden-paths/workflows/maf/order-resolution/docs/development.md) |
-| Versioned database migrations | Preserve fresh-database creation and safely adopt only an exactly recognized legacy baseline; never stamp unrecognized or later-owned schemas. | [#24](https://github.com/ppenumatsa1/agent-blueprints/issues/24) |
-| Golden Path documentation | Keep adopter and operator guides with the application; distinguish current capabilities from planned work and live evidence. | [Design](../../golden-paths/workflows/maf/order-resolution/docs/design/specs.md) |
-| Cross-platform developer experience | Maintain uv-based portable lock, Ruff/format, locked source/generated installs/builds, and usable editor tasks without shared runtime dependencies. | [#23](https://github.com/ppenumatsa1/agent-blueprints/issues/23) |
-| Reusable MAF extension patterns | Demonstrate independently needed application config and authorization around direct MAF `Agent`, `@tool`, `Executor` and `WorkflowBuilder`; retain explicitly versioned prompts and an independent generated fixture. | [#35](https://github.com/ppenumatsa1/agent-blueprints/issues/35) |
-| MAF evaluation extension | Define app-owned datasets, rubrics, deterministic checks and thresholds; map native MAF results strictly to selected-contract readiness checks; preserve failed/unverified semantics and source/generated independence without making unsupported quality claims. | [#25](https://github.com/ppenumatsa1/agent-blueprints/issues/25) |
-| Foundry-first infrastructure staging | Stage restrictive Bicep/azd paths without provisioning resources or claiming live connectivity. | [#18](https://github.com/ppenumatsa1/agent-blueprints/issues/18) |
-| Locked developer tooling dependency integration | Keep one canonical uv lock, install source/generated environments reproducibly, lint/format and build independent generated projects. | [#23](https://github.com/ppenumatsa1/agent-blueprints/issues/23) |
-| Cross-cutting implementation quality | Follow the [engineering standards](../standards/engineering-standards.md#authorization-and-change-control) and the selected maturity policy. | [Current POC plan](../../golden-paths/workflows/maf/order-resolution/deployment/plan.md) |
-| Versioned business database baseline | Explicit schema-owner migration, per-revision drift checks, restricted runtime startup, data preservation, future upgrades and recovery/rollback limits. | [#24](https://github.com/ppenumatsa1/agent-blueprints/issues/24) |
-| Combined engineering integration | Run the applicable security, durability, database, telemetry, browser, Compose, and IaC checks for the selected candidate. | [Development](../../golden-paths/workflows/maf/order-resolution/docs/development.md) |
-| Synthetic business scenario and approved contract (P1-01) | Approve a non-destructive scenario and exact contract digest, with explicit criticality and profile gates. | [#21](https://github.com/ppenumatsa1/agent-blueprints/issues/21) |
-| Normalized evidence and decision inputs (P1-02) | Map actual runner results, artifacts, baseline contracts, and signed human decisions to explicit IDs and scope. | P1-01 |
-| Executable readiness validator (P1-03) | Verify traceability, evidence bytes and freshness, criticality, decisions, and profile gates; reject invalid evidence as proof of passing. | P1-02 |
-| Readiness CLI and machine-readable report (P1-04) | Consume approved inputs, preserve outcomes and disclosures, emit a report, and use profile-appropriate exit codes. | P1-03 |
-| Local development stack (P1-05) | Start React, FastAPI, PostgreSQL, and Docker Compose; automated tests need no Azure credentials, while interactive sign-in uses existing Entra configuration. | P1-01 interfaces |
-| PostgreSQL startup readiness | Gate source/generated CI and Compose startup on final loopback TCP readiness, with bounded failure; never treat the temporary initialization socket as service readiness. | P1-05; [#38](https://github.com/ppenumatsa1/agent-blueprints/issues/38) |
-| Independent Golden Path build | Export the standalone tree and verify it builds, runs, and tests without the Factory checkout. | [Readiness workflow](../../.github/workflows/ci.yml) |
-| Business state, approvals, and idempotency (P1-06) | Persist isolated business and approval state and prevent duplicate or unauthorized database actions across both specified crash windows; verify with real restart tests. The action ledger covers effects in the same PostgreSQL transaction. | P1-01 and P1-05 interfaces |
-| Consequential external side-effect authorization and idempotency (P0) | See [engineering standards](../standards/engineering-standards.md#correctness-and-recovery): service-specific authorization, downstream idempotency, authoritative reconciliation, fail closed, manual resolution, outbox only persists intent, deduplication, and lost acknowledgment. | [#32](https://github.com/ppenumatsa1/agent-blueprints/issues/32) |
-| Authenticated FastAPI service (P1-07) | Validate Entra tokens, scopes, roles, and record access; support optional delegated OBO and explicit errors. Test identity isolation and malformed and replayed requests. | P1-01 and P1-06 interfaces; [#27](https://github.com/ppenumatsa1/agent-blueprints/issues/27) |
-| Accessible React client (P1-08) | Use MSAL and show submission, status, approval, rejection, and error states without service secrets. Test visible states and safe retries. | P1-01 and P1-07 API contract; [#27](https://github.com/ppenumatsa1/agent-blueprints/issues/27) |
-| Framework-native durable MAF workflow (P1-09) | Use native local file checkpoints for isolated pause, resume, rejection, and recovery; keep hosted storage separate. Test repeated decisions, concurrency, and recovery without a universal wrapper. | P1-01 and P1-06 interfaces |
-| Tests, evaluations, and GitHub Actions (P1-10) | Produce integration/E2E tests, synthetic agent evaluations, real local/CI artifacts, and profile-correct readiness results, including negative cases; connect actual results and artifacts to the validator. | P1-04 through P1-09; [#21](https://github.com/ppenumatsa1/agent-blueprints/issues/21), [#25](https://github.com/ppenumatsa1/agent-blueprints/issues/25) |
-| Privacy-safe observability (P1-11) | Use one supported global provider per runtime, enable native MAF instrumentation only with sensitive/message capture disabled, and verify connected hosted traces rather than row presence. Correlate request and workflow signals with allowlisted attributes, privacy canaries, native spans with raw capture off, and failure-isolated export. Do not enable the unsafe global auto-instrumentation path without exact-revision prompt, tool, identity, and failure-path negative tests. | P1-07 and P1-09 interfaces; [#26](https://github.com/ppenumatsa1/agent-blueprints/issues/26) |
-| Foundry Hosted Agents compatibility (P1-12) | Record framework, Responses protocol, request-aware workflow factory, identity, per-user session isolation, checkpoint, credential-lifecycle, and approval/resume compatibility evidence; local checks are not a hosted deployment. | P1-09 and P1-15; [#19](https://github.com/ppenumatsa1/agent-blueprints/issues/19), [#20](https://github.com/ppenumatsa1/agent-blueprints/issues/20), [#22](https://github.com/ppenumatsa1/agent-blueprints/issues/22) |
-| ACA fallback compatibility (P1-13) | Verify separately selected local/container recovery and idempotency without assuming Foundry checkpoint ownership or silently replacing a failed model call. | P1-09 and P1-15; [#31](https://github.com/ppenumatsa1/agent-blueprints/issues/31) |
-| Azure deployment preparation (P1-14) | Independently copied Bicep/azd compiles and tests without Azure credentials; default configuration avoids public unauthenticated API exposure, documents scoped roles and explicit network gaps, and requires separate approval of the resource inventory, cost, and plan before provisioning. Live deployment supplies evidence for hosted/cloud issues and need not wait for all live-verification issues to close. | Offline: P1-10, P1-11, P1-12 design decisions; P1-13 only if selected. |
-| Local prototype demonstration (P1-15) | Demonstrate the complete synthetic workflow and readiness report; record actual elapsed time and limitations. The 2-3 hour objective is unmeasured. | P1-10 and P1-11; [#29](https://github.com/ppenumatsa1/agent-blueprints/issues/29) |
-| Specification Studio interoperability | Validate the versioned handoff with an actual producer or a reviewed lossless adapter. | [#33](https://github.com/ppenumatsa1/agent-blueprints/issues/33) |
-| Permanent standalone reference application (P1) | Deliver a synthetic, independently owned application with no source-repository runtime dependency and documented extension/operational boundaries. | [#30](https://github.com/ppenumatsa1/agent-blueprints/issues/30); separate repository authorization |
-| App/API Blueprints roadmap | Establish separately authorized API/web-app paths and repositories. | [#34](https://github.com/ppenumatsa1/agent-blueprints/issues/34) |
+Historical status, work-package criteria, and test results remain in the
+[pre-consolidation tracker](https://github.com/ppenumatsa1/agent-blueprints/blob/69a262d761d2edb9a99debea0d59cfd38932f9bc/factory/docs/master-checklist.md),
+the [historical rollout record](../../golden-paths/workflows/maf/order-resolution/deployment/plan.md),
+and the [change history](issues-fixes-changes.md). Earlier results and phase
+labels are not current dependencies or gates.

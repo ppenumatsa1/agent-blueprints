@@ -1,6 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 
-import type { StudioHistoryItem, StudioHistoryPage, WorkflowClient, WorkflowHistoryItem, WorkflowHistoryPage, WorkflowStatus } from "../api";
+import type {
+  StudioHistoryItem,
+  StudioHistoryPage,
+  WorkflowClient,
+  WorkflowHistoryItem,
+  WorkflowHistoryPage,
+  WorkflowStatus,
+} from "../api";
 import { abortableRead } from "../abortable-read";
 import { decisionLabel } from "../decision-label";
 import type { WorkflowStudioProfile } from "../studio-profile";
@@ -11,7 +18,7 @@ type HistoryItem = WorkflowHistoryItem | StudioHistoryItem;
 function historyDecision(item: HistoryItem): string {
   return decisionLabel(
     { status: item.status, decision: item.decision ?? "pending" },
-    "approval_required" in item ? item.approval_required ?? undefined : undefined,
+    "approval_required" in item ? (item.approval_required ?? undefined) : undefined,
     "approval_required" in item,
   );
 }
@@ -56,7 +63,9 @@ export function HistorySidebar({
   const stale = loadedStatus !== status;
   const query = search.trim().toLocaleLowerCase();
   const visibleItems = items.filter((item) =>
-    `${item.id} ${item.status} ${"execution_complete" in item && item.status === "completed" && !item.execution_complete ? "recovering" : ""} ${historyDecision(item)} ${"input_summary" in item ? item.input_summary : ""}`.toLocaleLowerCase().includes(query),
+    `${item.id} ${item.status} ${"execution_complete" in item && item.status === "completed" && !item.execution_complete ? "recovering" : ""} ${historyDecision(item)} ${"input_summary" in item ? item.input_summary : ""}`
+      .toLocaleLowerCase()
+      .includes(query),
   );
 
   useEffect(() => {
@@ -70,22 +79,31 @@ export function HistorySidebar({
     setLoadingMore(false);
     setError(false);
     setLoadedStatus(status);
-    const readHistory = profile.studio && client.studioHistory ? client.studioHistory.bind(client) : client.listHistory.bind(client);
-    void abortableRead<StudioHistoryPage | WorkflowHistoryPage>(readHistory({
-      ...(status === "all" ? {} : { status }),
-      limit: pageSize,
-      signal: request.signal,
-    }), request.signal).then((page) => {
-      if (active && generation.current === requestGeneration) {
-        setItems(page.items);
-        setCursor(page.next_cursor);
-      }
-    }).catch(() => {
-      if (active && generation.current === requestGeneration) setError(true);
-    }).finally(() => {
-      clearTimeout(timeout);
-      if (active && generation.current === requestGeneration) setLoading(false);
-    });
+    const readHistory =
+      profile.studio && client.studioHistory
+        ? client.studioHistory.bind(client)
+        : client.listHistory.bind(client);
+    void abortableRead<StudioHistoryPage | WorkflowHistoryPage>(
+      readHistory({
+        ...(status === "all" ? {} : { status }),
+        limit: pageSize,
+        signal: request.signal,
+      }),
+      request.signal,
+    )
+      .then((page) => {
+        if (active && generation.current === requestGeneration) {
+          setItems(page.items);
+          setCursor(page.next_cursor);
+        }
+      })
+      .catch(() => {
+        if (active && generation.current === requestGeneration) setError(true);
+      })
+      .finally(() => {
+        clearTimeout(timeout);
+        if (active && generation.current === requestGeneration) setLoading(false);
+      });
     return () => {
       active = false;
       generation.current += 1;
@@ -103,13 +121,19 @@ export function HistorySidebar({
     const timeout = setTimeout(() => request.abort(), readTimeoutMs);
     setLoadingMore(true);
     try {
-      const readHistory = profile.studio && client.studioHistory ? client.studioHistory.bind(client) : client.listHistory.bind(client);
-      const page = await abortableRead<StudioHistoryPage | WorkflowHistoryPage>(readHistory({
-        ...(status === "all" ? {} : { status }),
-        limit: pageSize,
-        cursor,
-        signal: request.signal,
-      }), request.signal);
+      const readHistory =
+        profile.studio && client.studioHistory
+          ? client.studioHistory.bind(client)
+          : client.listHistory.bind(client);
+      const page = await abortableRead<StudioHistoryPage | WorkflowHistoryPage>(
+        readHistory({
+          ...(status === "all" ? {} : { status }),
+          limit: pageSize,
+          cursor,
+          signal: request.signal,
+        }),
+        request.signal,
+      );
       if (generation.current === requestGeneration) {
         setItems((current) => {
           const merged = new Map(current.map((item) => [item.id, item]));
@@ -128,9 +152,15 @@ export function HistorySidebar({
   }
 
   return (
-    <aside className="card history-sidebar" aria-labelledby="history-heading" aria-busy={loading || loadingMore}>
+    <aside
+      className="card history-sidebar"
+      aria-labelledby="history-heading"
+      aria-busy={loading || loadingMore}
+    >
       <div className="history-heading">
-        <h2 id="history-heading" tabIndex={-1}>{profile.history.heading}</h2>
+        <h2 id="history-heading" tabIndex={-1}>
+          {profile.history.heading}
+        </h2>
       </div>
       <label htmlFor="history-status">Filter by status</label>
       <select
@@ -140,19 +170,36 @@ export function HistorySidebar({
         onChange={(event) => setStatus(event.target.value as WorkflowStatus | "all")}
       >
         {statuses.map((value) => (
-          <option key={value} value={value}>{value === "all" ? "All statuses" : value}</option>
+          <option key={value} value={value}>
+            {value === "all" ? "All statuses" : value}
+          </option>
         ))}
       </select>
       <label htmlFor="history-search">Search loaded history</label>
-      <input id="history-search" type="search" value={search} disabled={disabled}
-        onChange={(event) => setSearch(event.target.value)} />
-      <p className="hint">Search covers loaded items only; load more to search additional history.</p>
-      <p className="hint">Times are browser-local ({Intl.DateTimeFormat().resolvedOptions().timeZone || "time zone unavailable"}).</p>
+      <input
+        id="history-search"
+        type="search"
+        value={search}
+        disabled={disabled}
+        onChange={(event) => setSearch(event.target.value)}
+      />
+      <p className="hint">
+        Search covers loaded items only; load more to search additional history.
+      </p>
+      <p className="hint">
+        Times are browser-local (
+        {Intl.DateTimeFormat().resolvedOptions().timeZone || "time zone unavailable"}).
+      </p>
       {(loading || stale) && <p role="status">{profile.history.loading}</p>}
       {!loading && !stale && error && (
         <div className="alert" role="alert">
           <p>{profile.history.error}</p>
-          <button type="button" className="secondary" disabled={disabled} onClick={() => setRetry((value) => value + 1)}>
+          <button
+            type="button"
+            className="secondary"
+            disabled={disabled}
+            onClick={() => setRetry((value) => value + 1)}
+          >
             Retry history
           </button>
         </div>
@@ -164,7 +211,12 @@ export function HistorySidebar({
       {!loading && !stale && !error && visibleItems.length > 0 && (
         <ul className="history-list">
           {visibleItems.map((item) => {
-            const itemStatus = "execution_complete" in item && item.status === "completed" && !item.execution_complete ? "recovering" : item.status;
+            const itemStatus =
+              "execution_complete" in item &&
+              item.status === "completed" &&
+              !item.execution_complete
+                ? "recovering"
+                : item.status;
             return (
               <li key={item.id}>
                 <button
@@ -177,12 +229,19 @@ export function HistorySidebar({
                   <span className="history-item-heading">
                     <strong className={`status-badge status-${itemStatus}`}>{itemStatus}</strong>
                     <time dateTime={item.updated_at}>
-                      {new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(item.updated_at))}
+                      {new Intl.DateTimeFormat(undefined, {
+                        dateStyle: "medium",
+                        timeStyle: "short",
+                      }).format(new Date(item.updated_at))}
                     </time>
                   </span>
-                  {"input_summary" in item && item.input_summary && <span className="history-input-summary">{item.input_summary}</span>}
+                  {"input_summary" in item && item.input_summary && (
+                    <span className="history-input-summary">{item.input_summary}</span>
+                  )}
                   <span className="history-item-decision">Decision: {historyDecision(item)}</span>
-                  <span className="identifier" title={item.id} translate="no">{item.id}</span>
+                  <span className="identifier" title={item.id} translate="no">
+                    {item.id}
+                  </span>
                 </button>
               </li>
             );
@@ -190,7 +249,12 @@ export function HistorySidebar({
         </ul>
       )}
       {!loading && !stale && !error && cursor && (
-        <button className="secondary" type="button" disabled={loadingMore || disabled} onClick={() => void loadMore()}>
+        <button
+          className="secondary"
+          type="button"
+          disabled={loadingMore || disabled}
+          onClick={() => void loadMore()}
+        >
           {loadingMore ? profile.history.loading : profile.history.loadMore}
         </button>
       )}

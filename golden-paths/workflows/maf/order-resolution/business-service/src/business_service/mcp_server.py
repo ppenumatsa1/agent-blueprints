@@ -11,6 +11,7 @@ from fastmcp.server.auth import RemoteAuthProvider
 from fastmcp.server.dependencies import get_access_token
 from fastmcp.server.middleware import Middleware, MiddlewareContext
 from mcp.types import ToolAnnotations
+from opentelemetry import trace
 from pydantic import AnyHttpUrl
 
 from business_service.auth import AccessDenied, AuthenticationRequired, BusinessTokenVerifier
@@ -61,22 +62,41 @@ def create_mcp(
     )
 
     async def read(request: ReadRequest, *, payment: bool) -> OrderSummary | PaymentSummary:
+        tool_name = "get_payment_summary" if payment else "get_order_summary"
+
+        def record_outcome(outcome: str) -> None:
+            trace.get_current_span().add_event(
+                "business.read",
+                {"blueprint.tool.name": tool_name, "blueprint.business.read.outcome": outcome},
+            )
+
         access = get_access_token()
         if access is None:
+            record_outcome("authentication_required")
             raise ToolError("Authentication required.")
         try:
             principal = verifier.principal(access)
-            operation = api.get_payment_summary if payment else api.get_order_summary
-            return await anyio.to_thread.run_sync(operation, principal, request)
+            result: OrderSummary | PaymentSummary
+            if payment:
+                result = await anyio.to_thread.run_sync(api.get_payment_summary, principal, request)
+            else:
+                result = await anyio.to_thread.run_sync(api.get_order_summary, principal, request)
+            if not isinstance(result, PaymentSummary if payment else OrderSummary):
+                raise TypeError("Unexpected business read result type.")
+            record_outcome("succeeded")
+            return result
         except AuthenticationRequired:
+            record_outcome("authentication_required")
             raise ToolError("Authentication required; obtain a fresh business token.") from None
         except AccessDenied:
+            record_outcome("denied")
             logger.warning(
                 "business_read_denied",
-                extra={"tool_name": "get_payment_summary" if payment else "get_order_summary"},
+                extra={"tool_name": tool_name},
             )
             raise ToolError("Read not authorized.") from None
         except Exception as exc:
+            record_outcome("failed")
             logger.error("business_read_failed", extra={"error_type": type(exc).__name__})
             raise ToolError("Business read unavailable.") from None
 

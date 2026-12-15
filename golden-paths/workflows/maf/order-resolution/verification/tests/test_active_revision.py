@@ -32,9 +32,7 @@ class ActiveRevisionTests(unittest.TestCase):
                             "healthState": "Healthy",
                             "runningState": "Running",
                             "template": {
-                                "containers": [
-                                    {"image": f"registry.example/app@sha256:{DIGEST}"}
-                                ]
+                                "containers": [{"image": f"registry.example/app@sha256:{DIGEST}"}]
                             },
                         }
                     ]
@@ -79,10 +77,7 @@ class ActiveRevisionTests(unittest.TestCase):
             {100},
         )
         self.assertTrue(
-            all(
-                item["image_digest"] == f"sha256:{DIGEST}"
-                for item in artifact["container_apps"]
-            )
+            all(item["image_digest"] == f"sha256:{DIGEST}" for item in artifact["container_apps"])
         )
 
     def test_multiple_active_or_mutable_images_fail(self):
@@ -93,9 +88,7 @@ class ActiveRevisionTests(unittest.TestCase):
             self.verify_artifact()
 
         self.backend.write_text(json.dumps(revisions[:1]), encoding="utf-8")
-        revisions[0]["template"]["containers"][0]["image"] = (
-            "registry.example/app:latest"
-        )
+        revisions[0]["template"]["containers"][0]["image"] = "registry.example/app:latest"
         self.backend.write_text(json.dumps(revisions[:1]), encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "not pinned"):
             self.verify_artifact()

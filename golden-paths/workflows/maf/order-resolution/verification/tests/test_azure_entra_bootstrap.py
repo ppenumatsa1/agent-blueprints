@@ -9,6 +9,40 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class EntraBootstrapTests(unittest.TestCase):
+    def test_service_principal_lookup_failure_never_creates(self):
+        executable = os.environ.get("PWSH") or shutil.which("pwsh")
+        if not executable:
+            self.skipTest("PowerShell unavailable")
+        script = r"""
+$ErrorActionPreference = 'Stop'
+$tokens = $null; $errors = $null
+$ast = [System.Management.Automation.Language.Parser]::ParseFile($env:ENTRA_SCRIPT, [ref]$tokens, [ref]$errors)
+if ($errors.Count) { throw 'PowerShell parser rejected bootstrap' }
+$fn = $ast.Find({ param($x) $x -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $x.Name -eq 'Ensure-ServicePrincipal' }, $true)
+. ([scriptblock]::Create($fn.Extent.Text))
+$script:creates = 0
+function az {
+    if ($args[2] -eq 'list') { $global:LASTEXITCODE = 1; return }
+    if ($args[2] -eq 'create') { $script:creates++; $global:LASTEXITCODE = 0; return }
+    throw 'unexpected Azure command'
+}
+$Apply = $true
+$blocked = $false
+try { Ensure-ServicePrincipal -ApplicationId '11111111-1111-4111-8111-111111111111' } catch { $blocked = $true }
+if (-not $blocked -or $script:creates -ne 0) { throw 'failed lookup must not trigger create' }
+"""
+        environment = dict(os.environ)
+        environment["ENTRA_SCRIPT"] = str(ROOT / "deployment" / "azure" / "configure-entra.ps1")
+        result = subprocess.run(
+            [executable, "-NoProfile", "-NonInteractive", "-Command", script],
+            capture_output=True,
+            text=True,
+            env=environment,
+            timeout=30,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_powershell_bootstrap_merge_is_idempotent_and_preserves_unrelated(self):
         executable = os.environ.get("PWSH") or shutil.which("pwsh")
         if not executable:
@@ -89,9 +123,7 @@ foreach ($bad in @(
 }
 """
         environment = dict(os.environ)
-        environment["ENTRA_SCRIPT"] = str(
-            ROOT / "deployment" / "azure" / "configure-entra.ps1"
-        )
+        environment["ENTRA_SCRIPT"] = str(ROOT / "deployment" / "azure" / "configure-entra.ps1")
         result = subprocess.run(
             [executable, "-NoProfile", "-NonInteractive", "-Command", script],
             capture_output=True,

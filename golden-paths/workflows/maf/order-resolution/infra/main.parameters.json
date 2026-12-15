@@ -5,6 +5,9 @@
     "environmentName": {
       "value": "${AZURE_ENV_NAME}"
     },
+    "resourceGroupName": {
+      "value": "${AZURE_RESOURCE_GROUP}"
+    },
     "location": {
       "value": "${AZURE_LOCATION}"
     },
@@ -22,15 +25,6 @@
     },
     "postgresAdministratorPrincipalName": {
       "value": "${AZURE_POSTGRES_ADMIN_PRINCIPAL_NAME}"
-    },
-    "hostedWorkflowEndpoint": {
-      "value": "${HOSTED_WORKFLOW_ENDPOINT}"
-    },
-    "apiImage": {
-      "value": "${AZURE_API_IMAGE}"
-    },
-    "webImage": {
-      "value": "${AZURE_WEB_IMAGE}"
     }
   }
 }

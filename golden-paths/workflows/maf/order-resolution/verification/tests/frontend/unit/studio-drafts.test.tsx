@@ -1,6 +1,10 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { WorkflowClientError, type WorkflowCase, type WorkflowClient } from "../../../../frontend/src/api";
+import {
+  WorkflowClientError,
+  type WorkflowCase,
+  type WorkflowClient,
+} from "../../../../frontend/src/api";
 import { defaultWorkflowStudioProfile } from "../../../../frontend/src/default-profile";
 import type { WorkflowStudioProfile } from "../../../../frontend/src/studio-profile";
 import { WorkflowWorkspace } from "../../../../frontend/src/workspace";
@@ -8,36 +12,70 @@ import { WorkflowWorkspace } from "../../../../frontend/src/workspace";
 const id = "80000000-0000-4000-8000-000000000008";
 const reviewer = "40000000-0000-4000-8000-000000000004";
 const record: WorkflowCase = {
-  id, correlation_id: id, status: "pending", decision: "pending",
-  payload: {}, execution_complete: false, failure_code: null,
+  id,
+  correlation_id: id,
+  status: "pending",
+  decision: "pending",
+  payload: {},
+  execution_complete: false,
+  failure_code: null,
 };
 const profile: WorkflowStudioProfile = {
   ...defaultWorkflowStudioProfile,
   panels: { metadata: false, evidence: false, protocol: false, testTools: true },
   useCaseCatalog: {
-    schema_version: "workflow-use-cases/1", status: "available", scenario_set: "fixture",
-    cases: [{ id: "INPUT-1", title: "Data-only input", fields: [], payload: { order: { amount: "12.00" } } }],
+    schema_version: "workflow-use-cases/1",
+    status: "available",
+    scenario_set: "fixture",
+    cases: [
+      {
+        id: "INPUT-1",
+        title: "Data-only input",
+        fields: [],
+        payload: { order: { amount: "12.00" } },
+      },
+    ],
   },
 };
 function setup(overrides: Partial<WorkflowClient> = {}, selectedProfile = profile) {
   const client: WorkflowClient = {
-    submit: vi.fn().mockResolvedValue(record), read: vi.fn().mockResolvedValue(record),
+    submit: vi.fn().mockResolvedValue(record),
+    read: vi.fn().mockResolvedValue(record),
     decide: vi.fn().mockResolvedValue(record),
     listHistory: vi.fn().mockResolvedValue({
-      schema_version: "workflow-history/1", items: [{
-        id, status: "pending", decision: "pending",
-        created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z",
-      }], next_cursor: null,
+      schema_version: "workflow-history/1",
+      items: [
+        {
+          id,
+          status: "pending",
+          decision: "pending",
+          created_at: "2026-01-01T00:00:00Z",
+          updated_at: "2026-01-01T00:00:00Z",
+        },
+      ],
+      next_cursor: null,
     }),
-    activity: vi.fn().mockResolvedValue({ schema_version: "workflow-activity/1", items: [], next_cursor: null }),
+    activity: vi
+      .fn()
+      .mockResolvedValue({ schema_version: "workflow-activity/1", items: [], next_cursor: null }),
     ...overrides,
   };
-  render(<WorkflowWorkspace signedIn client={client} profile={selectedProfile} signIn={vi.fn()} signOut={vi.fn()} />);
+  render(
+    <WorkflowWorkspace
+      signedIn
+      client={client}
+      profile={selectedProfile}
+      signIn={vi.fn()}
+      signOut={vi.fn()}
+    />,
+  );
   return client;
 }
 function editDraft() {
   fireEvent.change(screen.getByLabelText("Reviewer object ID"), { target: { value: reviewer } });
-  fireEvent.change(screen.getByLabelText("Request data (JSON)"), { target: { value: '{"draft":true}' } });
+  fireEvent.change(screen.getByLabelText("Request data (JSON)"), {
+    target: { value: '{"draft":true}' },
+  });
 }
 function submit() {
   fireEvent.click(screen.getByRole("button", { name: "Submit request" }));
@@ -107,7 +145,9 @@ describe("independent studio shell and drafts", () => {
     await waitFor(() => expect(submitMock).toHaveBeenCalledTimes(3));
     await waitFor(() => expect(screen.getByRole("button", { name: "Clear" })).toBeEnabled());
     expect(submitMock.mock.calls[2][2]).not.toBe(key);
-    fireEvent.change(screen.getByLabelText("Request data (JSON)"), { target: { value: '{"changed":true}' } });
+    fireEvent.change(screen.getByLabelText("Request data (JSON)"), {
+      target: { value: '{"changed":true}' },
+    });
     submit();
     await waitFor(() => expect(submitMock).toHaveBeenCalledTimes(4));
     expect(submitMock.mock.calls[3][2]).not.toBe(submitMock.mock.calls[2][2]);
@@ -130,23 +170,32 @@ describe("independent studio shell and drafts", () => {
   });
 
   it("preserves the selected request intent when loading and submitting a Test Tools input", async () => {
-    const client = setup({}, {
-      ...profile,
-      requestIntent: {
-        field: "summary_intent",
-        label: "Information to request",
-        options: [{ label: "Payment summary", value: "payment_summary" }],
+    const client = setup(
+      {},
+      {
+        ...profile,
+        requestIntent: {
+          field: "summary_intent",
+          label: "Information to request",
+          options: [{ label: "Payment summary", value: "payment_summary" }],
+        },
       },
+    );
+    fireEvent.change(screen.getByLabelText("Information to request"), {
+      target: { value: "payment_summary" },
     });
-    fireEvent.change(screen.getByLabelText("Information to request"), { target: { value: "payment_summary" } });
     fireEvent.click(screen.getByText("Test Tools", { selector: "summary" }));
     fireEvent.click(screen.getByRole("button", { name: "Load input INPUT-1" }));
     expect(screen.getByLabelText("Information to request")).toHaveValue("payment_summary");
     fireEvent.change(screen.getByLabelText("Reviewer object ID"), { target: { value: reviewer } });
     submit();
-    await waitFor(() => expect(client.submit).toHaveBeenCalledWith(
-      reviewer, { order: { amount: "12.00" }, summary_intent: "payment_summary" }, expect.any(String),
-    ));
+    await waitFor(() =>
+      expect(client.submit).toHaveBeenCalledWith(
+        reviewer,
+        { order: { amount: "12.00" }, summary_intent: "payment_summary" },
+        expect.any(String),
+      ),
+    );
   });
 
   it("preserves default profile metadata and evidence fallback", async () => {
@@ -158,7 +207,9 @@ describe("independent studio shell and drafts", () => {
   });
 
   it("removes decision controls on authorization denial", async () => {
-    const client = setup({ decide: vi.fn().mockRejectedValue(new WorkflowClientError("Access denied.", true)) });
+    const client = setup({
+      decide: vi.fn().mockRejectedValue(new WorkflowClientError("Access denied.", true)),
+    });
     await select();
     fireEvent.click(screen.getByRole("button", { name: "Approve" }));
     await screen.findByRole("alert");

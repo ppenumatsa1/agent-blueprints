@@ -1,8 +1,15 @@
-export const legacyWorkflowStages = ["authorization", "policy", "proposal", "approval", "effect", "persistence"] as const;
+export const legacyWorkflowStages = [
+  "authorization",
+  "policy",
+  "proposal",
+  "approval",
+  "effect",
+  "persistence",
+] as const;
 export const workflowExecutors = ["triage", "policy", "resolution", "hitl"] as const;
 
-export type LegacyWorkflowStage = typeof legacyWorkflowStages[number];
-export type WorkflowExecutor = typeof workflowExecutors[number];
+export type LegacyWorkflowStage = (typeof legacyWorkflowStages)[number];
+export type WorkflowExecutor = (typeof workflowExecutors)[number];
 
 export const workflowStageLabels: Record<LegacyWorkflowStage, string> = {
   authorization: "Authorization",

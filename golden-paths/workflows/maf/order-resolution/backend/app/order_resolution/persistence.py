@@ -2090,11 +2090,12 @@ class OrderResolutionStore(StudioStore, PostgresStore):
                 """,
                 (case_id,),
             ).fetchone()
+            # The case lock also serializes creation of this immutable intent.
             intent = connection.execute(
                 """
                 SELECT proposal_version, action, destination_id, handle_digest, decision,
                     actor_id, tenant_id, decision_scope, decision_channel
-                FROM order_resolution_hosted_decision_intents WHERE case_id = %s FOR UPDATE
+                FROM order_resolution_hosted_decision_intents WHERE case_id = %s
                 """,
                 (case_id,),
             ).fetchone()

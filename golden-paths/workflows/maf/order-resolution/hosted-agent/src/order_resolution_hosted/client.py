@@ -118,6 +118,19 @@ class HostedResponseFailed(RuntimeError):
         super().__init__("Foundry returned a failed response; do not retry the create.")
 
 
+class HostedRequestRejected(RuntimeError):
+    def __init__(self, status_code: int) -> None:
+        if status_code not in (401, 403):
+            raise ValueError("Unsupported hosted authentication status.")
+        self.status_code = status_code
+        super().__init__(f"The hosted service rejected the request with HTTP {status_code}.")
+
+
+class HostedPreviouslyRejected(RuntimeError):
+    def __init__(self) -> None:
+        super().__init__("The operation was previously rejected.")
+
+
 class HostedContinuationUnavailable(RuntimeError):
     def __init__(self) -> None:
         super().__init__(
@@ -341,7 +354,7 @@ class ResponsesClient:
         if record.status is OperationStatus.UNKNOWN:
             raise AmbiguousCreate("The operation is unknown and cannot be replayed.")
         if record.status is OperationStatus.REJECTED:
-            raise RuntimeError("The operation was previously rejected.")
+            raise HostedPreviouslyRejected()
         if not claim.acquired:
             observed = self._journal.update(replace(record, status=OperationStatus.UNKNOWN))
             if observed.status is OperationStatus.FAILED:
@@ -411,6 +424,8 @@ class ResponsesClient:
             raise AmbiguousCreate("The service response is ambiguous; do not retry the create.")
         if response.status_code >= 400:
             self._journal.update(replace(record, status=OperationStatus.REJECTED))
+            if response.status_code in (401, 403):
+                raise HostedRequestRejected(response.status_code)
             response.raise_for_status()
         malformed = object()
         try:

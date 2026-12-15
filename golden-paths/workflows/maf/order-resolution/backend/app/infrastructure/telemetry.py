@@ -34,7 +34,7 @@ from opentelemetry.sdk.metrics.export import (
     MetricExportResult,
     PeriodicExportingMetricReader,
 )
-from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace import ReadableSpan, TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor, SpanExportResult, SpanExporter
 from opentelemetry.trace import SpanKind, Status, StatusCode
 from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
@@ -206,6 +206,46 @@ def instrumented(name):
     return decorate
 
 
+_FASTMCP_PRIVATE_ATTRIBUTES = frozenset(
+    {"enduser.id", "enduser.scope", "mcp.session.id", "jsonrpc.request.id"}
+)
+
+
+class _SafeFastMCPSpan(ReadableSpan):
+    def __init__(self, source):
+        self._source = source
+        super().__init__(
+            name=source.name,
+            context=source.context,
+            parent=source.parent,
+            resource=source.resource,
+            attributes={
+                key: value
+                for key, value in (source.attributes or {}).items()
+                if key not in _FASTMCP_PRIVATE_ATTRIBUTES
+            },
+            events=source.events,
+            links=source.links,
+            kind=source.kind,
+            status=source.status,
+            start_time=source.start_time,
+            end_time=source.end_time,
+            instrumentation_scope=source.instrumentation_scope,
+        )
+
+    @property
+    def dropped_attributes(self):
+        return self._source.dropped_attributes
+
+    @property
+    def dropped_events(self):
+        return self._source.dropped_events
+
+    @property
+    def dropped_links(self):
+        return self._source.dropped_links
+
+
 class SafeExporter(SpanExporter):
     """Drop unredacted FastAPI spans and keep exporter diagnostics payload-free."""
 
@@ -214,10 +254,14 @@ class SafeExporter(SpanExporter):
 
     def export(self, spans):
         spans = tuple(spans)
-        exportable = tuple(span for span in spans if span.instrumentation_scope.name != "fastapi")
-        if spans and not exportable:
-            return SpanExportResult.SUCCESS
         try:
+            exportable = tuple(
+                _SafeFastMCPSpan(span) if span.instrumentation_scope.name == "fastmcp" else span
+                for span in spans
+                if span.instrumentation_scope.name != "fastapi"
+            )
+            if spans and not exportable:
+                return SpanExportResult.SUCCESS
             result = self._exporter.export(exportable)
         except Exception:
             result = SpanExportResult.FAILURE
@@ -428,11 +472,11 @@ class _Operation:
         model,
         input_tokens,
         output_tokens,
-        cached_tokens=0,
+        cached_tokens=None,
     ):
         provider = _safe_identifier(provider)
         model = _safe_identifier(model)
-        counts = (input_tokens, output_tokens, cached_tokens)
+        counts = (input_tokens, output_tokens)
         if (
             provider is None
             or model is None
@@ -440,6 +484,7 @@ class _Operation:
                 isinstance(value, bool) or not isinstance(value, int) or value < 0
                 for value in counts
             )
+            or (cached_tokens is not None and (type(cached_tokens) is not int or cached_tokens < 0))
         ):
             raise ValueError("Model usage must contain allowlisted identifiers and token counts.")
         self.set_attribute("blueprint.model.provider", provider)
@@ -449,21 +494,26 @@ class _Operation:
             ("gen_ai.usage.output_tokens", output_tokens),
             ("gen_ai.usage.cached_tokens", cached_tokens),
         ):
-            self.set_attribute(attribute, value)
+            if value is not None:
+                self.set_attribute(attribute, value)
         self.telemetry._record_model_usage(
             provider,
             input_tokens=input_tokens,
             output_tokens=output_tokens,
             cached_tokens=cached_tokens,
         )
-        _emit(
-            "model.usage",
-            **self.telemetry.correlation_fields(self.span),
+        fields = dict(
             provider=provider,
             model=model,
             input_tokens=input_tokens,
             output_tokens=output_tokens,
-            cached_tokens=cached_tokens,
+        )
+        if cached_tokens is not None:
+            fields["cached_tokens"] = cached_tokens
+        _emit(
+            "model.usage",
+            **self.telemetry.correlation_fields(self.span),
+            **fields,
         )
 
 

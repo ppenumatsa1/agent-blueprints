@@ -13,9 +13,7 @@ SPEC.loader.exec_module(MODULE)
 
 SUBSCRIPTION = "11111111-1111-1111-1111-111111111111"
 RESOURCE_GROUP = f"/subscriptions/{SUBSCRIPTION}/resourceGroups/rg"
-ACCOUNT = (
-    f"{RESOURCE_GROUP}/providers/Microsoft.CognitiveServices/accounts/account"
-)
+ACCOUNT = f"{RESOURCE_GROUP}/providers/Microsoft.CognitiveServices/accounts/account"
 PROJECT = f"{ACCOUNT}/projects/project"
 AGENT_NAME = "order-resolution"
 SCOPE = f"{PROJECT}/agents/{AGENT_NAME}"
@@ -31,9 +29,7 @@ class HostedScopeEvidenceTests(unittest.TestCase):
 
     def test_project_account_resource_group_and_subscription_are_rejected(self):
         for scope in (PROJECT, ACCOUNT, RESOURCE_GROUP, f"/subscriptions/{SUBSCRIPTION}"):
-            with self.subTest(scope=scope), self.assertRaises(
-                MODULE.ScopeEvidenceError
-            ):
+            with self.subTest(scope=scope), self.assertRaises(MODULE.ScopeEvidenceError):
                 MODULE.verify_exact_scope(scope, PROJECT, AGENT_NAME)
 
     def test_another_agent_scope_is_rejected(self):
@@ -49,9 +45,7 @@ class HostedScopeEvidenceTests(unittest.TestCase):
             f"{SCOPE}/versions/7",
             f"{SCOPE}/providers/Microsoft.Authorization/roleAssignments/value",
         ):
-            with self.subTest(scope=scope), self.assertRaises(
-                MODULE.ScopeEvidenceError
-            ):
+            with self.subTest(scope=scope), self.assertRaises(MODULE.ScopeEvidenceError):
                 MODULE.verify_exact_scope(scope, PROJECT, AGENT_NAME)
 
     def test_invalid_project_or_agent_name_is_rejected(self):
@@ -60,8 +54,9 @@ class HostedScopeEvidenceTests(unittest.TestCase):
             (PROJECT, "wrong/agent"),
             (PROJECT, ""),
         ):
-            with self.subTest(project=project, name=name), self.assertRaises(
-                MODULE.ScopeEvidenceError
+            with (
+                self.subTest(project=project, name=name),
+                self.assertRaises(MODULE.ScopeEvidenceError),
             ):
                 MODULE.derive_scope(project, name)
 

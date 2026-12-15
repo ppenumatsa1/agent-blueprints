@@ -1,0 +1,6 @@
+target-version = "py312"
+line-length = 100
+
+[lint.per-file-ignores]
+# The verifier loads this fixture adapter by file path before backend imports are available.
+"verification/tests/backend/order_adjustment_adapter.py" = ["E402"]

@@ -74,17 +74,19 @@ test("live generated frontend enforces separate owner and reviewer identities", 
   try {
     const ownerPage = await ownerContext.newPage();
     await ownerPage.goto("/");
-    await expect(ownerPage.getByRole("heading", { name: /^(New request|Start Workflow)$/ })).toBeVisible();
+    await expect(
+      ownerPage.getByRole("heading", { name: /^(New request|Start Workflow)$/ }),
+    ).toBeVisible();
     await expect(ownerPage.getByRole("button", { name: "Sign in" })).toHaveCount(0);
     await ownerPage.getByLabel("Reviewer object ID").fill(process.env.E2E_REVIEWER_ID!);
-    await ownerPage.getByLabel(/^(Request data|Order issue data) \(JSON\)$/).fill(JSON.stringify(payload));
+    await ownerPage
+      .getByLabel(/^(Request data|Order issue data) \(JSON\)$/)
+      .fill(JSON.stringify(payload));
     await ownerPage.getByRole("button", { name: /^(Submit request|Submit issue)$/ }).click();
     await expect(ownerPage.getByRole("status", { name: "Case status: pending" })).toBeVisible();
     await ownerPage.getByText("Open another case by ID").click();
     const recordId = await ownerPage.getByLabel("Case ID").inputValue();
-    expect(recordId).toMatch(
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
-    );
+    expect(recordId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
 
     const reviewerPage = await reviewerContext.newPage();
     await reviewerPage.goto("/");
@@ -94,7 +96,9 @@ test("live generated frontend enforces separate owner and reviewer identities", 
     await reviewerPage.getByRole("button", { name: "Open" }).click();
     await expect(reviewerPage.getByRole("status", { name: "Case status: pending" })).toBeVisible();
     await reviewerPage.getByRole("button", { name: "Approve" }).click();
-    await expect(reviewerPage.getByRole("status", { name: "Case status: completed" })).toBeVisible();
+    await expect(
+      reviewerPage.getByRole("status", { name: "Case status: completed" }),
+    ).toBeVisible();
     await expect(reviewerPage.getByText("Decision: approved")).toBeVisible();
 
     const output = resolve(

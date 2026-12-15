@@ -15,9 +15,7 @@ from order_resolution_hosted.checkpoint_resume import resume_pending_checkpoint
 from order_resolution_hosted.checkpoint_store import PostgresCheckpointStorage
 
 
-@unittest.skipUnless(
-    os.environ.get("ORS_CHECKPOINT_TEST_DSN"), "disposable PostgreSQL required"
-)
+@unittest.skipUnless(os.environ.get("ORS_CHECKPOINT_TEST_DSN"), "disposable PostgreSQL required")
 class PostgresCheckpointTests(unittest.IsolatedAsyncioTestCase):
     @asynccontextmanager
     async def checkpoint_database(self, *case_ids):
@@ -70,7 +68,9 @@ class PostgresCheckpointTests(unittest.IsolatedAsyncioTestCase):
                 await resumed.save(replace(parent, state={"changed": True}))
             await original.save(child)
             self.assertEqual(await resumed.get_latest(workflow_name=parent.workflow_name), child)
-            self.assertEqual(await other.list_checkpoint_ids(workflow_name=parent.workflow_name), [])
+            self.assertEqual(
+                await other.list_checkpoint_ids(workflow_name=parent.workflow_name), []
+            )
             self.assertFalse(await other.delete("z-parent"))
             self.assertTrue(await resumed.delete("a-child"))
             self.assertEqual(
@@ -96,9 +96,8 @@ class PostgresCheckpointTests(unittest.IsolatedAsyncioTestCase):
             initial = PostgresCheckpointStorage(connect, case_id=fixture.case_id)
             workflow = application.build_workflow(caller, conversation)
             events = [
-                event async for event in workflow.run(
-                    start, checkpoint_storage=initial, stream=True
-                )
+                event
+                async for event in workflow.run(start, checkpoint_storage=initial, stream=True)
             ]
             handle = start["request_id"]
             self.assertEqual([e.request_id for e in events if e.type == "request_info"], [handle])
@@ -114,11 +113,13 @@ class PostgresCheckpointTests(unittest.IsolatedAsyncioTestCase):
                 {"handle": "not-the-pending-approval"},
                 {"conversation_id": "not-the-bound-conversation"},
             ):
-                with self.subTest(invalid=invalid), self.assertRaisesRegex(
-                    WorkflowCheckpointException, "authorized pending"
+                with (
+                    self.subTest(invalid=invalid),
+                    self.assertRaisesRegex(WorkflowCheckpointException, "authorized pending"),
                 ):
                     [
-                        event async for event in resume_pending_checkpoint(
+                        event
+                        async for event in resume_pending_checkpoint(
                             application.build_workflow(caller, conversation),
                             restored,
                             checkpoint_id=checkpoint_id,
@@ -128,7 +129,8 @@ class PostgresCheckpointTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(fixture.store.applied, [])
             fresh_workflow = application.build_workflow(caller, conversation)
             resumed = [
-                event async for event in resume_pending_checkpoint(
+                event
+                async for event in resume_pending_checkpoint(
                     fresh_workflow,
                     restored,
                     checkpoint_id=checkpoint_id,

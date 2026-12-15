@@ -66,7 +66,9 @@ class OrderResolutionContractTests(unittest.TestCase):
             },
         )
         late = CONTRACT["policies"]["POLICY-LATE@1"]
-        self.assertEqual(late["applicability"], {"issue": "late_delivery", "delay_days_greater_than": 3})
+        self.assertEqual(
+            late["applicability"], {"issue": "late_delivery", "delay_days_greater_than": 3}
+        )
         self.assertEqual(late["proposed_action"], {"type": "partial_refund_10"})
         self.assertEqual(
             late["approval_required_when"],
@@ -219,7 +221,9 @@ class OrderResolutionContractTests(unittest.TestCase):
 
     def test_approval_action_and_recovery_expectations(self):
         self.assertFalse(CASES["ORS-001"]["expected"]["business_outcome"]["approval_required"])
-        self.assertTrue(CASES["ORS-002"]["expected"]["technical_execution"]["native_pause_before_action"])
+        self.assertTrue(
+            CASES["ORS-002"]["expected"]["technical_execution"]["native_pause_before_action"]
+        )
         self.assertEqual(
             CASES["ORS-002"]["expected"]["technical_execution"]["authorized_decision_count"],
             1,

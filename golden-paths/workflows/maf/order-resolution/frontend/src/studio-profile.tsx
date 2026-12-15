@@ -2,7 +2,13 @@ import type { ComponentType, ReactNode } from "react";
 
 import type { ActivityType, DecisionBinding, WorkflowCase } from "./api";
 
-export type StudioCapability = "history" | "liveActivity" | "evidence" | "manualTests" | "agUi" | "copilotKit";
+export type StudioCapability =
+  | "history"
+  | "liveActivity"
+  | "evidence"
+  | "manualTests"
+  | "agUi"
+  | "copilotKit";
 
 export interface PayloadField {
   label: string;
@@ -118,4 +124,3 @@ export interface WorkflowStudioProfile {
     copilotKit?: StudioProtocolAdapter;
   };
 }
-

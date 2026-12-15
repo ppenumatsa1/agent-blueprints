@@ -39,9 +39,7 @@ class IdentityModeTests(unittest.TestCase):
 
     @patch.object(PREFLIGHT, "run_text")
     @patch.object(PREFLIGHT, "run_json")
-    def test_azure_cli_mode_reports_but_does_not_block_azd_mismatch(
-        self, run_json, run_text
-    ):
+    def test_azure_cli_mode_reports_but_does_not_block_azd_mismatch(self, run_json, run_text):
         run_json.return_value = {
             "id": self.config.subscription_id,
             "tenantId": self.config.tenant_id,
@@ -86,18 +84,14 @@ class IdentityModeTests(unittest.TestCase):
 
     @patch.object(PREFLIGHT, "run_text")
     @patch.object(PREFLIGHT, "run_json")
-    def test_wrong_azure_cli_context_fails_before_azd_is_checked(
-        self, run_json, run_text
-    ):
+    def test_wrong_azure_cli_context_fails_before_azd_is_checked(self, run_json, run_text):
         run_json.return_value = {
             "id": "00000000-0000-0000-0000-000000000099",
             "tenantId": self.config.tenant_id,
             "user": {"name": self.config.expected_user},
         }
 
-        with self.assertRaisesRegex(
-            PREFLIGHT.PreflightError, "active subscription does not match"
-        ):
+        with self.assertRaisesRegex(PREFLIGHT.PreflightError, "active subscription does not match"):
             PREFLIGHT.verify_identity(self.config, "azure-cli")
 
         run_text.assert_not_called()

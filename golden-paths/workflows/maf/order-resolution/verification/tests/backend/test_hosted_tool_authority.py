@@ -340,7 +340,9 @@ class HostedToolAuthorityTests(unittest.TestCase):
                 await asyncio.sleep(0.01)
             self.assertTrue(server.started)
             policy = load_policy_path(
-                Path(__file__).resolve().parents[3] / "backend" / "app/order_resolution/assets/order-tools.yaml"
+                Path(__file__).resolve().parents[3]
+                / "backend"
+                / "app/order_resolution/assets/order-tools.yaml"
             )
             principal = TrustedPrincipal(
                 self.actor.tenant_id,

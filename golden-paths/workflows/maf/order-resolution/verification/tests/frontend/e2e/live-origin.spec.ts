@@ -62,9 +62,15 @@ test("session storage is injected only into the authorized origin", async ({ bro
       frame.src = "https://attacker.example/";
       document.body.append(frame);
     });
-    await expect.poll(() => page.frames().some((frame) => frame.url() === "https://attacker.example/")).toBe(true);
-    const attackerFrame = page.frames().find((frame) => frame.url() === "https://attacker.example/")!;
-    expect(await attackerFrame.evaluate(() => sessionStorage.getItem("synthetic-canary"))).toBeNull();
+    await expect
+      .poll(() => page.frames().some((frame) => frame.url() === "https://attacker.example/"))
+      .toBe(true);
+    const attackerFrame = page
+      .frames()
+      .find((frame) => frame.url() === "https://attacker.example/")!;
+    expect(
+      await attackerFrame.evaluate(() => sessionStorage.getItem("synthetic-canary")),
+    ).toBeNull();
     await page.goto("https://attacker.example/");
     expect(await page.evaluate(() => sessionStorage.getItem("synthetic-canary"))).toBeNull();
     await page.goto("http://app.example.test/");
@@ -74,7 +80,9 @@ test("session storage is injected only into the authorized origin", async ({ bro
   }
 });
 
-test("browser bearer requests reject redirects before reaching another origin", async ({ browser }) => {
+test("browser bearer requests reject redirects before reaching another origin", async ({
+  browser,
+}) => {
   let destinationRequests = 0;
   const destination = createServer((_request, response) => {
     destinationRequests += 1;
@@ -117,8 +125,12 @@ test("browser bearer requests reject redirects before reaching another origin", 
     await page.close();
   } finally {
     await Promise.all([
-      new Promise<void>((resolve, reject) => source.close((error) => error ? reject(error) : resolve())),
-      new Promise<void>((resolve, reject) => destination.close((error) => error ? reject(error) : resolve())),
+      new Promise<void>((resolve, reject) =>
+        source.close((error) => (error ? reject(error) : resolve())),
+      ),
+      new Promise<void>((resolve, reject) =>
+        destination.close((error) => (error ? reject(error) : resolve())),
+      ),
     ]);
   }
 });

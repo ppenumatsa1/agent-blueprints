@@ -79,7 +79,9 @@ class FixtureRunBindingTests(unittest.IsolatedAsyncioTestCase):
 
         now = datetime.now(timezone.utc)
         self.policy = load_policy_path(
-            Path(__file__).resolve().parents[3] / "backend" / "app/order_resolution/assets/order-tools.yaml"
+            Path(__file__).resolve().parents[3]
+            / "backend"
+            / "app/order_resolution/assets/order-tools.yaml"
         )
         self.actors = {}
         self.contexts = {}

@@ -118,10 +118,15 @@ class Runtime:
             )
 
     def client(self):
-        with patch.dict(os.environ, {
-            "ORDER_RESOLUTION_APPROVAL_MODE": "app_users" if self.shared else "assigned_reviewer",
-            "ORDER_RESOLUTION_POC_SCOPE": "isolated-development" if self.shared else "",
-        }):
+        with patch.dict(
+            os.environ,
+            {
+                "ORDER_RESOLUTION_APPROVAL_MODE": "app_users"
+                if self.shared
+                else "assigned_reviewer",
+                "ORDER_RESOLUTION_POC_SCOPE": "isolated-development" if self.shared else "",
+            },
+        ):
             app = create_app(
                 self.settings,
                 build_application(),

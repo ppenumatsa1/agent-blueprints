@@ -66,9 +66,7 @@ class FakeGraph:
         if self.fail_route and self.fail_route in path:
             raise r.GraphError("failure", 403)
         if path.startswith("/organization"):
-            return [
-                {"id": TENANT, "verifiedDomains": [{"name": DOMAIN, "type": "Managed"}]}
-            ]
+            return [{"id": TENANT, "verifiedDomains": [{"name": DOMAIN, "type": "Managed"}]}]
         if path.endswith("/transitiveMemberOf"):
             return self.members
         if path.endswith("/ownedObjects"):
@@ -233,10 +231,7 @@ class DeletionTests(unittest.TestCase):
         self.assertIn(f"/users/{ALICE}/ownedObjects", routes)
         self.assertIn(f"/users/{ALICE}/appRoleAssignments?$count=true", routes)
         self.assertFalse(
-            any(
-                "roleManagement" in path or "privilegedAccess" in path
-                for path in routes
-            )
+            any("roleManagement" in path or "privilegedAccess" in path for path in routes)
         )
 
     def test_assignment_collection_rejects_incomplete_count(self):
@@ -299,13 +294,7 @@ class DeletionTests(unittest.TestCase):
                     self.assertNotIn(token, output.getvalue())
             with contextlib.redirect_stderr(io.StringIO()):
                 self.assertEqual(
-                    delete.main(
-                        [
-                            arg
-                            for arg in args
-                            if arg != "--confirm-personal-single-writer"
-                        ]
-                    ),
+                    delete.main([arg for arg in args if arg != "--confirm-personal-single-writer"]),
                     1,
                 )
 
@@ -418,9 +407,7 @@ class DeletionTests(unittest.TestCase):
         self.assertEqual(self.run_deletion(True)[0]["action"], "already-confirmed")
         self.assertEqual(self.graph.writes, [])
         deleted_reads = [
-            path
-            for path in self.graph.reads
-            if path.startswith("/directory/deletedItems/")
+            path for path in self.graph.reads if path.startswith("/directory/deletedItems/")
         ]
         self.assertTrue(deleted_reads)
         self.assertEqual(
@@ -446,9 +433,7 @@ class DeletionTests(unittest.TestCase):
                 self.graph.deleted_item = {**valid, field: value}
                 with self.assertRaises(r.ReviewerError):
                     self.run_reconciliation()
-                self.assertEqual(
-                    self.journal.data["users"]["alice"]["status"], "pending"
-                )
+                self.assertEqual(self.journal.data["users"]["alice"]["status"], "pending")
                 with self.assertRaises(r.ReviewerError):
                     self.run_deletion(True)
         self.graph.deleted_item = dict(valid)
@@ -519,9 +504,7 @@ class DeletionTests(unittest.TestCase):
         self.journal.record("alice", ALICE, "confirmed")
         self.source.data["users"]["bob"] = {"status": "created", "id": OTHER}
         actions = self.run_deletion(True, ["alice", "bob"])
-        self.assertEqual(
-            [item["action"] for item in actions], ["already-confirmed", "soft-delete"]
-        )
+        self.assertEqual([item["action"] for item in actions], ["already-confirmed", "soft-delete"])
         self.assertEqual(self.graph.writes, [OTHER])
         self.assertEqual(self.journal.data["users"]["bob"]["status"], "confirmed")
 
@@ -541,9 +524,7 @@ class DeletionTests(unittest.TestCase):
 
     def test_source_and_deletion_journal_binding(self):
         with patch.object(r.ReviewerJournal, "__init__", return_value=None):
-            journal = delete.DeleteJournal(
-                Path("/unused"), TENANT, API, SERVICE, DOMAIN, PREFIX
-            )
+            journal = delete.DeleteJournal(Path("/unused"), TENANT, API, SERVICE, DOMAIN, PREFIX)
         journal.data = journal._initial_data()
         journal.data["users"]["alice"] = {"id": ALICE, "status": "pending"}
         journal._validate()
@@ -566,9 +547,7 @@ class DeletionTests(unittest.TestCase):
 
     def test_transport_only_sends_selected_id_and_sanitizes_errors(self):
         self.journal.record("alice", ALICE, "pending")
-        client = delete.DeleteClient(
-            "secret-token", self.source, self.journal, ["alice"]
-        )
+        client = delete.DeleteClient("secret-token", self.source, self.journal, ["alice"])
         requests = []
 
         class Response:
@@ -589,16 +568,12 @@ class DeletionTests(unittest.TestCase):
 
         client._opener = SimpleNamespace(open=open_request)
         client.soft_delete("alice", ALICE)
-        self.assertEqual(
-            requests[0].full_url, f"https://graph.microsoft.com/v1.0/users/{ALICE}"
-        )
+        self.assertEqual(requests[0].full_url, f"https://graph.microsoft.com/v1.0/users/{ALICE}")
         self.assertEqual(requests[0].method, "DELETE")
         self.assertIsNone(requests[0].data)
 
         def failing(*args, **kwargs):
-            raise HTTPError(
-                "https://private.example", 403, "secret-token", {}, io.BytesIO()
-            )
+            raise HTTPError("https://private.example", 403, "secret-token", {}, io.BytesIO())
 
         client._opener = SimpleNamespace(open=failing)
         with self.assertRaises(r.GraphError) as error:

@@ -1,17 +1,31 @@
 # Blueprint catalog and compatibility
 
-The local MAF workflow blueprint is in progress; the other entries are
-planned. A documented platform integration is not a verified blueprint
-deployment, and no entry is represented as ready for customer use.
+[Order Resolution](../../golden-paths/workflows/maf/order-resolution/README.md)
+is the implemented, independently buildable MAF workflow Golden Path. The
+other entries are planned, not implemented in this repository. Use
+[Creating a Golden Path](creating-a-golden-path.md) to add a reference.
+There is no Factory generator or shared application runtime.
 
-| Priority | Blueprint | Framework / execution | Initial direction |
+| Priority | Blueprint | Framework / execution | Availability |
 | --- | --- | --- | --- |
-| P0 | MAF Workflow | Microsoft Agent Framework / explicit workflow | First golden path |
-| P1 | MAF Harness | Microsoft Agent Framework / harness | After Phase 1 |
-| P1 | Foundry Project SDK Agent | Foundry SDK / single agent | Choose prompt-agent versus application-owned definition in Phase 2 |
-| P1 | LangGraph Workflow | LangGraph / stateful graph | Phase 3 |
-| P2 | Deep Agents | Deep Agents / harness | Phase 4 |
-| P2 | Copilot SDK Harness | GitHub Copilot SDK / harness | Phase 5 |
+| P0 | MAF Workflow | Microsoft Agent Framework / explicit workflow | Accepted for the existing isolated POC. See [dispositions and lock status](master-checklist.md#current-work). |
+| P1 | MAF Harness | Microsoft Agent Framework / harness | Planned |
+| P1 | Foundry Project SDK Agent | Foundry SDK / single agent | Planned; prompt-agent versus application-owned definition undecided |
+| P1 | LangGraph Workflow | LangGraph / stateful graph | Planned; see the [unverified replication thought experiment](creating-a-golden-path.md#replication-thought-experiment-langgraph) |
+| P2 | Deep Agents | Deep Agents / harness | Planned |
+| P2 | Copilot SDK Harness | GitHub Copilot SDK / harness | Planned |
+| Unscheduled | Web application | SPA and backend API / application runtime | Planned; no separate API-only Golden Path |
+
+## Golden Path entry points
+
+For the selected operation in Order Resolution, follow its project-owned
+[development guide](../../golden-paths/workflows/maf/order-resolution/docs/development.md),
+[scenario definitions](../../golden-paths/workflows/maf/order-resolution/verification/scenarios/order-resolution/),
+[deployment guide](../../golden-paths/workflows/maf/order-resolution/deployment/README.md),
+or [operations guide](../../golden-paths/workflows/maf/order-resolution/deployment/operations.md).
+These guides do not select operations or authorize cloud changes. The
+[delivery lifecycle](delivery-lifecycle.md) explains how to use a reference
+without inheriting its past readiness claims or deployment assumptions.
 
 ## Hosting matrix
 
@@ -19,16 +33,18 @@ deployment, and no entry is represented as ready for customer use.
 revision, configuration, and environment. `Unsupported` requires an
 authoritative source for the specific combination. `Requires validation`
 includes documented platform support that has not been tested for our
-blueprint. `N/A` means the combination is not the selected architecture.
+blueprint. `N/A` means the combination is not the selected architecture. No
+entry establishes current-candidate readiness or readiness for customer use.
 
 | Blueprint | Local development | Foundry Hosted Agent | Azure Container Apps | Foundry prompt agent |
 | --- | --- | --- | --- | --- |
-| MAF Workflow | Compose smoke checked; independent project and live identity require validation | Requires validation; native Python workflow hosting is documented | Requires validation; fallback | N/A: prompt agents do not host the custom workflow |
+| MAF Workflow | Independent Compose smoke checked; fixture checks do not prove live identity | Scoped synthetic POC evidence only; see [recorded results and limits](master-checklist.md#current-work) | Workflow hosting fallback requires validation; this is separate from the deployed API/SPA | N/A: prompt agents do not host the custom workflow |
 | MAF Harness | Requires validation | Requires validation | Requires validation | N/A |
 | Foundry Project SDK Agent | Requires validation | Requires validation if custom container selected | Requires validation if application-owned | Requires validation; prompt-agent runtime is documented |
 | LangGraph Workflow | Requires validation | Requires validation; LangGraph hosting is documented | Requires validation | N/A |
 | Deep Agents | Requires validation | Requires validation; hosting through the LangGraph adapter is documented | Requires validation | N/A |
 | Copilot SDK Harness | Requires validation | Requires validation; a reference reports a historical deployment | Requires validation | N/A; SDK harness is not the Foundry prompt-agent harness |
+| Web application | Requires validation | N/A | Requires validation | N/A |
 
 No combination is marked unsupported merely because it has not been tried.
 Foundry prompt agents are declarative managed agents; Foundry Hosted Agents run

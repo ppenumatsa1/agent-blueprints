@@ -1,10 +1,22 @@
+import asyncio
 import json
+import threading
 import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 from uuid import uuid4
 
-from app.domain.errors import HostedWorkflowError
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from app.api.errors import install_exception_handlers
+from app.domain.errors import (
+    HostedAccessDenied,
+    HostedAuthenticationFailed,
+    HostedExecutionFailed,
+    HostedOutcomeUnknown,
+    HostedWorkflowError,
+)
 from app.domain.models import Principal
 from app.infrastructure.identity import AuthenticatedRequest
 from app.order_resolution.approval_policy import DELEGATED_APPROVAL_PREFIX
@@ -16,7 +28,9 @@ from order_resolution_hosted.bridge import (
 )
 from order_resolution_hosted.client import (
     FOUNDRY_SCOPE,
+    AmbiguousCreate,
     ConversationBinding,
+    HostedRequestRejected,
     HostedResponseFailed,
     MemoryOperationJournal,
     ResponsesClient,
@@ -56,6 +70,75 @@ class FakeAuthority:
 
     def bind_resume(self, case_id, principal, **values):
         self.events.append(("bind-resume", case_id, principal, values))
+
+
+class HostedErrorEnvelopeTests(unittest.TestCase):
+    def test_only_bounded_hosted_categories_are_returned(self):
+        app = FastAPI()
+        install_exception_handlers(app)
+        failures = {
+            "authn": HostedAuthenticationFailed,
+            "authz": HostedAccessDenied,
+            "execution": HostedExecutionFailed,
+            "unknown": HostedOutcomeUnknown,
+        }
+
+        @app.get("/{kind}")
+        def fail(kind: str):
+            raise failures[kind]("private-canary")
+
+        for kind, code in (
+            ("authn", "hosted_authentication_failed"),
+            ("authz", "hosted_access_denied"),
+            ("execution", "hosted_execution_failed"),
+            ("unknown", "hosted_outcome_unknown"),
+        ):
+            with self.subTest(kind=kind):
+                response = TestClient(app).get(f"/{kind}")
+                self.assertEqual(response.status_code, 503)
+                self.assertEqual(response.json()["code"], code)
+                self.assertNotIn("private-canary", response.text)
+
+    def test_client_bridge_api_preserve_bounded_failure_without_replaying(self):
+        for operation in ("conversation", "start"):
+            with self.subTest(operation=operation):
+                self.assert_rejected_operation_not_resent(operation)
+
+    def assert_rejected_operation_not_resent(self, operation):
+        app = FastAPI()
+        install_exception_handlers(app)
+        denied = SimpleNamespace(status_code=403)
+        accepted = SimpleNamespace(status_code=200, json=lambda: {"id": "conversation"})
+        replies = [denied] if operation == "conversation" else [accepted, denied]
+        post = Mock(side_effect=replies)
+        token = TokenProvider(Mock(get_token=Mock(return_value=SimpleNamespace(token="synthetic"))))
+        responses = ResponsesClient(
+            "https://example.test/responses",
+            MemoryOperationJournal(),
+            conversation_endpoint="https://example.test/conversations",
+            token_provider=token,
+            post=post,
+        )
+        host = ResponsesWorkflowHost(responses, FakeAuthority([]))
+        case_id = uuid4()
+
+        @app.post("/start")
+        async def start():
+            await host.start(case_id, SimpleNamespace(subject="owner"))
+
+        with TestClient(app) as client:
+            first = client.post("/start")
+            second = client.post("/start")
+        self.assertEqual((first.status_code, first.json()["code"]), (503, "hosted_access_denied"))
+        self.assertEqual(second.status_code, 503)
+        self.assertEqual(
+            second.json(),
+            {
+                "code": "hosted_previously_rejected",
+                "detail": "The hosted request was previously rejected and was not re-sent.",
+            },
+        )
+        self.assertEqual(post.call_count, len(replies))
 
 
 class BridgeTests(unittest.IsolatedAsyncioTestCase):
@@ -126,6 +209,77 @@ class BridgeTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaisesRegex(HostedWorkflowError, "Foundry returned a failed response"):
             await host.resume(self.case_id, self.reviewer, self.command())
 
+    async def test_typed_hosted_outcomes_propagate_from_conversation_and_dispatch(self):
+        binding = ConversationBinding("conversation-server-selected")
+        for source in ("create_conversation", "start"):
+            for failure, expected in (
+                (HostedRequestRejected(401), HostedAuthenticationFailed),
+                (HostedRequestRejected(403), HostedAccessDenied),
+                (AmbiguousCreate("private"), HostedOutcomeUnknown),
+            ):
+                with self.subTest(source=source, expected=expected):
+                    responses = Mock()
+                    responses.create_conversation.return_value = binding
+                    getattr(responses, source).side_effect = failure
+                    host = ResponsesWorkflowHost(responses, FakeAuthority([], binding))
+                    with self.assertRaises(expected):
+                        await host.start(self.case_id, self.owner)
+        responses = Mock()
+        responses.create_conversation.return_value = binding
+        responses.start.side_effect = HostedResponseFailed()
+        with self.assertRaises(HostedExecutionFailed):
+            await ResponsesWorkflowHost(responses, FakeAuthority([], binding)).start(
+                self.case_id, self.owner
+            )
+
+    async def test_cancelled_dispatch_does_not_cancel_or_replay_inflight_create(self):
+        started = threading.Event()
+        release = threading.Event()
+        finished = threading.Event()
+        journal = MemoryOperationJournal()
+        calls = []
+
+        def post(*args, **kwargs):
+            calls.append(1)
+            started.set()
+            if not release.wait(5):
+                raise TimeoutError("fixture wait expired")
+            return SimpleNamespace(status_code=200, json=lambda: {"id": "response"})
+
+        client = ResponsesClient(
+            "https://example.test/responses",
+            journal,
+            token_provider=TokenProvider(
+                Mock(get_token=Mock(return_value=SimpleNamespace(token="synthetic")))
+            ),
+            post=post,
+        )
+        original_update = journal.update
+
+        def update(record):
+            result = original_update(record)
+            finished.set()
+            return result
+
+        journal.update = update
+        args = {
+            "operation_id": "start-cancelled",
+            "binding": ConversationBinding("conversation"),
+            "case_id": "case",
+        }
+        task = asyncio.create_task(ResponsesWorkflowHost._dispatch(client.start, **args))
+        try:
+            self.assertTrue(await asyncio.to_thread(started.wait, 5))
+            task.cancel()
+            with self.assertRaises(asyncio.CancelledError):
+                await task
+        finally:
+            release.set()
+        self.assertTrue(await asyncio.to_thread(finished.wait, 5))
+        self.assertEqual(client.start(**args), "response")
+        self.assertEqual(journal.get("start-cancelled").remote_id, "response")
+        self.assertEqual(len(calls), 1)
+
     async def test_delegated_start_prebinds_then_sends_fresh_user_request_once(self):
         events = []
         requests = []
@@ -162,9 +316,7 @@ class BridgeTests(unittest.IsolatedAsyncioTestCase):
             token_provider=workload,
             post=post,
         )
-        host = ResponsesWorkflowHost(
-            client, FakeAuthority(events), delegate_review=delegate
-        )
+        host = ResponsesWorkflowHost(client, FakeAuthority(events), delegate_review=delegate)
         await host.start_delegated(self.case_id, identity)
         await host.start_delegated(self.case_id, identity)
 
@@ -234,7 +386,9 @@ class BridgeTests(unittest.IsolatedAsyncioTestCase):
             with self.subTest(status=status):
                 events = []
                 posts = []
-                authority = FakeAuthority(events, ConversationBinding("conversation-server-selected"))
+                authority = FakeAuthority(
+                    events, ConversationBinding("conversation-server-selected")
+                )
                 identity = AuthenticatedRequest(self.reviewer, "validated-user-token-fixture")
                 command = self.command(handle=f"{DELEGATED_APPROVAL_PREFIX}request")
                 delegate = Mock(return_value="blueprint-obo-token-fixture")
@@ -394,9 +548,7 @@ class BridgeTests(unittest.IsolatedAsyncioTestCase):
         await host.resume(self.case_id, self.reviewer, self.command())
         self.assertEqual(len(requests), 2)
         with self.assertRaises(ValueError):
-            await host.resume(
-                self.case_id, self.reviewer, self.command(decision=Decision.REJECTED)
-            )
+            await host.resume(self.case_id, self.reviewer, self.command(decision=Decision.REJECTED))
         self.assertEqual(len(requests), 2)
         responses._get.assert_not_called()
 

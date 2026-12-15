@@ -5,7 +5,14 @@ import os
 from typing import TYPE_CHECKING, Any, Callable, Protocol
 from uuid import UUID
 
-from app.domain.errors import HostedWorkflowError
+from app.domain.errors import (
+    HostedAccessDenied,
+    HostedAuthenticationFailed,
+    HostedExecutionFailed,
+    HostedOperationPreviouslyRejected,
+    HostedOutcomeUnknown,
+    HostedWorkflowError,
+)
 from app.infrastructure.identity import AuthenticatedRequest
 from app.order_resolution.approval_policy import DELEGATED_APPROVAL_PREFIX
 
@@ -14,6 +21,8 @@ from .client import (
     AmbiguousCreate,
     ConversationBinding,
     HostedContinuationUnavailable,
+    HostedPreviouslyRejected,
+    HostedRequestRejected,
     HostedResponseFailed,
     OperationJournal,
     ResponsesClient,
@@ -146,7 +155,16 @@ class ResponsesWorkflowHost:
     async def _dispatch(create: Callable[..., str], **values: Any) -> None:
         try:
             await asyncio.to_thread(create, **values)
-        except (HostedResponseFailed, HostedContinuationUnavailable) as exc:
+        except HostedRequestRejected as exc:
+            error = HostedAuthenticationFailed if exc.status_code == 401 else HostedAccessDenied
+            raise error(str(exc)) from exc
+        except HostedResponseFailed as exc:
+            raise HostedExecutionFailed(str(exc)) from exc
+        except AmbiguousCreate as exc:
+            raise HostedOutcomeUnknown(str(exc)) from exc
+        except HostedPreviouslyRejected as exc:
+            raise HostedOperationPreviouslyRejected(str(exc)) from exc
+        except HostedContinuationUnavailable as exc:
             raise HostedWorkflowError(str(exc)) from exc
 
     async def start(self, case_id: UUID, actor: Any) -> None:
@@ -175,7 +193,7 @@ class ResponsesWorkflowHost:
         authorization_header: Callable[[], str] | None = None,
     ) -> None:
         _require_authenticated_actor(actor)
-        binding = await asyncio.to_thread(
+        binding = await self._conversation(
             self._responses.create_conversation,
             operation_id=f"case:{case_id}:conversation",
         )
@@ -198,6 +216,20 @@ class ResponsesWorkflowHost:
             case_id=str(case_id),
             **options,
         )
+
+    @staticmethod
+    async def _conversation(
+        create: Callable[..., ConversationBinding], **values: Any
+    ) -> ConversationBinding:
+        try:
+            return await asyncio.to_thread(create, **values)
+        except HostedRequestRejected as exc:
+            error = HostedAuthenticationFailed if exc.status_code == 401 else HostedAccessDenied
+            raise error(str(exc)) from exc
+        except AmbiguousCreate as exc:
+            raise HostedOutcomeUnknown(str(exc)) from exc
+        except HostedPreviouslyRejected as exc:
+            raise HostedOperationPreviouslyRejected(str(exc)) from exc
 
     async def _bind_resume(
         self, case_id: UUID, actor: Any, decision_command: Any
@@ -246,15 +278,12 @@ class ResponsesWorkflowHost:
         ):
             raise PermissionError("A delegated review request is required.")
         _, payload = await self._bind_resume(case_id, identity.principal, decision_command)
-        try:
-            await self._dispatch(
-                self._responses.review,
-                operation_id=f"case:{case_id}:decision:{payload['proposal_version']}",
-                decision=payload,
-                authorization_header=lambda: f"Bearer {delegate(identity)}",
-            )
-        except AmbiguousCreate as exc:
-            raise HostedWorkflowError(str(exc)) from exc
+        await self._dispatch(
+            self._responses.review,
+            operation_id=f"case:{case_id}:decision:{payload['proposal_version']}",
+            decision=payload,
+            authorization_header=lambda: f"Bearer {delegate(identity)}",
+        )
 
 
 def build_workflow_host(

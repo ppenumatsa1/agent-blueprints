@@ -45,6 +45,7 @@ class NativeModelSemanticsTests(unittest.IsolatedAsyncioTestCase):
                 {
                     "FOUNDRY_PROJECT_ENDPOINT": "https://synthetic.example.test/api/projects/example",
                     "AZURE_AI_MODEL_DEPLOYMENT_NAME": "synthetic-model",
+                    "AZURE_TRACING_GEN_AI_INSTRUMENT_RESPONSES_API": "false",
                 },
             ),
             patch("order_resolution_hosted.model.DefaultAzureCredential", return_value=MagicMock()),

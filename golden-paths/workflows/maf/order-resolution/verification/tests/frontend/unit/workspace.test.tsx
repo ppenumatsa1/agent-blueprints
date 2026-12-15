@@ -3,7 +3,11 @@ import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { WorkflowClientError, type WorkflowCase, type WorkflowClient } from "../../../../frontend/src/api";
+import {
+  WorkflowClientError,
+  type WorkflowCase,
+  type WorkflowClient,
+} from "../../../../frontend/src/api";
 import { defaultWorkflowStudioProfile } from "../../../../frontend/src/default-profile";
 import { WorkflowWorkspace } from "../../../../frontend/src/workspace";
 
@@ -33,7 +37,12 @@ function client(overrides: Partial<WorkflowClient> = {}): WorkflowClient {
       items: [],
       next_cursor: null,
     }),
-    decide: vi.fn().mockResolvedValue({ ...pending, status: "completed", decision: "approved", execution_complete: true }),
+    decide: vi.fn().mockResolvedValue({
+      ...pending,
+      status: "completed",
+      decision: "approved",
+      execution_complete: true,
+    }),
     ...overrides,
   };
 }
@@ -84,7 +93,9 @@ describe("workflow workspace", () => {
     const expectReviewFirst = () => {
       const approval = within(review).getByText("Human-in-the-loop");
       const output = within(review).getByRole("heading", { name: "Latest Output" });
-      expect(approval.compareDocumentPosition(output) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(
+        approval.compareDocumentPosition(output) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
     };
     expectReviewFirst();
 
@@ -97,7 +108,11 @@ describe("workflow workspace", () => {
 
   it("shows loading, a pending request, and the approved outcome", async () => {
     let finish!: (value: WorkflowCase) => void;
-    const submit = vi.fn().mockReturnValue(new Promise<WorkflowCase>((resolve) => { finish = resolve; }));
+    const submit = vi.fn().mockReturnValue(
+      new Promise<WorkflowCase>((resolve) => {
+        finish = resolve;
+      }),
+    );
     const api = client({ submit });
     render(workspace(api));
     const requestJson = screen.getByText("Advanced: edit request JSON").closest("details");
@@ -114,7 +129,9 @@ describe("workflow workspace", () => {
     expect(await screen.findByRole("status", { name: "Case status: completed" })).toBeVisible();
     expect(api.decide).toHaveBeenCalledWith(id, "approved");
     await userEvent.click(screen.getByRole("button", { name: "New Run" }));
-    expect(screen.queryByRole("status", { name: "Case status: completed" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("status", { name: "Case status: completed" }),
+    ).not.toBeInTheDocument();
     expect(screen.getByLabelText("Reviewer object ID")).toHaveValue("");
     expect(screen.getByLabelText("Request data (JSON)")).toHaveValue("{}");
   });
@@ -123,21 +140,36 @@ describe("workflow workspace", () => {
     vi.useFakeTimers();
     try {
       const created = { ...pending, status: "created" as const };
-      const complete = { ...pending, status: "completed" as const, decision: "approved" as const, execution_complete: true };
+      const complete = {
+        ...pending,
+        status: "completed" as const,
+        decision: "approved" as const,
+        execution_complete: true,
+      };
       const api = client({
         submit: vi.fn().mockResolvedValue(created),
         read: vi.fn().mockResolvedValueOnce(pending).mockResolvedValueOnce(complete),
       });
 
       const { unmount } = render(workspace(api));
-      fireEvent.change(screen.getByLabelText("Reviewer object ID"), { target: { value: reviewer } });
-      await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Submit request" })); });
+      fireEvent.change(screen.getByLabelText("Reviewer object ID"), {
+        target: { value: reviewer },
+      });
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Submit request" }));
+      });
       expect(screen.getByRole("status", { name: "Case status: created" })).toBeVisible();
-      await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5_000);
+      });
       expect(screen.getByRole("status", { name: "Case status: pending" })).toBeVisible();
-      await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5_000);
+      });
       expect(screen.getByRole("status", { name: "Case status: completed" })).toBeVisible();
-      await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10_000);
+      });
       expect(api.read).toHaveBeenCalledTimes(2);
       unmount();
     } finally {
@@ -149,17 +181,25 @@ describe("workflow workspace", () => {
     vi.useFakeTimers();
     try {
       const complete = { ...pending, status: "completed" as const, execution_complete: true };
-      const read = vi.fn().mockResolvedValueOnce(pending)
+      const read = vi
+        .fn()
+        .mockResolvedValueOnce(pending)
         .mockRejectedValueOnce(new WorkflowClientError("Refresh unavailable."))
         .mockResolvedValueOnce(complete);
       const { unmount } = render(workspace(client({ read })));
       revealCaseLookup();
       fireEvent.change(screen.getByLabelText("Case ID"), { target: { value: id } });
-      await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Open" })); });
-      await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Open" }));
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5_000);
+      });
       expect(screen.getByRole("alert")).toHaveTextContent("Refresh unavailable.");
       expect(screen.getByRole("status", { name: "Case status: pending" })).toBeVisible();
-      await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5_000);
+      });
       expect(screen.getByRole("status", { name: "Case status: completed" })).toBeVisible();
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
       expect(read).toHaveBeenCalledTimes(3);
@@ -173,18 +213,30 @@ describe("workflow workspace", () => {
     vi.useFakeTimers();
     try {
       const failed = { ...pending, failure_code: "hosted_response_failed" };
-      const complete = { ...failed, status: "completed" as const, decision: "approved" as const, execution_complete: true, failure_code: null };
+      const complete = {
+        ...failed,
+        status: "completed" as const,
+        decision: "approved" as const,
+        execution_complete: true,
+        failure_code: null,
+      };
       const read = vi.fn().mockResolvedValueOnce(failed).mockResolvedValueOnce(complete);
       const { unmount } = render(workspace(client({ read })));
       revealCaseLookup();
       fireEvent.change(screen.getByLabelText("Case ID"), { target: { value: id } });
-      await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Open" })); });
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Open" }));
+      });
       expect(screen.getByText(/recovery or action failed/i)).toBeVisible();
       expect(screen.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
-      await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5_000);
+      });
       expect(screen.getByRole("status", { name: "Case status: completed" })).toBeVisible();
       expect(screen.queryByText(/recovery or action failed/i)).not.toBeInTheDocument();
-      await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10_000);
+      });
       expect(read).toHaveBeenCalledTimes(2);
       unmount();
     } finally {
@@ -197,7 +249,9 @@ describe("workflow workspace", () => {
     try {
       const complete = { ...pending, status: "completed" as const, execution_complete: true };
       let stalledSignal: AbortSignal | undefined;
-      const read = vi.fn().mockResolvedValueOnce(pending)
+      const read = vi
+        .fn()
+        .mockResolvedValueOnce(pending)
         .mockImplementationOnce((_id, options) => {
           stalledSignal = options.signal;
           return new Promise<WorkflowCase>(() => {});
@@ -206,13 +260,21 @@ describe("workflow workspace", () => {
       const { unmount } = render(workspace(client({ read })));
       revealCaseLookup();
       fireEvent.change(screen.getByLabelText("Case ID"), { target: { value: id } });
-      await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Open" })); });
-      await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Open" }));
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5_000);
+      });
       expect(stalledSignal?.aborted).toBe(false);
-      await act(async () => { await vi.advanceTimersByTimeAsync(15_000); });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(15_000);
+      });
       expect(stalledSignal?.aborted).toBe(true);
       expect(screen.getByRole("alert")).toHaveTextContent("Case refresh timed out.");
-      await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5_000);
+      });
       expect(screen.getByRole("status", { name: "Case status: completed" })).toBeVisible();
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
       unmount();
@@ -222,53 +284,81 @@ describe("workflow workspace", () => {
   });
 
   it("discards a stale refresh when another case is opened", async () => {
-        vi.useFakeTimers();
-        try {
-          const other = { ...pending, id: "90000000-0000-4000-8000-000000000009" };
-          let finish!: (value: WorkflowCase) => void;
-          const read = vi.fn()
-            .mockResolvedValueOnce(pending)
-            .mockReturnValueOnce(new Promise<WorkflowCase>((resolve) => { finish = resolve; }))
-            .mockResolvedValueOnce(other);
-          const { unmount } = render(workspace(client({ read })));
-          revealCaseLookup();
-          fireEvent.change(screen.getByLabelText("Case ID"), { target: { value: id } });
-          await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Open" })); });
-          await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
-          revealCaseLookup();
-          fireEvent.change(screen.getByLabelText("Case ID"), { target: { value: other.id } });
-          await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Open" })); });
-          await act(async () => { finish({ ...pending, status: "completed", execution_complete: true }); });
-          expect(within(screen.getByLabelText("Case metadata")).getByText(other.id)).toBeVisible();
-          expect(screen.getByRole("status", { name: "Case status: pending" })).toBeVisible();
-          unmount();
-        } finally {
-          vi.useRealTimers();
-        }
+    vi.useFakeTimers();
+    try {
+      const other = { ...pending, id: "90000000-0000-4000-8000-000000000009" };
+      let finish!: (value: WorkflowCase) => void;
+      const read = vi
+        .fn()
+        .mockResolvedValueOnce(pending)
+        .mockReturnValueOnce(
+          new Promise<WorkflowCase>((resolve) => {
+            finish = resolve;
+          }),
+        )
+        .mockResolvedValueOnce(other);
+      const { unmount } = render(workspace(client({ read })));
+      revealCaseLookup();
+      fireEvent.change(screen.getByLabelText("Case ID"), { target: { value: id } });
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Open" }));
       });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5_000);
+      });
+      revealCaseLookup();
+      fireEvent.change(screen.getByLabelText("Case ID"), { target: { value: other.id } });
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Open" }));
+      });
+      await act(async () => {
+        finish({ ...pending, status: "completed", execution_complete: true });
+      });
+      expect(within(screen.getByLabelText("Case metadata")).getByText(other.id)).toBeVisible();
+      expect(screen.getByRole("status", { name: "Case status: pending" })).toBeVisible();
+      unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
-      it("clears the case and stops refreshing when read access is revoked", async () => {
-        vi.useFakeTimers();
-        try {
-          const read = vi.fn().mockResolvedValueOnce(pending)
-            .mockRejectedValueOnce(new WorkflowClientError("Access revoked.", true));
-          const { unmount } = render(workspace(client({ read })));
-          revealCaseLookup();
-          fireEvent.change(screen.getByLabelText("Case ID"), { target: { value: id } });
-          await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Open" })); });
-          await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
-          expect(screen.getByRole("alert")).toHaveTextContent("Access revoked.");
-          expect(screen.queryByRole("status", { name: "Case status: pending" })).not.toBeInTheDocument();
-          await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
-          expect(read).toHaveBeenCalledTimes(2);
-          unmount();
-        } finally {
-          vi.useRealTimers();
-        }
+  it("clears the case and stops refreshing when read access is revoked", async () => {
+    vi.useFakeTimers();
+    try {
+      const read = vi
+        .fn()
+        .mockResolvedValueOnce(pending)
+        .mockRejectedValueOnce(new WorkflowClientError("Access revoked.", true));
+      const { unmount } = render(workspace(client({ read })));
+      revealCaseLookup();
+      fireEvent.change(screen.getByLabelText("Case ID"), { target: { value: id } });
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Open" }));
       });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5_000);
+      });
+      expect(screen.getByRole("alert")).toHaveTextContent("Access revoked.");
+      expect(
+        screen.queryByRole("status", { name: "Case status: pending" }),
+      ).not.toBeInTheDocument();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10_000);
+      });
+      expect(read).toHaveBeenCalledTimes(2);
+      unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it("opens a record and displays rejection", async () => {
     const api = client({
-      decide: vi.fn().mockResolvedValue({ ...pending, status: "rejected", decision: "rejected", execution_complete: true }),
+      decide: vi.fn().mockResolvedValue({
+        ...pending,
+        status: "rejected",
+        decision: "rejected",
+        execution_complete: true,
+      }),
     });
     render(workspace(api));
     revealCaseLookup();
@@ -281,7 +371,8 @@ describe("workflow workspace", () => {
   });
 
   it("retains the idempotency key after a failed submission", async () => {
-    const submit = vi.fn()
+    const submit = vi
+      .fn()
       .mockRejectedValueOnce(new WorkflowClientError("The service could not be reached."))
       .mockResolvedValueOnce(pending);
     render(workspace(client({ submit })));
@@ -348,21 +439,26 @@ describe("workflow workspace", () => {
     expect(screen.getByText(/recovery or action failed/i)).toBeVisible();
     expect(screen.getByRole("heading", { name: "Workflow history" })).toBeVisible();
     expect(screen.getByText("Activity: Polling")).toBeVisible();
-    expect(screen.getByRole("region", { name: "Latest Output" })).toHaveTextContent("The workflow reported a failure.");
+    expect(screen.getByRole("region", { name: "Latest Output" })).toHaveTextContent(
+      "The workflow reported a failure.",
+    );
     expect(screen.getByText("Evidence is not available for this workflow.")).toBeVisible();
     expect(screen.queryByText(/Manual tests:/)).not.toBeInTheDocument();
     expect(screen.queryByText(/AG-UI:/)).not.toBeInTheDocument();
     expect(screen.queryByText(/CopilotKit:/)).not.toBeInTheDocument();
   });
 
-  it.each(["hosted_response_failed", "recovery_failed"])("does not offer decisions for a pending case with %s", async (failure_code) => {
-    const failed = { ...pending, failure_code };
-    render(workspace(client({ read: vi.fn().mockResolvedValue(failed) })));
-    revealCaseLookup();
-    await userEvent.type(screen.getByLabelText("Case ID"), id);
-    await userEvent.click(screen.getByRole("button", { name: "Open" }));
-    expect(await screen.findByText(/recovery or action failed/i)).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Reject" })).not.toBeInTheDocument();
-  });
+  it.each(["hosted_response_failed", "recovery_failed"])(
+    "does not offer decisions for a pending case with %s",
+    async (failure_code) => {
+      const failed = { ...pending, failure_code };
+      render(workspace(client({ read: vi.fn().mockResolvedValue(failed) })));
+      revealCaseLookup();
+      await userEvent.type(screen.getByLabelText("Case ID"), id);
+      await userEvent.click(screen.getByRole("button", { name: "Open" }));
+      expect(await screen.findByText(/recovery or action failed/i)).toBeVisible();
+      expect(screen.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Reject" })).not.toBeInTheDocument();
+    },
+  );
 });

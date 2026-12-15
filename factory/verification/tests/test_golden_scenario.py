@@ -23,15 +23,30 @@ class GoldenScenarioTests(unittest.TestCase):
         Draft202012Validator(schema, format_checker=FormatChecker()).validate(contract)
         ids = [case["id"] for case in CASES]
         self.assertEqual(len(ids), len(set(ids)))
-        checks = {check["id"] for requirement in contract["requirements"] for check in requirement["checks"]}
+        checks = {
+            check["id"]
+            for requirement in contract["requirements"]
+            for check in requirement["checks"]
+        }
         for case in CASES:
             with self.subTest(case=case["id"]):
                 self.assertTrue(set(case["checks"]).issubset(checks))
                 self.assertTrue(case["explanation_contains"])
                 self.assertTrue(case["explanation_excludes"])
         self.assertEqual({check for case in CASES for check in case["checks"]}, checks)
-        self.assertTrue({"pending", "approved", "rejected", "unauthorized", "replay", "restart",
-                         "action-failure", "wrong-case-approval", "optional-hint"}.issubset(ids))
+        self.assertTrue(
+            {
+                "pending",
+                "approved",
+                "rejected",
+                "unauthorized",
+                "replay",
+                "restart",
+                "action-failure",
+                "wrong-case-approval",
+                "optional-hint",
+            }.issubset(ids)
+        )
 
     def test_unapproved_example_is_schema_valid_and_baseline_pinned(self):
         for name in ("input", "trust"):
@@ -40,19 +55,29 @@ class GoldenScenarioTests(unittest.TestCase):
             instance = json.loads((SCENARIO / f"example-{name}.json").read_text())
             Draft202012Validator(schema, format_checker=FormatChecker()).validate(instance)
         trust = json.loads((SCENARIO / "example-trust.json").read_text())
-        self.assertEqual(trust["baseline_sha256"],
-                         hashlib.sha256((SCENARIO / "verification-contract.json").read_bytes()).hexdigest())
+        self.assertEqual(
+            trust["baseline_sha256"],
+            hashlib.sha256((SCENARIO / "verification-contract.json").read_bytes()).hexdigest(),
+        )
         self.assertEqual(trust["keys"], [])
 
-    @unittest.skipUnless(os.environ.get("SCENARIO_ADAPTER"), "Synthetic application adapter was not selected.")
+    @unittest.skipUnless(
+        os.environ.get("SCENARIO_ADAPTER"), "Synthetic application adapter was not selected."
+    )
     def test_application_against_golden_cases(self):
         adapter = os.environ["SCENARIO_ADAPTER"]
         command = [sys.executable, adapter] if Path(adapter).suffix.lower() == ".py" else [adapter]
         self.case_actuals = {}
         for case in CASES:
             with self.subTest(case=case["id"]):
-                process = subprocess.run(command, input=json.dumps(case["input"]), text=True,
-                                         capture_output=True, timeout=60, check=True)
+                process = subprocess.run(
+                    command,
+                    input=json.dumps(case["input"]),
+                    text=True,
+                    capture_output=True,
+                    timeout=60,
+                    check=True,
+                )
                 actual = json.loads(process.stdout)
                 self.case_actuals[case["id"]] = actual
                 for key, value in case["expected"].items():

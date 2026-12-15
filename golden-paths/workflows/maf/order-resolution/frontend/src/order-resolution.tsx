@@ -1,14 +1,16 @@
 import type { DecisionBinding, WorkflowCase } from "./api";
 import catalog from "./order-resolution-use-cases.json";
-import type { PayloadProjection, StudioUseCaseCatalog, WorkflowStudioProfile } from "./studio-profile";
+import type {
+  PayloadProjection,
+  StudioUseCaseCatalog,
+  WorkflowStudioProfile,
+} from "./studio-profile";
 import { defaultWorkflowStudioProfile } from "./default-profile";
 
 type JsonObject = Record<string, unknown>;
 
 function object(value: unknown): JsonObject {
-  return value && typeof value === "object" && !Array.isArray(value)
-    ? value as JsonObject
-    : {};
+  return value && typeof value === "object" && !Array.isArray(value) ? (value as JsonObject) : {};
 }
 
 function text(value: unknown): string {
@@ -21,28 +23,38 @@ function projectOrderResolution(record: WorkflowCase): PayloadProjection {
   if (!("id" in order) || !("action" in proposal)) {
     return { summary: "Order resolution details are unavailable.", fields: [] };
   }
-  const amount = typeof proposal.amount === "string"
-    ? `${text(proposal.currency)} ${proposal.amount}`
-    : "Not applicable";
+  const amount =
+    typeof proposal.amount === "string"
+      ? `${text(proposal.currency)} ${proposal.amount}`
+      : "Not applicable";
   return {
-    summary: "Deterministic policy proposal. These details describe the proposed action, not an execution receipt.",
+    summary:
+      "Deterministic policy proposal. These details describe the proposed action, not an execution receipt.",
     fields: [
       { label: "Order", value: text(order.id) },
       { label: "Issue", value: text(order.issue) },
       { label: "Proposed action", value: text(proposal.action) },
       { label: "Proposed amount", value: amount },
-      { label: "Approval required", value: proposal.approval_required === true ? "Yes" : proposal.approval_required === false ? "No" : "Unavailable" },
+      {
+        label: "Approval required",
+        value:
+          proposal.approval_required === true
+            ? "Yes"
+            : proposal.approval_required === false
+              ? "No"
+              : "Unavailable",
+      },
     ],
   };
 }
 
 function decisionBinding(record: WorkflowCase): DecisionBinding | undefined {
   const proposal = object(record.payload.proposal);
-  return typeof proposal.version === "number"
-    && typeof proposal.action === "string"
-    && typeof proposal.destination_id === "string"
-    && typeof record.decision_handle === "string"
-    && (record.decision_channel === "api" || record.decision_channel === "foundry-responses")
+  return typeof proposal.version === "number" &&
+    typeof proposal.action === "string" &&
+    typeof proposal.destination_id === "string" &&
+    typeof record.decision_handle === "string" &&
+    (record.decision_channel === "api" || record.decision_channel === "foundry-responses")
     ? {
         proposal_version: proposal.version,
         action: proposal.action,
@@ -59,7 +71,8 @@ export const orderResolutionProfile: WorkflowStudioProfile = {
   eyebrow: "Order resolution workflow",
   labels: {
     newRequest: "Start Workflow",
-    requestGuidance: "Review the input before submitting. Some resolutions require an authorized reviewer.",
+    requestGuidance:
+      "Review the input before submitting. Some resolutions require an authorized reviewer.",
     reviewer: "Reviewer object ID",
     payload: "Order issue data (JSON)",
     submit: "Submit issue",

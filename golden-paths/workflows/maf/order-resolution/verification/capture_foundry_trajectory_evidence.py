@@ -185,9 +185,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--evidence", required=True)
     parser.add_argument("--workspace", required=True)
-    parser.add_argument(
-        "--output", required=True, help="New output path; never overwritten."
-    )
+    parser.add_argument("--output", required=True, help="New output path; never overwritten.")
     parser.add_argument("--source-revision", required=True)
     parser.add_argument("--deployment-revision", required=True)
     parser.add_argument("--environment", required=True)

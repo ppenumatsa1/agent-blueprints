@@ -9,21 +9,22 @@ from pathlib import Path
 
 from agent_framework import EvalItem, LocalEvaluator, Message, evaluator
 
-from tests.backend.order_resolution_adapter import run_case
-
 DATASET = Path(__file__).with_name("golden-cases-v1.jsonl")
 
 
 @evaluator(name="business_outcome")
 def business_outcome(response: str, expected_output: str) -> bool:
-    return json.loads(response)["business_outcome"] == json.loads(expected_output)["business_outcome"]
+    return (
+        json.loads(response)["business_outcome"] == json.loads(expected_output)["business_outcome"]
+    )
 
 
 @evaluator(name="technical_execution")
 def technical_execution(response: str, expected_output: str) -> bool:
-    return json.loads(response)["technical_execution"] == json.loads(expected_output)[
-        "technical_execution"
-    ]
+    return (
+        json.loads(response)["technical_execution"]
+        == json.loads(expected_output)["technical_execution"]
+    )
 
 
 def load_cases() -> list[dict]:
@@ -34,6 +35,8 @@ def load_cases() -> list[dict]:
 
 
 async def evaluate(cases: list[dict]) -> list[dict]:
+    from tests.backend.order_resolution_adapter import run_case
+
     items, observations = [], []
     for case in cases:
         start = time.perf_counter()
@@ -80,7 +83,8 @@ def main() -> int:
         json.dumps(
             {"source": args.source, "environment": "isolated-fixture", "cases": results},
             indent=2,
-        ) + "\n",
+        )
+        + "\n",
         encoding="utf-8",
     )
     print(f"{passed}/{len(results)} deterministic cases passed.")

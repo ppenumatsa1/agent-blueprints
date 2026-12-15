@@ -33,6 +33,10 @@ if ($adminName -notmatch '^[A-Za-z0-9._#@-]+$' -or
     throw 'Database principal name contains unsupported characters.'
 }
 
+Assert-PublicIpv4 -Address $OperatorIp
+Assert-PostgresClientSupportsSystemRoot
+Assert-PostgresServerReady -SubscriptionId $subscriptionId -ResourceGroup $resourceGroup -ServerName $postgresName
+
 $token = az account get-access-token `
     --subscription $subscriptionId `
     --resource-type oss-rdbms `
@@ -65,7 +69,7 @@ $encodedTlsRootCert = [uri]::EscapeDataString(
     $databaseTlsRootCert.Replace('\', '/')
 )
 $databaseUrl =
-    "postgresql://$encodedUser@$postgresHost`:5432/${database}?sslmode=verify-full&sslrootcert=$encodedTlsRootCert"
+"postgresql://$encodedUser@$postgresHost`:5432/${database}?sslmode=verify-full&sslrootcert=$encodedTlsRootCert"
 
 $previousDatabaseUrl = $env:DATABASE_URL
 $previousMigrationDatabaseUrl = $env:MIGRATION_DATABASE_URL
@@ -76,15 +80,13 @@ $previousDatabaseTlsRootCert = $env:DATABASE_TLS_ROOT_CERT
 $previousRuntimeRole = $env:ORDER_RESOLUTION_RUNTIME_DATABASE_ROLE
 $previousPgSslRootCert = $env:PGSSLROOTCERT
 $previousPassword = $env:PGPASSWORD
-$operatorRuleCreated = $false
-Assert-PostgresClientSupportsSystemRoot
+$operatorRuleName = $null
 try {
-    Add-PostgresOperatorFirewallRule `
+    $operatorRuleName = Add-PostgresOperatorFirewallRule `
         -SubscriptionId $subscriptionId `
         -ResourceGroup $resourceGroup `
         -ServerName $postgresName `
         -OperatorIp $OperatorIp
-    $operatorRuleCreated = $true
     $env:DATABASE_URL = $databaseUrl
     $env:MIGRATION_DATABASE_URL = $databaseUrl
     $env:DATABASE_AUTH_MODE = 'password'
@@ -125,10 +127,12 @@ finally {
     $env:ORDER_RESOLUTION_RUNTIME_DATABASE_ROLE = $previousRuntimeRole
     $env:PGSSLROOTCERT = $previousPgSslRootCert
     $env:PGPASSWORD = $previousPassword
-    if ($operatorRuleCreated) {
+    if ($operatorRuleName) {
         Remove-PostgresOperatorFirewallRule `
             -SubscriptionId $subscriptionId `
             -ResourceGroup $resourceGroup `
-            -ServerName $postgresName
+            -ServerName $postgresName `
+            -RuleName $operatorRuleName `
+            -OperatorIp $OperatorIp
     }
 }

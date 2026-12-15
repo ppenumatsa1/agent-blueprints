@@ -22,26 +22,48 @@ function revealCaseLookup() {
 }
 
 it("shows the account name when its username is unavailable", () => {
-  const account = { homeAccountId: "home", tenantId: "tenant", localAccountId: "user", username: "", name: "Synthetic Alice" };
+  const account = {
+    homeAccountId: "home",
+    tenantId: "tenant",
+    localAccountId: "user",
+    username: "",
+    name: "Synthetic Alice",
+  };
   const instance = {
     getActiveAccount: vi.fn().mockReturnValue(account),
     getAllAccounts: vi.fn().mockReturnValue([account]),
     acquireTokenSilent: vi.fn().mockResolvedValue({ accessToken: "synthetic-token" }),
   };
   useMsal.mockReturnValue({ instance, accounts: [account], inProgress: InteractionStatus.None });
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({
-    schema_version: "workflow-history/1", items: [], next_cursor: null,
-  })));
-  render(<AuthenticatedApplication config={{
-    tenantId: "10000000-0000-4000-8000-000000000001",
-    clientId: "20000000-0000-4000-8000-000000000002",
-    scopes: { read: "read", write: "write", approve: "approve" },
-  }} />);
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue(
+      Response.json({
+        schema_version: "workflow-history/1",
+        items: [],
+        next_cursor: null,
+      }),
+    ),
+  );
+  render(
+    <AuthenticatedApplication
+      config={{
+        tenantId: "10000000-0000-4000-8000-000000000001",
+        clientId: "20000000-0000-4000-8000-000000000002",
+        scopes: { read: "read", write: "write", approve: "approve" },
+      }}
+    />,
+  );
   expect(screen.getByText("Signed in as Synthetic Alice")).toBeVisible();
 });
 
 it("does not reload history when the same account's authentication status changes", async () => {
-  const account = { homeAccountId: "home", tenantId: "tenant", localAccountId: "user", username: "synthetic@example.test" };
+  const account = {
+    homeAccountId: "home",
+    tenantId: "tenant",
+    localAccountId: "user",
+    username: "synthetic@example.test",
+  };
   const instance = {
     getActiveAccount: vi.fn().mockReturnValue(account),
     getAllAccounts: vi.fn().mockReturnValue([account]),
@@ -52,37 +74,68 @@ it("does not reload history when the same account's authentication status change
     clientId: "20000000-0000-4000-8000-000000000002",
     scopes: { read: "read", write: "write", approve: "approve" },
   };
-  const fetcher = vi.fn((path: string) => Promise.resolve(Response.json(
-    path === "/api/studio/capabilities"
-      ? { schema_version: "workflow-studio-capabilities/1", approval_mode: "app_users" }
-      : { schema_version: path.startsWith("/api/studio/cases") ? "workflow-history/2" : "workflow-history/1",
-        items: [], next_cursor: null },
-  )));
+  const fetcher = vi.fn((path: string) =>
+    Promise.resolve(
+      Response.json(
+        path === "/api/studio/capabilities"
+          ? { schema_version: "workflow-studio-capabilities/1", approval_mode: "app_users" }
+          : {
+              schema_version: path.startsWith("/api/studio/cases")
+                ? "workflow-history/2"
+                : "workflow-history/1",
+              items: [],
+              next_cursor: null,
+            },
+      ),
+    ),
+  );
   vi.stubGlobal("fetch", fetcher);
   useMsal.mockReturnValue({ instance, accounts: [account], inProgress: InteractionStatus.None });
   const { rerender } = render(<AuthenticatedApplication config={config} />);
   await screen.findByText("No workflows found.");
   const updatedAccount = { ...account, name: "Updated synthetic account" };
   instance.getAllAccounts.mockReturnValue([updatedAccount]);
-  useMsal.mockReturnValue({ instance, accounts: [updatedAccount], inProgress: InteractionStatus.AcquireToken });
+  useMsal.mockReturnValue({
+    instance,
+    accounts: [updatedAccount],
+    inProgress: InteractionStatus.AcquireToken,
+  });
   rerender(<AuthenticatedApplication config={config} />);
-  await act(async () => { await Promise.resolve(); });
-  expect(fetcher.mock.calls.filter(([path]) =>
-    path.startsWith("/api/studio/cases?") || path.startsWith("/api/cases?"))).toHaveLength(1);
-  useMsal.mockReturnValue({ instance, accounts: [updatedAccount], inProgress: InteractionStatus.None });
+  await act(async () => {
+    await Promise.resolve();
+  });
+  expect(
+    fetcher.mock.calls.filter(
+      ([path]) => path.startsWith("/api/studio/cases?") || path.startsWith("/api/cases?"),
+    ),
+  ).toHaveLength(1);
+  useMsal.mockReturnValue({
+    instance,
+    accounts: [updatedAccount],
+    inProgress: InteractionStatus.None,
+  });
   rerender(<AuthenticatedApplication config={config} />);
   await userEvent.selectOptions(screen.getByLabelText("Filter by status"), "pending");
-  await waitFor(() => expect(instance.acquireTokenSilent).toHaveBeenLastCalledWith({
-    account: updatedAccount, scopes: ["read"],
-  }));
+  await waitFor(() =>
+    expect(instance.acquireTokenSilent).toHaveBeenLastCalledWith({
+      account: updatedAccount,
+      scopes: ["read"],
+    }),
+  );
 });
 
 it("clears record data and ignores stale active accounts when the signed-in user changes", async () => {
   const first = {
-    homeAccountId: "same-home", tenantId: "first", localAccountId: "first", username: "first@example.test",
+    homeAccountId: "same-home",
+    tenantId: "first",
+    localAccountId: "first",
+    username: "first@example.test",
   };
   const second = {
-    homeAccountId: "same-home", tenantId: "second", localAccountId: "second", username: "second@example.test",
+    homeAccountId: "same-home",
+    tenantId: "second",
+    localAccountId: "second",
+    username: "second@example.test",
   };
   const instance = {
     getActiveAccount: vi.fn().mockReturnValue(first),
@@ -91,24 +144,34 @@ it("clears record data and ignores stale active accounts when the signed-in user
   };
   const id = "80000000-0000-4000-8000-000000000008";
   let streamSignal: AbortSignal | undefined;
-  vi.stubGlobal("fetch", vi.fn((path: string, options: RequestInit) => {
-    if (path.includes("/events?")) return Promise.resolve(new Response(null, { status: 404 }));
-    if (path.endsWith("/activity/stream")) {
-      streamSignal = options.signal ?? undefined;
-      return new Promise<Response>((_resolve, reject) => {
-        options.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")));
-      });
-    }
-    const body = path.includes("/activity")
-      ? { schema_version: "workflow-activity/1", items: [], next_cursor: null }
-      : path === "/api/cases"
-        ? { schema_version: "workflow-history/1", items: [], next_cursor: null }
-        : {
-          id, correlation_id: id, status: "pending", decision: "pending",
-          payload: { summary: "Private synthetic record" }, execution_complete: false, failure_code: null,
-        };
-    return Promise.resolve({ ok: true, json: async () => body });
-  }));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((path: string, options: RequestInit) => {
+      if (path.includes("/events?")) return Promise.resolve(new Response(null, { status: 404 }));
+      if (path.endsWith("/activity/stream")) {
+        streamSignal = options.signal ?? undefined;
+        return new Promise<Response>((_resolve, reject) => {
+          options.signal?.addEventListener("abort", () =>
+            reject(new DOMException("Aborted", "AbortError")),
+          );
+        });
+      }
+      const body = path.includes("/activity")
+        ? { schema_version: "workflow-activity/1", items: [], next_cursor: null }
+        : path === "/api/cases"
+          ? { schema_version: "workflow-history/1", items: [], next_cursor: null }
+          : {
+              id,
+              correlation_id: id,
+              status: "pending",
+              decision: "pending",
+              payload: { summary: "Private synthetic record" },
+              execution_complete: false,
+              failure_code: null,
+            };
+      return Promise.resolve({ ok: true, json: async () => body });
+    }),
+  );
   const config = {
     tenantId: "10000000-0000-4000-8000-000000000001",
     clientId: "20000000-0000-4000-8000-000000000002",
@@ -134,7 +197,10 @@ it("clears record data and ignores stale active accounts when the signed-in user
   revealCaseLookup();
   await userEvent.type(screen.getByLabelText("Case ID"), id);
   await userEvent.click(screen.getByRole("button", { name: "Open" }));
-  expect(instance.acquireTokenSilent).toHaveBeenLastCalledWith({ account: second, scopes: ["read"] });
+  expect(instance.acquireTokenSilent).toHaveBeenLastCalledWith({
+    account: second,
+    scopes: ["read"],
+  });
   expect(await screen.findByRole("status", { name: "Case status: pending" })).toBeVisible();
 
   instance.getAllAccounts.mockReturnValue([]);

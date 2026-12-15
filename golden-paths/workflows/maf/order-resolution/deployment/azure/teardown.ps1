@@ -44,7 +44,8 @@ if ($DeploymentMode -ceq 'Azd') {
     finally {
         $env:AZURE_DEV_USER_AGENT = $previousUserAgent
     }
-} else {
+}
+else {
     az group delete `
         --subscription $subscriptionId `
         --name $resourceGroup `

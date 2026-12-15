@@ -44,8 +44,12 @@ export class WorkflowEventObserver extends AbstractAgent {
       onCustomEvent: ({ event }) => {
         if (this.failed) return;
         try {
-          if (event.name !== customEventName || !isWorkflowEvent(event.value)
-            || event.value.schema_version === "workflow-event/1" || event.value.case_id !== this.caseId) {
+          if (
+            event.name !== customEventName ||
+            !isWorkflowEvent(event.value) ||
+            event.value.schema_version === "workflow-event/1" ||
+            event.value.case_id !== this.caseId
+          ) {
             throw new WorkflowObserverValidationError();
           }
           this.receive(event.value);
@@ -70,14 +74,23 @@ export class WorkflowEventObserver extends AbstractAgent {
       this.failure = undefined;
 
       const deliverNext = () => {
-        if (!startDelivered || inFlight || this.failed || subscriber.closed || controller.signal.aborted) return;
+        if (
+          !startDelivered ||
+          inFlight ||
+          this.failed ||
+          subscriber.closed ||
+          controller.signal.aborted
+        )
+          return;
         const event = pending.shift();
         if (event) {
           inFlight = true;
           subscriber.next({ type: EventType.CUSTOM, name: customEventName, value: event });
         } else if (sourceEnded) {
           subscriber.next({
-            type: EventType.RUN_FINISHED, threadId: input.threadId, runId: input.runId,
+            type: EventType.RUN_FINISHED,
+            threadId: input.threadId,
+            runId: input.runId,
             metadata: observerMetadata,
           });
           subscriber.complete();
@@ -89,8 +102,10 @@ export class WorkflowEventObserver extends AbstractAgent {
         this.failure = reason;
         controller.abort();
         subscriber.next({
-          type: EventType.RUN_ERROR, message: "Observer subscription failed.",
-          code: "OBSERVER_SUBSCRIPTION_FAILED", metadata: observerMetadata,
+          type: EventType.RUN_ERROR,
+          message: "Observer subscription failed.",
+          code: "OBSERVER_SUBSCRIPTION_FAILED",
+          metadata: observerMetadata,
         });
         subscriber.complete();
       };
@@ -103,8 +118,11 @@ export class WorkflowEventObserver extends AbstractAgent {
         if (started || subscriber.closed || controller.signal.aborted) return;
         started = true;
         subscriber.next({
-          type: EventType.RUN_STARTED, threadId: input.threadId, runId: input.runId,
-          protocolVersion: "1.0", metadata: observerMetadata,
+          type: EventType.RUN_STARTED,
+          threadId: input.threadId,
+          runId: input.runId,
+          protocolVersion: "1.0",
+          metadata: observerMetadata,
         });
       };
       this.cancelCurrent = cancel;
@@ -122,33 +140,43 @@ export class WorkflowEventObserver extends AbstractAgent {
       if (this.signal.aborted) {
         cancel();
       } else {
-        void Promise.resolve().then(() => {
-          if (controller.signal.aborted) return;
-          return this.source(controller.signal, (event) => {
+        void Promise.resolve()
+          .then(() => {
+            if (controller.signal.aborted) return;
+            return this.source(
+              controller.signal,
+              (event) => {
+                if (subscriber.closed || controller.signal.aborted) return;
+                if (
+                  !started ||
+                  !isWorkflowEvent(event) ||
+                  event.schema_version === "workflow-event/1" ||
+                  event.case_id !== this.caseId
+                ) {
+                  const reason = new WorkflowObserverValidationError();
+                  fail(reason);
+                  throw reason;
+                }
+                if (pending.length + Number(inFlight) >= 100) {
+                  const reason = new Error("Observer subscription exceeded its event buffer.");
+                  fail(reason);
+                  throw reason;
+                }
+                pending.push(event);
+                deliverNext();
+              },
+              start,
+            );
+          })
+          .then(() => {
             if (subscriber.closed || controller.signal.aborted) return;
-            if (!started || !isWorkflowEvent(event)
-              || event.schema_version === "workflow-event/1" || event.case_id !== this.caseId) {
-              const reason = new WorkflowObserverValidationError();
-              fail(reason);
-              throw reason;
+            if (!started) {
+              fail(new Error("Observer subscription ended before confirmation."));
+              return;
             }
-            if (pending.length + Number(inFlight) >= 100) {
-              const reason = new Error("Observer subscription exceeded its event buffer.");
-              fail(reason);
-              throw reason;
-            }
-            pending.push(event);
+            sourceEnded = true;
             deliverNext();
-          }, start);
-        }).then(() => {
-          if (subscriber.closed || controller.signal.aborted) return;
-          if (!started) {
-            fail(new Error("Observer subscription ended before confirmation."));
-            return;
-          }
-          sourceEnded = true;
-          deliverNext();
-        }, fail);
+          }, fail);
       }
 
       return () => {
