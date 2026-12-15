@@ -428,6 +428,10 @@ def ci(repo, sha, number, attempts=60, pause=30):
         "maf-compose",
         "maf-independent",
         "maf-browser",
+        "langgraph-business",
+        "langgraph-frontend",
+        "langgraph-browser",
+        "langgraph-compose",
     }
     for attempt in range(attempts):
         response = api(path)

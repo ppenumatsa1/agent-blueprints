@@ -24,6 +24,34 @@ See the [master checklist](master-checklist.md#current-work) for current work.
   historical baselines. The [existing-POC rollout record](../../golden-paths/workflows/maf/order-resolution/deployment/plan.md)
   remains at its established path so dated evidence links stay stable.
 
+## 2026-12-15 - LangGraph Order Resolution integration foundation
+
+Started the independently packaged LangGraph Order Resolution sibling from
+`e1e0d5f`, without changing the accepted MAF runtime or authoring-playbook
+ownership. Added project entry points, a 4+1 architecture, business acceptance
+requirements and an explicit parity/evidence matrix. The catalog and tracker
+identify this as an integration candidate, not an accepted Golden Path.
+Added loopback-only Compose and explicit local environment examples without
+legacy file-checkpoint storage. LangGraph Business, frontend, isolated-browser and
+independent Compose-build jobs use their own project paths; existing MAF jobs
+are preserved. The already-selected exact-head CI security check now requires
+those named jobs, with regression coverage rejecting MAF-only evidence.
+CodeQL extraction coverage explicitly includes LangGraph Business and Studio; recursive
+dependency and secret scans continue to cover the whole candidate.
+
+The selected scope is POC source integration and local/CI verification.
+Component-owned runtime, API/Business, Studio, Azure/identity and evaluation
+handoffs remain required before integrated acceptance. No Azure resource or
+identity write, live submission, PR creation or merge is authorized by this
+record. Local foundation checks passed: Factory suite (61 tests, one
+unselected application-adapter skip), Ruff lint/format, the selected two-file
+Factory mypy target, Markdown file links, YAML/Compose configuration and
+structural preservation of every existing CI job. The first suite invocation
+used the wrong working directory and failed imports; the documented
+`factory/verification` invocation resolved that error.
+Functional, security, evaluation, telemetry and deployment results
+remain separate; MAF acceptance does not establish LangGraph parity.
+
 ## 2026-12-15 - Previous POC environment retirement
 
 The owner separately authorized retirement of the previous isolated POC resource

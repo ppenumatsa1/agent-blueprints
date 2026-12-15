@@ -1,0 +1,83 @@
+# LangGraph Order Resolution
+
+This independently packaged Golden Path implements the synthetic Order
+Resolution journey with native LangGraph execution. It is a sibling of the
+accepted MAF reference, not a second MAF host or a shared Factory runtime.
+Refunds, replacements, orders and payment projections are synthetic.
+
+**Integration candidate, not an accepted deployment.** The root documentation,
+packaging and CI are being integrated with independently owned runtime, API,
+Studio, infrastructure and verification workstreams. Expected behavior in the
+[parity matrix](docs/parity-matrix.md) is not evidence that a scenario passed.
+MAF acceptance and its Azure environment do not transfer to this Golden Path.
+
+## Entry points
+
+| Need | Reference |
+| --- | --- |
+| Business outcomes, personas, policy and acceptance | [Business specification](docs/business-specification.md) |
+| Components, state boundaries and topology | [4+1 architecture](docs/architecture.md) |
+| Compare the two implementations without inheriting evidence | [Parity matrix](docs/parity-matrix.md) |
+| Locate maturity and contributor safeguards | [Contributor workflow](../../../../AGENTS.md), [POC policy](../../../../factory/maturity/poc.yaml) |
+
+## Standalone boundary
+
+Copy this entire `order-resolution` directory, not the Factory or the MAF
+project. Backend, Business service, frontend, runtime, configuration and
+verification dependencies must resolve within that copy or through pinned
+third-party packages. No runtime import, Docker build context, workspace
+dependency or symlink may require a sibling Golden Path or Factory code.
+Factory documentation links are contributor references, not runtime inputs.
+
+The supported integration targets are Python 3.12 for application tooling,
+Node.js 22 for Studio and PostgreSQL 17 for durable state. Package manifests
+and their checked-in locks own exact dependency versions. Native LangGraph
+checkpoints are separate from business cases, approvals, audit and effects;
+neither the browser nor model output is authoritative for these records.
+
+## Local configuration
+
+The local Compose lane uses synthetic data and real development Entra sign-in.
+It is not an anonymous authentication bypass or evidence of Azure deployment.
+Copy `.env.example` to `.env`, replace every placeholder, and generate a
+local URL-safe database password. Never commit the resulting file.
+
+```powershell
+Copy-Item .env.example .env
+docker compose config --quiet
+docker compose build
+```
+
+The Compose service commands, migrations and signed-in smoke remain subject
+to the runtime/API/Studio integration handoff. Do not treat successful YAML
+parsing or an image build as a functional run. The web port binds only to
+loopback; PostgreSQL and API ports remain on the internal Compose network.
+Local plaintext database transport is limited to that development network;
+it does not configure or permit plaintext Azure database connections.
+
+## Verification and evidence
+
+CI owns distinct `langgraph-*` jobs and retains the existing `maf-*` checks.
+The initial Compose job validates configuration and builds images only;
+migration and running-service checks await the confirmed API/runtime commands.
+The frontend checks use this project's root npm workspace and lockfile.
+Run the package-owned checks after integrating their source and locks.
+Independent-copy packaging and Compose checks must not reach back into MAF
+or Factory. Do not replace missing tests with a successful empty discovery.
+
+Record source revision and environment with separate results for functional
+tests, protected-boundary checks, agent evaluations and exported telemetry.
+Use `passed`, `failed`, `blocked` or `unverified`; fixtures do not prove live
+identity, Foundry compatibility, model quality or Azure telemetry delivery.
+See the parity matrix for scenario-specific acceptance and remaining evidence.
+
+## Authorized integration scope
+
+This increment selects POC source integration: project-owned documentation,
+standalone packaging, path-specific CI, Factory catalog and evidence records.
+Acceptance requires independent builds and selected synthetic scenario,
+authorization, replay and recovery checks without changing the MAF reference.
+The approved source work does not authorize Azure writes, identity changes,
+live business submissions, a new PR, merge or deployment. Infrastructure
+declarations are not deployment evidence. Runtime, API, Studio, identity and
+evaluation implementation belong to their respective coordinated workstreams.

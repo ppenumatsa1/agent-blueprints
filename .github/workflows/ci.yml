@@ -11,6 +11,7 @@ permissions:
 
 env:
   ORDER_RESOLUTION: golden-paths/workflows/maf/order-resolution
+  LANGGRAPH_ORDER_RESOLUTION: golden-paths/workflows/langgraph/order-resolution
 
 jobs:
   contracts:
@@ -275,3 +276,83 @@ jobs:
           npm run e2e:studio --workspace frontend
           npm run e2e:history --workspace frontend
           npm exec --workspace frontend playwright test -- --config playwright.responsive.config.ts
+
+  langgraph-business:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+      - name: Check LangGraph Business package in an independent copy
+        run: |
+          cp -a "$LANGGRAPH_ORDER_RESOLUTION" "$RUNNER_TEMP/langgraph-order-resolution"
+          cd "$RUNNER_TEMP/langgraph-order-resolution"
+          python -m pip install uv==0.9.26
+          uv sync --locked --project business-service --extra dev
+          uv run --no-sync --project business-service python -m unittest discover \
+            -s verification/tests/business-service -p test_service.py -v
+          uv run --no-sync --project business-service python -m ruff check \
+            business-service/src verification/tests/business-service --no-cache
+
+  langgraph-frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+      - name: Check independently owned LangGraph Studio
+        working-directory: ${{ env.LANGGRAPH_ORDER_RESOLUTION }}
+        run: |
+          npm ci --no-audit --no-fund
+          npm run lint
+          npm run format:check
+          npm test --workspace frontend
+          npm run build --workspace frontend
+          npm run check-csp --workspace frontend
+
+  langgraph-browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+      - name: Run isolated Studio, history and responsive fixtures in an independent copy
+        run: |
+          cp -a "$LANGGRAPH_ORDER_RESOLUTION" "$RUNNER_TEMP/langgraph-order-resolution"
+          cd "$RUNNER_TEMP/langgraph-order-resolution"
+          npm ci --no-audit --no-fund
+          npm exec playwright install --with-deps chromium
+          npm run e2e:studio --workspace frontend
+          npm run e2e:history --workspace frontend
+          npm exec --workspace frontend playwright test -- --config playwright.responsive.config.ts
+
+  langgraph-compose:
+    runs-on: ubuntu-latest
+    env:
+      ENTRA_TENANT_ID: 10000000-0000-4000-8000-000000000001
+      ENTRA_API_CLIENT_ID: 20000000-0000-4000-8000-000000000002
+      ENTRA_SPA_CLIENT_ID: 30000000-0000-4000-8000-000000000003
+      ENTRA_API_APP_ID_URI: api://20000000-0000-4000-8000-000000000002
+      BLUEPRINT_PORT: "18082"
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Build self-contained LangGraph Compose images
+        run: |
+          cp -a "$LANGGRAPH_ORDER_RESOLUTION" "$RUNNER_TEMP/langgraph-order-resolution"
+          cd "$RUNNER_TEMP/langgraph-order-resolution"
+          POSTGRES_PASSWORD="$(openssl rand -hex 24)"
+          echo "::add-mask::$POSTGRES_PASSWORD"
+          export POSTGRES_PASSWORD
+          docker compose -p langgraph-order-resolution-ci config --quiet
+          docker compose -p langgraph-order-resolution-ci build

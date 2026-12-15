@@ -240,6 +240,10 @@ class SecurityGateTests(unittest.TestCase):
             "maf-compose",
             "maf-independent",
             "maf-browser",
+            "langgraph-business",
+            "langgraph-frontend",
+            "langgraph-browser",
+            "langgraph-compose",
         )
         jobs = [{"name": name, "status": "completed", "conclusion": "success"} for name in names]
         with patch.object(
@@ -249,6 +253,18 @@ class SecurityGateTests(unittest.TestCase):
                 {"workflow_runs": [run]},
                 {"jobs": jobs},
             ],
+        ):
+            security_gate.ci("owner/repo", sha, 62, attempts=1)
+        with (
+            patch.object(
+                security_gate,
+                "api",
+                side_effect=[
+                    {"workflow_runs": [run]},
+                    {"jobs": [job for job in jobs if not job["name"].startswith("langgraph-")]},
+                ],
+            ),
+            self.assertRaises(security_gate.EvidenceError),
         ):
             security_gate.ci("owner/repo", sha, 62, attempts=1)
         jobs[-1]["conclusion"] = "skipped"
