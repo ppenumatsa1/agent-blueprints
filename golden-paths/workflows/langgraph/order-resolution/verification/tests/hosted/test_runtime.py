@@ -17,6 +17,7 @@ class RuntimeServices(FakeServices):
         self.caller = SimpleNamespace(user_id="user", session_id="session")
         self.calls = []
         self.thread_id = str(uuid4())
+        self.observations = []
 
     async def bind_start(self, case_id, conversation):
         self.calls.append("bind")
@@ -47,6 +48,9 @@ class RuntimeServices(FakeServices):
                 "decision_handle_digest": hashlib.sha256(decision.handle.encode()).hexdigest(),
             },
         }
+
+    async def append_observations(self, case_id, batch):
+        self.observations.append((case_id, batch))
 
 
 class RuntimeTest(unittest.IsolatedAsyncioTestCase):
@@ -128,6 +132,63 @@ class RuntimeTest(unittest.IsolatedAsyncioTestCase):
         )
         with self.assertRaises(PermissionError):
             await runtime.review(decision)
+        self.assertEqual(services.effects, [])
+
+    async def test_observations_match_executed_graph_turns(self):
+        case_id = str(uuid4())
+        services = RuntimeServices(case_id)
+        saver = InMemorySaver()
+
+        @asynccontextmanager
+        async def open_saver():
+            yield saver
+
+        async def verify(decision):
+            pass
+
+        runtime = OrderResolutionRuntime(services, open_saver, verify, observe=True)
+        await runtime.start(case_id, "conversation")
+        decision = ReviewDecision(
+            case_id=case_id, proposal_version=1, action="partial_refund_10",
+            destination_id="synthetic-refund", handle=services.request_id,
+            channel="foundry-responses", decision="approved", conversation_id="conversation",
+        )
+        await runtime.review(decision)
+        self.assertEqual([batch["phase"] for _, batch in services.observations], ["start", "resume"])
+        start, resume = [batch for _, batch in services.observations]
+        self.assertEqual(
+            [(event["stage"], event["state"]) for event in start["events"]],
+            [(stage, state) for stage in ("triage", "policy", "resolution", "hitl")
+             for state in ("started", "succeeded")],
+        )
+        self.assertEqual(
+            [(event["stage"], event["state"]) for event in resume["events"]],
+            [("hitl", "started"), ("hitl", "succeeded")],
+        )
+        self.assertTrue(all(
+            event["invocation_id"] == batch["invocation_id"]
+            for batch in (start, resume) for event in batch["events"]
+        ))
+
+    async def test_observation_failure_is_not_reported_as_success(self):
+        class FailingObservations(RuntimeServices):
+            async def append_observations(self, case_id, batch):
+                raise RuntimeError("Observation delivery was not confirmed.")
+
+        services = FailingObservations(str(uuid4()))
+        saver = InMemorySaver()
+
+        @asynccontextmanager
+        async def open_saver():
+            yield saver
+
+        async def verify(decision):
+            pass
+
+        runtime = OrderResolutionRuntime(services, open_saver, verify, observe=True)
+        with self.assertRaisesRegex(RuntimeError, "not confirmed"):
+            await runtime.start(services.case_id, "conversation")
+        self.assertNotIn("prepare", services.calls)
         self.assertEqual(services.effects, [])
 
 

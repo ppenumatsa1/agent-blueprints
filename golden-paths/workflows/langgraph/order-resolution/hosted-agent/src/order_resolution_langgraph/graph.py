@@ -14,6 +14,7 @@ from opentelemetry.trace import Status, StatusCode
 from pydantic import BaseModel, ConfigDict, Field
 
 from . import rules
+from .observations import current as current_observations
 
 
 class ReviewDecision(BaseModel):
@@ -73,13 +74,22 @@ def observed(node: str):
                 record_exception=False,
                 set_status_on_exception=False,
             ) as span:
+                observation = current_observations.get()
+                instance = observation.begin(node, span) if observation else None
                 try:
-                    return await function(state, *args, **kwargs)
+                    result = await function(state, *args, **kwargs)
                 except GraphInterrupt:
+                    if observation:
+                        observation.end(instance, node, span)
                     raise
-                except Exception:
+                except Exception as error:
+                    if observation:
+                        observation.end(instance, node, span, error)
                     span.set_status(Status(StatusCode.ERROR))
                     raise
+                if observation:
+                    observation.end(instance, node, span)
+                return result
         return run
     return decorate
 
