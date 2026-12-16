@@ -26,6 +26,13 @@ See the [master checklist](master-checklist.md#current-work) for current work.
 
 ## 2026-12-15 - LangGraph Order Resolution integration foundation
 
+The exact-head OSV scan found that `model-requirements.txt` was reported by
+the scanner but omitted from the gate's tracked dependency inventory. The
+inventory and report validation now include this naming pattern without
+relaxing missing-source or severity checks. The captured report still fails
+for critical and unclassified advisories; the affected component owners must
+resolve and reverify their dependency sets.
+
 Integrated the hosted runtime and its PostgreSQL-backed recovery fixtures
 with the matching FastAPI continuation contract. The new exact-head
 `langgraph-hosted` CI job builds its locked image and exercises local

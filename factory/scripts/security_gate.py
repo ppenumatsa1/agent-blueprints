@@ -150,10 +150,14 @@ _LOCKFILE_NAMES = {
 }
 
 
-def _is_dependency_file(path):
-    return path.name in _LOCKFILE_NAMES or (
-        path.name.startswith("requirements") and path.name.endswith(".txt")
+def _is_requirements_file(path):
+    return path.name.endswith(".txt") and (
+        path.name.startswith("requirements") or path.name.endswith("-requirements.txt")
     )
+
+
+def _is_dependency_file(path):
+    return path.name in _LOCKFILE_NAMES or _is_requirements_file(path)
 
 
 def _dependency_files(root):
@@ -349,9 +353,7 @@ def osv_report(path, root, scanner_exit_code, expected_files=None):
                 raise ValueError()
             source_type = source.get("type")
             if source_type != "lockfile" and not (
-                source_type == "unknown"
-                and source_path.name.startswith("requirements")
-                and source_path.suffix == ".txt"
+                source_type == "unknown" and _is_requirements_file(source_path)
             ):
                 raise ValueError()
             seen.add(source_path)
