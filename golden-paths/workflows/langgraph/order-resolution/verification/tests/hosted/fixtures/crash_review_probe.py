@@ -20,7 +20,7 @@ async def main():
 
     async def send(request):
         print(json.dumps({
-            "kind": "request", "path": request.url.path,
+            "kind": "request", "method": request.method, "path": request.url.raw_path.decode(),
             "headers": dict(request.headers), "body": request.content.decode(),
         }), flush=True)
         result = json.loads(sys.stdin.readline())

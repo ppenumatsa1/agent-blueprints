@@ -13,6 +13,7 @@ from langgraph.types import Command
 from .business import BusinessClient
 from .graph import ReviewDecision, RunContext, build_graph
 from .observations import InvocationObservations
+from .review_lock import review_lock
 
 
 ReviewVerifier = Callable[[ReviewDecision], Awaitable[None]]
@@ -78,11 +79,13 @@ class OrderResolutionRuntime:
         verify_review: ReviewVerifier,
         *,
         observe: bool = False,
+        lock_factory=review_lock,
     ):
         self.services = services
         self.saver_factory = saver_factory
         self.verify_review = verify_review
         self.observe = observe
+        self.lock_factory = lock_factory
 
     async def _invoke(self, graph, value, config, context, *, phase):
         observation = (
@@ -140,19 +143,23 @@ class OrderResolutionRuntime:
         if not decision.handle.startswith("ordr-delegated-"):
             raise PermissionError("The decision requires delegated review.")
         await self.verify_review(decision)
-        thread = await self.services.claim_review(decision)
+        async with self.saver_factory() as saver:
+            async with self.lock_factory(saver, str(decision.case_id)):
+                thread = await self.services.claim_review(decision)
+                return await self._resume_claimed(saver, thread, decision)
+
+    async def _resume_claimed(self, saver, thread, decision):
         _verify_review_authority(await self.services.read_review(decision), decision)
         config = {"configurable": {"thread_id": thread}}
-        async with self.saver_factory() as saver:
-            graph = build_graph(saver)
-            snapshot = await graph.aget_state(config)
-            _verify_waiting(snapshot, str(decision.case_id), decision.conversation_id)
-            result = await self._invoke(
-                graph, Command(resume={"decision": decision.decision}), config,
-                {"case_id": str(decision.case_id), "conversation_id": decision.conversation_id,
-                 "run": RunContext(self.services, decision)},
-                phase="resume",
-            )
-            if result.get("outcome") != decision.decision or "__interrupt__" in result:
-                raise RuntimeError("The resumed workflow did not produce the bound decision.")
-            return {"case_id": str(decision.case_id), "decision": decision.decision}
+        graph = build_graph(saver)
+        snapshot = await graph.aget_state(config)
+        _verify_waiting(snapshot, str(decision.case_id), decision.conversation_id)
+        result = await self._invoke(
+            graph, Command(resume={"decision": decision.decision}), config,
+            {"case_id": str(decision.case_id), "conversation_id": decision.conversation_id,
+             "run": RunContext(self.services, decision)},
+            phase="resume",
+        )
+        if result.get("outcome") != decision.decision or "__interrupt__" in result:
+            raise RuntimeError("The resumed workflow did not produce the bound decision.")
+        return {"case_id": str(decision.case_id), "decision": decision.decision}

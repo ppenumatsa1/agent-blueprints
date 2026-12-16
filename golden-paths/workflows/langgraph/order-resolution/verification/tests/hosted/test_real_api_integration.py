@@ -5,6 +5,7 @@ import json
 import os
 import subprocess
 import sys
+import threading
 import unittest
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -15,6 +16,8 @@ from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 
 from order_resolution_langgraph.business import BusinessClient, Caller
 from order_resolution_langgraph.graph import ReviewDecision, build_graph
+from order_resolution_langgraph.recovery import RecoveryClient, RecoveryWorker
+from order_resolution_langgraph.review_lock import review_lock
 from order_resolution_langgraph.runtime import OrderResolutionRuntime
 
 _previous_policy = None
@@ -51,11 +54,13 @@ class RealApiIntegrationTest(unittest.IsolatedAsyncioTestCase):
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
             text=True, env=env,
         )
+        bridge_lock = threading.Lock()
 
         def call(command):
-            bridge.stdin.write(json.dumps(command) + "\n")
-            bridge.stdin.flush()
-            line = bridge.stdout.readline()
+            with bridge_lock:
+                bridge.stdin.write(json.dumps(command) + "\n")
+                bridge.stdin.flush()
+                line = bridge.stdout.readline()
             if not line:
                 raise RuntimeError(f"API fixture exited unexpectedly: {bridge.poll()}")
             result = json.loads(line)
@@ -65,7 +70,7 @@ class RealApiIntegrationTest(unittest.IsolatedAsyncioTestCase):
 
         async def send(request):
             result = await asyncio.to_thread(call, {
-                "op": "request", "path": request.url.path,
+                "op": "request", "method": request.method, "path": request.url.raw_path.decode(),
                 "headers": dict(request.headers), "body": request.content.decode(),
             })
             return httpx.Response(result["status"], text=result["body"], request=request)
@@ -118,6 +123,7 @@ class RealApiIntegrationTest(unittest.IsolatedAsyncioTestCase):
                         channel="foundry-responses", decision=outcome, **authority,
                     )
                     if scenario == "crash":
+                        claimed_token = None
                         worker = subprocess.Popen(
                             [sys.executable, "-u", str(Path(__file__).parent / "fixtures" / "crash_review_probe.py")],
                             stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -137,6 +143,8 @@ class RealApiIntegrationTest(unittest.IsolatedAsyncioTestCase):
                                     break
                                 self.assertEqual(message.pop("kind"), "request")
                                 response = await asyncio.to_thread(call, {"op": "request", **message})
+                                if message["path"].endswith("/review/claim"):
+                                    claimed_token = json.loads(response["body"])["continuation_id"]
                                 worker.stdin.write(json.dumps(response) + "\n")
                                 worker.stdin.flush()
                             worker.kill()
@@ -157,6 +165,45 @@ class RealApiIntegrationTest(unittest.IsolatedAsyncioTestCase):
                             )
                         self.assertEqual(snapshot.next, ("hitl",))
                         self.assertEqual(snapshot.values["case_id"], setup["case_id"])
+                        self.assertIsNotNone(claimed_token)
+                        self.assertNotIn(claimed_token, repr(snapshot.values))
+                        self.assertNotIn(authority["handle"], repr(snapshot.values))
+                        reviewer = Caller("fresh-reviewer", "review-session", "review-call")
+                        wrong = decision.model_copy(update={"conversation_id": "wrong-conversation"})
+                        invalid_runtime = OrderResolutionRuntime(
+                            services(reviewer), saver, verified_review, observe=True
+                        )
+                        async with saver() as store:
+                            async with review_lock(store, setup["case_id"]):
+                                with self.assertRaises(PermissionError):
+                                    await invalid_runtime._resume_claimed(store, thread_id, wrong)
+                        final = await asyncio.to_thread(call, {
+                            "op": "inspect", "case_id": setup["case_id"],
+                        })
+                        self.assertEqual(final["effects"], 0)
+                        recovery_client = RecoveryClient(
+                            "https://synthetic.example/api/internal/hosted/v1",
+                            "api://00000000-0000-0000-0000-000000000002/.default",
+                            credential, client,
+                        )
+                        candidates, _ = await recovery_client.list_cases(None)
+                        self.assertIn(setup["case_id"], candidates)
+                        workers = [
+                            RecoveryWorker(recovery_client, saver),
+                            RecoveryWorker(recovery_client, saver),
+                        ]
+                        attempts = await asyncio.gather(
+                            *(worker.recover_case(setup["case_id"]) for worker in workers),
+                            return_exceptions=True,
+                        )
+                        self.assertEqual(sum(item is None for item in attempts), 1)
+                        final = await asyncio.to_thread(call, {
+                            "op": "inspect", "case_id": setup["case_id"],
+                        })
+                        self.assertTrue(final["complete"])
+                        self.assertEqual(final["effects"], 1)
+                        self.assertEqual(final["terminal_events"], 1)
+                        self.assertEqual(final["decision_events"], 1)
                         continue
                     reviewer = Caller("fresh-reviewer", "review-session", "review-call")
                     resumer = OrderResolutionRuntime(services(reviewer), saver, verified_review, observe=True)

@@ -33,10 +33,29 @@ The local synthetic lane uses the real FastAPI callback routes, signed fixture
 JWTs and PostgreSQL. Approval and rejection complete with one and zero effects,
 respectively. It seeds delegated authority rather than exercising Toolbox.
 A hard kill after a committed review claim left the approved decision and
-waiting checkpoint intact, with zero effects; this did not test a stored
-Responses task or recovery. The SDK's opt-in `resilient_background` re-invokes
-stored background handlers after a crash, but is not enabled without a safe
-reconciliation design. Stale stored responses and live recovery are unverified.
+waiting checkpoint intact, with zero effects. Two competing local recovery
+workers then produced one effect, one recorded decision and one terminal case
+event; a wrong-conversation attempt was denied. This fixture uses FastAPI
+revision `a061b2746eeeeeb9c65b28f1f80d0392c444727f` and PostgreSQL 17.
+It does not test live Foundry, Toolbox, Azure TLS, or a stored Responses task.
+The SDK's opt-in `resilient_background` applies to stored background responses,
+not the stateless synchronous review turn. It is not enabled; Responses status
+reconciliation after a crash remains unverified and a stored response may be
+stale even when application recovery succeeds.
+
+On host startup a managed-identity worker scans the internal recovery endpoint
+every 30 seconds. Before the original review claim or a recovery claim, it takes
+a case advisory lock on the same PostgreSQL connection used by the checkpoint
+saver and retains it through graph resume and finish. The API returns the
+original verified invocation tuple and opaque thread to this workload only;
+the runtime checks the authoritative review and exact waiting HITL checkpoint.
+It does not reapprove or replay the original Responses request. A compare-and-
+rotate continuation nonce fences stale effect callbacks; the API records
+`effect_started` before the effect, after which automatic recovery is denied.
+The original callback idempotency keys and same-nonce finish behavior remain
+application-owned. A lost rotation receipt is reconciled by reading the
+recorded attempt ID, not reposting. Cases that cannot be confirmed are logged
+for reconciliation. This is local evidence, not deployed recovery proof.
 
 The image starts as UID 10001, validates local configuration before opening
 the SDK host, and uses the SDK's `/readiness` endpoint on port 8088. Readiness
@@ -56,3 +75,14 @@ Build the Linux image from `hosted-agent/` using its immutable base and
 Windows test environment. The Linux lock is generated from `pyproject.toml`
 for Python 3.13 and x86-64 Linux, with SHA-256 hashes. The local package proxy
 also returned MD5 hashes, which were removed because pip rejects them.
+
+For the isolated integration test, extract the backend and
+`verification/tests/backend/test_hosted_thread_claim.py` from the exact API
+revision above into a separate fixture directory. Install its locked backend
+dependencies in a separate Python environment. From this case directory, set
+`PYTHONPATH` to `hosted-agent/src`, `LANGGRAPH_API_FIXTURE_ROOT` to that fixture
+case directory, `LANGGRAPH_API_PYTHON` to its Python executable, and
+`PROBE_DATABASE_URL` to a disposable PostgreSQL 17 database. Run
+`python -m unittest discover -s verification/tests/hosted -v` with the locked
+runtime Python. The fixture creates a schema and the checkpoint saver writes to
+the fixture database; never use a shared or production database.

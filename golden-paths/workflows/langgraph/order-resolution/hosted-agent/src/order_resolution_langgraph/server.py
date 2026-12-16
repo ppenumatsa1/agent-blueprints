@@ -1,5 +1,6 @@
 """Native Responses adapter for the application-owned LangGraph workflow."""
 
+import asyncio
 import json
 import logging
 import os
@@ -14,6 +15,7 @@ from .business import BusinessClient, Caller, validate_business_settings
 from .checkpoints import CheckpointDatabase, open_checkpoint_saver
 from .protocol import parse_turn
 from .privacy import configure_privacy_observability, install_logging_privacy
+from .recovery import RecoveryClient, RecoveryWorker
 from .runtime import OrderResolutionRuntime
 from .toolbox import (
     get_order_summary,
@@ -51,6 +53,70 @@ def validate_environment() -> None:
         _environment("ORDER_RESOLUTION_API_SCOPE"),
     )
     validate_toolbox_configuration()
+
+
+async def _run_recovery() -> None:
+    async with ManagedIdentityCredential(client_id=os.environ.get("AZURE_CLIENT_ID") or None) as credential:
+        async with httpx.AsyncClient(trust_env=False, follow_redirects=False) as client:
+            worker = RecoveryWorker(
+                RecoveryClient(
+                    _environment("ORDER_RESOLUTION_API_ENDPOINT"),
+                    _environment("ORDER_RESOLUTION_API_SCOPE"),
+                    credential,
+                    client,
+                ),
+                partial(open_checkpoint_saver, _database()),
+            )
+            await worker.run()
+
+
+class RecoveryLifecycle:
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "lifespan":
+            await self.app(scope, receive, send)
+            return
+        task = None
+
+        async def receive_with_shutdown():
+            nonlocal task
+            message = await receive()
+            if message["type"] == "lifespan.shutdown" and task is not None:
+                task.cancel()
+                try:
+                    await task
+                except asyncio.CancelledError:
+                    pass
+                task = None
+            return message
+
+        async def send_with_startup(message):
+            nonlocal task
+            if message["type"] == "lifespan.startup.complete":
+                task = asyncio.create_task(_run_recovery(), name="order-resolution-review-recovery")
+                task.add_done_callback(_report_recovery_exit)
+            await send(message)
+
+        try:
+            await self.app(scope, receive_with_shutdown, send_with_startup)
+        finally:
+            if task is not None:
+                task.cancel()
+                try:
+                    await task
+                except asyncio.CancelledError:
+                    pass
+
+
+def _report_recovery_exit(task) -> None:
+    if not task.cancelled():
+        error = task.exception()
+        if error is not None:
+            logger.error("Review recovery worker stopped (%s).", type(error).__name__)
+        else:
+            logger.error("Review recovery worker stopped unexpectedly.")
 
 
 async def _run_turn(request, context):
@@ -112,6 +178,7 @@ def create_host() -> ResponsesAgentServerHost:
         raise RuntimeError("The required observability privacy controls are unavailable.")
     install_logging_privacy()
     app.add_middleware(TraceParentMiddleware)
+    app.add_middleware(RecoveryLifecycle)
 
     @app.response_handler
     async def handle(request, context, cancellation_signal):

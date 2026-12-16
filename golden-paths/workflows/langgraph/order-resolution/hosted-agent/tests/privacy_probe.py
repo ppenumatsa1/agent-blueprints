@@ -17,9 +17,10 @@ from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
-from order_resolution_langgraph.graph import observed
+from order_resolution_langgraph.graph import ReviewDecision, observed
 from order_resolution_langgraph.business import BusinessClient, Caller
 from order_resolution_langgraph import server
+from order_resolution_langgraph.recovery import RecoveryClient
 
 CASE = "00000000-0000-0000-0000-000000000001"
 CANARIES = (
@@ -31,6 +32,7 @@ CANARIES = (
     "synthetic-bearer-secret",
     "synthetic-path-secret",
     "synthetic-baggage-secret",
+    "deadc0de-0000-4000-8000-000000000001",
 )
 
 
@@ -63,11 +65,30 @@ async def main():
             async def get_token(self, scope):
                 return SimpleNamespace(token="synthetic-bearer-secret")
 
+        def respond(request):
+            captured_headers.append(dict(request.headers))
+            if request.url.path.endswith("/review/recover"):
+                body = json.loads(request.content) if request.method == "POST" else {}
+                return httpx.Response(200, json={
+                    "thread_id": "00000000-0000-0000-0000-000000000003",
+                    "continuation_id": (
+                        "00000000-0000-0000-0000-000000000005"
+                        if request.method == "POST"
+                        else "00000000-0000-0000-0000-000000000004"
+                    ),
+                    "attempt_id": body.get("attempt_id"),
+                    "command": {
+                        "platform_user_id": CANARIES[1], "platform_session_id": CANARIES[2],
+                        "platform_call_id": CANARIES[3], "conversation_id": CANARIES[0],
+                        "channel": "foundry-responses", "proposal_version": 1,
+                        "action": "partial_refund_10", "destination_id": "synthetic-refund",
+                        "handle": "ordr-delegated-synthetic-approval-handle", "decision": "approved",
+                    },
+                })
+            return httpx.Response(200, json={})
+
         async with httpx.AsyncClient(
-            transport=httpx.MockTransport(
-                lambda request: captured_headers.append(dict(request.headers))
-                or httpx.Response(200, json={})
-            ),
+            transport=httpx.MockTransport(respond),
             trust_env=False,
         ) as client:
             await client.get(
@@ -80,6 +101,18 @@ async def main():
                 Credential(), Caller("user", "session", "call"), client, None,
             )
             await services._post(CASE, "read", {"handle": "synthetic-approval-handle"})
+            services.bind_continuation(CANARIES[8])
+            await services.apply_review(ReviewDecision(
+                case_id=CASE, proposal_version=1, action="partial_refund_10",
+                destination_id="synthetic-refund", handle="ordr-delegated-synthetic-approval-handle",
+                channel="foundry-responses", decision="approved", conversation_id=CANARIES[0],
+            ))
+            recovery = RecoveryClient(
+                "https://example.test/api/internal/hosted/v1",
+                "api://00000000-0000-0000-0000-000000000001/.default",
+                Credential(), client,
+            )
+            await recovery.recover(CASE)
         return {"case_id": CASE, "decision": "pending"}
 
     with tempfile.TemporaryDirectory(prefix="langgraph-privacy-") as root:
@@ -158,11 +191,11 @@ async def main():
                f"{item.context.trace_id:032x}" == "0123456789abcdef0123456789abcdef"
                for item in spans):
         raise AssertionError("W3C traceparent was not retained.")
-    if len(captured_headers) != 2 or any(
-        header in captured_headers[1] for header in ("baggage", "tracestate")
+    if len(captured_headers) != 5 or any(
+        header in item for item in captured_headers[1:] for header in ("baggage", "tracestate")
     ):
         raise AssertionError("Unapproved propagation headers were forwarded.")
-    if not captured_headers[1].get("traceparent"):
+    if any(not item.get("traceparent") for item in captured_headers[1:]):
         raise AssertionError("The downstream request did not carry traceparent.")
     print("PRIVACY_PROBE_PASSED")
 

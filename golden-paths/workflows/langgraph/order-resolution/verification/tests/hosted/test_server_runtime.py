@@ -13,7 +13,7 @@ import httpx
 from langgraph.checkpoint.memory import InMemorySaver
 
 from order_resolution_langgraph import server
-from test_runtime import RuntimeServices
+from test_runtime import RuntimeServices, in_memory_lock
 
 
 class ServerRuntimeTest(unittest.IsolatedAsyncioTestCase):
@@ -39,6 +39,7 @@ class ServerRuntimeTest(unittest.IsolatedAsyncioTestCase):
             "x-agent-session-id": "synthetic-session",
             "x-agent-foundry-call-id": "synthetic-start-call",
         }
+        runtime_type = server.OrderResolutionRuntime
         with (
             tempfile.TemporaryDirectory(prefix="langgraph-server-test-") as root,
             patch.dict(os.environ, {
@@ -51,6 +52,12 @@ class ServerRuntimeTest(unittest.IsolatedAsyncioTestCase):
             patch.object(server, "BusinessClient", return_value=services),
             patch.object(server, "open_checkpoint_saver", open_saver),
             patch.object(server, "verify_delegated_review", verify),
+            patch.object(
+                server, "OrderResolutionRuntime",
+                side_effect=lambda *args, **kwargs: runtime_type(
+                    *args, **kwargs, lock_factory=in_memory_lock
+                ),
+            ),
         ):
             app = server.create_host()
             async with httpx.AsyncClient(

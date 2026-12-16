@@ -79,10 +79,14 @@ class BusinessClient:
         self.caller = caller
         self.client = client
         self.summary_reader = summary_reader
+        self._continuation_id: str | None = None
+
+    def bind_continuation(self, continuation_id: str) -> None:
+        self._continuation_id = str(UUID(continuation_id))
 
     async def _post(
         self, case_id: str, path: str, payload: dict[str, Any], *,
-        operation: str | None = None, mutation: bool = False,
+        operation: str | None = None, mutation: bool = False, continuation: bool = False,
     ) -> dict[str, Any]:
         case_id = str(UUID(case_id))
         token = await self.credential.get_token(self.scope)
@@ -91,6 +95,10 @@ class BusinessClient:
         headers.pop("tracestate", None)
         if operation is not None:
             headers["Idempotency-Key"] = f"case:{case_id}:{operation}"
+        if continuation:
+            if self._continuation_id is None:
+                raise PermissionError("The claimed review continuation is required.")
+            headers["X-Review-Continuation"] = self._continuation_id
         try:
             response = await self.client.post(
                 f"{self.endpoint}/cases/{case_id}/{path}",
@@ -160,12 +168,15 @@ class BusinessClient:
 
     async def claim_review(self, decision: ReviewDecision) -> str:
         result = await self._review(decision, "claim", operation="claim")
-        if set(result) != {"thread_id"} or not isinstance(result["thread_id"], str):
+        if set(result) != {"thread_id", "continuation_id"}:
             raise AmbiguousWrite("The review claim acknowledgment was invalid.")
         try:
-            return str(UUID(result["thread_id"]))
-        except ValueError:
+            continuation = str(UUID(result["continuation_id"]))
+            thread = str(UUID(result["thread_id"]))
+        except (ValueError, TypeError, AttributeError):
             raise AmbiguousWrite("The review claim acknowledgment was invalid.") from None
+        self._continuation_id = continuation
+        return thread
 
     async def _review(
         self, decision: ReviewDecision, step: str, *, operation: str | None
@@ -180,6 +191,7 @@ class BusinessClient:
                 f"review:{decision.proposal_version}:{operation}"
                 if operation is not None else None
             ),
+            continuation=step in ("effect", "finish"),
         )
 
     async def read_review(self, decision: ReviewDecision) -> dict[str, Any]:

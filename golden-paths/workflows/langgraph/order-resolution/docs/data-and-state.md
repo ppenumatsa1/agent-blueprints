@@ -12,6 +12,14 @@ authority only after Toolbox verification and the application's claim; it is
 not reconstructed from the checkpoint. The application callbacks determine
 whether an effect is authorized and handle idempotency.
 
+For a claimed review, the application journal retains the original verified
+invocation tuple and continuation state without bearer tokens. Only the
+configured workload identity can read and rotate the continuation. Its nonce
+and original reviewer handle stay in runtime memory and application storage,
+not the LangGraph checkpoint. The application fences effect initiation with
+the current nonce and a durable phase; an effect-started case is not
+automatically recovered.
+
 The checkpoint connector requests a fresh managed-identity token per connection
 and configures `sslmode=verify-full` with an explicit CA file. Its configuration
 and mocked behavior are locally tested; actual Azure database identity,

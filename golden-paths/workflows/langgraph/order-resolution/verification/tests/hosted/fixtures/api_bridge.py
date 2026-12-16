@@ -35,8 +35,9 @@ try:
                     "token": fixture.headers()["Authorization"].removeprefix("Bearer "),
                 }
             elif command["op"] == "request":
-                response = fixture.client.post(
-                    command["path"], headers=command["headers"], content=command["body"]
+                response = fixture.client.request(
+                    command["method"], command["path"],
+                    headers=command["headers"], content=command["body"]
                 )
                 result = {"status": response.status_code, "body": response.text}
             elif command["op"] == "authorize":
@@ -74,11 +75,24 @@ try:
                         "SELECT count(*) AS total FROM order_resolution_actions WHERE case_id = %s",
                         (case_id,),
                     ).fetchone()["total"]
+                    terminal = connection.execute(
+                        """SELECT count(*) AS total FROM order_resolution_events
+                        WHERE case_id = %s AND event_type = 'case.status'
+                        AND body->>'execution_complete' = 'true'""",
+                        (case_id,),
+                    ).fetchone()["total"]
+                    decisions = connection.execute(
+                        """SELECT count(*) AS total FROM order_resolution_events
+                        WHERE case_id = %s AND event_type = 'decision.recorded'""",
+                        (case_id,),
+                    ).fetchone()["total"]
                 decision = fixture.store.get_decision(case_id)
                 result = {
                     "status": case.status,
                     "complete": case.execution_complete,
                     "effects": count,
+                    "terminal_events": terminal,
+                    "decision_events": decisions,
                     "decision": decision.decision.value if decision else None,
                 }
             elif command["op"] == "close":

@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
 from langgraph.checkpoint.memory import InMemorySaver
@@ -61,6 +62,22 @@ class FakeServices:
 
 
 class GraphTest(unittest.IsolatedAsyncioTestCase):
+    async def test_denied_summary_never_reaches_generation_or_effect(self):
+        case_id = str(uuid4())
+        services = FakeServices(case_id)
+        services.payload["summary_intent"] = "order_summary"
+        services.read_summary = AsyncMock(side_effect=PermissionError("Denied"))
+        with patch("order_resolution_langgraph.model.explain", new_callable=AsyncMock) as explain:
+            with self.assertRaises(PermissionError):
+                await build_graph(InMemorySaver()).ainvoke(
+                    {"case_id": case_id, "conversation_id": "conversation"},
+                    {"configurable": {"thread_id": str(uuid4())}},
+                    context=RunContext(services),
+                )
+        services.read_summary.assert_awaited_once()
+        explain.assert_not_awaited()
+        self.assertEqual(services.effects, [])
+
     async def test_authorized_approve_and_reject(self):
         for outcome in ("approved", "rejected"):
             case_id = str(uuid4())
