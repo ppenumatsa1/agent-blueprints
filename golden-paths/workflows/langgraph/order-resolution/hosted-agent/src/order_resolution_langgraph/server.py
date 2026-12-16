@@ -35,6 +35,13 @@ def _environment(name: str) -> str:
     return value
 
 
+def _host_mode() -> str:
+    mode = os.environ.get("ORDER_RESOLUTION_HOST_MODE", "workflow")
+    if mode not in ("workflow", "bootstrap"):
+        raise ValueError("ORDER_RESOLUTION_HOST_MODE must be workflow or bootstrap.")
+    return mode
+
+
 def _database() -> CheckpointDatabase:
     return CheckpointDatabase(
         host=_environment("ORDER_RESOLUTION_CHECKPOINT_HOST"),
@@ -47,12 +54,42 @@ def _database() -> CheckpointDatabase:
 
 
 def validate_environment() -> None:
+    if _host_mode() == "bootstrap":
+        return
     _database()
     validate_business_settings(
         _environment("ORDER_RESOLUTION_API_ENDPOINT"),
         _environment("ORDER_RESOLUTION_API_SCOPE"),
     )
     validate_toolbox_configuration()
+
+
+class BootstrapBoundary:
+    """Keep the bootstrap version inert before the SDK accepts request state."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "websocket":
+            await send({"type": "websocket.close", "code": 1008})
+            return
+        if scope["type"] == "http" and (
+            scope["method"] != "GET" or scope["path"] != "/readiness"
+        ):
+            body = b'{"error":"Order Resolution bootstrap does not accept invocations."}'
+            await send({
+                "type": "http.response.start",
+                "status": 503,
+                "headers": [
+                    (b"content-type", b"application/json"),
+                    (b"content-length", str(len(body)).encode("ascii")),
+                    (b"cache-control", b"no-store"),
+                ],
+            })
+            await send({"type": "http.response.body", "body": body})
+            return
+        await self.app(scope, receive, send)
 
 
 async def _run_recovery() -> None:
@@ -162,6 +199,7 @@ async def _run_turn(request, context):
 
 
 def create_host() -> ResponsesAgentServerHost:
+    mode = _host_mode()
     install_logging_privacy()
     privacy_ready = False
 
@@ -178,7 +216,11 @@ def create_host() -> ResponsesAgentServerHost:
         raise RuntimeError("The required observability privacy controls are unavailable.")
     install_logging_privacy()
     app.add_middleware(TraceParentMiddleware)
-    app.add_middleware(RecoveryLifecycle)
+    if mode == "bootstrap":
+        app.add_middleware(BootstrapBoundary)
+        logger.warning("Order Resolution bootstrap mode: invocations and recovery are disabled.")
+    else:
+        app.add_middleware(RecoveryLifecycle)
 
     @app.response_handler
     async def handle(request, context, cancellation_signal):

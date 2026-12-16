@@ -62,7 +62,8 @@ for reconciliation. This is local evidence, not deployed recovery proof.
 
 The image starts as UID 10001, validates local configuration before opening
 the SDK host, and uses the SDK's `/readiness` endpoint on port 8088. Readiness
-does not verify any cloud dependency. Required settings are
+does not verify any cloud dependency. In the default `workflow` host mode,
+required settings are
 `ORDER_RESOLUTION_API_ENDPOINT`, `ORDER_RESOLUTION_API_SCOPE`,
 `ORDER_RESOLUTION_CHECKPOINT_HOST`, `ORDER_RESOLUTION_CHECKPOINT_DATABASE`,
 `ORDER_RESOLUTION_CHECKPOINT_USER`, `ORDER_RESOLUTION_CHECKPOINT_CA_FILE`,
@@ -77,6 +78,27 @@ same setting applies to callbacks, Toolbox, model and checkpoint credentials.
 Verify the actual principals and database support before granting access.
 The container trusts platform caller headers only behind a verified, restricted
 Foundry ingress, which has not been established by these local tests.
+
+An explicitly selected `ORDER_RESOLUTION_HOST_MODE=bootstrap` instead starts
+the native SDK with only `GET /readiness` accessible. Every other HTTP
+method/path receives a fixed 503 before the SDK reads or accepts the request;
+WebSockets are rejected. No recovery worker or workflow dependencies start,
+and callback/Toolbox/checkpoint settings are not required. Privacy setup stays
+enabled. Unknown mode values fail startup. The mode is captured at host
+construction, not switched per request. Activation requires a new immutable
+version in `workflow` mode with all real inputs; never route workflow traffic
+to the inert bootstrap version. This does not isolate the Foundry gateway or
+prove that it stores no request/session data. First-create authorization and
+live ingress evidence remain separate, as specified by the
+[publication contract](hosted-publication.md).
+
+With the locked runtime environment and `PYTHONPATH` pointing to
+`hosted-agent\src`, run the host boundary checks from the repository root:
+`python -m unittest discover -s golden-paths\workflows\langgraph\order-resolution\hosted-agent\tests -p test_server.py -v`.
+The bootstrap probe uses a separate process for the SDK's process-global
+observability, no cloud settings, and synthetic requests. It verifies native
+lifespan/readiness, rejection before request-body consumption, absence of
+workflow initialization/recovery, and unchanged workflow-mode behavior.
 
 Build the Linux image from `hosted-agent/` using its immutable base and
 `requirements-linux.txt`; the separate `requirements.txt` targets the local
