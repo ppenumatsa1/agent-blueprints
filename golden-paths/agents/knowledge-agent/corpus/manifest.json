@@ -1,0 +1,60 @@
+{
+  "status": "partial",
+  "required_document_count": 6,
+  "missing": [
+    "Operations synthetic Office manual with a substantive image",
+    "Operations synthetic Office procedure guide with a substantive diagram"
+  ],
+  "documents": [
+    {
+      "name": "hr-employee-handbook.pdf",
+      "department": "HR",
+      "source": "https://raw.githubusercontent.com/Azure-Samples/azure-search-openai-demo/6ea003962ea1bd3569eaf0c7d78bc5a111da9219/data/employee_handbook.pdf",
+      "source_sha256": "e0fc3f863335820f7eb08f11db21bacd52f93e09910fb67bc346556c6faf869d",
+      "transform": "unchanged",
+      "output_sha256": "e0fc3f863335820f7eb08f11db21bacd52f93e09910fb67bc346556c6faf869d",
+      "license": "MIT",
+      "license_url": "https://raw.githubusercontent.com/Azure-Samples/azure-search-openai-demo/6ea003962ea1bd3569eaf0c7d78bc5a111da9219/LICENSE",
+      "features": ["digital-text-pdf", "synthetic-company-policy"],
+      "synthetic_evidence": "Page 2 explicitly identifies language-model-generated demonstration information."
+    },
+    {
+      "name": "hr-benefit-options.pdf",
+      "department": "HR",
+      "source": "https://raw.githubusercontent.com/Azure-Samples/azure-search-openai-demo/6ea003962ea1bd3569eaf0c7d78bc5a111da9219/data/Benefit_Options.pdf",
+      "source_sha256": "a242b97281efc72e1b691a3a3eb545d21e1566d3837381693d1ea0dbb26370b7",
+      "transform": "unchanged",
+      "output_sha256": "a242b97281efc72e1b691a3a3eb545d21e1566d3837381693d1ea0dbb26370b7",
+      "license": "MIT",
+      "license_url": "https://raw.githubusercontent.com/Azure-Samples/azure-search-openai-demo/6ea003962ea1bd3569eaf0c7d78bc5a111da9219/LICENSE",
+      "features": ["digital-text-pdf", "synthetic-benefit-policy"],
+      "synthetic_evidence": "Page 2 explicitly identifies language-model-generated demonstration information."
+    },
+    {
+      "name": "finance-scanned-invoice.pdf",
+      "department": "Finance",
+      "source": "https://raw.githubusercontent.com/Azure-Samples/azure-ai-content-understanding-assets/a95f72af368895292263f4981a4a0cf81c519a01/document/invoice.pdf",
+      "source_sha256": "4da941f20655cb852986df272a22f66aff47c97a18b103a1e8e44641cf581642",
+      "transform": "raster-144dpi",
+      "source_pages": [1],
+      "output_sha256": "960dde5e4eed9e8b324615184bddd3ab19e925069bcc7ca9aed713bd87673af2",
+      "license": "MIT",
+      "license_url": "https://raw.githubusercontent.com/Azure-Samples/azure-ai-content-understanding-assets/a95f72af368895292263f4981a4a0cf81c519a01/LICENSE.md",
+      "features": ["scan-only-pdf", "financial-tables"],
+      "synthetic_evidence": "First-party sample uses Contoso and placeholder street addresses. Visually inspected invoice INV-100; total 110.00 and amount due 610.00 are distinct fields."
+    },
+    {
+      "name": "finance-scanned-bank-statement.pdf",
+      "department": "Finance",
+      "source": "https://raw.githubusercontent.com/Azure-Samples/azure-ai-content-understanding-assets/a95f72af368895292263f4981a4a0cf81c519a01/document/mixed_financial_docs.pdf",
+      "source_sha256": "dacd225d4af0cb0ca4357af2cfcb5a777ab5e356f2c4aff0d6f12e69f5656361",
+      "transform": "raster-144dpi",
+      "source_pages": [2, 3],
+      "output_sha256": "68e187c8208322ac4ff9ae2438fbf93a7a1613780b4b7a3a931ea769b15cf430",
+      "license": "MIT",
+      "license_url": "https://raw.githubusercontent.com/Azure-Samples/azure-ai-content-understanding-assets/a95f72af368895292263f4981a4a0cf81c519a01/LICENSE.md",
+      "features": ["scan-only-pdf", "financial-tables", "multi-page-table"],
+      "synthetic_evidence": "Source page 3 explicitly says all data is fictitious and for design/testing. Only statement pages are retained; the unrelated loan application is excluded."
+    }
+  ]
+}

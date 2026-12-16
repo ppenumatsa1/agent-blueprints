@@ -24,6 +24,37 @@ See the [master checklist](master-checklist.md#current-work) for current work.
   historical baselines. The [existing-POC rollout record](../../golden-paths/workflows/maf/order-resolution/deployment/plan.md)
   remains at its established path so dated evidence links stay stable.
 
+## 2026-12-16 - Knowledge Agent incomplete POC candidate
+
+Added a standalone ordinary Foundry Projects SDK prompt-agent candidate under
+`golden-paths/agents/knowledge-agent`, with its comprehensive delivery plan,
+explicit-tenant read-only preflight, delegated MSAL/Django web boundary,
+operator-only SharePoint fixture preparation, native foundation Bicep and
+credential-free CI. Source ACL enforcement remains a native Search requirement,
+not an application-owned ACL filter or app-only retrieval fallback.
+
+Local checks exercise the installed SDK definition and synthetic identity,
+session, URL, CSRF, permission-error and no-replay boundaries. Four first-party
+PDF fixtures were reproduced from immutable MIT sources with byte hashes;
+financial derivatives have real image-only pages and inspected tables.
+Two Operations Office fixtures, native data-plane/guardrail/channel setup,
+evaluations and telemetry export remain incomplete.
+
+The selected target has enabled Conditional Access, which the indexed
+SharePoint ACL connector documentation excludes. One authorized empty-library
+creation failed with 403; authoritative readback found no matching library,
+and no document or ACL was changed. The required CLI scope request separately
+returned AADSTS65002, requiring a supported dedicated provisioning client and
+actual operator sign-in/consent rather than a retry. No such client/grant was
+created. Native Teams documentation also excludes citations for published
+agents; voice end-user IQ delegation remains unverified. No fallback or tenant
+policy weakening was applied, and no existing environment was changed.
+
+See the project [evidence and live gaps](../../golden-paths/agents/knowledge-agent/verification/README.md).
+Offline review/tests and template compilation do not establish independent
+live Phase 1 acceptance. The intended PR remains unmerged; no PR assessment
+is generated.
+
 ## 2026-12-15 - Previous POC environment retirement
 
 The owner separately authorized retirement of the previous isolated POC resource

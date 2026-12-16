@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/assets/theme.js"></script>
+  <link rel="stylesheet" href="/assets/app.css">
+  <title>Knowledge Agent</title>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header><span>SOFTWARE FACTORY / NATIVE FOUNDRY</span><h1>Knowledge Agent</h1>
+    <p>Answers grounded in the synthetic documents your account can access.</p>
+  </header>
+  <main id="main">
+    {% if not user.is_authenticated %}
+      <section><h2>Your permissions, preserved</h2>
+        <p>Sign in with the approved tenant account. Source permissions are enforced by Microsoft services, not by a department selected in this page.</p>
+        <a class="button" href="/auth/sign-in">Sign in with Microsoft</a>
+      </section>
+    {% else %}
+      <nav aria-label="Session">
+        <form action="/auth/sign-out" method="post">{% csrf_token %}<button>Sign out</button></form>
+        <form method="post">{% csrf_token %}<input type="hidden" name="action" value="reset"><button>New conversation</button></form>
+      </nav>
+      {% if error %}<p role="alert" class="error">{{ error }}</p>{% endif %}
+      <div class="grid">
+        <section>
+          <h2>Ask your documents</h2>
+          <form method="post">{% csrf_token %}
+            <label for="question">Question</label>
+            <textarea id="question" name="question" rows="5" maxlength="4000" required aria-describedby="hint"></textarea>
+            <p id="hint">Follow-up questions use this signed-in session's native conversation.</p>
+            <button type="submit" class="button">Ask Knowledge Agent</button>
+          </form>
+          {% if answer %}<h3>Answer and native citations</h3><div class="answer" tabindex="0" aria-label="Agent answer">{{ answer }}</div>{% endif %}
+        </section>
+        <section aria-labelledby="documents-heading">
+          <h2 id="documents-heading">Available documents</h2>
+          <p>Live listing from SharePoint with your delegated identity.</p>
+          <ul>{% for document in documents %}
+            <li><a href="{{ document.url }}" target="_blank" rel="noopener noreferrer">{{ document.name }}</a></li>
+          {% empty %}
+            <li>No accessible documents are available in the configured collections.</li>
+          {% endfor %}</ul>
+        </section>
+      </div>
+      <aside><h2>Channel readiness</h2><p>This web surface is not evidence that Teams or native voice authorization has passed. Those integrations require independent live checks; no browser speech or application-identity fallback is substituted.</p></aside>
+    {% endif %}
+  </main>
+</body>
+</html>

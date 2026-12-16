@@ -1,0 +1,79 @@
+# Evidence and gaps
+
+## Evidence classes
+
+Offline tests exercise the application and operator boundaries with synthetic
+responses. SDK serialization uses the actual installed Projects package.
+Neither establishes native retrieval, effective ACLs, channel authorization,
+evaluations, a deployed revision, or exported telemetry.
+
+The nine [acceptance intents](cases.json) trace the approved requirements.
+K01/K02 facts were inspected in actual immutable PDFs. K03 deliberately has
+no invented question/facts because its Operations source files are missing.
+This JSON is **not** a registered native evaluation suite. Evaluator catalog
+IDs, final numeric quality thresholds, dataset versions and run IDs are absent.
+No native evaluation score is claimed.
+
+## December 16, 2026 checkpoint
+
+| Area | Result and coverage | Remaining work |
+| --- | --- | --- |
+| Target/license preflight | **Passed observations:** explicit target inventory was empty; all three people have successful SharePoint/Teams service plans. | Existing-environment tenant/subscription comparison is still **unverified**. Private raw responses remain external. |
+| Indexed SharePoint support | **Blocked technical combination:** enabled Conditional Access in target; official connector/ACL documentation excludes CA-enabled tenants. | Authoritative supported resolution or separately authorized compatible architecture/target. No policy change or fallback made. |
+| SharePoint preparation | **Live attempt failed:** one empty-library POST returned 403; authoritative list read found no matching library. No upload or permission change. | Current CLI cannot obtain the documented creation scope: AADSTS65002 preauthorization limitation. Dedicated approved client, actual sign-in/consent and site authority required. |
+| Local application | **Offline checks only:** delegated auth/session/listing boundaries, SDK definition and scoped preparation tests. | Live source tokens, consent, native context binding and usable citations need actual observations. |
+| Corpus | **Four PDFs reproduced and hash-checked:** two original HR documents and scan-only financial invoice/statement derivatives. Tables and actual rendered source pages inspected. | Two synthetic Operations Office manuals with substantive image/diagram; all six source uploads and native multimodal extraction. |
+| Foundation IaC | **Local Bicep compile passed**, including native Search `2026-11-01` Serverless contract. | Region/quota/cost and ARM validation; identity/data-plane/guardrail/host/channel provisioning. No Azure resource created. |
+| Teams | Policy permission read is **unverified** due a specific missing-scope response. Native publishing docs state published agents do not support citations. | Resolve citation compatibility and actual policy/consent/delegation. No package published or installed. |
+| Voice | **Unverified** transport-to-user source delegation/citations. | Actual per-persona voice turns, audio/transcript evidence, expiry and replay tests. No voice agent deployed. |
+| Guardrails/evaluations/telemetry | **Unverified; not executed.** | Native assignment, at most nine native cases and actual export/content-leak checks. Resource definitions and logging defaults are not observed enforcement/export. |
+| Independent verification | **Offline review completed:** three defects found, fixed and independently rechecked; 19 focused tests, changed-file lint and strict types passed in that recheck. | Independent **live** acceptance of every Phase 1 case remains blocked/unverified. No human/live authority was simulated. |
+
+Final local candidate checks: **30 offline tests passed**, Ruff lint/format
+passed on source/tests/tools, and strict mypy passed on 12 source files.
+The same checks and wheel/Bicep builds passed from an isolated copy outside
+the Factory. An installed wheel imported without the source checkout and
+contained its templates, assets and MIT license metadata.
+
+The independent reviewer found and rechecked fixes for native MSAL relative
+expiry handling, private-state paths inside sibling checkout directories, and
+incomplete permission-recipient receipts. The expiry regression exercises the
+installed MSAL cache-result shape without network access. The reviewer did not
+repeat corpus downloads, wheel/Bicep builds or vulnerability scanning.
+
+The locked **Windows production** dependency graph was audited: 33 packages,
+zero skipped, no known vulnerabilities reported by pip-audit at this checkpoint.
+License metadata was inspected; dev-only PyMuPDF has separate AGPL/commercial
+terms. Hash-verified Gitleaks 8.30.1 reported no leaks in the clean standalone
+source snapshot. These observations are bounded scans, not a production
+security clearance. Hosted Linux dependency/secret checks are wired into the
+new workflow; their actual exact-head result must be read from GitHub.
+
+Browser visual/keyboard/contrast checks were **not run**: browser access
+required a profile selection that was not established. No browser, Teams,
+voice, native-evaluation or telemetry-export pass is inferred from HTML tests.
+
+Run current local commands from the [entry guide](../README.md); retain exact
+source revision, command, status and output privately. This checkpoint does not
+become current exact-head CI evidence merely because it is committed.
+
+## Live acceptance protocol
+
+For each K01–K09 record verifier, timestamp, exact source revision and served
+agent version, native request/evaluation/trace IDs, source versions/digests,
+authenticated persona, actual surface, expected/observed result and
+`passed`/`failed`/`blocked`/`unverified`. Retain private identities, conversation
+IDs, audio, transcript/source content and resource identifiers outside Git.
+
+Sign in as the actual people. An admin token with an `employee_a` request field
+is not Employee A. A prompt refusal is not an ACL test; inspect direct source
+and retrieval behavior. A mock response, app package, valid model schema or
+template compile is not a live pass. Inspect real ingestion chunks/tables/
+figure descriptions and citations, not just a successful indexer status.
+Missing or app-only source context must fail closed even if an IQ connection
+can authenticate with project managed identity.
+
+All required security assertions have zero-disclosure tolerance. Configure
+native evaluators and thresholds before accepting scores. Missing traces or
+pending export cannot demonstrate privacy. Do not waive Phase 1 items or
+reuse another Golden Path's accepted POC dispositions.

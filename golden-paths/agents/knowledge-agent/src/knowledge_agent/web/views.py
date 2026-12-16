@@ -1,0 +1,154 @@
+from __future__ import annotations
+
+from collections.abc import Callable
+from pathlib import Path
+
+from azure.core.exceptions import AzureError
+from django.conf import settings
+from django.contrib.auth import get_user_model, login, logout
+from django.http import HttpRequest, HttpResponse
+from django.shortcuts import redirect, render
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
+from openai import OpenAIError
+
+from knowledge_agent.preflight import ReadFailure
+from knowledge_agent.web.identity import (
+    SignInRequired,
+    client,
+    persist_cache,
+    principal,
+)
+from knowledge_agent.web.services import answer, documents
+
+
+class SecurityHeaders:
+    def __init__(self, get_response: Callable[[HttpRequest], HttpResponse]) -> None:
+        self.get_response = get_response
+
+    def __call__(self, request: HttpRequest) -> HttpResponse:
+        response = self.get_response(request)
+        response["Content-Security-Policy"] = (
+            "default-src 'none'; script-src 'self'; style-src 'self'; "
+            "img-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+        )
+        response["Referrer-Policy"] = "no-referrer"
+        response["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+        response["Cache-Control"] = "no-store"
+        return response
+
+
+@never_cache
+@require_GET
+def sign_in(request: HttpRequest) -> HttpResponse:
+    app = client(request)
+    flow = app.initiate_auth_code_flow(
+        settings.AI_SCOPES,
+        redirect_uri=settings.ENTRA_REDIRECT_URI,
+    )
+    request.session["auth_flow"] = flow
+    persist_cache(request, app)
+    return redirect(flow["auth_uri"])
+
+
+@never_cache
+@require_GET
+def callback(request: HttpRequest) -> HttpResponse:
+    app = client(request)
+    flow = request.session.pop("auth_flow", None)
+    if flow is None:
+        return HttpResponse("Sign-in state missing. Start sign-in again.", status=400)
+    try:
+        result = app.acquire_token_by_auth_code_flow(flow, request.GET.dict())
+        claims = result.get("id_token_claims")
+        if not isinstance(claims, dict):
+            raise SignInRequired("Sign-in or required consent was not completed.")
+        actor = principal(claims)
+        account = next(
+            (
+                item
+                for item in app.get_accounts()
+                if item.get("local_account_id") == str(claims["oid"])
+                and item.get("realm") == settings.ENTRA_TENANT_ID
+            ),
+            None,
+        )
+        if account is None:
+            raise SignInRequired("Target account not found in delegated cache.")
+    except (ValueError, SignInRequired):
+        return HttpResponse("Sign-in failed. No source or conversation access granted.", status=401)
+    # A new login must not inherit another actor's conversation or cached credentials.
+    request.session.flush()
+    user, _ = get_user_model().objects.get_or_create(username=actor)
+    if not user.is_active:
+        return HttpResponse("Application access denied.", status=403)
+    login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+    request.session["home_account_id"] = account["home_account_id"]
+    persist_cache(request, app)
+    return redirect("/")
+
+
+@require_POST
+def sign_out(request: HttpRequest) -> HttpResponse:
+    logout(request)
+    return redirect("/")
+
+
+@never_cache
+@require_http_methods(["GET", "POST"])
+def home(request: HttpRequest) -> HttpResponse:
+    if not request.user.is_authenticated:
+        if request.method == "POST":
+            return HttpResponse("Sign-in required.", status=401)
+        return render(request, "home.html", {})
+    context: dict[str, object] = {}
+    try:
+        if request.method == "POST":
+            if request.POST.get("action") == "reset":
+                if set(request.POST) - {"csrfmiddlewaretoken", "action"}:
+                    return HttpResponse("Unexpected request fields.", status=400)
+                request.session.pop("conversation_id", None)
+            else:
+                question = request.POST.get("question", "").strip()
+                if not question or len(question) > 4000:
+                    return HttpResponse("A question of 1-4000 characters is required.", status=400)
+                # Conversation identifiers and actor claims are never accepted from the browser.
+                if set(request.POST) - {"csrfmiddlewaretoken", "question"}:
+                    return HttpResponse("Unexpected request fields.", status=400)
+                context["answer"] = answer(request, question)
+        context["documents"] = documents(request)
+    except SignInRequired:
+        return render(
+            request,
+            "home.html",
+            {"error": "Source authorization or sign-in required. No answer is available."},
+            status=401,
+        )
+    except (ReadFailure, AzureError, OpenAIError):
+        # Never log prompt, token, tool error body or an uncertain partial answer.
+        return render(
+            request,
+            "home.html",
+            {
+                "error": (
+                    "The protected source is unavailable. No fallback or automatic retry was used."
+                )
+            },
+            status=503,
+        )
+    return render(request, "home.html", context)
+
+
+@require_GET
+def health(request: HttpRequest) -> HttpResponse:
+    return HttpResponse(status=204)
+
+
+@require_GET
+def asset(request: HttpRequest, name: str) -> HttpResponse:
+    types = {"theme.js": "text/javascript", "app.css": "text/css"}
+    if name not in types:
+        return HttpResponse(status=404)
+    return HttpResponse(
+        (Path(__file__).parent / "assets" / name).read_bytes(), content_type=types[name]
+    )

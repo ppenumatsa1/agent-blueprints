@@ -1,0 +1,83 @@
+# Knowledge Agent — incomplete POC candidate
+
+Standalone ordinary Microsoft Foundry prompt-agent reference using the Python
+Azure AI Projects SDK. Native Foundry owns reasoning and short-term
+conversations; Foundry IQ is the intended retrieval engine. There is no MAF,
+LangGraph, custom RAG loop, custom ACL filter, or Copilot harness.
+
+**Not an accepted or deployed Golden Path.** The selected indexed-SharePoint
+architecture has a documented incompatibility with the target tenant's
+Conditional Access. Native Teams citations and voice user delegation also
+remain unresolved. All Phase 1 requirements remain selected; only long-term
+memory and Toolbox are Phase 2. See the [approved delivery plan](docs/delivery-plan.md),
+[current evidence and gaps](verification/README.md), and
+[operations guide](docs/operations.md).
+
+## What exists
+
+- Read-only, explicit-tenant licensing/isolation/CA/publishing preflight.
+- Actual pinned SDK `PromptAgentDefinition` with the native IQ MCP tool.
+- Certificate-authenticated MSAL authorization-code flow and server-side Django
+  sessions; delegated-only agent invocation and Graph file listing. Browsers
+  cannot choose actors or native conversation IDs. Missing/expired source
+  authority has no app-identity fallback.
+- Operator-only SharePoint library/upload/ACL automation with durable intents,
+  configuration binding and no replay after an uncertain write. This has
+  **offline tests only**, not live permission acceptance.
+- Four immutable, feature-verified PDF fixtures with a reproducible builder,
+  digests and complete source licenses. The two Operations Office fixtures
+  are **missing**.
+- Foundation Bicep for Foundry/models, Search Serverless and telemetry resources.
+  It does **not** finish the data plane, identity grants, web host, native
+  guardrail/trace setup, Teams, voice, or live native evaluations.
+
+## Standalone development
+
+Use Python **3.12** and uv **0.13.13**. Copy this directory outside the Factory;
+there are no Factory runtime imports. Restore from the checked-in lock:
+
+```powershell
+uv sync --locked
+uv run --no-sync ruff check src tests tools
+uv run --no-sync ruff format --check src tests tools
+uv run --no-sync mypy
+uv run --no-sync python -m django test tests --settings=tests.settings -v 1
+uv build --wheel
+az bicep build --file infra\foundation.bicep --stdout > $null
+```
+
+The lock uses the public Microsoft package-feed proxy because direct PyPI
+downloads were unavailable on the development machine. It contains no access
+tokens or customer feed credentials. Do not silently regenerate it against
+different versions. Production includes neither the corpus-rendering tools
+nor their dev dependencies; PyMuPDF is an AGPL/commercial-licensed **dev-only**
+PDF inspection/rendering dependency, not an MIT dependency.
+
+`tests.settings` is explicitly offline and synthetic. It cannot authenticate
+to a tenant or prove end-to-end delegation. Never deploy with it. Native agent
+definition tests serialize the **installed SDK**, not a hand-written mock SDK.
+
+## Read-only preflight
+
+Put real configuration outside the checkout. The `knowledge-agent --config`
+command reads the explicit tenant/subscription/persona mapping and preserved
+deployment targets described in the operations guide. It does not sign in,
+change CLI defaults, grant consent, or mutate resources. Exit `2` means one or
+more observations failed, were blocked, or remain unverified; it is not an
+authorization to change policy.
+
+## Security boundaries
+
+Source ACLs must be enforced by native Search using the actual end user's
+source authorization. A project managed identity authenticating the IQ
+connection is not that authorization. Some ACL-enabled source configurations
+can return unfiltered results if source context is absent: **do not deploy**
+until the exact delegated path has passed missing/expired/cross-user tests.
+There is deliberately no token-in-structured-input workaround.
+
+The web UI is text-first, autoescapes model/source text, accepts source links
+only from the configured SharePoint HTTPS host, uses CSRF and no-store
+responses, and exposes no arbitrary tool endpoint. Model instructions are
+defense-in-depth, not the authorization mechanism. Native citation usability,
+accessibility, production hosting and privacy-safe telemetry export all
+require their own live observations.
