@@ -125,6 +125,20 @@ first-create boundary remain unverified. **Lesson:** verify the principal
 and permissions at each boundary, and do not assume immediate disable makes
 first publication safe.
 
+### Staged application and inert hosted bootstrap
+
+The application and hosted publication inputs have a staging dependency:
+real hosted and Toolbox identities are not known before initial publication.
+The source now separates app bootstrap and discovery from the hosted release,
+and introduces an explicit inert hosted bootstrap mode. API-only signed
+requests could not submit or decide and an app-only callback was denied
+without store calls; hosted tests exercise readiness, denial of invocation
+and WebSocket requests, invalid mode rejection and unchanged workflow defaults.
+These are local fixture checks, not proof of gateway isolation or delegated
+authorization. The new host code requires a new image; the earlier hosted
+registry digest does not contain it. **Lesson:** separate configuration
+staging from effective platform isolation and independently verify both.
+
 ### ORS-005 continuation recovery
 
 A process interruption after the review claim could leave the original
