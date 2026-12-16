@@ -106,6 +106,25 @@ deployment remains failed; this recovery does not prove runtime or telemetry.
 **Lesson:** serialize operations that share the Foundry account and reconcile
 actual child state before retrying only the missing resources.
 
+### Registry provenance and hosted identity
+
+The operator verified registry manifests for the hosted image
+`sha256:ae9af68175eb4f718849faa055bde6052b8d1eabf187faeb810d47402a15f7bb`
+and API/Business image
+`sha256:2720bed7c90e5f0ac200c36da60ad08cf55de5b734a919e81c496f0ae99330cb`.
+Build inputs from `968711f` matched Git blobs and were unchanged at `9883dfc`,
+which passed readiness and security CI. The API base image is floating; this
+does not establish binary equivalence to CI or a serving revision.
+
+The runbooks now distinguish the Foundry project identity for ACR pulls
+from the hosted agent instance identity. The callback expects the actual
+instance service principal's object ID and the selected role in a signed v2
+app-only token. Project pull access is not runtime authorization. Graph
+assignment, PostgreSQL mapping, live token claims, and a supported isolated
+first-create boundary remain unverified. **Lesson:** verify the principal
+and permissions at each boundary, and do not assume immediate disable makes
+first publication safe.
+
 ### ORS-005 continuation recovery
 
 A process interruption after the review claim could leave the original
