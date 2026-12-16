@@ -22,7 +22,7 @@ and `<namePrefix>-web.<defaultDomain>`; stop if service readback differs.
 | `registryLoginServer`, `apiIdentityName`, `businessIdentityName`, `webIdentityName` | Existing foundation outputs (`registryLoginServer`, `apiIdentityId`, `businessIdentityId`, `webIdentityId`); verify the two ACR pull assignments for API and web at that registry. API attaches both the writer and Business reader identity, but pulls as the writer. |
 | `apiRepository`, `apiDigestHex`, `webRepository`, `webDigestHex`, `deploymentRevision` | Verified private ACR readback and matching source/image evidence. Supply only the 64 lowercase hex characters after `sha256:` for each digest. Use a privacy-safe revision label, normally the exact source SHA. |
 | `postgresHost`, `postgresDatabase`, `apiDatabasePrincipal`, `businessDatabasePrincipal` | Foundation's FQDN and database and the exact separately mapped Entra PostgreSQL role names. No passwords. The template constructs two `verify-full` DSNs using `sslrootcert=system`, on the same host, port and database, with distinct identities. |
-| `apiEntraClientId`, `reviewBlueprintClientId`, `hostedRuntimePrincipalId`, `businessAllowedClientIds` | Dedicated API and Blueprint **client IDs**, actual hosted MI **principal object ID** and exact Business downstream delegated **`azp` client IDs**. Never substitute one kind for another, grant wildcard access, or use MAF registrations. |
+| `apiEntraClientId`, `reviewBlueprintClientId`, `hostedRuntimePrincipalId`, `businessAllowedClientIds` | Dedicated API and Blueprint **client IDs**, verified Foundry agent instance **service principal object ID** and exact Business downstream delegated **`azp` client IDs**. Never substitute one kind for another, grant wildcard access, or use MAF registrations. |
 | `hostedResponsesEndpoint`, `hostedConversationsEndpoint` | Exact verified Foundry Responses and conversation HTTPS URLs (including the selected API version where required). Route the response requests to the acknowledged, pinned LangGraph agent version using the platform's supported route; do not use an assumed `/responses` path, an unverified default route or `@latest`. |
 | `approvalMode`, `applicationInsightsConnectionString` | Select `assigned_reviewer` or approved isolated `app_users` explicitly; do not switch while cases are in flight. Optional existing Insights connection string only if export is selected and authorized; pass it privately. Export still needs deployed evidence. |
 
@@ -128,13 +128,18 @@ registrations and the actual hosted identity:
   grant. The API uses `api://<Blueprint-client-id>/access_agent` as its
   exact OBO allowlist. The API MI's Foundry `https://ai.azure.com/.default`
   workload lane and the fresh human review lane are separate.
-- **App-only callbacks:** the actual hosted MI gets the API application
-  app role `Hosted.Workflow.Invoke` and uses `api://<API-client-id>/.default`.
-  The API checks that MI's object ID and role and rejects delegated tokens
-  here. Verify effective Foundry invocation and ACR pull rights separately;
-  the foundation's API/Studio registry grants do not authorize a hosted
-  pull. The runtime trusts invocation context only through the verified
-  Foundry boundary; never expose it as a generic HTTP endpoint.
+- **App-only callbacks:** set `HOSTED_SERVICE_PRINCIPAL_ID` to the verified
+  Foundry agent instance service principal object ID. Assign the API's
+  application role `Hosted.Workflow.Invoke` to that principal only; the
+  runtime requests `api://<API-client-id>/.default`. The API requires a
+  signed Entra v2 token with the expected tenant and audience, matching `oid`,
+  the role in `roles`, and no `scp`. The Graph assignment and actual token
+  claims remain unverified until live readback; verify without logging
+  tokens. Do not substitute the Foundry project image-pull MI or any ACA
+  UAMI for the agent instance principal. Verify effective Foundry invocation
+  and ACR pull rights separately. The runtime trusts invocation context only
+  through the verified Foundry boundary; never expose it as a generic HTTP
+  endpoint.
 
 ## 3. Pin the hosted and application release
 
