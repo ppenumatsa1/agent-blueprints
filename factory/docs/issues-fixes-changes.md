@@ -32,6 +32,15 @@ with the matching FastAPI continuation contract. The new exact-head
 runtime, privacy and recovery fixtures; hosted and live identity claims
 remain pending their own evidence.
 
+At source `a281bd0`, 18 hosted package tests and 30 integration tests passed
+on local Windows/Python 3.12 with isolated PostgreSQL 17 and a separate
+FastAPI environment. They covered synthetic-canary SDK privacy, graph
+milestone mapping and a hard kill after review claim, followed by concurrent
+recovery with one effect and one terminal event. Delegation was fixture-seeded;
+live ingress, identity, Toolbox, TLS, stored response recovery and Azure
+telemetry export remain unverified. An independent API-only Compose smoke at
+the same source passed migration, health, anonymous denial and Studio entry.
+
 Integrated the FastAPI pre-effect review recovery contract at `7cc5f7cc`.
 All 43 backend tests passed locally after applying migration `0014` to
 isolated PostgreSQL 17. Tests covered unauthorized recovery, stale

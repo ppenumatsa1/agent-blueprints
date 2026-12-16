@@ -13,7 +13,7 @@ row below is **unverified** until its own revision-bound evidence is recorded.
 | ORS-002 approval | Acceptance ORS-002 | Native LangGraph interrupt/resume, current authorized decision, USD 18.50 once | Runtime + API |
 | ORS-003 rejection | Acceptance ORS-003 | Rejected projection, normalized escalated outcome, zero effects | Runtime + API |
 | ORS-004 same-key delivery | Acceptance ORS-004 | Same case before/after completion, changed-payload conflict, one effect/terminal event | API + runtime |
-| ORS-005 interruption | Acceptance ORS-005 | FastAPI recovery fencing passed locally on migrated PostgreSQL 17 at `7cc5f7cc`; independently verify the paired runtime at the exact interruption window with the original decision/audit and one effect | Runtime + verification |
+| ORS-005 interruption | Acceptance ORS-005 | At `a281bd0`, local isolated PostgreSQL 17 and real FastAPI fixture passed a post-claim hard kill and concurrent recovery with one recorded decision, one effect and one terminal event; delegation was seeded. Live recovery remains unverified. | Runtime + verification |
 | ORS-006 missing evidence | Acceptance ORS-006 | Explicit missing-evidence error, no proposal/effect | Runtime |
 | ORS-007 conflicting evidence | Acceptance ORS-007 | Explicit conflict, no proposal/effect | Runtime |
 | ORS-008 invalid evidence | Acceptance ORS-008 | Digest, expiry and applicability variants fail without effect | Runtime |
@@ -42,9 +42,10 @@ row below is **unverified** until its own revision-bound evidence is recorded.
 
 | Evidence class | Integration status | Required next action |
 | --- | --- | --- |
-| Documentation and source composition | In progress | Studio, FastAPI, Business, native runtime, Azure foundation and evidence sources integrated; verify paired runtime wiring |
+| Documentation and source composition | In progress | Studio, FastAPI, Business, native runtime, Azure foundation and evidence sources integrated; exact-head CI remains pending |
 | Functional and protected-boundary tests | Unverified end to end | Local PostgreSQL FastAPI and synthetic signed-token mounted Business fixtures passed with MI/TLS substituted; deployed cohost, OBO and end-to-end acceptance remain unverified |
 | Independent API-only Compose smoke | Passed locally | Standalone image build, migration, health `204`, protected anonymous `401`, Studio entry point `200`; no execution claim |
+| Native graph recovery and privacy | Passed locally with substitutions | At `a281bd0`, 18 hosted and 30 integration tests passed, including synthetic-canary SDK privacy, graph milestones and the PostgreSQL/FastAPI hard-kill recovery fixture; live boundaries remain unverified |
 | Signed-in Studio workflow | Unverified | Isolated browser fixtures do not exercise native runtime milestones or live identity |
 | Security scans and exact-head CI | Unverified | Evaluate the pushed integrated candidate; do not inherit MAF scan results |
 | Model evaluations and telemetry export | Unverified | Offline evidence tooling passed its local fixture suite; record actual model and exporter observations separately |
