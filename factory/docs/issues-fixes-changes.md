@@ -187,19 +187,25 @@ configuration change. The root cause is unconfirmed; the existing MAF fixes
 were already present. These read retries were not replays of review decisions.
 
 On the isolated hosted v2 pilot, `ORS-002` and `ORS-003` started and reached
-their expected pending proposals. Readback found native PostgreSQL
-checkpoint rows for `ORS-002`. The single approval attempt for `ORS-002`
+their expected pending proposals. The single approval attempt for `ORS-002`
 and the single rejection attempt for `ORS-003` each returned HTTP 503 with
 an unknown outcome. Correlated traces established successful API first-hop
 on-behalf-of (OBO) token acquisition and a Foundry v2 invocation for each
-attempt, but no causal evidence of downstream Toolbox or Business
-processing. A later telemetry `Forbidden` did not establish the cause.
+attempt. Matching original Foundry ingress audits each recorded HTTP 500 and
+zero response bytes, explaining the application's 503 normalization but not
+the underlying failure. Existing audit/trace evidence and comparison with
+the exact serving MAF path narrow possibilities without identifying the
+failure phase; downstream Toolbox or Business processing is not established.
+Hosted diagnostics were denied or had no retained original events. A later
+telemetry `Forbidden` did not establish the cause.
 
-At inspection, the API had recorded review intents but no committed review
-decisions, continuations, or effects were found. The UI showed both cases as
-pending; `ORS-002` subsequently expired. The outcomes remain indeterminate:
-the readback and expiry do not prove that no effect occurred. Neither review
-was replayed, and neither scenario passed live end-to-end acceptance.
+Fresh authoritative readback found native PostgreSQL checkpoint rows for both
+cases and no committed decisions, continuations, or effects at inspection.
+The API had recorded review intents; unknown journals were left untouched.
+The UI showed both cases as pending; `ORS-002` subsequently expired. The
+outcomes remain indeterminate: point-in-time readback and expiry do not prove
+that no effect occurred. Neither review was replayed, and neither scenario
+passed live end-to-end acceptance.
 **Lesson:** distinguish a recovered read from an ambiguous write, and
 reconcile the original operations against authoritative state without
 replaying them. Keep detailed correlation evidence outside Git.

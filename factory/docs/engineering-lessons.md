@@ -88,7 +88,8 @@ and [publication error](https://github.com/ppenumatsa1/agent-blueprints/blob/943
 ## 2026-12-15 — Reconcile ambiguous writes against authoritative state
 
 **Source:** MAF Order Resolution [#69](https://github.com/ppenumatsa1/agent-blueprints/pull/69);
-[concurrent submission reconciliation](issues-fixes-changes.md#2026-12-15---order-resolution-concurrent-submission-reconciliation).
+[concurrent submission reconciliation](issues-fixes-changes.md#2026-12-15---order-resolution-concurrent-submission-reconciliation);
+LangGraph [isolated pilot review evidence](issues-fixes-changes.md#december-16-isolated-langgraph-pilot-review-outcomes-unknown).
 
 - **Problem:** Overlapping submissions for the same intent produced an unknown
   outcome for one caller, creating pressure to retry.
@@ -99,10 +100,16 @@ and [publication error](https://github.com/ppenumatsa1/agent-blueprints/blob/943
   terminal result.
 - **Reusable principle:** A timeout or ambiguous response is not evidence of
   no effect. Preserve the original operation identity and use authoritative
-  observations before any safe, authorized retry.
+  observations before any safe, authorized retry. Distinguish an observed
+  upstream status and its normalized response from the underlying cause;
+  absence of effects at one inspection is point-in-time evidence, not proof
+  that an effect cannot have occurred.
 - **Validation:** Verified for the selected overlapping synthetic case: one
   start and one effect. Sequential pre-completion replay and the distinct
-  post-decision interruption window were not established.
+  post-decision interruption window were not established. In the separate
+  LangGraph pilot, ingress HTTP 500 responses explained normalized 503s,
+  but the failure phase and ultimate review outcomes remained **unverified**;
+  the two unknown reviews were not replayed.
 - **Promotion candidate:** Engineering standards — illustrative evidence for
   existing reconciliation guidance, not a new requirement.
 
