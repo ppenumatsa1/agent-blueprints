@@ -36,3 +36,12 @@ python -m unittest discover -s golden-paths\workflows\langgraph\order-resolution
 
 This exercises new saver connections and native approval and rejection, not
 managed-identity authentication, real authorization, or process recovery.
+
+The full hosted suite includes a separate-process hard-kill recovery fixture
+against the real FastAPI and PostgreSQL implementations. Install the hosted
+and backend locks in separate environments, set `PROBE_DATABASE_URL`,
+`LANGGRAPH_API_FIXTURE_ROOT` to this case root and `LANGGRAPH_API_PYTHON` to
+the backend environment's Python, and run unittest discovery in this
+directory. The fixture seeds verified delegation; live identity, Toolbox,
+network TLS and Foundry ingress remain unverified. Hosted package tests also
+include a synthetic-canary privacy probe of SDK logging and in-memory exports.

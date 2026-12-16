@@ -42,7 +42,7 @@ row below is **unverified** until its own revision-bound evidence is recorded.
 
 | Evidence class | Integration status | Required next action |
 | --- | --- | --- |
-| Documentation and source composition | In progress | Studio, FastAPI, Business, Azure foundation and evidence sources integrated; verify native runtime wiring |
+| Documentation and source composition | In progress | Studio, FastAPI, Business, native runtime, Azure foundation and evidence sources integrated; verify paired runtime wiring |
 | Functional and protected-boundary tests | Unverified end to end | Local PostgreSQL FastAPI and synthetic signed-token mounted Business fixtures passed with MI/TLS substituted; deployed cohost, OBO and end-to-end acceptance remain unverified |
 | Independent API-only Compose smoke | Passed locally | Standalone image build, migration, health `204`, protected anonymous `401`, Studio entry point `200`; no execution claim |
 | Signed-in Studio workflow | Unverified | Isolated browser fixtures do not exercise native runtime milestones or live identity |

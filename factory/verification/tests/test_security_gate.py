@@ -241,6 +241,7 @@ class SecurityGateTests(unittest.TestCase):
             "maf-independent",
             "maf-browser",
             "langgraph-backend",
+            "langgraph-hosted",
             "langgraph-business",
             "langgraph-evidence-tools",
             "langgraph-infrastructure",

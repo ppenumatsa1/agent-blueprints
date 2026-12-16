@@ -66,6 +66,10 @@ it does not configure or permit plaintext Azure database connections.
 CI owns distinct `langgraph-*` jobs and retains the existing `maf-*` checks.
 The Compose job verifies configuration, images, migrations and API-only
 smoke. It does not verify native graph execution.
+The `langgraph-hosted` job separately builds the locked runtime image and
+exercises native graph, privacy and PostgreSQL-backed process recovery
+fixtures. Delegation is synthetic; it does not prove a live Foundry, Toolbox,
+identity, network or telemetry export path.
 The frontend checks use this project's root npm workspace and lockfile.
 Run the package-owned checks after integrating their source and locks.
 Independent-copy packaging and Compose checks must not reach back into MAF
@@ -84,6 +88,6 @@ standalone packaging, path-specific CI, Factory catalog and evidence records.
 Acceptance requires independent builds and selected synthetic scenario,
 authorization, replay and recovery checks without changing the MAF reference.
 The approved source work does not authorize Azure writes, identity changes,
-live business submissions, a new PR, merge or deployment. Infrastructure
+live business submissions, merge or deployment. Infrastructure
 declarations are not deployment evidence. Runtime, API, Studio, identity and
 evaluation implementation belong to their respective coordinated workstreams.

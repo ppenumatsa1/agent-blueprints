@@ -26,6 +26,12 @@ See the [master checklist](master-checklist.md#current-work) for current work.
 
 ## 2026-12-15 - LangGraph Order Resolution integration foundation
 
+Integrated the hosted runtime and its PostgreSQL-backed recovery fixtures
+with the matching FastAPI continuation contract. The new exact-head
+`langgraph-hosted` CI job builds its locked image and exercises local
+runtime, privacy and recovery fixtures; hosted and live identity claims
+remain pending their own evidence.
+
 Integrated the FastAPI pre-effect review recovery contract at `7cc5f7cc`.
 All 43 backend tests passed locally after applying migration `0014` to
 isolated PostgreSQL 17. Tests covered unauthorized recovery, stale
