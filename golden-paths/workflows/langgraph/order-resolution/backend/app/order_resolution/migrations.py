@@ -1102,6 +1102,9 @@ def upgrade(dsn: str, *, connect=None) -> None:
         connection.execute(
             (ROOT / "0013_order_resolution_hosted_threads.sql").read_text(encoding="utf-8")
         )
+        connection.execute(
+            (ROOT / "0014_order_resolution_review_continuations.sql").read_text(encoding="utf-8")
+        )
 
 
 def upgrade_demo(dsn: str, *, connect=None) -> bool:

@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Annotated, Any, Callable, Literal, TypeVar
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, Response
+from fastapi import APIRouter, Depends, Header, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.dependencies import current_service_identity, workflow_service
@@ -75,12 +75,33 @@ class WorkflowThreadOutput(BaseModel):
     thread_id: UUID
 
 
+class ReviewClaimOutput(WorkflowThreadOutput):
+    continuation_id: UUID
+
+
 class ClaimDecisionInput(BindingInput):
     proposal_version: int = Field(ge=1)
     action: str = Field(min_length=1, max_length=256)
     destination_id: str = Field(min_length=1, max_length=256)
     handle: str = Field(min_length=1, max_length=512)
     decision: Literal["approved", "rejected"]
+
+
+class ReviewRecoveryOutput(ReviewClaimOutput):
+    attempt_id: UUID | None
+    command: ClaimDecisionInput
+
+
+class ReviewRecoveryInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    expected_continuation_id: UUID
+    attempt_id: UUID
+
+
+class ReviewRecoveryPage(BaseModel):
+    case_ids: list[UUID]
+    next_after: UUID | None
 
 
 class ApplyEffectInput(BindingInput):
@@ -483,19 +504,72 @@ def allocate_workflow_thread(
     return WorkflowThreadOutput(thread_id=thread_id)
 
 
-@router.post("/cases/{case_id}/review/claim", response_model=WorkflowThreadOutput)
+@router.get("/review/recovery", response_model=ReviewRecoveryPage)
+def list_review_recovery(
+    response: Response,
+    _: Annotated[AuthenticatedRequest, Depends(current_service_identity)],
+    service: Annotated[WorkflowService, Depends(workflow_service)],
+    after: UUID | None = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 100,
+) -> ReviewRecoveryPage:
+    case_ids = _store(service).recoverable_hosted_reviews(after=after, limit=limit)
+    response.headers["Cache-Control"] = "no-store"
+    return ReviewRecoveryPage(
+        case_ids=case_ids, next_after=case_ids[-1] if len(case_ids) == limit else None
+    )
+
+
+def _recovery_output(result) -> ReviewRecoveryOutput:
+    return ReviewRecoveryOutput(
+        thread_id=result.thread_id,
+        continuation_id=result.continuation_id,
+        attempt_id=result.attempt_id,
+        command=ClaimDecisionInput(**result.command),
+    )
+
+
+@router.get("/cases/{case_id}/review/recover", response_model=ReviewRecoveryOutput)
+def read_review_recovery(
+    case_id: UUID,
+    response: Response,
+    _: Annotated[AuthenticatedRequest, Depends(current_service_identity)],
+    service: Annotated[WorkflowService, Depends(workflow_service)],
+) -> ReviewRecoveryOutput:
+    result = _store(service).recover_hosted_review(case_id)
+    response.headers["Cache-Control"] = "no-store"
+    return _recovery_output(result)
+
+
+@router.post("/cases/{case_id}/review/recover", response_model=ReviewRecoveryOutput)
+def recover_review(
+    case_id: UUID,
+    body: ReviewRecoveryInput,
+    response: Response,
+    _: Annotated[AuthenticatedRequest, Depends(current_service_identity)],
+    service: Annotated[WorkflowService, Depends(workflow_service)],
+) -> ReviewRecoveryOutput:
+    result = _store(service).recover_hosted_review(
+        case_id,
+        expected_continuation_id=body.expected_continuation_id,
+        attempt_id=body.attempt_id,
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return _recovery_output(result)
+
+
+@router.post("/cases/{case_id}/review/claim", response_model=ReviewClaimOutput)
 def claim_review_thread(
     case_id: UUID,
     body: ClaimDecisionInput,
     response: Response,
     _: Annotated[AuthenticatedRequest, Depends(current_service_identity)],
     service: Annotated[WorkflowService, Depends(workflow_service)],
-) -> WorkflowThreadOutput:
-    thread_id = _store(service).claim_hosted_review_thread(
+) -> ReviewClaimOutput:
+    thread_id, continuation_id = _store(service).claim_hosted_review_thread(
         case_id, _review_command(case_id, body), **_review_invocation(body)
     )
     response.headers["Cache-Control"] = "no-store"
-    return WorkflowThreadOutput(thread_id=thread_id)
+    return ReviewClaimOutput(thread_id=thread_id, continuation_id=continuation_id)
 
 
 @router.post("/cases/{case_id}/review/read", response_model=ReviewExecutionOutput)
@@ -513,11 +587,13 @@ def apply_review_effect(
     case_id: UUID,
     body: ClaimDecisionInput,
     idempotency_key: Annotated[str, Header(alias="Idempotency-Key")],
+    continuation_id: Annotated[UUID, Header(alias="X-Review-Continuation")],
     _: Annotated[AuthenticatedRequest, Depends(current_service_identity)],
     service: Annotated[WorkflowService, Depends(workflow_service)],
 ) -> HostedCaseOutput:
     store = _store(service)
     _authorize_review_execution(store, case_id, body)
+    store.authorize_review_continuation(case_id, continuation_id, begin_effect=True)
     return _idempotent(
         store,
         case_id,
@@ -535,11 +611,13 @@ def finish_review_execution(
     case_id: UUID,
     body: ClaimDecisionInput,
     idempotency_key: Annotated[str, Header(alias="Idempotency-Key")],
+    continuation_id: Annotated[UUID, Header(alias="X-Review-Continuation")],
     _: Annotated[AuthenticatedRequest, Depends(current_service_identity)],
     service: Annotated[WorkflowService, Depends(workflow_service)],
 ) -> HostedCaseOutput:
     store = _store(service)
     _authorize_review_execution(store, case_id, body)
+    store.authorize_review_continuation(case_id, continuation_id, begin_effect=False)
     return _idempotent(
         store,
         case_id,
