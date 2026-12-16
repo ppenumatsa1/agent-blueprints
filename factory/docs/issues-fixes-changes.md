@@ -89,6 +89,20 @@ application authentication, and hosted delegated path on the selected target.
 live workflow evidence separately. A green local lane cannot close a missing
 deployment contract.
 
+### Foundry project provisioning conflict
+
+The original foundation deployment's project operation returned
+`RequestConflict` referring to another operation on the parent account.
+Readback found the selected account and model in `Succeeded`, no project,
+and no running child operations. Parallel project/model writes are a
+plausible cause, not a confirmed root cause. The source fix makes the project
+depend on the model deployment. The operator's separate recovery preview
+showed only four creates: the project, its Insights connection and two
+originally scoped role assignments. No successful parent resource was
+replayed, and the preview is not a recovery result.
+**Lesson:** serialize operations that share the Foundry account and reconcile
+actual child state before retrying only the missing resources.
+
 ### ORS-005 continuation recovery
 
 A process interruption after the review claim could leave the original
