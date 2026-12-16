@@ -1,10 +1,12 @@
 """Privacy-bounded Responses spans and W3C traceparent propagation."""
 
 import logging
+from builtins import ExceptionGroup
 from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Any
 
+import httpx
 from opentelemetry import context, trace
 from opentelemetry.trace import SpanKind, Status, StatusCode
 from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
@@ -30,6 +32,54 @@ _ERROR_CATEGORIES = {
     "OSError": "os_error",
     "RuntimeError": "runtime_error",
 }
+_TOOLBOX_LEAF_CLASSES = frozenset({
+    "HTTPStatusError", "ConnectError", "ReadError", "WriteError", "CloseError",
+    "ConnectTimeout", "ReadTimeout", "WriteTimeout", "PoolTimeout",
+    "RemoteProtocolError", "LocalProtocolError", "ProxyError", "UnsupportedProtocol",
+    "TimeoutException", "TimeoutError", "ClientAuthenticationError",
+    "CredentialUnavailableError", "AzureError", "McpError", "BrokenResourceError",
+    "EndOfStream", "JSONDecodeError", "ValidationError", "PermissionError",
+    "OSError", "RuntimeError",
+})
+
+
+def record_toolbox_failure(error: Exception) -> None:
+    """Inspect bounded group leaves without serializing exception text or response data."""
+    pending = [error]
+    details: set[tuple[str, int | None]] = set()
+    examined = 0
+    truncated = False
+    while pending and examined < 32 and len(details) < 8:
+        item = pending.pop()
+        examined += 1
+        if isinstance(item, ExceptionGroup):
+            remaining = 32 - examined - len(pending)
+            children = item.exceptions[:remaining]
+            truncated = truncated or len(children) != len(item.exceptions)
+            pending.extend(children)
+            continue
+        leaf = next(
+            (cls.__name__ for cls in type(item).__mro__
+             if cls.__name__ in _TOOLBOX_LEAF_CLASSES),
+            "other",
+        )
+        status = item.response.status_code if isinstance(item, httpx.HTTPStatusError) else None
+        if type(status) is not int or not 100 <= status <= 599:
+            status = None
+        details.add((leaf, status))
+    truncated = truncated or bool(pending)
+    span = trace.get_current_span()
+    span_context = span.get_span_context()
+    trace_id = f"{span_context.trace_id:032x}" if span_context.is_valid else "none"
+    for leaf, status in sorted(details or {("other", None)}, key=lambda pair: (pair[0], pair[1] or 0)):
+        attributes: dict[str, Any] = {"error.type": leaf, "truncated": truncated}
+        if status is not None:
+            attributes["http.response.status_code"] = status
+        span.add_event("review.toolbox_failure", attributes)
+        logger.warning(
+            "review_toolbox_failure leaf=%s http_status=%s truncated=%s trace_id=%s",
+            leaf, status if status is not None else "none", truncated, trace_id,
+        )
 
 
 def _review_event(phase: str, state: str, error: BaseException | None = None) -> None:

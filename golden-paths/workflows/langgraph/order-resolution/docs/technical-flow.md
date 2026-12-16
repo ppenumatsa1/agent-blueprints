@@ -44,6 +44,14 @@ delivery. Completion means the review runtime and checkpoint resources exited;
 it does not assert that the client received the Responses result. An unknown
 write still requires authoritative reconciliation.
 
+Before normalizing a delegated Toolbox failure, the runtime also records
+allowlisted exception-group leaf classes and valid HTTP status codes when
+present. Inspection is limited to 32 nodes and eight distinct class/status
+pairs, with explicit truncation. No exception messages, response content,
+headers, or URLs are inspected or recorded. This distinguishes a transport
+worker failure from cancellation of its initialization waiter without
+changing authentication, protocol, deadlines, or retry behavior.
+
 The local synthetic lane uses the real FastAPI callback routes, signed fixture
 JWTs and PostgreSQL. Approval and rejection complete with one and zero effects,
 respectively. It seeds delegated authority rather than exercising Toolbox.

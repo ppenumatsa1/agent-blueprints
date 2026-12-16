@@ -5,6 +5,7 @@ import json
 import logging
 import os
 import tempfile
+from builtins import ExceptionGroup
 from unittest.mock import patch
 from types import SimpleNamespace
 
@@ -21,7 +22,7 @@ from order_resolution_langgraph.graph import ReviewDecision, observed
 from order_resolution_langgraph.business import BusinessClient, Caller
 from order_resolution_langgraph import server
 from order_resolution_langgraph.recovery import RecoveryClient
-from order_resolution_langgraph.tracing import review_phase
+from order_resolution_langgraph.tracing import record_toolbox_failure, review_phase
 
 CASE = "00000000-0000-0000-0000-000000000001"
 CANARIES = (
@@ -67,6 +68,19 @@ async def main():
                 raise RuntimeError("synthetic-approval-handle synthetic-bearer-secret")
         except RuntimeError:
             pass
+        record_toolbox_failure(ExceptionGroup("synthetic-bearer-secret", [
+            httpx.HTTPStatusError(
+                "synthetic-approval-handle synthetic-bearer-secret",
+                request=httpx.Request(
+                    "POST", "https://example.test/synthetic-path-secret",
+                    headers={"Authorization": "Bearer synthetic-bearer-secret"},
+                ),
+                response=httpx.Response(
+                    403, headers={"x-private": "synthetic-call-secret"},
+                    content=b"synthetic-approval-handle",
+                ),
+            )
+        ]))
         class Credential:
             async def get_token(self, scope):
                 return SimpleNamespace(token="synthetic-bearer-secret")
@@ -206,6 +220,15 @@ async def main():
         for item in spans for event in item.events
     ):
         raise AssertionError("The safe boundary event or its trace correlation was not retained.")
+    if not any(
+        event.name == "review.toolbox_failure"
+        and dict(event.attributes or {}) == {
+            "error.type": "HTTPStatusError", "http.response.status_code": 403, "truncated": False
+        }
+        and f"{item.context.trace_id:032x}" == "0123456789abcdef0123456789abcdef"
+        for item in spans for event in item.events
+    ):
+        raise AssertionError("The safe Toolbox failure status or trace correlation was not retained.")
     if not any(
         name == "order_resolution_langgraph.tracing"
         and record.get("msg") == "review_boundary phase=%s state=%s error=%s trace_id=%s"

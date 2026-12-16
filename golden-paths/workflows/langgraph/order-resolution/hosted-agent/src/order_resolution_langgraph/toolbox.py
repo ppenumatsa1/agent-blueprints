@@ -15,7 +15,7 @@ from uuid import UUID, uuid4
 from anyio import BrokenResourceError, EndOfStream
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from .tracing import review_phase
+from .tracing import record_toolbox_failure, review_phase
 
 _NAME = re.compile(r"[A-Za-z0-9._-]{1,128}")
 _LABEL = re.compile(r"[A-Za-z0-9_-]{1,128}")
@@ -201,11 +201,15 @@ async def _call_tool(tool: str, request: dict, caller: tuple[str, str, str]):
                             f"{label}___{tool}", {"request": request}
                         )
     except ExceptionGroup as group:
+        if tool == "verify_resume_review":
+            record_toolbox_failure(group)
         _, unexpected = group.split(expected_errors)
         if unexpected is not None:
             raise unexpected from None
         raise RuntimeError(error_message) from None
-    except expected_errors:
+    except expected_errors as error:
+        if tool == "verify_resume_review":
+            record_toolbox_failure(error)
         raise RuntimeError(error_message) from None
     finally:
         credential.close()
