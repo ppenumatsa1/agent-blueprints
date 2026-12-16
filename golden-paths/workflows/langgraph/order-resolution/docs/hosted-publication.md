@@ -100,22 +100,39 @@ the AgentBlueprint scheme** before creating its connection. Conversely the
 live workflow needs the verified versioned Toolbox and the platform-issued
 hosted identity. This is a staged bootstrap, not one atomic deployment. If
 the approved plan only allows first create with the final bound Toolbox, or
-the required bootstrap inputs cannot be supplied without placeholders, stop:
+the required first-create boundary cannot be established, stop:
 reconcile the supported bootstrap path with the Azure operator before writing.
 Do not use a synthetic host, direct Business bypass, or test workflow traffic
 to discover missing permissions.
 
-For a separately authorized no-workflow-traffic bootstrap, use only the
-verified image and target. Startup validates the Toolbox URL and label but
-does not discover tools until a workflow turn. The recovery worker starts
-immediately: the bootstrap must have no admitted cases/recovery records and
-must not have callback permission before the actual identity is verified.
-An existing, read-back, same-project non-business Toolbox version may
-satisfy the startup configuration only if separately approved and verified
-not to expose protected tools; a synthetic URL, assumed empty Toolbox, or
-an unverified platform draft is not an established bootstrap path. If no
-such approved input exists, first create remains blocked. Never route
-workflow callers to the bootstrap version.
+The runtime has an explicit `ORDER_RESOLUTION_HOST_MODE=bootstrap` for a
+separately authorized no-workflow bootstrap. In this mode the native SDK serves
+only `GET /readiness`; an outer middleware returns a constant HTTP 503 for
+every other HTTP method/path without reading its body, and rejects WebSockets.
+It does not install the recovery worker or initialize workflow credentials,
+callbacks, Toolbox or checkpoints. Omit those workflow settings rather than
+supplying placeholders. Existing SDK privacy and observability setup remains
+enabled. Health proves only that this inert process is running.
+
+This is an application execution boundary, not a platform authorization scheme.
+It does not prevent the Foundry gateway from accepting or storing requests,
+sessions or other platform state. Effective invocation access and approved
+first-create exposure remain separate prerequisites; neither this mode nor
+local tests establish platform header provenance, disabled-on-create behavior,
+or live denial.
+
+Use the reviewed image containing this mode, not a prior image digest, and
+record/read back `ORDER_RESOLUTION_HOST_MODE=bootstrap` on its immutable version.
+Do not grant bootstrap callback or checkpoint privileges or route workflow
+callers to it. Once the real identity, permissions and Toolbox are bound,
+publish a new immutable version with `ORDER_RESOLUTION_HOST_MODE=workflow`
+and all real inputs below. The default is `workflow`; an empty or unknown
+mode fails startup. A running bootstrap process cannot be activated by
+changing its environment; its boundary was fixed at construction. Old
+bootstrap versions remain inert even if explicitly selected. Verify the
+bootstrap denial and final workflow behavior independently before selecting
+the final version for authorized traffic. This contract does not authorize
+either publication or routing changes.
 
 Confirm the Foundry **project managed identity**
 has `AcrPull` (or repository reader for an ABAC registry), scoped as
@@ -227,6 +244,7 @@ environment_variables=...)`. Keep the Docker entry point
 
 | Hosted environment | Exact input |
 | --- | --- |
+| `ORDER_RESOLUTION_HOST_MODE` | `workflow` for the final configured version (default); explicitly `bootstrap` only for the inert version described above |
 | `ORDER_RESOLUTION_API_ENDPOINT` | `<api-origin>/api/internal/hosted/v1` (not bare origin) |
 | `ORDER_RESOLUTION_API_SCOPE` | `api://<api-client-id>/.default` |
 | `ORDER_RESOLUTION_CHECKPOINT_HOST`, `ORDER_RESOLUTION_CHECKPOINT_DATABASE`, `ORDER_RESOLUTION_CHECKPOINT_USER` | Actual FQDN, checkpoint database, and mapped runtime database login |
