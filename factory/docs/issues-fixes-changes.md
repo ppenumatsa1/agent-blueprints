@@ -26,6 +26,16 @@ See the [master checklist](master-checklist.md#current-work) for current work.
 
 ## 2026-12-15 - LangGraph Order Resolution integration foundation
 
+At application source `cd1da369`, two local in-process FastAPI/Business
+cohost runs used synthetic signed identities and fresh PostgreSQL 17
+containers with a distinct SELECT-only reader. Mounted REST, native MCP and
+metadata exercised allowed and denied scope/role/case paths. First MCP calls
+took 9.734 and 1.156 seconds against the existing 10-second client timeout;
+this is not a latency distribution or proof of an earlier timeout's cause.
+The test substituted a synthetic signing key and local database connection
+for Entra discovery, managed-identity acquisition and TLS; production
+cohosting, actual network transport, Toolbox and Azure remain unverified.
+
 Integrated the Responses failure-message parser. Focused synthetic transport
 tests passed, including rejection of missing or mismatched authority bindings,
 ambiguous non-replay and malformed failure messages. The local adapter was
