@@ -287,14 +287,23 @@ protocol_versions=[ProtocolVersionRecord(protocol="responses", version="2.0.0")]
 environment_variables=...)`. Keep the Docker entry point
 `python -m order_resolution_langgraph`, port `8088`, UID/GID `10001`.
 
-| Hosted environment | Exact input |
+For a Responses version, do not declare platform-reserved keys in
+`environment_variables`: all `FOUNDRY_*` and `AGENT_*` names, `PORT`, `HOME`,
+`SSE_KEEPALIVE_INTERVAL`, `WS_KEEPALIVE_INTERVAL`,
+`APPLICATIONINSIGHTS_CONNECTION_STRING`, and `APPLICATIONINSIGHTS_AUTH_MODE`.
+Foundry injects `FOUNDRY_PROJECT_ENDPOINT`; the runtime reads it rather than
+setting it in the version definition. Verify at runtime that the injected
+endpoint identifies the selected project and agrees with the configured
+Toolbox target; stop if it does not. See the [platform environment variable
+contract](https://learn.microsoft.com/azure/foundry/agents/how-to/configure-hosted-agent-env-variables#review-platform-environment-variables).
+
+| Version environment input | Exact input |
 | --- | --- |
 | `ORDER_RESOLUTION_HOST_MODE` | `workflow` for the final configured version (default); explicitly `bootstrap` only for the inert version described above |
 | `ORDER_RESOLUTION_API_ENDPOINT` | `<api-origin>/api/internal/hosted/v1` (not bare origin) |
 | `ORDER_RESOLUTION_API_SCOPE` | `api://<api-client-id>/.default` |
 | `ORDER_RESOLUTION_CHECKPOINT_HOST`, `ORDER_RESOLUTION_CHECKPOINT_DATABASE`, `ORDER_RESOLUTION_CHECKPOINT_USER` | Actual FQDN, checkpoint database, and exact case-sensitive mapped runtime role; the current pilot uses the directly mapped AgentIdentity principal |
 | `ORDER_RESOLUTION_CHECKPOINT_CA_FILE`, optional `ORDER_RESOLUTION_CHECKPOINT_PORT` | `/etc/ssl/certs/ca-certificates.crt` or verified absolute bundle; default port 5432 |
-| `FOUNDRY_PROJECT_ENDPOINT` | Canonical selected project endpoint; verify injected value |
 | `TOOLBOX_ENDPOINT`, `TOOLBOX_BUSINESS_SERVER_LABEL` | `<project-endpoint>/toolboxes/<name>/versions/<version>/mcp?api-version=v1`, exact configured label |
 | Optional `AZURE_CLIENT_ID` | Omit for the current agent instance identity; an explicit value must be an identity client ID permitted by the hosted token service, never an arbitrary UAMI or object ID. The same setting selects the checkpoint, callback, Toolbox and model credential. Verify actual principals and downstream support. |
 

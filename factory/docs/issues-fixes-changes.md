@@ -162,6 +162,18 @@ requires the configured workflow agent, not inert v1.
 **Lesson:** version-specific execution settings do not scope shared-principal
 grants. Verify behavior, platform access and effective permissions separately.
 
+### Hosted publication reserved environment names
+
+A hosted Responses publication definition explicitly declared the
+platform-injected `FOUNDRY_PROJECT_ENDPOINT` and the correlated request
+returned HTTP 400. The declaration violates Microsoft's reserved-name
+contract and is a likely explanation, not a confirmed server error message.
+The publication guide now excludes all platform-reserved names from version
+environment inputs and requires verification of the injected project target.
+Successful publication with the corrected definition and runtime target
+verification remain pending; reconcile the original operation before any
+authorized retry.
+
 ### ORS-005 continuation recovery
 
 A process interruption after the review claim could leave the original

@@ -162,7 +162,12 @@ is not a passive connectivity test. The required runtime inputs are:
 | `ORDER_RESOLUTION_API_SCOPE` | `api://<verified-api-client-id>/.default` |
 | `ORDER_RESOLUTION_CHECKPOINT_HOST`, `ORDER_RESOLUTION_CHECKPOINT_DATABASE`, `ORDER_RESOLUTION_CHECKPOINT_USER` | Actual PostgreSQL FQDN, checkpoint database and mapped Entra principal |
 | `ORDER_RESOLUTION_CHECKPOINT_CA_FILE` | Absolute readable trusted CA bundle; the image contains `/etc/ssl/certs/ca-certificates.crt` |
-| `FOUNDRY_PROJECT_ENDPOINT`, `TOOLBOX_ENDPOINT`, `TOOLBOX_BUSINESS_SERVER_LABEL` | Verified selected project, its Toolbox MCP endpoint and business server label |
+| `TOOLBOX_ENDPOINT`, `TOOLBOX_BUSINESS_SERVER_LABEL` | Selected project's Toolbox MCP endpoint and business server label |
+
+Foundry injects `FOUNDRY_PROJECT_ENDPOINT`; the runtime reads it. Do not
+declare it or other reserved keys in the hosted version environment. Verify
+the injected endpoint targets the selected project and matches the Toolbox
+target; see the [publication contract](../docs/hosted-publication.md#4-publish-and-verify-the-final-version).
 
 `ORDER_RESOLUTION_CHECKPOINT_PORT` defaults to 5432. Leave `AZURE_CLIENT_ID`
 unset unless selecting an allowed agent identity has been verified. In Foundry,

@@ -217,8 +217,13 @@ The hosted runtime uses `ORDER_RESOLUTION_API_ENDPOINT` with the **full**
 scope above, its verified checkpoint settings, `FOUNDRY_PROJECT_ENDPOINT`,
 `TOOLBOX_BUSINESS_SERVER_LABEL`, and the verified versioned
 `TOOLBOX_ENDPOINT` on the same project
-(`/toolboxes/<name>/versions/<version>/mcp?api-version=v1`). Verify native
-Toolbox delegation and the platform-supplied caller context, or stop.
+(`/toolboxes/<name>/versions/<version>/mcp?api-version=v1`).
+Foundry injects `FOUNDRY_PROJECT_ENDPOINT`; do not declare it or other
+reserved keys in the version environment. Verify the runtime-injected
+endpoint identifies the selected project and matches the Toolbox target;
+see the [publication contract](../docs/hosted-publication.md#4-publish-and-verify-the-final-version).
+Verify native Toolbox delegation and the platform-supplied caller context,
+or stop.
 After the final runtime version and its exact endpoints, identity, Toolbox and
 grants are verified, preview and apply `hosted` as a separate reviewed
 release. Do not use the intermediate `api-only` stages as a substitute for
