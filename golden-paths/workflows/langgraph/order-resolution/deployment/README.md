@@ -1,11 +1,12 @@
 # Isolated Azure operations
 
-This is a **foundation candidate, not an end-to-end deployment**. There is
-no verified hosted image or complete application deployment manifest in this
-branch. Do not provision until the selected hosted probe, authenticated
-caller and thread binding, PostgreSQL managed-identity/TLS access, target,
-cost and full what-if are verified. The local synthetic probe is not a
-deployable host.
+This is a **foundation candidate, not an end-to-end deployment**. A local
+hosted image exists for source `c8d130d`, but no integrated Azure application
+deployment manifest or live hosted verification is established here. Do not
+provision until the selected integrated probe and its caller/thread-binding
+and PostgreSQL managed-identity/TLS approach, target, cost and full what-if
+are verified. Actual Azure access must then be verified before sending live
+workflow traffic. The local synthetic probe is not a deployable host.
 
 Use one authorized cloud-write operator and the already authenticated Azure
 CLI principal. Do not sign in for another person, switch the shared CLI
@@ -141,18 +142,37 @@ invocation permissions including inherited grants: first creation can expose
 an endpoint and an `@latest` route. Serialize publication and routing; pin a
 verified version and reconcile ambiguous creates before any retry.
 
-For orientation only, the runtime owner reported these **provisional** inputs
-at source `657a6b5`: `ORDER_RESOLUTION_API_ENDPOINT`,
-`ORDER_RESOLUTION_API_SCOPE`, `ORDER_RESOLUTION_CHECKPOINT_HOST`,
-`ORDER_RESOLUTION_CHECKPOINT_DATABASE`, `ORDER_RESOLUTION_CHECKPOINT_USER`,
-`ORDER_RESOLUTION_CHECKPOINT_CA_FILE`, `ORDER_RESOLUTION_CHECKPOINT_PORT`,
-optional `AZURE_CLIENT_ID`, `FOUNDRY_PROJECT_ENDPOINT`, `TOOLBOX_ENDPOINT`,
-`TOOLBOX_BUSINESS_SERVER_LABEL` and `AZURE_AI_MODEL_DEPLOYMENT_NAME`.
-That source has no deployable packaging or startup entry point, and its model
-helper is not integrated. Verify the final contract and platform-injected
-values against the selected runtime revision; do not assume a `FOUNDRY_`
-variable can be overridden. Never put tokens or credentials in image layers,
-build arguments, logs or committed configuration.
+For hosted source `c8d130d`, the image starts
+`python -m order_resolution_langgraph` as UID/GID 10001 and exposes port
+8088; the runtime owner reports `PORT` selects the listening port.
+`GET /readiness` is process readiness only, not a dependency or security
+check. Startup also starts a review-recovery worker, so the probe must use
+the dedicated synthetic environment and verified recovery boundaries; it
+is not a passive connectivity test. The required runtime inputs are:
+
+| Input | Required value |
+| --- | --- |
+| `ORDER_RESOLUTION_API_ENDPOINT` | HTTPS API endpoint ending in `/api/internal/hosted/v1` |
+| `ORDER_RESOLUTION_API_SCOPE` | `api://<verified-api-client-id>/.default` |
+| `ORDER_RESOLUTION_CHECKPOINT_HOST`, `ORDER_RESOLUTION_CHECKPOINT_DATABASE`, `ORDER_RESOLUTION_CHECKPOINT_USER` | Actual PostgreSQL FQDN, checkpoint database and mapped Entra principal |
+| `ORDER_RESOLUTION_CHECKPOINT_CA_FILE` | Absolute readable trusted CA bundle; the image contains `/etc/ssl/certs/ca-certificates.crt` |
+| `FOUNDRY_PROJECT_ENDPOINT`, `TOOLBOX_ENDPOINT`, `TOOLBOX_BUSINESS_SERVER_LABEL` | Verified selected project, its Toolbox MCP endpoint and business server label |
+
+`ORDER_RESOLUTION_CHECKPOINT_PORT` defaults to 5432. Optional
+`AZURE_CLIENT_ID` selects the managed identity used by the API callback,
+checkpoint and Toolbox clients; verify its effective permissions for each
+boundary. The Toolbox endpoint must be on the selected project host and
+include `?api-version=v1`; prefer a verified immutable version. Verify
+platform-injected values rather than assuming a `FOUNDRY_` variable can be
+overridden. The model helper is not a runtime model dependency in this
+revision. Never put tokens or credentials in image layers, build arguments,
+logs or committed configuration.
+
+The reported local image ID is not a registry manifest digest. A local
+comparison of its 22 source/lockfile entries against `c8d130d` found matching
+content after CRLF-to-LF normalization, but different raw bytes; this does not
+attest an exact-byte build or a pushed image. After a successful authorized
+push, bind the selected source and actual ACR digest independently.
 
 The selected custom MCP connection and Toolbox are not yet provisioned.
 Once the exact Business MCP endpoint, allowed tools, connection and
@@ -162,6 +182,51 @@ authorized and denied calls at the Business boundary; a tool being listed
 does not prove user authorization. Retain the previous verified version and
 route for recovery. No generic Toolbox creation or grant command is provided
 until these inputs are established.
+
+### Shortest isolated live-probe sequence
+
+The steps below are **not yet executable end to end**: the exact integrated
+source and image must first be verified and handed over, and the application,
+directory and Toolbox resources below are not created by this foundation.
+Use only a fresh group and the approved scope; do not rerun an unchanged
+what-if merely to poll it.
+
+1. Reconcile the integrated API and hosted revisions and their image
+   provenance, the reviewed foundation preview, target, cost and privileges.
+   Verify the deployment design can restrict trusted user/session/call
+   context to Foundry; the container does not independently authenticate
+   those headers. Verify the actual ingress before workflow traffic.
+2. Provision and read back the authorized foundation, then configure the
+   dedicated identities and public API/Business deployment from the verified
+   integrated manifest. Attach the actual hosted runtime identity and grant
+   only its verified `Hosted.Workflow.Invoke` API role. Confirm exact
+   callback audience, case/conversation binding and denial behavior. The
+   runtime owner identifies API source `a061b27` as the matching candidate;
+   the final integrated revision and image remain subject to handoff.
+3. Verify PostgreSQL state, approved actual egress, FQDN and CA. Map the
+   hosted identity to an Entra database principal; separately prepare the
+   native LangGraph checkpoint schema and only required permissions.
+   All hosted workers must use that checkpoint database for per-case locking.
+   Apply only the integrated API's authorized migrations, including `0014`
+   when required by the selected API revision.
+4. Configure the dedicated delegated Business MCP connection and Toolbox
+   with the verified allowlist and per-user consent. Confirm the selected
+   version and permissions before binding the host. Runtime `c8d130d`
+   recognizes `verify_resume_review`, `get_order_summary` and
+   `get_payment_summary`; expose only those needed for the selected cases.
+   Push verified images to
+   the dedicated ACR and record returned manifest digests; verify effective
+   Foundry image-pull access, which the foundation does not grant to a
+   hosted agent identity.
+5. Before first hosted publication, review inherited endpoint invocation
+   access. Publish the exact integrated image as Responses 2.0, pin the
+   acknowledged version and read back its identity, endpoint and settings.
+   Reconcile any ambiguous publication before retrying.
+6. Exercise the selected synthetic start and review, including delegated
+   denial, actual database effects and stored/background status
+   reconciliation. Check deployed recovery and sanitized exported telemetry.
+   Record observed revision, image digest and each unverified boundary
+   separately; readiness alone is not a live workflow pass.
 
 ## 4. Readback, telemetry and recovery
 
