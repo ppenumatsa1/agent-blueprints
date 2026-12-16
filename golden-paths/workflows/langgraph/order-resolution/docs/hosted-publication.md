@@ -40,9 +40,12 @@ LangGraph principals.
    and `ORDER_RESOLUTION_NATIVE_BUSINESS_ENABLED=true`. Do not mix the
    standalone audience with the cohosted route. In either case verify exact
    `BUSINESS_ALLOWED_HOSTS`, intended origins and dedicated reader UAMI
-   (`BUSINESS_DATABASE_MI_CLIENT_ID`); set `BUSINESS_ALLOWED_CLIENT_IDS` to
-   the verified delegated OAuth client UUID (`azp`), not a principal object
-   ID, Blueprint app ID or guessed runtime UAMI client ID.
+   (`BUSINESS_DATABASE_MI_CLIENT_ID`). At hosted activation, set
+   `BUSINESS_ALLOWED_CLIENT_IDS` to the authorized AgentIdentity client UUID
+   independently matched across authoritative identity readbacks as the exact
+   expected delegated `azp`, not a principal object ID, Blueprint app ID or
+   guessed runtime UAMI client ID. This is a configuration candidate; it does
+   not establish what a live delegated token contains.
 4. Read back the running PostgreSQL server, approved egress and actual FQDN.
    The Entra administrator maps API writer and Business reader independently
    to database roles by their verified principal IDs. In the current isolated
@@ -269,9 +272,12 @@ claims do not work, stop; do not weaken the API verifier.
    when selected `get_order_summary`. Read before use; `tools/list` alone
    does not prove authority. The runtime calls `<label>___<tool>` over MCP
    with `https://ai.azure.com/.default` and the platform-bound call ID.
-   Business must see its v2 audience, the original human `oid`, a verified
-   Agent Identity `azp`, delegated `scp`, and applicable roles. Review needs
-   `workflow.approve` and the case's `Workflow.User` or `Workflow.Approver`;
+   After hosted activation, observe delegation and caller context during the
+   normal synthetic review without summaries; record the actual outcome
+   separately from the candidate allowlist. Business authentication remains
+   fail-closed: it requires its v2 audience, the original human `oid`, the
+   allowed Agent Identity `azp`, delegated `scp`, and applicable roles. Review
+   needs `workflow.approve` and the case's `Workflow.User` or `Workflow.Approver`;
    approval additionally needs `Payments.Read` and `Order.Supervisor`, as
    does payment read. Order read requires `Orders.Read` and `Order.Support`
    or `Order.Supervisor`. Consent does not grant these roles or case access.
@@ -331,8 +337,10 @@ routes from the container port.
 
 `/readiness` confirms process health only; startup starts recovery. Before
 workflow traffic verify effective invocation and header isolation, positive
-and denied app-only callbacks, delegated Business success and denial, and
-PostgreSQL grants/TLS from the actual runtime. Then verify native interrupt,
+and denied app-only callbacks, and PostgreSQL grants/TLS from the actual
+runtime. After activation, observe delegated Business behavior during the
+normal synthetic review; record success and denial separately when exercised.
+Then verify native interrupt,
 typed approval and rejection, protected projection, and bounded recovery
 with the selected isolated synthetic cases. Record source, manifest, running
 version, verified route and actual outcomes separately. No live identity,

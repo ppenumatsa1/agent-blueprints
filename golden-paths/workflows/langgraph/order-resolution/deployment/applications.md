@@ -53,7 +53,11 @@ The required `release` object admits only these stages:
   verified HTTPS Responses and Conversations URLs with the selected API version.
   Route responses to the acknowledged, pinned agent version via the supported
   platform route, not an assumed URL, default route or `@latest`. The
-  application's normal hosted and OBO authorization is enabled.
+  application's normal hosted and OBO authorization is enabled. For
+  `businessAllowedClientIds`, use the authorized AgentIdentity client UUID
+  independently matched across authoritative identity readbacks as the exact
+  expected delegated `azp`. This is a configuration candidate, not proof of
+  live delegation; do not substitute its object ID or the Blueprint client ID.
 
 The Business reader role must be distinct from the writer and map to the
 same database. Its DSN and client allowlist are required only when Business is
@@ -206,11 +210,16 @@ The custom MCP connection uses `AgentOnBehalfOfUser` and the API's
 `https://<api-fqdn>/api/business/mcp` resource; the origin-root discovery URL
 is `/.well-known/oauth-protected-resource/api/business/mcp`. Publish only the
 needed `verify_resume_review`, `get_order_summary`, and `get_payment_summary`
-tools. Verify the exact downstream agent/client `azp` and delegated grants
+tools. Configure the exact independently matched, authorized AgentIdentity
+client UUID as the expected downstream `azp`, and verify delegated grants
 on the API resource (client, resource, principal, `Principal` consent type,
 and scope set), keeping other principals' grants unchanged. Do not assume
 the Blueprint resource client ID or the callback MI equals the downstream
-delegated client. Users complete their own consent and MFA.
+delegated client. After hosted activation, observe actual delegation and
+caller context during the normal synthetic review without summaries; record
+the outcome separately from the configuration candidate. Existing Business
+authentication and authorization remain fail-closed. Users complete their
+own consent and MFA.
 
 The hosted runtime uses `ORDER_RESOLUTION_API_ENDPOINT` with the **full**
 `https://<api-fqdn>/api/internal/hosted/v1` suffix, the API `.default`
@@ -222,12 +231,13 @@ Foundry injects `FOUNDRY_PROJECT_ENDPOINT`; do not declare it or other
 reserved keys in the version environment. Verify the runtime-injected
 endpoint identifies the selected project and matches the Toolbox target;
 see the [publication contract](../docs/hosted-publication.md#4-publish-and-verify-the-final-version).
-Verify native Toolbox delegation and the platform-supplied caller context,
-or stop.
 After the final runtime version and its exact endpoints, identity, Toolbox and
 grants are verified, preview and apply `hosted` as a separate reviewed
-release. Do not use the intermediate `api-only` stages as a substitute for
-hosted workflow acceptance or publish an unrestricted host.
+release. Observe native Toolbox delegation and the platform-supplied caller
+context in the normal synthetic review after activation; do not treat the
+candidate allowlist as live proof. Do not use the intermediate `api-only`
+stages as a substitute for hosted workflow acceptance or publish an
+unrestricted host.
 
 Offline checks from the project root:
 
