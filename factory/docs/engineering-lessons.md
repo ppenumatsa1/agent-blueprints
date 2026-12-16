@@ -1,0 +1,128 @@
+# Engineering Lessons Log
+
+This informational log extracts reusable lessons for workflows, harnesses, and
+applications, including MAF and LangGraph. The
+[Issues, Fixes, and Changes log](issues-fixes-changes.md) and linked workstream
+records retain implementation details and original evidence.
+
+Validation is limited to the cited revision, environment, and observation. A
+promotion candidate is a suggestion, not a change to policy or procedure. Promote
+only after validation at the intended scope and owner review. This log does not
+authorize work, instruct agents, add gates, or supersede the
+[contributor workflow](../../AGENTS.md), selected maturity policy, or applicable
+contracts.
+
+## 2026-12-16 — Separate deployment prerequisites from live E2E evidence
+
+**Source:** LangGraph Order Resolution [draft #70](https://github.com/ppenumatsa1/agent-blueprints/pull/70);
+[staged bootstrap record](https://github.com/ppenumatsa1/agent-blueprints/blob/9433bb3398612dbf990a3046084e6a270149fb94/factory/docs/issues-fixes-changes.md#staged-application-and-inert-hosted-bootstrap)
+and [application deployment guide](https://github.com/ppenumatsa1/agent-blueprints/blob/4f177f9e6078689461483bcc8d97d5708130fbee/golden-paths/workflows/langgraph/order-resolution/deployment/applications.md).
+
+- **Problem:** Requiring a normal authenticated E2E run before deploying the
+  workflow that the run needs creates a circular dependency.
+- **Root cause:** Preflight checks, prerequisites discovered during staging, and
+  acceptance evidence were treated as if they had the same execution order.
+- **Resolution:** Configure the independently matched, authorized
+  AgentIdentity client UUID as the exact Business allowlist candidate, retain
+  existing fail-closed authorization, and activate the hosted API. Observe
+  live delegation and normal E2E against the resulting deployment. The
+  discovery stage was optional and did not verify delegation.
+- **Reusable principle:** For each check, name the operation it protects and the
+  boundary it exercises. Keep actual prerequisites before that operation and
+  evidence that requires the resulting deployment after it.
+- **Validation:** Staged fail-closed behavior passed source fixtures. The
+  operator observed control-plane publication and routing, hosted deployment,
+  and anonymous HTTP 401 responses. Pilot verification, live delegation and
+  final normal E2E remain **unverified**. The owner explicitly endorsed
+  retaining normal fail-closed authorization without adding gates.
+- **Promotion candidate:** Deployment plan — label preflight, in-stage
+  discovery, and post-deployment acceptance separately.
+
+## 2026-12-16 — Use simple routing for an isolated synthetic POC
+
+**Source:** LangGraph Order Resolution [draft #70](https://github.com/ppenumatsa1/agent-blueprints/pull/70);
+[v2 publication and routing record](https://github.com/ppenumatsa1/agent-blueprints/blob/9433bb3398612dbf990a3046084e6a270149fb94/factory/docs/issues-fixes-changes.md#hosted-publication-reserved-environment-names).
+
+- **Problem:** Applying a production-style rollout to a scoped synthetic POC
+  adds steps without proving that the normal authorized workflow runs.
+- **Root cause:** Traffic routing, access control, and acceptance are different
+  decisions; a routing percentage cannot substitute for the latter two.
+- **Resolution:** Use the authorized stable route at 100% for the selected POC
+  version and read it back. Preserve existing authorization and the prior
+  version as applicable; do not add production gates to this scope.
+- **Reusable principle:** Match promotion mechanics to the selected maturity,
+  target, and authorization. A routing selector is not access control or
+  evidence of runtime health.
+- **Validation:** The operator observed active v2 at 100% on the stable route,
+  with routing protocols and authorization schemes unchanged. The owner
+  endorsed normal fail-closed authorization and no extra gates for this POC.
+  Route behavior outside the stable selector, live delegation, and final normal
+  E2E remain **unverified**. No production rollout claim.
+- **Promotion candidate:** Deployment plan — distinguish a scoped routing
+  change and readback from separately authorized runtime acceptance.
+
+## 2026-12-16 — Track independent troubleshooting issues separately
+
+**Source:** LangGraph Order Resolution [draft #70](https://github.com/ppenumatsa1/agent-blueprints/pull/70);
+[foundation conflict](https://github.com/ppenumatsa1/agent-blueprints/blob/9433bb3398612dbf990a3046084e6a270149fb94/factory/docs/issues-fixes-changes.md#foundry-project-provisioning-conflict)
+and [publication error](https://github.com/ppenumatsa1/agent-blueprints/blob/9433bb3398612dbf990a3046084e6a270149fb94/factory/docs/issues-fixes-changes.md#hosted-publication-reserved-environment-names).
+
+- **Problem:** Provisioning, publication, and live delegated access can fail or
+  remain open at the same time. One recovery can be mistaken for resolution of
+  the whole deployment.
+- **Root cause:** Related work shared a target but not a failure boundary or
+  acceptance check. The causes of the two provider errors were suspected, not
+  confirmed.
+- **Resolution:** Track each operation's error, observed state, hypothesis,
+  authorized recovery, and independent validation. Record a dependency only
+  when it actually blocks the other work.
+- **Reusable principle:** Resolve and close the boundary that was checked.
+  Keep independent authorized work moving and retain unresolved items as such.
+- **Validation:** Scoped foundation recovery and corrected publication were
+  observed separately; the original foundation attempt remained failed. The
+  proposed provider error causes are **provisional**; live delegation and final
+  normal E2E remain **unverified**.
+- **Promotion candidate:** Skill — separate troubleshooting entries by
+  operation and define a closure observation for each.
+
+## 2026-12-15 — Reconcile ambiguous writes against authoritative state
+
+**Source:** MAF Order Resolution [#69](https://github.com/ppenumatsa1/agent-blueprints/pull/69);
+[concurrent submission reconciliation](issues-fixes-changes.md#2026-12-15---order-resolution-concurrent-submission-reconciliation).
+
+- **Problem:** Overlapping submissions for the same intent produced an unknown
+  outcome for one caller, creating pressure to retry.
+- **Root cause:** A write had started before its acknowledgment was available;
+  the response could not establish whether an effect had occurred.
+- **Resolution:** Reconcile the original intent against authoritative state
+  instead of resending it. Compare the bound request, start, effect, and
+  terminal result.
+- **Reusable principle:** A timeout or ambiguous response is not evidence of
+  no effect. Preserve the original operation identity and use authoritative
+  observations before any safe, authorized retry.
+- **Validation:** Verified for the selected overlapping synthetic case: one
+  start and one effect. Sequential pre-completion replay and the distinct
+  post-decision interruption window were not established.
+- **Promotion candidate:** Engineering standards — illustrative evidence for
+  existing reconciliation guidance, not a new requirement.
+
+## 2026-12-15 — Distinguish evidence coverage from a clean result
+
+**Source:** LangGraph Order Resolution [draft #70](https://github.com/ppenumatsa1/agent-blueprints/pull/70);
+[scanner coverage and dependency findings](https://github.com/ppenumatsa1/agent-blueprints/blob/9433bb3398612dbf990a3046084e6a270149fb94/factory/docs/issues-fixes-changes.md#osv-coverage-and-dependency-findings).
+
+- **Problem:** A scanner ran and uploaded an artifact, but its report failed
+  validation; an inventory fix could be mistaken for remediation of findings.
+- **Root cause:** The validator did not recognize a tracked input reported by
+  the scanner. Separately, the report contained dependency findings.
+- **Resolution:** Match validator coverage to actual scanner inputs, preserve
+  findings checks, then verify the resolved dependencies and rerun source checks.
+- **Reusable principle:** Report input coverage, findings, and runtime
+  compatibility as separate claims. A parsed report does not clear findings
+  and a clean scan does not prove an application starts.
+- **Validation:** Replaying the captured report reached the findings check and
+  still failed. A later exact-source revision passed readiness and security,
+  including clean Linux installation, tests, and the image build; two medium
+  findings remained in unchanged dependencies. Neither run qualifies another head.
+- **Promotion candidate:** Documentation — example of separating scan coverage,
+  severity disposition, and compatibility results.
