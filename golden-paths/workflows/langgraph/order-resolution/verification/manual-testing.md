@@ -27,3 +27,19 @@ Record environment, source revision, time, identities by role, case IDs in
 private notes, expected and actual outcomes, and pass/fail/unverified status.
 Browser checks do not establish worker recovery, idempotency, external effect
 deduplication, or independent human review.
+
+## Isolated `app_users` pilot
+
+For the authorized pilot, use the designated pilot user, not Alice or Bob,
+with synthetic input. An authorized user may submit and review their own case
+in `app_users` mode; record both actions and their actual results. Run this
+only against the separately verified configured workflow version, not inert
+bootstrap v1. A declared downstream permission is not consent: if the pilot
+requires an interactive downstream prompt, the user completes it on the
+trusted platform with that configured agent. Never ask them to consent on v1.
+
+This manual same-user lane is separate from
+[`live.spec.ts`](tests/frontend/e2e/live.spec.ts), which explicitly requires
+distinct owner and reviewer identities and fills a reviewer object ID. Do not
+reuse, relax, or report that two-user Playwright test as the pilot result.
+Neither lane implies a pass until its own authorized live checks complete.

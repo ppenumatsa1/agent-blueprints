@@ -123,9 +123,11 @@ grants, before enabling the app:
   No writer/owner membership, case or checkpoint mutation, broad role
   membership or continuation-table access. Test effective denial with this
   exact identity, not merely a different client.
-- **Hosted runtime:** use the separate
-  [mapped Entra group role](../docs/hosted-publication.md#1-prepare-the-isolated-app-and-database-boundary)
-  with only native checkpoint schema privileges. An authorized migration
+- **Hosted runtime:** the pilot uses the directly mapped AgentIdentity
+  PostgreSQL service principal with only native checkpoint schema privileges;
+  the [group role](../docs/hosted-publication.md#1-prepare-the-isolated-app-and-database-boundary)
+  is an alternative. Mapping and catalog grants do not prove hosted token,
+  TLS, checkpoint CRUD or Business denial. An authorized migration
   identity runs the pinned `AsyncPostgresSaver.setup()` before hosted startup; runtime
   connects with refreshable MI tokens and `verify-full` using the trusted CA
   file. All runtime replicas must use the same checkpoint database/schema

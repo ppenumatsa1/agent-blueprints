@@ -45,10 +45,13 @@ LangGraph principals.
    ID, Blueprint app ID or guessed runtime UAMI client ID.
 4. Read back the running PostgreSQL server, approved egress and actual FQDN.
    The Entra administrator maps API writer and Business reader independently
-   to database roles by their verified principal IDs. For hosted checkpoints,
-   use the Foundry agent instance identity and the security-group mapping
-   below; direct PostgreSQL mapping of the Foundry `AgentIdentity` / `ServiceIdentity`
-   object as a `service` principal is unverified.
+   to database roles by their verified principal IDs. In the current isolated
+   pilot, the actual Foundry agent instance `AgentIdentity` has been mapped
+   directly to a PostgreSQL `service` principal by object ID; the operator
+   verified the mapping and least-privilege catalog grants. This does not
+   establish hosted token issuance, TLS, checkpoint CRUD or denial of Business
+   data access. These remain separate live checks. The group mapping below is
+   a documented alternative, not the current pilot configuration.
    Use TLS `verify-full` and refreshing Entra tokens for
    `https://ossrdbms-aad.database.windows.net/.default`. The API owner applies
    the integrated application migrations through `0014` with a separate
@@ -75,7 +78,7 @@ LangGraph principals.
    for the case advisory lock. If the agent identity is not yet materialized,
    prepare schema first and bind the actual identity after step 2 below.
 
-   [Microsoft's PostgreSQL Agent ID guide](https://learn.microsoft.com/en-us/entra/agent-id/govern-agent-access-azure-postgresql)
+   As an alternative, [Microsoft's PostgreSQL Agent ID guide](https://learn.microsoft.com/en-us/entra/agent-id/govern-agent-access-azure-postgresql)
    uses a dedicated Entra security group with assigned membership. An authorized
    administrator directly assigns the actual agent identity to the group's
    access package. Verify the group's object ID and effective membership.
@@ -99,9 +102,8 @@ LangGraph principals.
    probe before testing checkpoint operations. Record only pass/fail for claim
    checks, never the token or claim values. Membership readback alone does not
    establish token issuance or DB login. If the expected claim is missing or
-   the server rejects the login, escalate with sanitized evidence; do not add a Blueprint
-   secret, change token audiences, broaden permissions, or assume direct
-   service-principal mapping works.
+   the server rejects the login, escalate with sanitized evidence; do not add a
+   Blueprint secret, change token audiences or broaden permissions.
 
 ## 2. Establish the first-create boundary
 
@@ -154,11 +156,11 @@ record/read back `ORDER_RESOLUTION_HOST_MODE=bootstrap` on its immutable version
 Do not route workflow callers to it. For the selected isolated POC, the
 owner approved sharing the same Foundry agent instance identity between
 bootstrap v1 and the later workflow version. The API callback role and
-PostgreSQL checkpoint group membership attach to the shared principal,
-not the version. Once granted for workflow, they are also available to
-code running under v1. Neither the FastAPI callback verifier nor PostgreSQL
-group login distinguishes versions. The reviewed bootstrap process still
-returns 503 for non-readiness HTTP requests and starts no workflow,
+PostgreSQL checkpoint access attach to the shared principal, not the version.
+Once granted for workflow, they are also available to code running under v1.
+Neither the FastAPI callback verifier nor PostgreSQL principal authentication
+distinguishes versions. The reviewed bootstrap process still returns 503 for
+non-readiness HTTP requests and starts no workflow,
 recovery worker or workflow clients. That behavior does not contain a
 compromised workload or replace the first-create authorization boundary.
 Verify the shared principal and grant scope by authoritative readback.
@@ -255,9 +257,11 @@ claims do not work, stop; do not weaken the API verifier.
    object ID. `POST` only if absent; `PATCH /v1.0/oauth2PermissionGrants/<id>`
    only with the verified existing/new scope union. Do not use blanket
    `AllPrincipals`, overwrite other users' grants, or infer LangGraph consent
-   from MAF. No live consent has been requested or established in this
-   handoff. If user consent is necessary, the affected user completes it on
-   the trusted platform; tenant restrictions require separate authorization.
+   from MAF. A permission declaration is not a grant. For the existing pilot,
+   any downstream interactive consent prompt requires the configured workflow
+   agent; do not direct the user to consent on inert bootstrap v1. If consent
+   is necessary, the affected user completes it on the trusted platform; tenant
+   restrictions require separate authorization.
    The current hosted code sanitizes Toolbox errors; it does not forward
    consent URLs. Do not retry the same workflow action to obtain consent.
 5. Create the Toolbox version with that connection, the exact server label
@@ -288,7 +292,7 @@ environment_variables=...)`. Keep the Docker entry point
 | `ORDER_RESOLUTION_HOST_MODE` | `workflow` for the final configured version (default); explicitly `bootstrap` only for the inert version described above |
 | `ORDER_RESOLUTION_API_ENDPOINT` | `<api-origin>/api/internal/hosted/v1` (not bare origin) |
 | `ORDER_RESOLUTION_API_SCOPE` | `api://<api-client-id>/.default` |
-| `ORDER_RESOLUTION_CHECKPOINT_HOST`, `ORDER_RESOLUTION_CHECKPOINT_DATABASE`, `ORDER_RESOLUTION_CHECKPOINT_USER` | Actual FQDN, checkpoint database, and exact case-sensitive mapped group role |
+| `ORDER_RESOLUTION_CHECKPOINT_HOST`, `ORDER_RESOLUTION_CHECKPOINT_DATABASE`, `ORDER_RESOLUTION_CHECKPOINT_USER` | Actual FQDN, checkpoint database, and exact case-sensitive mapped runtime role; the current pilot uses the directly mapped AgentIdentity principal |
 | `ORDER_RESOLUTION_CHECKPOINT_CA_FILE`, optional `ORDER_RESOLUTION_CHECKPOINT_PORT` | `/etc/ssl/certs/ca-certificates.crt` or verified absolute bundle; default port 5432 |
 | `FOUNDRY_PROJECT_ENDPOINT` | Canonical selected project endpoint; verify injected value |
 | `TOOLBOX_ENDPOINT`, `TOOLBOX_BUSINESS_SERVER_LABEL` | `<project-endpoint>/toolboxes/<name>/versions/<version>/mcp?api-version=v1`, exact configured label |
@@ -302,7 +306,10 @@ that original operation, image and protocol. Missing, duplicate or
 conflicting readback is not proof of no write; stop, never replay blindly.
 Inspect the version's status and configured image, then separately pin and
 read back 100% routing to the verified active version. Do not invoke via
-`@latest`. The API uses the verified Foundry HTTPS `/responses` and
+`@latest`. The current stable route is pinned to inert v1; the workflow
+version is not yet published. A pin is routing configuration, not access
+control: verify project-level and explicit-version override routes separately.
+The API uses the verified Foundry HTTPS `/responses` and
 `/conversations` routes (`HOSTED_WORKFLOW_ENDPOINT` and
 `HOSTED_CONVERSATION_ENDPOINT`, each with the service's exact `api-version`),
 with `WORKFLOW_HOST=hosted` and

@@ -121,7 +121,8 @@ from the hosted agent instance identity. The callback expects the actual
 instance service principal's object ID and the selected role in a signed v2
 app-only token. Project pull access is not runtime authorization. Graph
 assignment, PostgreSQL mapping, live token claims, and a supported isolated
-first-create boundary remain unverified. **Lesson:** verify the principal
+first-create boundary were unverified at that checkpoint. See the later
+staged-bootstrap record for subsequent mapping readback. **Lesson:** verify the principal
 and permissions at each boundary, and do not assume immediate disable makes
 first publication safe.
 
@@ -147,10 +148,17 @@ still returns 503 for non-readiness HTTP requests and does not run workflow or
 recovery.
 The [publication contract](../../golden-paths/workflows/langgraph/order-resolution/docs/hosted-publication.md#2-establish-the-first-create-boundary)
 now distinguishes this behavior from the principal's effective permissions.
-This approval is not proof of grant readback, live denial or gateway isolation.
-The same contract documents Microsoft's group-mediated PostgreSQL Agent ID
-path. It distinguishes an access package and group membership from the
-unverified hosted token claims and successful login as the mapped group.
+The operator subsequently verified direct mapping of the shared AgentIdentity
+to a PostgreSQL `service` principal and least-privilege catalog grants.
+Hosted token issuance, TLS, checkpoint CRUD, Business denial and gateway
+isolation remain unverified. The stable route is pinned to inert v1; the
+workflow version is unpublished. The pin is not access control on project or
+explicit-version routes. Microsoft's group-mediated PostgreSQL Agent ID path
+is documented as an alternative, not the current pilot configuration.
+The designated non-Alice/Bob `app_users` same-user pilot is separate from the
+existing two-user Playwright lane; neither has live acceptance evidence here.
+Declared permissions are not consent, and any downstream interactive prompt
+requires the configured workflow agent, not inert v1.
 **Lesson:** version-specific execution settings do not scope shared-principal
 grants. Verify behavior, platform access and effective permissions separately.
 
