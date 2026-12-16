@@ -1,4 +1,4 @@
-"""Provisional Responses adapter; not a deployable entrypoint."""
+"""Native Responses adapter for the application-owned LangGraph workflow."""
 
 import json
 import logging
@@ -7,14 +7,21 @@ from functools import partial
 
 import httpx
 from azure.ai.agentserver.core import get_request_context
-from azure.ai.agentserver.responses import ResponsesAgentServerHost, TextResponse
+from azure.ai.agentserver.responses import ResponsesAgentServerHost, ResponsesServerOptions, TextResponse
 from azure.identity.aio import ManagedIdentityCredential
 
-from .business import BusinessClient, Caller
+from .business import BusinessClient, Caller, validate_business_settings
 from .checkpoints import CheckpointDatabase, open_checkpoint_saver
 from .protocol import parse_turn
+from .privacy import configure_privacy_observability, install_logging_privacy
 from .runtime import OrderResolutionRuntime
-from .toolbox import get_order_summary, get_payment_summary, verify_delegated_review
+from .toolbox import (
+    get_order_summary,
+    get_payment_summary,
+    validate_toolbox_configuration,
+    verify_delegated_review,
+)
+from .tracing import SafeInvokeHook, TraceParentMiddleware
 
 logger = logging.getLogger(__name__)
 
@@ -35,6 +42,15 @@ def _database() -> CheckpointDatabase:
         client_id=os.environ.get("AZURE_CLIENT_ID") or None,
         port=int(os.environ.get("ORDER_RESOLUTION_CHECKPOINT_PORT", "5432")),
     )
+
+
+def validate_environment() -> None:
+    _database()
+    validate_business_settings(
+        _environment("ORDER_RESOLUTION_API_ENDPOINT"),
+        _environment("ORDER_RESOLUTION_API_SCOPE"),
+    )
+    validate_toolbox_configuration()
 
 
 async def _run_turn(request, context):
@@ -72,7 +88,7 @@ async def _run_turn(request, context):
                 read_summary,
             )
             runtime = OrderResolutionRuntime(
-                services, partial(open_checkpoint_saver, database), verify_review
+                services, partial(open_checkpoint_saver, database), verify_review, observe=True
             )
             if operation == "start":
                 return await runtime.start(command["case_id"], command["conversation_id"])
@@ -80,7 +96,22 @@ async def _run_turn(request, context):
 
 
 def create_host() -> ResponsesAgentServerHost:
-    app = ResponsesAgentServerHost()
+    install_logging_privacy()
+    privacy_ready = False
+
+    def configure(**kwargs):
+        nonlocal privacy_ready
+        configure_privacy_observability(**kwargs)
+        privacy_ready = True
+
+    app = ResponsesAgentServerHost(
+        options=ResponsesServerOptions(create_span_hook=SafeInvokeHook()),
+        configure_observability=configure,
+    )
+    if not privacy_ready:
+        raise RuntimeError("The required observability privacy controls are unavailable.")
+    install_logging_privacy()
+    app.add_middleware(TraceParentMiddleware)
 
     @app.response_handler
     async def handle(request, context, cancellation_signal):

@@ -12,20 +12,21 @@ from order_resolution_langgraph import server
 
 
 class ServerTest(unittest.IsolatedAsyncioTestCase):
-    def setUp(self):
-        self.state = tempfile.TemporaryDirectory(prefix="langgraph-host-test-")
-        self.addCleanup(self.state.cleanup)
-        env = patch.dict(os.environ, {"AGENTSERVER_STATE_ROOT": self.state.name})
+    @classmethod
+    def setUpClass(cls):
+        state = tempfile.TemporaryDirectory(prefix="langgraph-host-test-")
+        cls.addClassCleanup(state.cleanup)
+        env = patch.dict(os.environ, {"AGENTSERVER_STATE_ROOT": state.name})
         env.start()
-        self.addCleanup(env.stop)
+        cls.addClassCleanup(env.stop)
+        cls.app = server.create_host()
 
     async def test_native_response_contains_runtime_output(self):
         output = {"case_id": "00000000-0000-0000-0000-000000000001", "decision": "failed",
                   "failure_code": "policy_evidence_invalid"}
         with patch.object(server, "_run_turn", new=AsyncMock(return_value=output)):
-            app = server.create_host()
             async with httpx.AsyncClient(
-                transport=httpx.ASGITransport(app=app), base_url="http://test"
+                transport=httpx.ASGITransport(app=self.app), base_url="http://test"
             ) as client:
                 response = await client.post(
                     "/responses", json={"input": "{}", "store": False, "stream": False}
@@ -39,9 +40,8 @@ class ServerTest(unittest.IsolatedAsyncioTestCase):
         with patch.object(
             server, "_run_turn", new=AsyncMock(side_effect=RuntimeError("secret-handle"))
         ):
-            app = server.create_host()
             async with httpx.AsyncClient(
-                transport=httpx.ASGITransport(app=app), base_url="http://test"
+                transport=httpx.ASGITransport(app=self.app), base_url="http://test"
             ) as client:
                 response = await client.post(
                     "/responses", json={"input": "{}", "store": False, "stream": False}
@@ -86,9 +86,31 @@ class ServerTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_missing_platform_identity_is_rejected(self):
         caller = SimpleNamespace(user_id=None, session_id="session", call_id="call")
-        with patch.object(server, "get_request_context", return_value=caller):
+        with (
+            patch.object(server, "get_request_context", return_value=caller),
+            patch.object(server, "_database") as database,
+            patch.object(server, "BusinessClient") as business,
+        ):
             with self.assertRaises(PermissionError):
                 await server._run_turn({}, SimpleNamespace(conversation_id=None))
+        database.assert_not_called()
+        business.assert_not_called()
+
+    async def test_unbound_http_request_is_rejected_before_authority_or_checkpoint(self):
+        with (
+            patch.object(server, "_database") as database,
+            patch.object(server, "BusinessClient") as business,
+        ):
+            async with httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=self.app), base_url="http://test"
+            ) as client:
+                response = await client.post(
+                    "/responses", json={"input": "synthetic-secret", "store": False, "stream": False}
+                )
+        self.assertGreaterEqual(response.status_code, 400)
+        self.assertNotIn("synthetic-secret", response.text)
+        database.assert_not_called()
+        business.assert_not_called()
 
 
 if __name__ == "__main__":

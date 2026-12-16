@@ -19,3 +19,10 @@ permissions, certificate chain, and connectivity are not yet verified.
 Schema setup is an independent administrative operation; normal connections do
 not run migrations. Checkpoint retention and production recovery remain
 unverified.
+
+Observation batches contain opaque case and invocation correlations, stage
+names, timestamps and optional trace/span IDs, not model prose, bearer tokens,
+review handles or order content. Their endpoint binds the case and conversation
+but does not independently bind invocation IDs to a platform caller. The
+application owns batch deduplication; an ambiguous delivery is not evidence of
+successful capture and must not be blindly retried with new IDs.

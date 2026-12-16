@@ -41,6 +41,27 @@ class Caller:
         }
 
 
+def validate_business_settings(endpoint: str, scope: str) -> None:
+    parsed = urlsplit(endpoint)
+    if (
+        parsed.scheme != "https"
+        or not parsed.hostname
+        or parsed.username is not None
+        or parsed.password is not None
+        or parsed.query
+        or parsed.fragment
+        or not parsed.path.rstrip("/").endswith("/api/internal/hosted/v1")
+        or any(part in (".", "..") for part in parsed.path.split("/"))
+    ):
+        raise ValueError("Internal API endpoint must be an HTTPS hosted v1 endpoint.")
+    if not re.fullmatch(r"api://[0-9a-fA-F-]{36}/\.default", scope):
+        raise ValueError("Internal API scope must be the API application default scope.")
+    try:
+        UUID(scope[6:-9])
+    except ValueError as exc:
+        raise ValueError("Internal API scope has an invalid application ID.") from exc
+
+
 class BusinessClient:
     def __init__(
         self,
@@ -51,24 +72,7 @@ class BusinessClient:
         client: httpx.AsyncClient,
         summary_reader: Callable[[str, str, str, str], Awaitable[None]],
     ):
-        parsed = urlsplit(endpoint)
-        if (
-            parsed.scheme != "https"
-            or not parsed.hostname
-            or parsed.username is not None
-            or parsed.password is not None
-            or parsed.query
-            or parsed.fragment
-            or not parsed.path.rstrip("/").endswith("/api/internal/hosted/v1")
-            or any(part in (".", "..") for part in parsed.path.split("/"))
-        ):
-            raise ValueError("Internal API endpoint must be an HTTPS hosted v1 endpoint.")
-        if not re.fullmatch(r"api://[0-9a-fA-F-]{36}/\.default", scope):
-            raise ValueError("Internal API scope must be the API application default scope.")
-        try:
-            UUID(scope[6:-9])
-        except ValueError as exc:
-            raise ValueError("Internal API scope has an invalid application ID.") from exc
+        validate_business_settings(endpoint, scope)
         self.endpoint = endpoint.rstrip("/")
         self.scope = scope
         self.credential = credential
@@ -77,7 +81,8 @@ class BusinessClient:
         self.summary_reader = summary_reader
 
     async def _post(
-        self, case_id: str, path: str, payload: dict[str, Any], *, operation: str | None = None
+        self, case_id: str, path: str, payload: dict[str, Any], *,
+        operation: str | None = None, mutation: bool = False,
     ) -> dict[str, Any]:
         case_id = str(UUID(case_id))
         token = await self.credential.get_token(self.scope)
@@ -95,15 +100,15 @@ class BusinessClient:
                 follow_redirects=False,
             )
         except (httpx.HTTPError, TimeoutError, OSError):
-            if operation is not None:
+            if operation is not None or mutation:
                 raise AmbiguousWrite("The internal callback acknowledgment was lost.") from None
             raise RuntimeError("The internal callback was unavailable.") from None
         if response.status_code >= 500 or response.status_code in (408, 425, 429):
-            if operation is not None:
+            if operation is not None or mutation:
                 raise AmbiguousWrite("The internal callback outcome is unknown.")
             raise RuntimeError("The internal callback was unavailable.")
         if not 200 <= response.status_code < 300:
-            if response.status_code < 400 and operation is not None:
+            if response.status_code < 400 and (operation is not None or mutation):
                 raise AmbiguousWrite("The internal callback redirected unexpectedly.")
             raise PermissionError(f"The internal callback was rejected (HTTP {response.status_code}).")
         try:
@@ -114,7 +119,7 @@ class BusinessClient:
                 raise ValueError("Response must be an object.")
             return result
         except (ValueError, UnicodeError):
-            if operation is not None:
+            if operation is not None or mutation:
                 raise AmbiguousWrite("The internal callback acknowledgment was invalid.") from None
             raise RuntimeError("The internal callback response was invalid.") from None
 
@@ -179,6 +184,17 @@ class BusinessClient:
 
     async def read_review(self, decision: ReviewDecision) -> dict[str, Any]:
         return await self._review(decision, "read", operation=None)
+
+    async def append_observations(self, case_id: str, batch: dict[str, Any]) -> None:
+        result = await self._post(case_id, "observations", batch, mutation=True)
+        if (
+            set(result) != {"schema_version", "batch_id", "accepted"}
+            or result["schema_version"] != "workflow-step-receipt/1"
+            or result["batch_id"] != batch["batch_id"]
+            or type(result["accepted"]) is not int
+            or result["accepted"] != len(batch["events"])
+        ):
+            raise AmbiguousWrite("The observation acknowledgment was invalid.")
 
     async def read_case(self, case_id: str, conversation_id: str) -> dict[str, Any]:
         return await self._post(

@@ -107,6 +107,12 @@ def _endpoint() -> str:
     return endpoint
 
 
+def validate_toolbox_configuration() -> None:
+    _endpoint()
+    if _LABEL.fullmatch(os.environ.get("TOOLBOX_BUSINESS_SERVER_LABEL", "")) is None:
+        raise ValueError("The Toolbox business server label is required and must be valid.")
+
+
 async def _call_tool(tool: str, request: dict, caller: tuple[str, str, str]):
     from azure.ai.agentserver.core import get_request_context
     from azure.core.exceptions import AzureError

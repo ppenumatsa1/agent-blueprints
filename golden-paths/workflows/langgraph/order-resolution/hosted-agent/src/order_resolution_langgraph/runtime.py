@@ -3,6 +3,7 @@
 import hashlib
 import hmac
 import json
+import logging
 from contextlib import AbstractAsyncContextManager
 from typing import Any, Awaitable, Callable
 from uuid import NAMESPACE_URL, UUID, uuid5
@@ -11,9 +12,11 @@ from langgraph.types import Command
 
 from .business import BusinessClient
 from .graph import ReviewDecision, RunContext, build_graph
+from .observations import InvocationObservations
 
 
 ReviewVerifier = Callable[[ReviewDecision], Awaitable[None]]
+logger = logging.getLogger(__name__)
 
 
 def _request_id(case_id: str, services: BusinessClient, conversation_id: str) -> str:
@@ -73,10 +76,32 @@ class OrderResolutionRuntime:
         services: BusinessClient,
         saver_factory: Callable[[], AbstractAsyncContextManager],
         verify_review: ReviewVerifier,
+        *,
+        observe: bool = False,
     ):
         self.services = services
         self.saver_factory = saver_factory
         self.verify_review = verify_review
+        self.observe = observe
+
+    async def _invoke(self, graph, value, config, context, *, phase):
+        observation = (
+            InvocationObservations(context["case_id"], context["conversation_id"], phase)
+            if self.observe else None
+        )
+        if observation is None:
+            return await graph.ainvoke(value, config, context=context["run"])
+        with observation.activate():
+            try:
+                result = await graph.ainvoke(value, config, context=context["run"])
+            except Exception:
+                try:
+                    await observation.deliver(self.services, incomplete=True)
+                except Exception:
+                    logger.error("Workflow observation delivery failed.")
+                raise
+        await observation.deliver(self.services)
+        return result
 
     async def start(self, case_id: str, conversation_id: str) -> dict[str, str]:
         case_id = str(UUID(case_id))
@@ -88,10 +113,13 @@ class OrderResolutionRuntime:
             existing = await graph.aget_state(config)
             if existing.values:
                 raise RuntimeError("The case already has a checkpoint; reconcile before restarting.")
-            result = await graph.ainvoke(
+            result = await self._invoke(
+                graph,
                 {"case_id": case_id, "conversation_id": conversation_id},
                 config,
-                context=RunContext(self.services),
+                {"case_id": case_id, "conversation_id": conversation_id,
+                 "run": RunContext(self.services)},
+                phase="start",
             )
             if "__interrupt__" in result:
                 snapshot = await graph.aget_state(config)
@@ -119,10 +147,11 @@ class OrderResolutionRuntime:
             graph = build_graph(saver)
             snapshot = await graph.aget_state(config)
             _verify_waiting(snapshot, str(decision.case_id), decision.conversation_id)
-            result = await graph.ainvoke(
-                Command(resume={"decision": decision.decision}),
-                config,
-                context=RunContext(self.services, decision),
+            result = await self._invoke(
+                graph, Command(resume={"decision": decision.decision}), config,
+                {"case_id": str(decision.case_id), "conversation_id": decision.conversation_id,
+                 "run": RunContext(self.services, decision)},
+                phase="resume",
             )
             if result.get("outcome") != decision.decision or "__interrupt__" in result:
                 raise RuntimeError("The resumed workflow did not produce the bound decision.")
