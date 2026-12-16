@@ -98,8 +98,11 @@ and no running child operations. Parallel project/model writes are a
 plausible cause, not a confirmed root cause. The source fix makes the project
 depend on the model deployment. The operator's separate recovery preview
 showed only four creates: the project, its Insights connection and two
-originally scoped role assignments. No successful parent resource was
-replayed, and the preview is not a recovery result.
+originally scoped role assignments. The scoped deployment and all four
+operations then succeeded. Readback confirmed the project, both assignments
+bound to its system identity, and a non-shared Insights connection using
+`ProjectManagedIdentity`. No parent resource was replayed. The original
+deployment remains failed; this recovery does not prove runtime or telemetry.
 **Lesson:** serialize operations that share the Foundry account and reconcile
 actual child state before retrying only the missing resources.
 
