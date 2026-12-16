@@ -13,6 +13,7 @@ from order_resolution_langgraph.toolbox import (
     get_payment_summary,
     verify_delegated_review,
 )
+from order_resolution_langgraph.tracing import record_toolbox_failure
 
 
 class ToolboxTests(unittest.TestCase):
@@ -135,6 +136,25 @@ class ToolboxTests(unittest.TestCase):
         with patch.dict(sys.modules, self.modules), patch.dict(os.environ, self.env):
             return asyncio.run(operation(order_id="order-1", **args))
 
+    def invoke_native(self, respond):
+        import httpx
+
+        async_client = httpx.AsyncClient
+        credential = self.modules["azure.identity"].ManagedIdentityCredential()
+        with (
+            patch.dict(os.environ, self.env),
+            patch("azure.ai.agentserver.core.get_request_context", return_value=self.context),
+            patch("azure.identity.ManagedIdentityCredential", return_value=credential),
+            patch("azure.identity.get_bearer_token_provider", return_value=lambda: "synthetic"),
+            patch.object(
+                httpx, "AsyncClient",
+                side_effect=lambda **kwargs: async_client(
+                    transport=httpx.MockTransport(respond), **kwargs
+                ),
+            ),
+        ):
+            return asyncio.run(verify_delegated_review(**self.args))
+
     def test_exact_review_and_context_forwarded(self):
         self.invoke()
         http = self.calls[0][1]
@@ -227,32 +247,70 @@ class ToolboxTests(unittest.TestCase):
                 200, json={"jsonrpc": "2.0", "id": message["id"], "result": result}
             )
 
-        async_client = httpx.AsyncClient
-        credential = self.modules["azure.identity"].ManagedIdentityCredential()
-        with (
-            patch.dict(os.environ, self.env),
-            patch(
-                "azure.ai.agentserver.core.get_request_context",
-                return_value=self.context,
-            ),
-            patch("azure.identity.ManagedIdentityCredential", return_value=credential),
-            patch(
-                "azure.identity.get_bearer_token_provider",
-                return_value=lambda: "synthetic",
-            ),
-            patch.object(
-                httpx,
-                "AsyncClient",
-                side_effect=lambda **kwargs: async_client(
-                    transport=httpx.MockTransport(respond), **kwargs
-                ),
-            ),
-        ):
-            asyncio.run(verify_delegated_review(**self.args))
+        self.invoke_native(respond)
 
         self.assertEqual(calls[:2], ["initialize", "notifications/initialized"])
         self.assertEqual(calls.count("tools/call"), 1)
         self.assertEqual(self.calls, ["close"])
+
+    def test_native_initialize_failures_keep_safe_leaf_and_original_normalization(self):
+        import httpx
+
+        from order_resolution_langgraph.privacy import install_logging_privacy
+
+        install_logging_privacy()
+        for status in (401, 403, 429, 500, None):
+            with self.subTest(status=status):
+                methods = []
+
+                def respond(request):
+                    methods.append(json.loads(request.content)["method"])
+                    if status is None:
+                        raise httpx.ConnectError("private-network-message", request=request)
+                    return httpx.Response(
+                        status, headers={"x-private": "private-response-header"},
+                        json={"message": "private-response-body"},
+                    )
+
+                with self.assertLogs(level="INFO") as logs:
+                    with self.assertRaisesRegex(
+                        RuntimeError, r"^The delegated review verification failed\.$"
+                    ):
+                        self.invoke_native(respond)
+                self.assertEqual(methods, ["initialize"])
+                text = "\n".join(logs.output)
+                leaf = "ConnectError" if status is None else "HTTPStatusError"
+                code = "none" if status is None else str(status)
+                self.assertIn(f"leaf={leaf} http_status={code}", text)
+                self.assertNotIn("phase=toolbox_call", text)
+                for private in (
+                    "private-network-message", "private-response-header", "private-response-body",
+                    self.env["TOOLBOX_ENDPOINT"], self.args["case_id"],
+                ):
+                    self.assertNotIn(private, text)
+
+    def test_nested_failure_telemetry_is_bounded_and_ignores_response_data(self):
+        import httpx
+
+        request = httpx.Request("POST", "https://example.test/private-url")
+        status_error = httpx.HTTPStatusError(
+            "private-error-message", request=request,
+            response=httpx.Response(403, content=b"private-body"),
+        )
+        error = ExceptionGroup("private-group", [
+            ExceptionGroup("private-nested-group", [status_error]),
+            ValueError("private-unallowlisted-error"),
+        ])
+        with self.assertLogs("order_resolution_langgraph.tracing", level="WARNING") as logs:
+            record_toolbox_failure(error)
+        text = "\n".join(record.getMessage() for record in logs.records)
+        self.assertIn("leaf=HTTPStatusError http_status=403", text)
+        self.assertIn("leaf=other http_status=none", text)
+        self.assertNotIn("private-", text)
+        with self.assertLogs("order_resolution_langgraph.tracing", level="WARNING") as bounded:
+            record_toolbox_failure(ExceptionGroup("private-large-group", [error] * 100))
+        self.assertLessEqual(len(bounded.records), 8)
+        self.assertIn("truncated=True", "\n".join(record.getMessage() for record in bounded.records))
 
     def test_rejects_non_exact_authorization_and_tool_error(self):
         for error, value in (
