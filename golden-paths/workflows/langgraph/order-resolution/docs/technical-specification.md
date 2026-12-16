@@ -88,5 +88,7 @@ and Foundry's conversation and metadata augmentation remain unverified. Missing
 or mismatched authority evidence leaves the outcome unverified.
 
 Recovery backend verification: 43 backend tests passed against an isolated
-PostgreSQL 17 database. The native runtime hard-kill recovery and live
-deployment remain unverified until their own evidence is recorded.
+PostgreSQL 17 database. At `b5b4937`, the paired runtime hard-kill fixture
+passed against real FastAPI and isolated PostgreSQL with seeded delegated
+authority. Live deployment and recovery remain unverified; see the
+[runtime flow](technical-flow.md).

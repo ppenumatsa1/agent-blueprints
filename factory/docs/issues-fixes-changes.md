@@ -26,12 +26,66 @@ See the [master checklist](master-checklist.md#current-work) for current work.
 
 ## 2026-12-15 - LangGraph Order Resolution integration foundation
 
-The exact-head OSV scan found that `model-requirements.txt` was reported by
-the scanner but omitted from the gate's tracked dependency inventory. The
-inventory and report validation now include this naming pattern without
-relaxing missing-source or severity checks. The captured report still fails
-for critical and unclassified advisories; the affected component owners must
-resolve and reverify their dependency sets.
+### OSV coverage and dependency findings
+
+The OSV job on `b5b4937` reported incomplete evidence although its scanner
+ran and uploaded a report: the validator did not inventory the tracked
+`model-requirements.txt` that the scanner returned. The fix includes that
+filename pattern in inventory and validation while retaining unexpected-source,
+missing-source and severity rejection. Focused gate tests passed; replaying
+the captured report reached the severity check and still failed on 3 critical
+and 18 unclassified report occurrences. These counts include aliases and
+multiple sources, not unique vulnerabilities. Evaluation and runtime owners
+are assessing the affected dependencies; none are suppressed or resolved by
+the inventory fix. **Lesson:** test the gate against actual scanner source
+shapes, and distinguish evidence completeness from advisory remediation.
+See the [current checklist](master-checklist.md#current-work).
+
+### ORS-005 continuation recovery
+
+A process interruption after the review claim could leave the original
+decision committed while graph continuation and effect acknowledgement were
+incomplete. The cause was a missing coordinated pre-effect recovery path, not
+proof that the original decision should be submitted again. The API now records
+the original workload invocation and rotates a fenced continuation; the
+runtime uses a shared case lock, verifies the waiting checkpoint, and does
+not automatically take over after an effect starts. See the
+[callback contract](../../golden-paths/workflows/langgraph/order-resolution/docs/technical-specification.md)
+and [runtime flow](../../golden-paths/workflows/langgraph/order-resolution/docs/technical-flow.md).
+At `b5b4937`, a local hard-kill fixture with real FastAPI and PostgreSQL 17
+produced one recorded decision, one effect and one terminal event under two
+competing recovery workers. Delegation was fixture-seeded. **Lesson:** fence
+recovery against stale continuations and preserve authoritative decisions;
+live ingress, identity and stored Responses recovery remain unverified.
+
+### MCP cold start
+
+A Business fixture once exceeded its client timeout before a database read.
+Bounded diagnostics showed that first-use FastMCP imports can stall the shared
+event loop, but did not prove the cause of the original longer timeout. Two
+separate synthetic cohost first calls took 9.734 and 1.156 seconds against a
+10-second client timeout. No timeout or production behavior was changed.
+**Lesson:** measure cold paths separately and preserve timeouts and
+authorization until the cause is established; deployed cohost timing with
+real Entra, managed identity and TLS remains unverified.
+
+### Hosted privacy and image provenance
+
+The provisional SDK emitted conversation identifiers in logs; the runtime
+now applies privacy controls at logging and tracing boundaries. Synthetic
+canary tests passed locally and in the built Linux image, but do not prove
+every SDK path or Azure export. The first Windows-archive image matched source
+only after line-ending normalization, not byte-for-byte. A subsequent LF Git
+archive at `b5b4937` matched all 30 hosted files against Git blobs before
+building local image ID
+`sha256:bc022389d06f4aafee896217b3a00bb842ecdc857d6337a13583db8edfdb7235`.
+It is a local image ID, not a registry manifest digest. **Lesson:** exercise
+real SDK emission paths with synthetic secrets and distinguish Git bytes,
+build context and registry provenance; live export and publication are open.
+See the [runtime privacy flow](../../golden-paths/workflows/langgraph/order-resolution/docs/technical-flow.md)
+and [deployment runbook](../../golden-paths/workflows/langgraph/order-resolution/deployment/README.md).
+
+### Integration evidence
 
 Integrated the hosted runtime and its PostgreSQL-backed recovery fixtures
 with the matching FastAPI continuation contract. The new exact-head
@@ -56,7 +110,8 @@ Integrated the FastAPI pre-effect review recovery contract at `7cc5f7cc`.
 All 43 backend tests passed locally after applying migration `0014` to
 isolated PostgreSQL 17. Tests covered unauthorized recovery, stale
 continuation rejection, concurrent claims, and the effect/recovery race.
-The paired hosted runtime and independent ORS-005 crash exercise remain open.
+The paired hosted runtime crash exercise was subsequently verified locally,
+as recorded above; deployed recovery remains open.
 
 At application source `cd1da369`, two local in-process FastAPI/Business
 cohost runs used synthetic signed identities and fresh PostgreSQL 17
