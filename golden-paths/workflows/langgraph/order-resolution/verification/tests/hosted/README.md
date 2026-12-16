@@ -25,3 +25,14 @@ python -m unittest discover -s golden-paths\workflows\langgraph\order-resolution
 
 Without `PROBE_DATABASE_URL` the test is skipped, not passed. On Windows the
 test host selects an event loop supported by psycopg.
+
+The provisional runtime also has a PostgreSQL test using synthetic callbacks.
+After installing the runtime's hash-locked dependencies, set `PYTHONPATH` to
+`golden-paths\workflows\langgraph\order-resolution\hosted-agent\src` and run:
+
+```powershell
+python -m unittest discover -s golden-paths\workflows\langgraph\order-resolution\verification\tests\hosted -p test_runtime_postgres.py -v
+```
+
+This exercises new saver connections and native approval and rejection, not
+managed-identity authentication, real authorization, or process recovery.

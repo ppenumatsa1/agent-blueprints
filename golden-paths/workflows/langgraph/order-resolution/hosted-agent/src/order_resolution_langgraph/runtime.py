@@ -1,0 +1,129 @@
+"""Invocation orchestration around the native graph and application authority."""
+
+import hashlib
+import hmac
+import json
+from contextlib import AbstractAsyncContextManager
+from typing import Any, Awaitable, Callable
+from uuid import NAMESPACE_URL, UUID, uuid5
+
+from langgraph.types import Command
+
+from .business import BusinessClient
+from .graph import ReviewDecision, RunContext, build_graph
+
+
+ReviewVerifier = Callable[[ReviewDecision], Awaitable[None]]
+
+
+def _request_id(case_id: str, services: BusinessClient, conversation_id: str) -> str:
+    identity = json.dumps(
+        [
+            "order-resolution-hosted-approval-v1",
+            case_id,
+            services.caller.user_id,
+            services.caller.session_id,
+            conversation_id,
+            "foundry-responses",
+        ],
+        ensure_ascii=False,
+        separators=(",", ":"),
+    )
+    return f"ordr-delegated-{uuid5(NAMESPACE_URL, identity)}"
+
+
+def _verify_waiting(snapshot: Any, case_id: str, conversation_id: str) -> None:
+    values = snapshot.values
+    if (
+        not isinstance(values, dict)
+        or values.get("case_id") != case_id
+        or values.get("conversation_id") != conversation_id
+        or snapshot.next != ("hitl",)
+        or len(snapshot.interrupts) != 1
+        or snapshot.interrupts[0].value != {"kind": "review", "case_id": case_id}
+    ):
+        raise PermissionError("The checkpoint is not the bound waiting workflow.")
+
+
+def _verify_review_authority(result: dict[str, Any], decision: ReviewDecision) -> None:
+    case = result.get("case")
+    proposal = result.get("proposal")
+    if not isinstance(case, dict) or not isinstance(proposal, dict):
+        raise PermissionError("The authoritative review is invalid.")
+    digest = hashlib.sha256(decision.handle.encode("utf-8")).hexdigest()
+    recorded_digest = proposal.get("decision_handle_digest")
+    if (
+        str(case.get("id")) != str(decision.case_id)
+        or case.get("request_id") != decision.handle
+        or case.get("decision") != decision.decision
+        or str(proposal.get("case_id")) != str(decision.case_id)
+        or proposal.get("proposal_version") != decision.proposal_version
+        or proposal.get("action") != decision.action
+        or proposal.get("destination_id") != decision.destination_id
+        or proposal.get("decision_channel") != decision.channel
+        or not isinstance(recorded_digest, str)
+        or not hmac.compare_digest(recorded_digest, digest)
+    ):
+        raise PermissionError("The review does not match the authoritative proposal.")
+
+
+class OrderResolutionRuntime:
+    def __init__(
+        self,
+        services: BusinessClient,
+        saver_factory: Callable[[], AbstractAsyncContextManager],
+        verify_review: ReviewVerifier,
+    ):
+        self.services = services
+        self.saver_factory = saver_factory
+        self.verify_review = verify_review
+
+    async def start(self, case_id: str, conversation_id: str) -> dict[str, str]:
+        case_id = str(UUID(case_id))
+        await self.services.bind_start(case_id, conversation_id)
+        thread = await self.services.thread(case_id, conversation_id)
+        config = {"configurable": {"thread_id": thread}}
+        async with self.saver_factory() as saver:
+            graph = build_graph(saver)
+            existing = await graph.aget_state(config)
+            if existing.values:
+                raise RuntimeError("The case already has a checkpoint; reconcile before restarting.")
+            result = await graph.ainvoke(
+                {"case_id": case_id, "conversation_id": conversation_id},
+                config,
+                context=RunContext(self.services),
+            )
+            if "__interrupt__" in result:
+                snapshot = await graph.aget_state(config)
+                _verify_waiting(snapshot, case_id, conversation_id)
+                await self.services.prepare_approval(
+                    case_id, conversation_id, _request_id(case_id, self.services, conversation_id)
+                )
+                return {"case_id": case_id, "decision": "pending"}
+            outcome = result.get("outcome")
+            if outcome not in ("automatic", "failed"):
+                raise RuntimeError("The workflow did not produce an expected outcome.")
+            output = {"case_id": case_id, "decision": outcome}
+            if outcome == "failed":
+                output["failure_code"] = result["candidate"]["resolution_failure"]
+            return output
+
+    async def review(self, decision: ReviewDecision) -> dict[str, str]:
+        if not decision.handle.startswith("ordr-delegated-"):
+            raise PermissionError("The decision requires delegated review.")
+        await self.verify_review(decision)
+        thread = await self.services.claim_review(decision)
+        _verify_review_authority(await self.services.read_review(decision), decision)
+        config = {"configurable": {"thread_id": thread}}
+        async with self.saver_factory() as saver:
+            graph = build_graph(saver)
+            snapshot = await graph.aget_state(config)
+            _verify_waiting(snapshot, str(decision.case_id), decision.conversation_id)
+            result = await graph.ainvoke(
+                Command(resume={"decision": decision.decision}),
+                config,
+                context=RunContext(self.services, decision),
+            )
+            if result.get("outcome") != decision.decision or "__interrupt__" in result:
+                raise RuntimeError("The resumed workflow did not produce the bound decision.")
+            return {"case_id": str(decision.case_id), "decision": decision.decision}
