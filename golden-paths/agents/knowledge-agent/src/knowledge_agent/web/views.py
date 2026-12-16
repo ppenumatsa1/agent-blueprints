@@ -14,6 +14,7 @@ from openai import OpenAIError
 
 from knowledge_agent.preflight import ReadFailure
 from knowledge_agent.web.identity import (
+    DownstreamConsentRequired,
     SignInRequired,
     client,
     persist_cache,
@@ -47,6 +48,23 @@ def sign_in(request: HttpRequest) -> HttpResponse:
         redirect_uri=settings.ENTRA_REDIRECT_URI,
     )
     request.session["auth_flow"] = flow
+    request.session["auth_purpose"] = "sign_in"
+    persist_cache(request, app)
+    return redirect(flow["auth_uri"])
+
+
+@never_cache
+@require_GET
+def source_access(request: HttpRequest) -> HttpResponse:
+    if not request.user.is_authenticated:
+        return HttpResponse("Sign-in required.", status=401)
+    app = client(request)
+    flow = app.initiate_auth_code_flow(
+        settings.GRAPH_SCOPES,
+        redirect_uri=settings.ENTRA_REDIRECT_URI,
+    )
+    request.session["auth_flow"] = flow
+    request.session["auth_purpose"] = "source_access"
     persist_cache(request, app)
     return redirect(flow["auth_uri"])
 
@@ -56,7 +74,8 @@ def sign_in(request: HttpRequest) -> HttpResponse:
 def callback(request: HttpRequest) -> HttpResponse:
     app = client(request)
     flow = request.session.pop("auth_flow", None)
-    if flow is None:
+    purpose = request.session.pop("auth_purpose", None)
+    if flow is None or purpose not in {"sign_in", "source_access"}:
         return HttpResponse("Sign-in state missing. Start sign-in again.", status=400)
     try:
         result = app.acquire_token_by_auth_code_flow(flow, request.GET.dict())
@@ -75,8 +94,18 @@ def callback(request: HttpRequest) -> HttpResponse:
         )
         if account is None:
             raise SignInRequired("Target account not found in delegated cache.")
+        if purpose == "source_access" and (
+            not request.user.is_authenticated
+            or request.user.get_username() != actor
+            or request.session.get("home_account_id") != account.get("home_account_id")
+            or not isinstance(result.get("access_token"), str)
+        ):
+            raise SignInRequired("Source authorization must use the signed-in account.")
     except (ValueError, SignInRequired):
         return HttpResponse("Sign-in failed. No source or conversation access granted.", status=401)
+    if purpose == "source_access":
+        persist_cache(request, app)
+        return redirect("/")
     # A new login must not inherit another actor's conversation or cached credentials.
     request.session.flush()
     user, _ = get_user_model().objects.get_or_create(username=actor)
@@ -117,11 +146,26 @@ def home(request: HttpRequest) -> HttpResponse:
                     return HttpResponse("Unexpected request fields.", status=400)
                 context["answer"] = answer(request, question)
         context["documents"] = documents(request)
+    except DownstreamConsentRequired:
+        return render(
+            request,
+            "home.html",
+            {
+                "error": (
+                    "The agent requires downstream consent, which this application "
+                    "cannot complete yet."
+                )
+            },
+            status=401,
+        )
     except SignInRequired:
         return render(
             request,
             "home.html",
-            {"error": "Source authorization or sign-in required. No answer is available."},
+            {
+                "error": "Source authorization or sign-in required. No answer is available.",
+                "authorization_required": True,
+            },
             status=401,
         )
     except (ReadFailure, AzureError, OpenAIError):

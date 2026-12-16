@@ -24,6 +24,9 @@
         <form method="post">{% csrf_token %}<input type="hidden" name="action" value="reset"><button>New conversation</button></form>
       </nav>
       {% if error %}<p role="alert" class="error">{{ error }}</p>{% endif %}
+      {% if authorization_required %}
+        <p><a href="/auth/source-access">Authorize document access</a> using this signed-in account, or <a href="/auth/sign-in">sign in again</a>.</p>
+      {% endif %}
       <div class="grid">
         <section>
           <h2>Ask your documents</h2>
@@ -33,16 +36,26 @@
             <p id="hint">Follow-up questions use this signed-in session's native conversation.</p>
             <button type="submit" class="button">Ask Knowledge Agent</button>
           </form>
-          {% if answer %}<h3>Answer and native citations</h3><div class="answer" tabindex="0" aria-label="Agent answer">{{ answer }}</div>{% endif %}
+          {% if answer %}
+            <h3>Answer</h3><div class="answer" tabindex="0" aria-label="Agent answer">{{ answer.text }}</div>
+            <h3>Sources</h3>
+            {% if answer.citations %}
+              <ul>{% for citation in answer.citations %}
+                <li><a href="{{ citation.url }}" target="_blank" rel="noopener noreferrer">{{ citation.name }}</a></li>
+              {% endfor %}</ul>
+            {% else %}
+              <p>No supported source links were returned with this answer.</p>
+            {% endif %}
+          {% endif %}
         </section>
         <section aria-labelledby="documents-heading">
           <h2 id="documents-heading">Available documents</h2>
-          <p>Live listing from SharePoint with your delegated identity.</p>
-          <ul>{% for document in documents %}
+          <p>Live listing from SharePoint with your delegated identity. Inaccessible or unavailable collections may not appear.</p>
+          {% if documents is not None %}<ul>{% for document in documents %}
             <li><a href="{{ document.url }}" target="_blank" rel="noopener noreferrer">{{ document.name }}</a></li>
           {% empty %}
             <li>No accessible documents are available in the configured collections.</li>
-          {% endfor %}</ul>
+          {% endfor %}</ul>{% else %}<p>Document listing is unavailable.</p>{% endif %}
         </section>
       </div>
       <aside><h2>Channel readiness</h2><p>This web surface is not evidence that Teams or native voice authorization has passed. Those integrations require independent live checks; no browser speech or application-identity fallback is substituted.</p></aside>

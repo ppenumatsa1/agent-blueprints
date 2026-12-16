@@ -5,12 +5,15 @@ from unittest.mock import Mock, patch
 import msal
 from django.contrib.auth import get_user_model
 from django.test import Client, TestCase
+from django.test.utils import override_settings
+from openai.types.responses.response_output_message import ResponseOutputMessage
 
 from knowledge_agent.preflight import ReadFailure
-from knowledge_agent.web.identity import SignInRequired, principal
+from knowledge_agent.web.identity import DownstreamConsentRequired, SignInRequired, principal
 from knowledge_agent.web.identity import token as delegated_token
-from knowledge_agent.web.services import Document, source_url
+from knowledge_agent.web.services import Answer, Document, source_url
 from knowledge_agent.web.services import answer as native_answer
+from knowledge_agent.web.services import documents as native_documents
 
 
 class WebBoundaryTests(TestCase):
@@ -39,6 +42,9 @@ class WebBoundaryTests(TestCase):
         self.assertEqual(response.status_code, 401)
         documents.assert_not_called()
         self.assertNotContains(response, "invoice?", status_code=401)
+        self.assertContains(response, "Document listing is unavailable.", status_code=401)
+        self.assertContains(response, "/auth/source-access", status_code=401)
+        self.assertNotContains(response, "No accessible documents", status_code=401)
 
     @patch("knowledge_agent.web.views.documents", return_value=[])
     @patch("knowledge_agent.web.views.answer")
@@ -64,7 +70,10 @@ class WebBoundaryTests(TestCase):
     @patch("knowledge_agent.web.views.documents")
     @patch("knowledge_agent.web.views.answer")
     def test_model_and_filename_html_are_escaped(self, answer: Mock, documents: Mock) -> None:
-        answer.return_value = '<script>alert("model")</script>'
+        answer.return_value = Answer(
+            '<script>alert("model")</script>',
+            (Document("<script>source</script>", "https://synthetic.sharepoint.com/source"),),
+        )
         documents.return_value = [
             Document("<img src=x onerror=alert(1)>", "https://synthetic.sharepoint.com/file")
         ]
@@ -72,6 +81,8 @@ class WebBoundaryTests(TestCase):
         self.assertContains(response, "&lt;script&gt;")
         self.assertContains(response, "&lt;img")
         self.assertNotContains(response, '<script>alert("model")</script>')
+        self.assertContains(response, "&lt;script&gt;source&lt;/script&gt;")
+        self.assertContains(response, 'href="https://synthetic.sharepoint.com/source"')
         self.assertEqual(response["Cache-Control"], "no-store")
         self.assertIn("frame-ancestors 'none'", response["Content-Security-Policy"])
 
@@ -116,6 +127,171 @@ class WebBoundaryTests(TestCase):
         with self.assertRaises(SignInRequired):
             native_answer(Mock(), "protected question")
         project.assert_not_called()
+
+    @patch("knowledge_agent.web.services.AIProjectClient")
+    @patch("knowledge_agent.web.services.token")
+    def test_native_url_citations_are_safe_and_other_annotations_are_not_links(
+        self, token: Mock, project: Mock
+    ) -> None:
+        runtime = project.return_value.__enter__.return_value.get_openai_client.return_value
+        runtime = runtime.__enter__.return_value
+        runtime.conversations.create.return_value.id = "synthetic-conversation"
+        message = ResponseOutputMessage.model_validate(
+            {
+                "id": "message",
+                "role": "assistant",
+                "type": "message",
+                "status": "completed",
+                "content": [
+                    {
+                        "type": "output_text",
+                        "text": "Synthetic answer",
+                        "annotations": [
+                            {
+                                "type": "url_citation",
+                                "title": "Authorized source",
+                                "url": "https://synthetic.sharepoint.com/source",
+                                "start_index": 0,
+                                "end_index": 1,
+                            },
+                            {
+                                "type": "url_citation",
+                                "title": "Untrusted",
+                                "url": "https://attacker.invalid/source",
+                                "start_index": 0,
+                                "end_index": 1,
+                            },
+                            {
+                                "type": "file_citation",
+                                "filename": "unresolved",
+                                "file_id": "id",
+                                "index": 0,
+                            },
+                        ],
+                    }
+                ],
+            }
+        )
+        runtime.responses.create.return_value = SimpleNamespace(
+            status="completed", output_text="Synthetic answer", output=[message]
+        )
+        request = Mock()
+        request.session = {}
+        result = native_answer(request, "Question")
+        self.assertEqual(result.text, "Synthetic answer")
+        self.assertEqual(
+            result.citations,
+            (Document("Authorized source", "https://synthetic.sharepoint.com/source"),),
+        )
+        self.assertEqual(request.session["conversation_id"], "synthetic-conversation")
+        self.assertEqual(token.call_count, 2)
+
+    @patch("knowledge_agent.web.services.AIProjectClient")
+    @patch("knowledge_agent.web.services.token")
+    def test_native_consent_and_incomplete_responses_discard_text(
+        self, token: Mock, project: Mock
+    ) -> None:
+        runtime = project.return_value.__enter__.return_value.get_openai_client.return_value
+        runtime = runtime.__enter__.return_value
+        runtime.conversations.create.return_value.id = "synthetic-conversation"
+        request = Mock()
+        request.session = {}
+        output = Mock()
+        output.model_dump.return_value = {"type": "oauth_consent_request"}
+        runtime.responses.create.return_value = SimpleNamespace(
+            status="completed", output_text="must not be shown", output=[output]
+        )
+        with self.assertRaises(DownstreamConsentRequired):
+            native_answer(request, "Question")
+        output.model_dump.return_value = {"type": "message"}
+        runtime.responses.create.return_value.status = "incomplete"
+        with self.assertRaises(ReadFailure):
+            native_answer(request, "Question")
+
+    @patch("knowledge_agent.web.views.answer", side_effect=DownstreamConsentRequired())
+    def test_downstream_consent_is_not_misrepresented_as_graph_consent(self, answer: Mock) -> None:
+        response = self.client.post("/", {"question": "Question"})
+        self.assertContains(response, "cannot complete yet", status_code=401)
+        self.assertNotContains(response, "/auth/source-access", status_code=401)
+
+    @override_settings(DRIVE_IDS=["permitted", "denied"])
+    @patch("knowledge_agent.web.services.collect")
+    @patch("knowledge_agent.web.services.token")
+    def test_listing_uses_delegation_and_omits_inaccessible_collections(
+        self, token: Mock, collect: Mock
+    ) -> None:
+        collect.side_effect = [
+            [
+                {"name": "Allowed", "file": {}, "webUrl": "https://synthetic.sharepoint.com/a"},
+                {"name": "Folder", "webUrl": "https://synthetic.sharepoint.com/folder"},
+                {"name": "Spoof", "file": {}, "webUrl": "https://attacker.invalid/a"},
+            ],
+            ReadFailure(403, "HttpError"),
+        ]
+        result = native_documents(Mock())
+        self.assertEqual(result, [Document("Allowed", "https://synthetic.sharepoint.com/a")])
+        token.assert_called_once()
+        collect.side_effect = ReadFailure(500, "HttpError")
+        with self.assertRaises(ReadFailure):
+            native_documents(Mock())
+
+    @patch("knowledge_agent.web.views.client")
+    def test_source_consent_binds_to_existing_actor_and_preserves_conversation(
+        self, client: Mock
+    ) -> None:
+        oid = "40000000-0000-4000-8000-000000000004"
+        self.user.username = f"10000000-0000-4000-8000-000000000001:{oid}"
+        self.user.save()
+        session = self.client.session
+        session["home_account_id"] = "home-a"
+        session["conversation_id"] = "private-a"
+        session["auth_flow"] = {"state": "synthetic"}
+        session["auth_purpose"] = "source_access"
+        session.save()
+        app = client.return_value
+        app.acquire_token_by_auth_code_flow.return_value = {
+            "id_token_claims": {"tid": "10000000-0000-4000-8000-000000000001", "oid": oid},
+            "access_token": "synthetic",
+        }
+        app.get_accounts.return_value = [
+            {
+                "local_account_id": oid,
+                "realm": "10000000-0000-4000-8000-000000000001",
+                "home_account_id": "home-a",
+            }
+        ]
+        app.token_cache.serialize.return_value = "updated-cache"
+        response = self.client.get("/auth/callback")
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.client.session["conversation_id"], "private-a")
+        self.assertEqual(self.client.session["token_cache"], "updated-cache")
+
+        session = self.client.session
+        session["auth_flow"] = {"state": "synthetic"}
+        session["auth_purpose"] = "source_access"
+        session.save()
+        app.get_accounts.return_value[0]["home_account_id"] = "home-b"
+        app.token_cache.serialize.return_value = "wrong-account-cache"
+        response = self.client.get("/auth/callback")
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(self.client.session["token_cache"], "updated-cache")
+        self.assertEqual(self.client.session["conversation_id"], "private-a")
+
+    @patch("knowledge_agent.web.views.client")
+    def test_source_consent_requires_sign_in_and_requests_graph_scopes(self, client: Mock) -> None:
+        self.assertEqual(Client().get("/auth/source-access").status_code, 401)
+        app = client.return_value
+        app.initiate_auth_code_flow.return_value = {
+            "auth_uri": "https://login.microsoftonline.com/"
+        }
+        app.token_cache.serialize.return_value = "{}"
+        response = self.client.get("/auth/source-access")
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            app.initiate_auth_code_flow.call_args.args[0],
+            ["https://graph.microsoft.com/Files.Read.All"],
+        )
+        self.assertEqual(self.client.session["auth_purpose"], "source_access")
 
     @patch("knowledge_agent.web.identity.time.time", return_value=1700000000)
     @patch("knowledge_agent.web.identity.client")
@@ -173,5 +349,6 @@ class WebBoundaryTests(TestCase):
             "https://synthetic.sharepoint.com.attacker.invalid/a",
             "https://user:token@synthetic.sharepoint.com/a",
             "https://synthetic.sharepoint.com:8443/a",
+            "https://[invalid/a",
         ):
             self.assertIsNone(source_url(url))

@@ -8,7 +8,7 @@ from django.conf import settings
 from django.http import HttpRequest
 
 from knowledge_agent.preflight import AzureReader, ReadFailure, collect
-from knowledge_agent.web.identity import DelegatedCredential, token
+from knowledge_agent.web.identity import DelegatedCredential, DownstreamConsentRequired, token
 
 
 @dataclass(frozen=True)
@@ -17,10 +17,19 @@ class Document:
     url: str
 
 
+@dataclass(frozen=True)
+class Answer:
+    text: str
+    citations: tuple[Document, ...]
+
+
 def source_url(value: object) -> str | None:
     if not isinstance(value, str):
         return None
-    url = urlsplit(value)
+    try:
+        url = urlsplit(value)
+    except ValueError:
+        return None
     if (
         url.scheme != "https"
         or url.netloc != settings.SHAREPOINT_HOST
@@ -59,7 +68,7 @@ def documents(request: HttpRequest) -> list[Document]:
     return result
 
 
-def answer(request: HttpRequest, question: str) -> str:
+def answer(request: HttpRequest, question: str) -> Answer:
     # Require both resources' user consent before any conversation/tool call.
     token(request, settings.AI_SCOPES)
     token(request, settings.GRAPH_SCOPES)
@@ -90,9 +99,24 @@ def answer(request: HttpRequest, question: str) -> str:
         if any(
             item.model_dump().get("type") == "oauth_consent_request" for item in response.output
         ):
-            from knowledge_agent.web.identity import SignInRequired
-
-            raise SignInRequired("Downstream source consent required; no answer accepted.")
+            raise DownstreamConsentRequired("Downstream consent required; no answer accepted.")
         if response.status != "completed" or not response.output_text:
             raise ReadFailure(None, "IncompleteAgentResponse")
-        return response.output_text
+        citations: list[Document] = []
+        for item in response.output:
+            data = item.model_dump()
+            if data.get("type") != "message" or data.get("status") != "completed":
+                continue
+            for content in data.get("content", []):
+                if content.get("type") != "output_text":
+                    continue
+                for annotation in content.get("annotations", []):
+                    if annotation.get("type") != "url_citation":
+                        continue
+                    url = source_url(annotation.get("url"))
+                    title = annotation.get("title")
+                    if url and isinstance(title, str) and title.strip():
+                        citation = Document(title, url)
+                        if citation not in citations:
+                            citations.append(citation)
+        return Answer(response.output_text, tuple(citations))

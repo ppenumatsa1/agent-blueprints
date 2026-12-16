@@ -14,6 +14,10 @@ class SignInRequired(Exception):
     pass
 
 
+class DownstreamConsentRequired(SignInRequired):
+    pass
+
+
 def client(request: HttpRequest) -> msal.ConfidentialClientApplication:
     cache = msal.SerializableTokenCache()
     if serialized := request.session.get("token_cache"):
