@@ -138,6 +138,10 @@ registrations and the actual hosted identity:
 
 ## 3. Pin the hosted and application release
 
+Follow the [native hosted publication contract](../docs/hosted-publication.md)
+for the isolated bootstrap, Blueprint/Toolbox delegation, endpoint readback
+and version pin. Resolve the staging order before any live application write.
+
 Build both application images from the integrated project root with
 `docker build -f .\backend\Dockerfile ... .` and
 `docker build -f .\frontend\Dockerfile ... .` (include the three Studio build

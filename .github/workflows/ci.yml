@@ -283,11 +283,13 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Compile the LangGraph Azure foundation without deploying
+      - name: Compile the LangGraph Azure foundation and applications without deploying
         working-directory: ${{ env.LANGGRAPH_ORDER_RESOLUTION }}
         run: |
           az bicep version || az bicep install --version v0.49.2
           az bicep build --file infra/main.bicep --stdout >/dev/null
+          az bicep build --file infra/applications.bicep --stdout >/dev/null
+          az bicep build-params --file infra/applications.example.bicepparam --stdout >/dev/null
 
   langgraph-evidence-tools:
     runs-on: ubuntu-latest

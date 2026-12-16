@@ -78,9 +78,13 @@ registry image built from `968711f`, but there was no integrated Azure
 application deployment definition or end-to-end identity, Toolbox and Foundry
 publication contract. Foundation resources and a registry image do not run the
 application. The local Compose fixture uses database credentials without
-TLS; it is not an Azure deployment path. Recovery is open: add and verify the
-application and migration definitions, then validate the live passwordless
-database, application authentication, and hosted delegated path separately.
+TLS; it is not an Azure deployment path. The source fix adds a separate
+[ACA release and migration guide](../../golden-paths/workflows/langgraph/order-resolution/deployment/applications.md)
+and [native hosted publication contract](../../golden-paths/workflows/langgraph/order-resolution/docs/hosted-publication.md).
+The app and example parameters compiled offline with Bicep 0.49.2; the
+existing infrastructure CI job now compiles both. Live recovery is open:
+verify the app what-if, supported staging order, passwordless database,
+application authentication, and hosted delegated path on the selected target.
 **Lesson:** record foundation, image publication, deployed application and
 live workflow evidence separately. A green local lane cannot close a missing
 deployment contract.

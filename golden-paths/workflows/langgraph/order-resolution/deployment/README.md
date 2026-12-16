@@ -1,12 +1,13 @@
 # Isolated Azure operations
 
-This is a **foundation candidate, not an end-to-end deployment**. A local
-hosted image exists for source `c8d130d`, but no integrated Azure application
-deployment manifest or live hosted verification is established here. Do not
-provision until the selected integrated probe and its caller/thread-binding
-and PostgreSQL managed-identity/TLS approach, target, cost and full what-if
-are verified. Actual Azure access must then be verified before sending live
-workflow traffic. The local synthetic probe is not a deployable host.
+This runbook covers the **foundation, not end-to-end deployment**. The
+[application release](applications.md) and
+[native hosted publication contract](../docs/hosted-publication.md) cover
+separate operations. Neither offline compilation nor a registry image
+establishes live readiness. Before the selected writes, verify the integrated
+probe and its caller/thread binding, PostgreSQL managed-identity/TLS approach,
+target, cost and applicable full what-if. Verify actual Azure access before
+sending workflow traffic. The local synthetic probe is not a deployable host.
 
 Use one authorized cloud-write operator and the already authenticated Azure
 CLI principal. Do not sign in for another person, switch the shared CLI
