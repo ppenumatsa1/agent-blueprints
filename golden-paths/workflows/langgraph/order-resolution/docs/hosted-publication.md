@@ -1,0 +1,238 @@
+# Isolated hosted identity and publication contract
+
+This is the hosted handoff for integrated source
+`968711f5028e86ba5b460bdb99175586b3b56746`. Use the
+[isolated deployment runbook](../deployment/README.md) for foundation and image
+operations. This contract does not authorize Azure or directory writes. The
+authorized Azure operator owns those operations. Keep actual IDs, endpoints,
+credentials and evidence in the private operator record. The accepted MAF
+flow establishes the two-hop pattern, not consent or permission for these new
+LangGraph principals.
+
+## 1. Prepare the isolated app and database boundary
+
+1. Register a single-tenant SPA and API. Put only the exact deployed redirect
+   URI on the SPA (`spa.redirectUris`, no secret). Use a v2 API access token
+   resource with identifier `api://<api-client-id>`; expose delegated
+   `workflow.read`, `workflow.write`, and `workflow.approve`. Declare only
+   those permissions on the SPA for the selected operations. Build with
+   `VITE_ENTRA_TENANT_ID`, `VITE_ENTRA_SPA_CLIENT_ID` and
+   `VITE_ENTRA_API_APP_ID_URI`; route API traffic to its explicit HTTPS origin.
+   Set API `CORS_ORIGINS` to
+   the exact SPA origin. The application, not Container Apps Easy Auth, owns
+   API JWT checks. Verify issuer, audience, tenant, human actor and policy
+   using the actual token type expected by each service without collecting tokens.
+2. Attach the foundation API UAMI to the API app. On the **API app
+   registration**, configure a
+   [federated identity credential](https://learn.microsoft.com/en-us/entra/workload-id/workload-identity-federation-config-app-trust-managed-identity):
+   issuer `https://login.microsoftonline.com/<tenant-id>/v2.0`,
+   subject = API UAMI **principal/object ID**, audiences =
+   `["api://AzureADTokenExchange"]`. Set the UAMI **client ID** in
+   `API_MANAGED_IDENTITY_CLIENT_ID` and `OBO_MANAGED_IDENTITY_CLIENT_ID`.
+   The API requests `api://AzureADTokenExchange/.default` for its client
+   assertion; no `ENTRA_API_CLIENT_SECRET` in this lane.
+3. Use the Business resource matching the selected deployment. For standalone
+   Business, register a separate single-tenant v2 API with
+   `api://<business-client-id>`, set `BUSINESS_AUDIENCE` to its client UUID and
+   `BUSINESS_RESOURCE_URL` to the Business HTTPS origin; Toolbox target is
+   `<business-origin>/mcp`. The supported cohosted composition instead uses
+   the API registration and token audience, `BUSINESS_RESOURCE_URL` =
+   `<api-origin>/api/business`, MCP target = `<api-origin>/api/business/mcp`,
+   and `ORDER_RESOLUTION_NATIVE_BUSINESS_ENABLED=true`. Do not mix the
+   standalone audience with the cohosted route. In either case verify exact
+   `BUSINESS_ALLOWED_HOSTS`, intended origins and dedicated reader UAMI
+   (`BUSINESS_DATABASE_MI_CLIENT_ID`); set `BUSINESS_ALLOWED_CLIENT_IDS` to
+   the verified delegated OAuth client UUID (`azp`), not a principal object
+   ID, Blueprint app ID or guessed runtime UAMI client ID.
+4. Read back the running PostgreSQL server, approved egress and actual FQDN.
+   The Entra administrator maps API writer, Business reader and hosted
+   runtime independently to database roles by their verified principal
+   IDs. Use TLS `verify-full` and refreshing Entra tokens for
+   `https://ossrdbms-aad.database.windows.net/.default`. The API owner applies
+   the integrated application migrations through `0014` with a separate
+   migration principal. Grant the Business role only `CONNECT`, schema
+   `USAGE`, and `SELECT` for selected
+   [queries](../business-service/src/business_service/database.py): `wf_cases`,
+   `order_resolution_proposals`, `order_resolution_hosted_decision_intents`,
+   `order_resolution_hosted_bindings`, `order_demo_case_orders`,
+   `order_demo_payments`, and for order reads `order_demo_orders` and
+   `order_demo_customers`. No writes. Verify SQL privilege with the deployed
+   reader identity; a successful login is not enough.
+   Give the writer only application-operation privileges.
+5. In a separate checkpoint database (no application-table access), use
+  the exact image's `AsyncPostgresSaver.setup()` with a migration principal
+  on an autocommit connection. Bind the runtime's mapped login to the schema
+  search path where setup created the tables. Grant `CONNECT`, schema
+  `USAGE`, and the saver reads and upserts: `SELECT` on `checkpoints`,
+  `checkpoint_blobs`, and `checkpoint_writes`; `INSERT` on all three;
+  `UPDATE` on `checkpoints` and `checkpoint_writes`. Keep migration-table
+  access with the migration principal. Do not grant runtime DDL, ownership,
+  checkpoint deletion or application-table access.
+   Verify these operations with the actual runtime identity. The runtime
+   does not run setup. Every replica must use the same checkpoint database
+   for the case advisory lock. If the hosted identity is not yet materialized,
+   prepare schema first and apply its principal mapping after step 2 below.
+
+## 2. Establish the first-create boundary
+
+Foundry [activates the endpoint on create](https://learn.microsoft.com/en-us/azure/foundry/agents/how-to/configure-agent)
+and serves the latest version by default. Check effective
+`Microsoft.CognitiveServices/accounts/AIServices/endpoints/interact/action`
+including inherited project, account, group, subscription and management
+group access. A fresh resource group, fixed route or a `404` does not prove
+isolation. Verify platform-only ingress and that direct clients cannot supply
+trusted user/session/call headers. Stop before create if any unauthorized
+principal can invoke or immediate activation is not approved.
+
+The documented delegated-connection flow requires an **existing agent with
+the AgentBlueprint scheme** before creating its connection. Conversely the
+live workflow needs the verified versioned Toolbox and the platform-issued
+hosted identity. This is a staged bootstrap, not one atomic deployment. If
+the approved plan only allows first create with the final bound Toolbox, or
+the required bootstrap inputs cannot be supplied without placeholders, stop:
+reconcile the supported bootstrap path with the Azure operator before writing.
+Do not use a synthetic host, direct Business bypass, or test workflow traffic
+to discover missing permissions.
+
+For a separately authorized no-workflow-traffic bootstrap, use only the
+verified image and target. Startup validates the Toolbox URL and label but
+does not discover tools until a workflow turn. The recovery worker starts
+immediately: the bootstrap must have no admitted cases/recovery records and
+must not have callback permission before the actual identity is verified.
+An existing, read-back, same-project non-business Toolbox version may
+satisfy the startup configuration only if separately approved and verified
+not to expose protected tools; a synthetic URL, assumed empty Toolbox, or
+an unverified platform draft is not an established bootstrap path. If no
+such approved input exists, first create remains blocked. Never route
+workflow callers to the bootstrap version.
+
+Confirm the Foundry **project managed identity**
+has `AcrPull` (or repository reader for an ABAC registry), scoped as
+[required by publication](https://learn.microsoft.com/en-us/azure/foundry/agents/how-to/deploy-hosted-agent).
+This image-pull principal is not assumed to be the container runtime agent
+identity. After the agent exists, read
+`GET <project-endpoint>/agents/<agent-name>?api-version=v1`. Record the
+Blueprint client ID, managed Blueprint reference, and Foundry-issued Agent
+Identity client and service-principal object IDs from authoritative readbacks.
+Verify which actual identity is available to `ManagedIdentityCredential`
+before granting its callback role or mapping it in PostgreSQL.
+After creation and before enabling workflow traffic, verify an unauthorized
+but authenticated isolated principal is denied by the real endpoint, that an
+unauthenticated or wrong-audience request is denied, and that there was no
+runtime callback, disclosure or state transition. This live negative evidence
+complements, not replaces, the pre-create effective-permission check.
+
+Expose API app role `Hosted.Workflow.Invoke` with `allowedMemberTypes` =
+`["Application"]`; grant it **only** to the runtime service principal via
+Graph `POST /v1.0/servicePrincipals/<runtime-sp-oid>/appRoleAssignments`
+with `principalId` = runtime SP object ID, `resourceId` = API SP object ID,
+and `appRoleId` = the API app role ID. Read the assignment before writing and
+reconcile it afterward. Configure the API's `HOSTED_SERVICE_PRINCIPAL_ID` to
+that same runtime object ID and `HOSTED_SERVICE_APP_ROLE` to the role value.
+The callback token must have the API audience, exact workload `oid`, that
+role and no `scp`. The API UAMI separately uses scoped Foundry Agent Consumer
+for workload Responses and conversations.
+
+## 3. Wire Blueprint delegation and Toolbox
+
+1. Follow [endpoint authorization](https://learn.microsoft.com/en-us/azure/foundry/agents/how-to/configure-agent-endpoint-authorization).
+   Read the complete authorization array; PATCH the agent with
+   `application/merge-patch+json`, retaining the existing `AzureRbac` or
+   `Entra` entry for the API workload. Add `AgentBlueprint` with
+   `isolation_key_source.kind=Entra`, explicit allowed Blueprint audience,
+   tenant, API **application client ID**, selected principals and
+   `required_scopes=["access_agent"]`. Read back effective rules. Declare the
+   Blueprint `access_agent` scope on the API client registration. Set
+   `OBO_ENABLED=true`, `ORDER_RESOLUTION_NATIVE_RESUME_REVIEW_ENABLED=true`,
+   and `ORDER_RESOLUTION_REVIEW_BLUEPRINT_SCOPE` and `OBO_ALLOWED_SCOPES` to
+   include the exact `api://<blueprint-client-id>/access_agent`. The API
+   uses a fresh human OBO token; it never sends its incoming API bearer to Foundry.
+2. Follow [custom MCP user delegation](https://learn.microsoft.com/en-us/azure/foundry/agents/how-to/configure-user-delegation).
+   Create the project connection with `properties.category=RemoteTool`,
+   `target` = exact Business MCP URL, `authType=AgentOnBehalfOfUser`,
+   `metadata.type=generic_mcp`, and `scopes` = the exact array of
+   `<Business-app-id-uri>/workflow.approve` and
+   `<Business-app-id-uri>/Payments.Read` for shared review/payment. Include
+   `<Business-app-id-uri>/Orders.Read` only if the selected lane uses order
+   summary. Do not set `audience`, `/.default`, a secret, `UserEntraToken`,
+   or an app-only connection as a substitute.
+3. On the Blueprint resolve each Business `oauth2PermissionScopes[].id`.
+   Use the documented Graph Blueprint PATCH or Foundry
+   `PATCH <project-endpoint>/managedAgentIdentityBlueprints/<blueprint-reference>?api-version=2025-05-01`
+   to record Business `requiredResourceAccess` (`resourceAppId` = Business
+   app client ID, `resourceAccess[].type=Scope`) and delegated
+   `inheritablePermissions` for the same resource. With the Graph path keep
+   `inheritableRoles.kind=none`; preserve unrelated reviewed declarations
+   and inspect existing inheritance. Verify both collections in Graph;
+   Foundry managed Blueprint reads omit them. Declarations and inheritance
+   are not grants.
+4. Verify three separate consent relationships for the actual user: SPA SP
+   to API SP, API SP to Blueprint SP (`access_agent`), and the downstream
+   Business permissions for the Blueprint/Agent Identity as supported by
+   Foundry's documented consent/inheritance flow. For separately authorized
+   direct per-user grants inspect Graph `GET /v1.0/oauth2PermissionGrants`
+   filtered by exact client SP, resource SP, `consentType=Principal` and user
+   object ID. `POST` only if absent; `PATCH /v1.0/oauth2PermissionGrants/<id>`
+   only with the verified existing/new scope union. Do not use blanket
+   `AllPrincipals`, overwrite other users' grants, or infer LangGraph consent
+   from MAF. No live consent has been requested or established in this
+   handoff. If user consent is necessary, the affected user completes it on
+   the trusted platform; tenant restrictions require separate authorization.
+   The current hosted code sanitizes Toolbox errors; it does not forward
+   consent URLs. Do not retry the same workflow action to obtain consent.
+5. Create the Toolbox version with that connection, the exact server label
+   and an allowlist of `verify_resume_review`, `get_payment_summary` and only
+   when selected `get_order_summary`. Read before use; `tools/list` alone
+   does not prove authority. The runtime calls `<label>___<tool>` over MCP
+   with `https://ai.azure.com/.default` and the platform-bound call ID.
+   Business must see its v2 audience, the original human `oid`, a verified
+   Agent Identity `azp`, delegated `scp`, and applicable roles. Review needs
+   `workflow.approve` and the case's `Workflow.User` or `Workflow.Approver`;
+   approval additionally needs `Payments.Read` and `Order.Supervisor`, as
+   does payment read. Order read requires `Orders.Read` and `Order.Support`
+   or `Order.Supervisor`. Consent does not grant these roles or case access.
+
+## 4. Publish and verify the final version
+
+Use the [native SDK image publication](https://learn.microsoft.com/en-us/azure/foundry/agents/how-to/deploy-hosted-agent)
+with the reviewed CPU/memory, authorized operator credential, and verified
+`<registry>/<repository>@sha256:<manifest>` (not a local image ID or tag).
+In `azure-ai-projects==2.11.0`, the definition is
+`HostedAgentDefinition(container_configuration=ContainerConfiguration(image=...),
+protocol_versions=[ProtocolVersionRecord(protocol="responses", version="2.0.0")],
+environment_variables=...)`. Keep the Docker entry point
+`python -m order_resolution_langgraph`, port `8088`, UID/GID `10001`.
+
+| Hosted environment | Exact input |
+| --- | --- |
+| `ORDER_RESOLUTION_API_ENDPOINT` | `<api-origin>/api/internal/hosted/v1` (not bare origin) |
+| `ORDER_RESOLUTION_API_SCOPE` | `api://<api-client-id>/.default` |
+| `ORDER_RESOLUTION_CHECKPOINT_HOST`, `ORDER_RESOLUTION_CHECKPOINT_DATABASE`, `ORDER_RESOLUTION_CHECKPOINT_USER` | Actual FQDN, checkpoint database, and mapped runtime database login |
+| `ORDER_RESOLUTION_CHECKPOINT_CA_FILE`, optional `ORDER_RESOLUTION_CHECKPOINT_PORT` | `/etc/ssl/certs/ca-certificates.crt` or verified absolute bundle; default port 5432 |
+| `FOUNDRY_PROJECT_ENDPOINT` | Canonical selected project endpoint; verify injected value |
+| `TOOLBOX_ENDPOINT`, `TOOLBOX_BUSINESS_SERVER_LABEL` | `<project-endpoint>/toolboxes/<name>/versions/<version>/mcp?api-version=v1`, exact configured label |
+| Optional `AZURE_CLIENT_ID` | Only if the platform supports selection of the assigned identity; verify actual callback, Toolbox and DB principals; otherwise omit |
+
+Use a single writer. Before `project.agents.create_version(agent_name=...,
+definition=..., metadata=...)`, record the target, expected route, source,
+digest and fresh operation ID; store the ID and input digest in version
+metadata. On a lost response use `list_versions` and `get_version` to match
+that original operation, image and protocol. Missing, duplicate or
+conflicting readback is not proof of no write; stop, never replay blindly.
+Inspect the version's status and configured image, then separately pin and
+read back 100% routing to the verified active version. Do not invoke via
+`@latest`. The API uses the verified Foundry HTTPS `/responses` and
+`/conversations` routes (`HOSTED_WORKFLOW_ENDPOINT` and
+`HOSTED_CONVERSATION_ENDPOINT`, each with the service's exact `api-version`),
+with `WORKFLOW_HOST=hosted` and
+`HOSTED_WORKFLOW_SCOPE=https://ai.azure.com/.default`; do not derive these
+routes from the container port.
+
+`/readiness` confirms process health only; startup starts recovery. Before
+workflow traffic verify effective invocation and header isolation, positive
+and denied app-only callbacks, delegated Business success and denial, and
+PostgreSQL grants/TLS from the actual runtime. Then verify native interrupt,
+typed approval and rejection, protected projection, and bounded recovery
+with the selected isolated synthetic cases. Record source, manifest, running
+version, verified route and actual outcomes separately. No live identity,
+consent, activation, TLS, or recovery claim follows from this contract.
