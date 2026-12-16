@@ -150,17 +150,22 @@ class HostedThreadClaimTests(unittest.TestCase):
             "channel": HOSTED_CHANNEL,
         }
         self.store.bind_hosted_principal(
-            case.id, self.owner, conversation_id=binding["conversation_id"], principal_kind="owner"
+            case.id,
+            self.owner,
+            conversation_id=binding["conversation_id"],
+            principal_kind="owner",
         )
         path = f"/api/internal/hosted/v1/cases/{case.id}"
         response = self.post(path, "/bindings/start", binding)
         self.assertEqual(response.status_code, 200, response.text)
         return case, proposal, binding, path
 
-    def post(self, path, operation, body, *, key=None):
+    def post(self, path, operation, body, *, key=None, continuation=None):
         headers = self.headers()
         if key is not None:
             headers["Idempotency-Key"] = f"case:{path.rsplit('/', 1)[1]}:{key}"
+        if continuation is not None:
+            headers["X-Review-Continuation"] = continuation
         return self.client.post(path + operation, headers=headers, json=body)
 
     def test_api_thread_requires_workload_and_case_bound_start(self):
@@ -187,7 +192,7 @@ class HostedThreadClaimTests(unittest.TestCase):
             with self.subTest(decision=decision):
                 self.assert_review(decision)
 
-    def assert_review(self, decision):
+    def prepare_review(self, decision):
         case, proposal, binding, path = self.create_case()
         thread_response = self.post(path, "/workflow/thread", binding)
         self.assertEqual(thread_response.status_code, 200, thread_response.text)
@@ -232,18 +237,32 @@ class HostedThreadClaimTests(unittest.TestCase):
         with ThreadPoolExecutor(max_workers=2) as workers:
             results = list(workers.map(lambda _: self.post(path, "/review/claim", body), range(2)))
         self.assertEqual(
-            sorted(r.status_code for r in results), [200, 403], [r.text for r in results]
+            sorted(r.status_code for r in results),
+            [200, 403],
+            [r.text for r in results],
         )
         winner = next(r for r in results if r.status_code == 200)
-        self.assertEqual(winner.json(), thread_response.json())
+        self.assertEqual(winner.json()["thread_id"], thread_response.json()["thread_id"])
         self.assertEqual(self.store.get_decision(case.id).actor_id, REVIEWER)
+        return case, path, body, winner.json()
+
+    def assert_review(self, decision):
+        case, path, body, claim = self.prepare_review(decision)
+        token = claim["continuation_id"]
         foreign_call = self.post(
-            path, "/review/effect", {**body, "platform_call_id": "other"}, key="review-effect"
+            path,
+            "/review/effect",
+            {**body, "platform_call_id": "other"},
+            key="review-effect",
+            continuation=token,
         )
         self.assertEqual(foreign_call.status_code, 403, foreign_call.text)
-        for operation, key in (("/review/effect", "review-effect"), ("/review/finish", "finish")):
+        for operation, key in (
+            ("/review/effect", "review-effect"),
+            ("/review/finish", "finish"),
+        ):
             for _ in range(2):
-                response = self.post(path, operation, body, key=key)
+                response = self.post(path, operation, body, key=key, continuation=token)
                 self.assertEqual(response.status_code, 200, response.text)
         self.assertTrue(self.store.get(case.id).execution_complete)
         with self.store.connect() as connection:
@@ -252,3 +271,133 @@ class HostedThreadClaimTests(unittest.TestCase):
                 (case.id,),
             ).fetchone()["total"]
         self.assertEqual(count, int(decision == Decision.APPROVED))
+
+    def test_recovery_rotates_continuation_and_fences_old_effect(self):
+        case, path, body, claim = self.prepare_review(Decision.APPROVED)
+        listing = "/api/internal/hosted/v1/review/recovery"
+        self.assertEqual(self.client.get(listing).status_code, 401)
+        self.assertEqual(
+            self.client.get(listing, headers=self.headers(delegated=True)).status_code,
+            401,
+        )
+        self.assertEqual(
+            self.client.get(
+                path + "/review/recover", headers=self.headers(subject=OWNER)
+            ).status_code,
+            401,
+        )
+        page = self.client.get(listing, params={"limit": 100}, headers=self.headers())
+        self.assertIn(str(case.id), page.json()["case_ids"])
+        self.assertEqual(page.headers["cache-control"], "no-store")
+        initial = self.client.get(path + "/review/recover", headers=self.headers())
+        self.assertEqual(initial.status_code, 200, initial.text)
+        attempt = str(uuid4())
+        recovery_request = {
+            "expected_continuation_id": initial.json()["continuation_id"],
+            "attempt_id": attempt,
+        }
+        recovered = self.post(path, "/review/recover", recovery_request)
+        self.assertEqual(recovered.status_code, 200, recovered.text)
+        self.assertEqual(recovered.headers["cache-control"], "no-store")
+        self.assertEqual(recovered.json()["command"], body)
+        self.assertEqual(recovered.json()["thread_id"], claim["thread_id"])
+        self.assertEqual(recovered.json()["attempt_id"], attempt)
+        self.assertEqual(
+            self.client.get(path + "/review/recover", headers=self.headers()).json(),
+            recovered.json(),
+        )
+        self.assertEqual(self.post(path, "/review/recover", recovery_request).status_code, 409)
+        token = recovered.json()["continuation_id"]
+        self.assertNotEqual(token, claim["continuation_id"])
+        stale = self.post(
+            path,
+            "/review/effect",
+            body,
+            key="review-effect",
+            continuation=claim["continuation_id"],
+        )
+        self.assertEqual(stale.status_code, 403, stale.text)
+        self.assertEqual(
+            self.post(path, "/review/finish", body, key="finish", continuation=token).status_code,
+            403,
+        )
+        effect = self.post(path, "/review/effect", body, key="review-effect", continuation=token)
+        self.assertEqual(effect.status_code, 200, effect.text)
+        self.assertEqual(
+            self.client.get(path + "/review/recover", headers=self.headers()).status_code,
+            409,
+        )
+        finished = self.post(path, "/review/finish", body, key="finish", continuation=token)
+        self.assertEqual(finished.status_code, 200, finished.text)
+        self.assertTrue(self.store.get(case.id).execution_complete)
+
+    def test_only_one_concurrent_recovery_rotation_wins(self):
+        _, path, _, claim = self.prepare_review(Decision.APPROVED)
+        requests = [
+            {
+                "expected_continuation_id": claim["continuation_id"],
+                "attempt_id": str(uuid4()),
+            }
+            for _ in range(2)
+        ]
+        with ThreadPoolExecutor(max_workers=2) as workers:
+            results = list(
+                workers.map(lambda body: self.post(path, "/review/recover", body), requests)
+            )
+        self.assertEqual(sorted(r.status_code for r in results), [200, 409])
+        winner = next(r.json() for r in results if r.status_code == 200)
+        observed = self.client.get(path + "/review/recover", headers=self.headers())
+        self.assertEqual(observed.json(), winner)
+
+    def test_existing_effect_blocks_pre_effect_recovery(self):
+        case, path, body, claim = self.prepare_review(Decision.APPROVED)
+        with self.store.connect() as connection:
+            connection.execute(
+                """
+                INSERT INTO order_resolution_effects
+                    (case_id, proposal_version, action, destination_id, effect_key,
+                     request_digest, request_body, status)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, 'unknown')
+                """,
+                (
+                    case.id,
+                    body["proposal_version"],
+                    body["action"],
+                    body["destination_id"],
+                    f"synthetic:{case.id}",
+                    "0" * 64,
+                    b"synthetic",
+                ),
+            )
+        attempt = {
+            "expected_continuation_id": claim["continuation_id"],
+            "attempt_id": str(uuid4()),
+        }
+        self.assertEqual(self.post(path, "/review/recover", attempt).status_code, 409)
+
+    def test_effect_and_recovery_race_has_one_authorized_winner(self):
+        _, path, body, claim = self.prepare_review(Decision.APPROVED)
+        with ThreadPoolExecutor(max_workers=2) as workers:
+            effect = workers.submit(
+                self.post,
+                path,
+                "/review/effect",
+                body,
+                key="review-effect",
+                continuation=claim["continuation_id"],
+            )
+            recovery = workers.submit(
+                self.post,
+                path,
+                "/review/recover",
+                {
+                    "expected_continuation_id": claim["continuation_id"],
+                    "attempt_id": str(uuid4()),
+                },
+            )
+            effect, recovery = effect.result(), recovery.result()
+        self.assertIn(
+            (effect.status_code, recovery.status_code),
+            ((200, 409), (403, 200)),
+            (effect.text, recovery.text),
+        )

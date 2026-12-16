@@ -89,6 +89,14 @@ class HostedConversationBinding:
     conversation_id: str
 
 
+@dataclass(frozen=True)
+class HostedReviewContinuation:
+    thread_id: UUID
+    continuation_id: UUID
+    attempt_id: UUID | None
+    command: dict
+
+
 def _proposal(row) -> Proposal:
     return Proposal(
         case_id=str(row["case_id"]),
@@ -1866,7 +1874,13 @@ class OrderResolutionStore(StudioStore, PostgresStore):
         )
 
     def allocate_hosted_thread(
-        self, case_id: UUID, *, channel: str, conversation_id: str, caller_id: str, session_id: str
+        self,
+        case_id: UUID,
+        *,
+        channel: str,
+        conversation_id: str,
+        caller_id: str,
+        session_id: str,
     ) -> UUID:
         with self.connect() as connection:
             case = connection.execute(_CASE_FOR_UPDATE, (case_id,)).fetchone()
@@ -2056,7 +2070,7 @@ class OrderResolutionStore(StudioStore, PostgresStore):
         caller_id: str,
         session_id: str,
         call_id: str,
-    ) -> UUID:
+    ) -> tuple[UUID, UUID]:
         """Called only by the hosted review path after current-call Toolbox authorization."""
         if (
             command.case_id != str(case_id)
@@ -2177,7 +2191,17 @@ class OrderResolutionStore(StudioStore, PostgresStore):
             )
             if updated.rowcount != 1:
                 raise Conflict("The hosted review invocation claim could not be recorded.")
-            return saved["thread_id"]
+            continuation_id = uuid4()
+            connection.execute(
+                """
+                INSERT INTO order_resolution_review_continuations
+                    (case_id, platform_user_id, platform_session_id, platform_call_id,
+                     continuation_id, phase)
+                VALUES (%s, %s, %s, %s, %s, 'ready')
+                """,
+                (case_id, caller_id, session_id, call_id, continuation_id),
+            )
+            return saved["thread_id"], continuation_id
 
     def _review_invocation_digest(self, caller_id: str, session_id: str, call_id: str) -> str:
         invocation = [
@@ -2201,6 +2225,7 @@ class OrderResolutionStore(StudioStore, PostgresStore):
         caller_id: str,
         session_id: str,
         call_id: str,
+        connection=None,
     ) -> tuple[Case, Proposal]:
         if (
             command.case_id != str(case_id)
@@ -2210,7 +2235,7 @@ class OrderResolutionStore(StudioStore, PostgresStore):
         ):
             raise AccessDenied("The hosted review command is not authorized.")
         digest = self._review_invocation_digest(caller_id, session_id, call_id)
-        with self.connect() as connection:
+        with self.connect() if connection is None else nullcontext(connection) as connection:
             case_row = connection.execute(_CASE_FOR_UPDATE, (case_id,)).fetchone()
             if (
                 case_row is None
@@ -2264,6 +2289,143 @@ class OrderResolutionStore(StudioStore, PostgresStore):
                 raise AccessDenied("The hosted review does not match the current decision.")
             self._verify_hosted_decision_authority(connection, case, recorded)
             return case, proposal
+
+    def recoverable_hosted_reviews(self, *, after: UUID | None, limit: int) -> list[UUID]:
+        with self.connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT r.case_id
+                FROM order_resolution_review_continuations AS r
+                JOIN wf_cases AS c ON c.id = r.case_id
+                JOIN order_resolution_hosted_bindings AS b ON b.case_id = r.case_id
+                WHERE r.phase = 'ready' AND NOT c.execution_complete
+                    AND c.failure_code IS NULL AND c.status IN ('approved', 'rejected')
+                    AND b.hosted_status = 'decision-recorded'
+                    AND (%s::uuid IS NULL OR r.case_id > %s::uuid)
+                ORDER BY r.case_id LIMIT %s
+                """,
+                (after, after, limit),
+            ).fetchall()
+            return [row["case_id"] for row in rows]
+
+    def recover_hosted_review(
+        self,
+        case_id: UUID,
+        *,
+        expected_continuation_id: UUID | None = None,
+        attempt_id: UUID | None = None,
+    ) -> HostedReviewContinuation:
+        if (expected_continuation_id is None) != (attempt_id is None):
+            raise InvalidInput("A recovery attempt requires both identifiers.")
+        with self.connect() as connection:
+            case = connection.execute(_CASE_FOR_UPDATE, (case_id,)).fetchone()
+            row = connection.execute(
+                """
+                SELECT r.*, t.thread_id, t.conversation_id, t.request_id,
+                    d.proposal_version, d.action, d.destination_id, d.decision
+                FROM order_resolution_review_continuations AS r
+                JOIN order_resolution_hosted_threads AS t ON t.case_id = r.case_id
+                JOIN order_resolution_proposals AS p ON p.case_id = r.case_id AND p.is_current
+                JOIN order_resolution_decisions AS d
+                    ON d.case_id = p.case_id AND d.proposal_version = p.proposal_version
+                WHERE r.case_id = %s
+                FOR UPDATE OF r, t
+                """,
+                (case_id,),
+            ).fetchone()
+            if (
+                case is None
+                or row is None
+                or row["phase"] != "ready"
+                or case["execution_complete"]
+                or case["failure_code"] is not None
+                or case["status"] not in ("approved", "rejected")
+            ):
+                raise Conflict("The hosted review is not eligible for recovery.")
+            effect = connection.execute(
+                """
+                SELECT EXISTS (
+                    SELECT 1 FROM order_resolution_effects WHERE case_id = %s
+                ) OR EXISTS (
+                    SELECT 1 FROM order_resolution_actions WHERE case_id = %s
+                ) AS present
+                """,
+                (case_id, case_id),
+            ).fetchone()
+            if effect["present"]:
+                raise Conflict("The hosted review effect requires reconciliation.")
+            command = {
+                "platform_user_id": row["platform_user_id"],
+                "platform_session_id": row["platform_session_id"],
+                "platform_call_id": row["platform_call_id"],
+                "conversation_id": row["conversation_id"],
+                "channel": HOSTED_CHANNEL,
+                "proposal_version": row["proposal_version"],
+                "action": row["action"],
+                "destination_id": row["destination_id"],
+                "handle": row["request_id"],
+                "decision": row["decision"],
+            }
+            decision = DecisionCommand(
+                case_id=str(case_id),
+                proposal_version=command["proposal_version"],
+                action=command["action"],
+                destination_id=command["destination_id"],
+                handle=command["handle"],
+                decision=Decision(command["decision"]),
+                scope="workflow.approve",
+                channel=command["channel"],
+            )
+            self.authorize_hosted_review_execution(
+                case_id,
+                decision,
+                conversation_id=command["conversation_id"],
+                caller_id=command["platform_user_id"],
+                session_id=command["platform_session_id"],
+                call_id=command["platform_call_id"],
+                connection=connection,
+            )
+            continuation_id = row["continuation_id"]
+            if attempt_id is not None:
+                if expected_continuation_id != continuation_id or attempt_id == row["attempt_id"]:
+                    raise Conflict("The hosted review recovery attempt is stale.")
+                continuation_id = uuid4()
+                connection.execute(
+                    """
+                    UPDATE order_resolution_review_continuations
+                    SET continuation_id = %s, attempt_id = %s WHERE case_id = %s
+                    """,
+                    (continuation_id, attempt_id, case_id),
+                )
+            else:
+                attempt_id = row["attempt_id"]
+            return HostedReviewContinuation(row["thread_id"], continuation_id, attempt_id, command)
+
+    def authorize_review_continuation(
+        self, case_id: UUID, continuation_id: UUID, *, begin_effect: bool
+    ) -> None:
+        with self.connect() as connection:
+            row = connection.execute(
+                """
+                SELECT continuation_id, phase FROM order_resolution_review_continuations
+                WHERE case_id = %s FOR UPDATE
+                """,
+                (case_id,),
+            ).fetchone()
+            if (
+                row is None
+                or row["continuation_id"] != continuation_id
+                or (not begin_effect and row["phase"] != "effect_started")
+            ):
+                raise AccessDenied("The hosted review continuation is not authorized.")
+            if begin_effect and row["phase"] == "ready":
+                connection.execute(
+                    """
+                    UPDATE order_resolution_review_continuations SET phase = 'effect_started'
+                    WHERE case_id = %s
+                    """,
+                    (case_id,),
+                )
 
     def claim_hosted_decision(self, decision: DecisionRecord) -> DecisionRecord:
         case_id = UUID(decision.case_id)
