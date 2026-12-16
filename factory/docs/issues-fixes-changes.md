@@ -41,6 +41,16 @@ the inventory fix. **Lesson:** test the gate against actual scanner source
 shapes, and distinguish evidence completeness from advisory remediation.
 See the [current checklist](master-checklist.md#current-work).
 
+The evaluation owner pinned `certifi` to `2026.10.19` and `PyJWT` to
+`2.15.1` in the model-evaluation requirements to address the reported
+critical transitive advisories; `2.14.0` of PyJWT had other advisories.
+At integrated source `3791fa3`, `pip check`, all eight evaluation fixture
+tests and three telemetry fixture tests passed. The owner reported no
+advisories in an OSV query of 28 resolved evaluation packages; the full
+exact-head gate and hosted-runtime dependency findings remain open.
+**Lesson:** verify the complete resolved graph, not just the first version
+named as fixing one advisory.
+
 ### ORS-005 continuation recovery
 
 A process interruption after the review claim could leave the original
