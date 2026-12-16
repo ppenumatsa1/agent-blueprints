@@ -164,10 +164,18 @@ is not a passive connectivity test. The required runtime inputs are:
 | `ORDER_RESOLUTION_CHECKPOINT_CA_FILE` | Absolute readable trusted CA bundle; the image contains `/etc/ssl/certs/ca-certificates.crt` |
 | `FOUNDRY_PROJECT_ENDPOINT`, `TOOLBOX_ENDPOINT`, `TOOLBOX_BUSINESS_SERVER_LABEL` | Verified selected project, its Toolbox MCP endpoint and business server label |
 
-`ORDER_RESOLUTION_CHECKPOINT_PORT` defaults to 5432. Optional
-`AZURE_CLIENT_ID` selects the managed identity used by the API callback,
-checkpoint and Toolbox clients; verify its effective permissions for each
-boundary. The Toolbox endpoint must be on the selected project host and
+`ORDER_RESOLUTION_CHECKPOINT_PORT` defaults to 5432. Leave `AZURE_CLIENT_ID`
+unset unless selecting an allowed agent identity has been verified. In Foundry,
+the hosted token service defaults to the current agent instance identity and
+does not permit selecting an unrelated user-assigned or project identity
+([identity selection](https://learn.microsoft.com/azure/foundry/agents/concepts/hosted-agent-token-service#identity-selection)).
+Verify that actual identity's effective permissions at each boundary. The
+project managed identity used for
+[image pulls](https://learn.microsoft.com/azure/foundry/agents/how-to/deploy-hosted-agent#required-permissions)
+is a separate identity; verify its registry access without assuming a grant
+is authorized.
+
+The Toolbox endpoint must be on the selected project host and
 include `?api-version=v1`; prefer a verified immutable version. Verify
 platform-injected values rather than assuming a `FOUNDRY_` variable can be
 overridden. The model helper is not a runtime model dependency in this
@@ -195,7 +203,9 @@ The steps below are **not yet executable end to end**: the exact integrated
 source and image must first be verified and handed over, and the application,
 directory and Toolbox resources below are not created by this foundation.
 Use only a fresh group and the approved scope; do not rerun an unchanged
-what-if merely to poll it.
+what-if merely to poll it. The list identifies dependencies, not a proven
+executable order: if identity, Toolbox and application inputs are circular,
+stop until a supported, authorized bootstrap resolves them.
 
 1. Reconcile the integrated API and hosted revisions and their image
    provenance, the reviewed foundation preview, target, cost and privileges.
@@ -204,8 +214,9 @@ what-if merely to poll it.
    those headers. Verify the actual ingress before workflow traffic.
 2. Provision and read back the authorized foundation, then configure the
    dedicated identities and public API/Business deployment from the verified
-   integrated manifest. Attach the actual hosted runtime identity and grant
-   only its verified `Hosted.Workflow.Invoke` API role. Confirm exact
+   integrated manifest. Only after the hosted agent instance identity is
+   created and verified, grant that identity its selected
+   `Hosted.Workflow.Invoke` API role. Confirm exact
    callback audience, case/conversation binding and denial behavior. The
    runtime owner identifies API source `a061b27` as the matching candidate;
    the final integrated revision and image remain subject to handoff.
@@ -222,11 +233,15 @@ what-if merely to poll it.
    `get_payment_summary`; expose only those needed for the selected cases.
    Push verified images to
    the dedicated ACR and record returned manifest digests; verify effective
-   Foundry image-pull access, which the foundation does not grant to a
-   hosted agent identity.
+   image-pull access for the Foundry project managed identity separately from
+   the hosted agent instance identity.
 5. Before first hosted publication, review inherited endpoint invocation
-   access. Publish the exact integrated image as Responses 2.0, pin the
-   acknowledged version and read back its identity, endpoint and settings.
+   access and establish a supported, authorized first-create boundary. A
+   disabled-on-create request is not sufficient without proof of atomic
+   denial and identity provisioning; do not assume a draft, route pin or
+   immediate disable isolates first creation. Publish the exact integrated image
+   as Responses 2.0, pin the acknowledged version and read back its identity,
+   endpoint and settings.
    Reconcile any ambiguous publication before retrying.
 6. Exercise the selected synthetic start and review, including delegated
    denial, actual database effects and stored/background status
