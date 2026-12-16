@@ -65,6 +65,25 @@ carry the releases. The new synthetic HTTP Toolbox test passed with the
 previous wheels only. Clean exact-wheel CI and OSV head/merge checks are
 pending. **Lesson:** inspect every dependency path and each platform lock;
 package metadata and an advisory scan do not prove runtime compatibility.
+Follow-up: exact source `968711f` passed [readiness](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/49698952987)
+and [security](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/49698953007).
+CI installed the Linux lock and ran 19 hosted and 30 integration tests;
+the image build passed. OSV head and merge reported no critical, high or
+unclassified findings and two medium occurrences in unchanged MAF dependencies.
+
+### Azure deployment contract gap
+
+The operator confirmed the isolated foundation operation had started and verified a
+registry image built from `968711f`, but there was no integrated Azure
+application deployment definition or end-to-end identity, Toolbox and Foundry
+publication contract. Foundation resources and a registry image do not run the
+application. The local Compose fixture uses database credentials without
+TLS; it is not an Azure deployment path. Recovery is open: add and verify the
+application and migration definitions, then validate the live passwordless
+database, application authentication, and hosted delegated path separately.
+**Lesson:** record foundation, image publication, deployed application and
+live workflow evidence separately. A green local lane cannot close a missing
+deployment contract.
 
 ### ORS-005 continuation recovery
 
