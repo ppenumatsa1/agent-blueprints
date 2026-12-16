@@ -32,6 +32,18 @@ Azure export. The strict Responses outcome remains unchanged; model explanations
 belong to the separate authorized synthetic model-quality lane and are not
 stored in workflow state or silently generated and discarded.
 
+The hosted adapter also records sanitized boundary events before graph
+observations: caller context, parsing, configuration, client setup, delegated
+Toolbox context/token/transport/initialization/call/result, checkpoint saver,
+review lock, claim, continuation, and completion. Events contain only fixed
+phase/state and exception-category labels plus the current trace ID when
+available. They do not include request data, identity values, credentials,
+database content, or exception messages. Events locate the last observed
+boundary; they do not prove a callback committed or establish live exporter
+delivery. Completion means the review runtime and checkpoint resources exited;
+it does not assert that the client received the Responses result. An unknown
+write still requires authoritative reconciliation.
+
 The local synthetic lane uses the real FastAPI callback routes, signed fixture
 JWTs and PostgreSQL. Approval and rejection complete with one and zero effects,
 respectively. It seeds delegated authority rather than exercising Toolbox.

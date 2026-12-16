@@ -6,6 +6,7 @@ import os
 import tempfile
 import unittest
 from contextlib import asynccontextmanager
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
@@ -17,6 +18,22 @@ from test_runtime import RuntimeServices, in_memory_lock
 
 
 class ServerRuntimeTest(unittest.IsolatedAsyncioTestCase):
+    async def test_invalid_context_and_parse_are_safely_attributed(self):
+        private = "private-token-or-payload"
+        for boundary in ("caller_context", "parse"):
+            with self.subTest(boundary=boundary):
+                context = SimpleNamespace(user_id=private, session_id="session", call_id="call")
+                if boundary == "caller_context":
+                    context.call_id = ""
+                request = {"metadata": {"operation": "fresh_review"}, "input": private}
+                with patch.object(server, "get_request_context", return_value=context):
+                    with self.assertLogs("order_resolution_langgraph.tracing", level="WARNING") as logs:
+                        with self.assertRaises((PermissionError, ValueError)):
+                            await server._run_turn(request, SimpleNamespace(conversation_id=None))
+                text = "\n".join(record.getMessage() for record in logs.records)
+                self.assertIn(f"phase={boundary} state=failed", text)
+                self.assertNotIn(private, text)
+
     async def test_native_background_start_and_delegated_review(self):
         case_id = str(uuid4())
         services = RuntimeServices(case_id)

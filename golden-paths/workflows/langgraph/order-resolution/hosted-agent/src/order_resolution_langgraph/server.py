@@ -4,6 +4,7 @@ import asyncio
 import json
 import logging
 import os
+from contextlib import AsyncExitStack
 from functools import partial
 
 import httpx
@@ -23,7 +24,7 @@ from .toolbox import (
     validate_toolbox_configuration,
     verify_delegated_review,
 )
-from .tracing import SafeInvokeHook, TraceParentMiddleware
+from .tracing import SafeInvokeHook, TraceParentMiddleware, review_phase
 
 logger = logging.getLogger(__name__)
 
@@ -157,10 +158,13 @@ def _report_recovery_exit(task) -> None:
 
 
 async def _run_turn(request, context):
-    platform = get_request_context()
-    caller = Caller(platform.user_id, platform.session_id, platform.call_id)
-    operation, command = parse_turn(request, context.conversation_id)
-    database = _database()
+    with review_phase("caller_context"):
+        platform = get_request_context()
+        caller = Caller(platform.user_id, platform.session_id, platform.call_id)
+    with review_phase("parse"):
+        operation, command = parse_turn(request, context.conversation_id)
+    with review_phase("configuration"):
+        database = _database()
     caller_args = {
         "caller_user_id": caller.user_id,
         "caller_session_id": caller.session_id,
@@ -180,8 +184,14 @@ async def _run_turn(request, context):
             **caller_args,
         )
 
-    async with ManagedIdentityCredential(client_id=os.environ.get("AZURE_CLIENT_ID") or None) as credential:
-        async with httpx.AsyncClient(trust_env=False, follow_redirects=False) as client:
+    async with AsyncExitStack() as stack:
+        with review_phase("client_setup"):
+            credential = await stack.enter_async_context(
+                ManagedIdentityCredential(client_id=os.environ.get("AZURE_CLIENT_ID") or None)
+            )
+            client = await stack.enter_async_context(
+                httpx.AsyncClient(trust_env=False, follow_redirects=False)
+            )
             services = BusinessClient(
                 _environment("ORDER_RESOLUTION_API_ENDPOINT"),
                 _environment("ORDER_RESOLUTION_API_SCOPE"),
@@ -193,9 +203,9 @@ async def _run_turn(request, context):
             runtime = OrderResolutionRuntime(
                 services, partial(open_checkpoint_saver, database), verify_review, observe=True
             )
-            if operation == "start":
-                return await runtime.start(command["case_id"], command["conversation_id"])
-            return await runtime.review(command)
+        if operation == "start":
+            return await runtime.start(command["case_id"], command["conversation_id"])
+        return await runtime.review(command)
 
 
 def create_host() -> ResponsesAgentServerHost:

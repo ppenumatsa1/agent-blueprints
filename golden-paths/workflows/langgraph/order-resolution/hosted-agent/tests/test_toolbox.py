@@ -284,10 +284,16 @@ class ToolboxTests(unittest.TestCase):
 
     def test_errors_are_sanitized_and_credential_closed(self):
         self.error = RuntimeError("sensitive detail")
-        with self.assertRaisesRegex(
-            RuntimeError, r"^The delegated review verification failed\.$"
-        ):
-            self.invoke()
+        with self.assertLogs("order_resolution_langgraph.tracing", level="WARNING") as logs:
+            with self.assertRaisesRegex(
+                RuntimeError, r"^The delegated review verification failed\.$"
+            ):
+                self.invoke()
+        text = "\n".join(record.getMessage() for record in logs.records)
+        self.assertIn("phase=toolbox_call state=failed error=runtime_error", text)
+        self.assertNotIn("sensitive detail", text)
+        self.assertNotIn(self.args["handle"], text)
+        self.assertNotIn(self.args["case_id"], text)
         self.assertEqual(self.calls[-1], "close")
 
     def test_summary_reads_are_case_and_order_bound(self):

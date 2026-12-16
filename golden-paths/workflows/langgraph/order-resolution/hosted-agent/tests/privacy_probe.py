@@ -21,6 +21,7 @@ from order_resolution_langgraph.graph import ReviewDecision, observed
 from order_resolution_langgraph.business import BusinessClient, Caller
 from order_resolution_langgraph import server
 from order_resolution_langgraph.recovery import RecoveryClient
+from order_resolution_langgraph.tracing import review_phase
 
 CASE = "00000000-0000-0000-0000-000000000001"
 CANARIES = (
@@ -61,6 +62,11 @@ async def main():
 
     async def synthetic_turn(request, response_context):
         await actual_node({"case_id": CASE})
+        try:
+            with review_phase("toolbox_call"):
+                raise RuntimeError("synthetic-approval-handle synthetic-bearer-secret")
+        except RuntimeError:
+            pass
         class Credential:
             async def get_token(self, scope):
                 return SimpleNamespace(token="synthetic-bearer-secret")
@@ -191,6 +197,24 @@ async def main():
                f"{item.context.trace_id:032x}" == "0123456789abcdef0123456789abcdef"
                for item in spans):
         raise AssertionError("W3C traceparent was not retained.")
+    if not any(
+        event.name == "review.boundary"
+        and dict(event.attributes or {}) == {
+            "phase": "toolbox_call", "state": "failed", "error": "runtime_error"
+        }
+        and f"{item.context.trace_id:032x}" == "0123456789abcdef0123456789abcdef"
+        for item in spans for event in item.events
+    ):
+        raise AssertionError("The safe boundary event or its trace correlation was not retained.")
+    if not any(
+        name == "order_resolution_langgraph.tracing"
+        and record.get("msg") == "review_boundary phase=%s state=%s error=%s trace_id=%s"
+        and record.get("args") == (
+            "toolbox_call", "failed", "runtime_error", "0123456789abcdef0123456789abcdef"
+        )
+        for name, record in capture.records
+    ):
+        raise AssertionError("The safe boundary failure log was not captured.")
     if len(captured_headers) != 5 or any(
         header in item for item in captured_headers[1:] for header in ("baggage", "tracestate")
     ):
