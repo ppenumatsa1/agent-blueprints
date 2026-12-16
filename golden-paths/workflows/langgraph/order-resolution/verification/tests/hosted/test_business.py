@@ -12,12 +12,14 @@ from order_resolution_langgraph.graph import ReviewDecision
 
 class BusinessClientTest(unittest.IsolatedAsyncioTestCase):
     async def test_claim_uses_exact_invocation_and_returns_only_app_thread(self):
-        case_id, thread_id, app_id = uuid4(), uuid4(), uuid4()
+        case_id, thread_id, app_id, continuation_id = uuid4(), uuid4(), uuid4(), uuid4()
         requests = []
 
         def respond(request):
             requests.append(request)
-            return httpx.Response(200, json={"thread_id": str(thread_id)})
+            return httpx.Response(200, json={
+                "thread_id": str(thread_id), "continuation_id": str(continuation_id),
+            })
 
         credential = SimpleNamespace(get_token=AsyncMock(return_value=SimpleNamespace(token="synthetic")))
         async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as http:
@@ -31,6 +33,7 @@ class BusinessClientTest(unittest.IsolatedAsyncioTestCase):
                 channel="foundry-responses", decision="approved", conversation_id="conversation",
             )
             self.assertEqual(await client.claim_review(decision), str(thread_id))
+            await client.apply_review(decision)
         request = requests[0]
         self.assertEqual(request.url.path, f"/api/internal/hosted/v1/cases/{case_id}/review/claim")
         body = json.loads(request.content)
@@ -39,6 +42,7 @@ class BusinessClientTest(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("thread_id", body)
         self.assertNotIn("case_id", body)
         self.assertEqual(request.headers["authorization"], "Bearer synthetic")
+        self.assertEqual(requests[1].headers["X-Review-Continuation"], str(continuation_id))
 
     async def test_ambiguous_write_fails_closed_without_retry(self):
         attempts = 0

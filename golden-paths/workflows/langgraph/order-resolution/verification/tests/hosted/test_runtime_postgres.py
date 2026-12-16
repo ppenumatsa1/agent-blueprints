@@ -10,6 +10,7 @@ from uuid import uuid4
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 
 from order_resolution_langgraph.graph import ReviewDecision
+from order_resolution_langgraph.review_lock import review_lock
 from order_resolution_langgraph.runtime import OrderResolutionRuntime
 from test_runtime import RuntimeServices
 
@@ -30,6 +31,19 @@ def tearDownModule():
 
 @unittest.skipUnless(os.environ.get("PROBE_DATABASE_URL"), "PROBE_DATABASE_URL is required")
 class RuntimePostgresTest(unittest.IsolatedAsyncioTestCase):
+    async def test_case_lock_is_exclusive_and_released_with_connection(self):
+        case_id = str(uuid4())
+        async with (
+            AsyncPostgresSaver.from_conn_string(os.environ["PROBE_DATABASE_URL"]) as first,
+            AsyncPostgresSaver.from_conn_string(os.environ["PROBE_DATABASE_URL"]) as second,
+        ):
+            async with review_lock(first, case_id):
+                with self.assertRaisesRegex(RuntimeError, "already owned"):
+                    async with review_lock(second, case_id):
+                        self.fail("A concurrent owner acquired the lock.")
+            async with review_lock(second, case_id):
+                pass
+
     async def test_decisions_resume_bound_checkpoints_from_new_connection(self):
         @asynccontextmanager
         async def open_saver():

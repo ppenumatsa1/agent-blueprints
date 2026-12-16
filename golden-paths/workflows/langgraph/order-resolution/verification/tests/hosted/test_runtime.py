@@ -11,6 +11,11 @@ from order_resolution_langgraph.runtime import OrderResolutionRuntime
 from test_graph import FakeServices
 
 
+@asynccontextmanager
+async def in_memory_lock(_saver, _case_id):
+    yield
+
+
 class RuntimeServices(FakeServices):
     def __init__(self, case_id):
         super().__init__(case_id)
@@ -66,7 +71,7 @@ class RuntimeTest(unittest.IsolatedAsyncioTestCase):
         async def verify(decision):
             services.calls.append("verify")
 
-        runtime = OrderResolutionRuntime(services, open_saver, verify)
+        runtime = OrderResolutionRuntime(services, open_saver, verify, lock_factory=in_memory_lock)
         self.assertEqual(await runtime.start(case_id, "conversation"), {
             "case_id": case_id, "decision": "pending"
         })
@@ -92,7 +97,7 @@ class RuntimeTest(unittest.IsolatedAsyncioTestCase):
         async def deny(decision):
             raise PermissionError("Denied")
 
-        runtime = OrderResolutionRuntime(services, open_saver, deny)
+        runtime = OrderResolutionRuntime(services, open_saver, deny, lock_factory=in_memory_lock)
         await runtime.start(case_id, "conversation")
         decision = ReviewDecision(
             case_id=case_id, proposal_version=1, action="partial_refund_10",
@@ -123,7 +128,7 @@ class RuntimeTest(unittest.IsolatedAsyncioTestCase):
         async def verify(decision):
             pass
 
-        runtime = OrderResolutionRuntime(services, open_saver, verify)
+        runtime = OrderResolutionRuntime(services, open_saver, verify, lock_factory=in_memory_lock)
         await runtime.start(case_id, "conversation")
         decision = ReviewDecision(
             case_id=case_id, proposal_version=1, action="partial_refund_10",
@@ -146,7 +151,9 @@ class RuntimeTest(unittest.IsolatedAsyncioTestCase):
         async def verify(decision):
             pass
 
-        runtime = OrderResolutionRuntime(services, open_saver, verify, observe=True)
+        runtime = OrderResolutionRuntime(
+            services, open_saver, verify, observe=True, lock_factory=in_memory_lock
+        )
         await runtime.start(case_id, "conversation")
         decision = ReviewDecision(
             case_id=case_id, proposal_version=1, action="partial_refund_10",
