@@ -221,8 +221,9 @@ stop until a supported, authorized bootstrap resolves them.
    runtime owner identifies API source `a061b27` as the matching candidate;
    the final integrated revision and image remain subject to handoff.
 3. Verify PostgreSQL state, approved actual egress, FQDN and CA. Map the
-   hosted identity to an Entra database principal; separately prepare the
-   native LangGraph checkpoint schema and only required permissions.
+   [dedicated Entra group](../docs/hosted-publication.md#1-prepare-the-isolated-app-and-database-boundary)
+   for the actual hosted identity; separately prepare the native LangGraph
+   checkpoint schema and only required permissions.
    All hosted workers must use that checkpoint database for per-case locking.
    Apply only the integrated API's authorized migrations, including `0014`
    when required by the selected API revision.

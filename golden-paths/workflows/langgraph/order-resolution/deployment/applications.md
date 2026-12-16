@@ -123,9 +123,10 @@ grants, before enabling the app:
   No writer/owner membership, case or checkpoint mutation, broad role
   membership or continuation-table access. Test effective denial with this
   exact identity, not merely a different client.
-- **Hosted runtime:** separate Entra PostgreSQL principal with only its
-  native checkpoint schema privileges. An authorized migration identity runs
-  the pinned `AsyncPostgresSaver.setup()` before hosted startup; runtime
+- **Hosted runtime:** use the separate
+  [mapped Entra group role](../docs/hosted-publication.md#1-prepare-the-isolated-app-and-database-boundary)
+  with only native checkpoint schema privileges. An authorized migration
+  identity runs the pinned `AsyncPostgresSaver.setup()` before hosted startup; runtime
   connects with refreshable MI tokens and `verify-full` using the trusted CA
   file. All runtime replicas must use the same checkpoint database/schema
   and advisory-lock namespace; no application database grants for the host.

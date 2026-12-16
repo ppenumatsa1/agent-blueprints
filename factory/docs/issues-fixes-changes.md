@@ -148,6 +148,9 @@ recovery.
 The [publication contract](../../golden-paths/workflows/langgraph/order-resolution/docs/hosted-publication.md#2-establish-the-first-create-boundary)
 now distinguishes this behavior from the principal's effective permissions.
 This approval is not proof of grant readback, live denial or gateway isolation.
+The same contract documents Microsoft's group-mediated PostgreSQL Agent ID
+path. It distinguishes an access package and group membership from the
+unverified hosted token claims and successful login as the mapped group.
 **Lesson:** version-specific execution settings do not scope shared-principal
 grants. Verify behavior, platform access and effective permissions separately.
 
