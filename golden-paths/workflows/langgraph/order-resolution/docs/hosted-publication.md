@@ -315,9 +315,13 @@ that original operation, image and protocol. Missing, duplicate or
 conflicting readback is not proof of no write; stop, never replay blindly.
 Inspect the version's status and configured image, then separately pin and
 read back 100% routing to the verified active version. Do not invoke via
-`@latest`. The current stable route is pinned to inert v1; the workflow
-version is not yet published. A pin is routing configuration, not access
-control: verify project-level and explicit-version override routes separately.
+`@latest`. On December 16, 2026, the operator verified that workflow v2 was
+active with the expected metadata, image, and configuration. A separate
+routing update and readback confirmed 100% of the stable route selects v2,
+with authorization schemes and protocols unchanged. Inert v1 was retained.
+This is control-plane evidence only. A pin is routing configuration, not
+access control: verify project-level and explicit-version override routes
+separately.
 The API uses the verified Foundry HTTPS `/responses` and
 `/conversations` routes (`HOSTED_WORKFLOW_ENDPOINT` and
 `HOSTED_CONVERSATION_ENDPOINT`, each with the service's exact `api-version`),

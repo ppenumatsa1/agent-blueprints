@@ -151,9 +151,10 @@ now distinguishes this behavior from the principal's effective permissions.
 The operator subsequently verified direct mapping of the shared AgentIdentity
 to a PostgreSQL `service` principal and least-privilege catalog grants.
 Hosted token issuance, TLS, checkpoint CRUD, Business denial and gateway
-isolation remain unverified. The stable route is pinned to inert v1; the
-workflow version is unpublished. The pin is not access control on project or
-explicit-version routes. Microsoft's group-mediated PostgreSQL Agent ID path
+isolation remain unverified. The stable route initially selected inert v1;
+see the subsequent workflow v2 publication record below. The pin is not
+access control on project or explicit-version routes. Microsoft's
+group-mediated PostgreSQL Agent ID path
 is documented as an alternative, not the current pilot configuration.
 The designated non-Alice/Bob `app_users` same-user pilot is separate from the
 existing two-user Playwright lane; neither has live acceptance evidence here.
@@ -170,9 +171,13 @@ returned HTTP 400. The declaration violates Microsoft's reserved-name
 contract and is a likely explanation, not a confirmed server error message.
 The publication guide now excludes all platform-reserved names from version
 environment inputs and requires verification of the injected project target.
-Successful publication with the corrected definition and runtime target
-verification remain pending; reconcile the original operation before any
-authorized retry.
+On December 16, 2026, the corrected definition successfully created workflow
+v2. The operator verified its active status, metadata, image, and configuration.
+A separate routing update and readback confirmed 100% stable selection of
+v2, with protocols and authorization schemes unchanged. Inert v1 was
+retained. This is control-plane evidence only; the original server error
+text is unavailable, and the injected endpoint and live end-to-end behavior
+remain unverified.
 
 ### ORS-005 continuation recovery
 
