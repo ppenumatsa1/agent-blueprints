@@ -4,6 +4,9 @@ The hosted runtime has a provisional, locally built Responses image. It is
 **not approved for deployment**: platform ingress, delegated access, Azure
 identity, database TLS and recovery remain unverified.
 
+See the [hosted publication contract](hosted-publication.md) for the isolated
+identity, Toolbox and operator handoff.
+
 The implemented graph executes `triage`, `tool_stage`, `policy`, `resolution`,
 `hitl`, and `effect` in order. A policy failure ends after `resolution`.
 Successful proposals requiring review pause at a native LangGraph interrupt.
