@@ -8,8 +8,10 @@ import sys
 import threading
 import unittest
 from contextlib import asynccontextmanager
+from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
+from uuid import UUID
 
 import httpx
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
@@ -42,6 +44,38 @@ def tearDownModule():
     "isolated PostgreSQL and immutable API fixture required",
 )
 class RealApiIntegrationTest(unittest.IsolatedAsyncioTestCase):
+    def assert_studio_milestones(self, result, *, resumed):
+        self.assertFalse(result["more"])
+        self.assertEqual(result["coverage"], "since_enabled")
+        observed = [
+            event for event in result["events"] if event["type"] == "executor.observed"
+        ]
+        expected = [
+            ("start", stage, state)
+            for stage in ("triage", "policy", "resolution", "hitl")
+            for state in ("started", "succeeded")
+        ]
+        if resumed:
+            expected += [("resume", "hitl", "started"), ("resume", "hitl", "succeeded")]
+        self.assertEqual(
+            [(event["data"]["phase"], event["data"]["executor_id"], event["data"]["state"])
+             for event in observed],
+            expected,
+        )
+        for event in observed:
+            self.assertEqual(event["schema_version"], "workflow-event/2")
+            data = event["data"]
+            self.assertEqual(data["provenance"], "executor_callback")
+            UUID(data["invocation_id"])
+            UUID(data["executor_instance_id"])
+            self.assertIsNotNone(datetime.fromisoformat(data["observed_at"]).utcoffset())
+        for started, succeeded in zip(observed[::2], observed[1::2]):
+            self.assertEqual(
+                started["data"]["executor_instance_id"],
+                succeeded["data"]["executor_instance_id"],
+            )
+            self.assertEqual(started["data"]["invocation_id"], succeeded["data"]["invocation_id"])
+
     async def test_real_callbacks_and_postgres_checkpoints(self):
         root = Path(os.environ["LANGGRAPH_API_FIXTURE_ROOT"])
         env = {
@@ -111,6 +145,12 @@ class RealApiIntegrationTest(unittest.IsolatedAsyncioTestCase):
                     starter = OrderResolutionRuntime(services(start_caller), saver, verified_review, observe=True)
                     result = await starter.start(setup["case_id"], binding["conversation_id"])
                     self.assertEqual(result["decision"], "pending")
+                    self.assert_studio_milestones(
+                        await asyncio.to_thread(call, {
+                            "op": "studio_events", "case_id": setup["case_id"],
+                        }),
+                        resumed=False,
+                    )
                     thread_id = await services(start_caller).thread(
                         setup["case_id"], binding["conversation_id"]
                     )
@@ -204,6 +244,12 @@ class RealApiIntegrationTest(unittest.IsolatedAsyncioTestCase):
                         self.assertEqual(final["effects"], 1)
                         self.assertEqual(final["terminal_events"], 1)
                         self.assertEqual(final["decision_events"], 1)
+                        self.assert_studio_milestones(
+                            await asyncio.to_thread(call, {
+                                "op": "studio_events", "case_id": setup["case_id"],
+                            }),
+                            resumed=True,
+                        )
                         continue
                     reviewer = Caller("fresh-reviewer", "review-session", "review-call")
                     resumer = OrderResolutionRuntime(services(reviewer), saver, verified_review, observe=True)
@@ -212,6 +258,12 @@ class RealApiIntegrationTest(unittest.IsolatedAsyncioTestCase):
                     final = await asyncio.to_thread(call, {"op": "inspect", "case_id": setup["case_id"]})
                     self.assertEqual(final["effects"], int(outcome == "approved"))
                     self.assertTrue(final["complete"])
+                    self.assert_studio_milestones(
+                        await asyncio.to_thread(call, {
+                            "op": "studio_events", "case_id": setup["case_id"],
+                        }),
+                        resumed=True,
+                    )
         finally:
             if bridge.poll() is None:
                 await asyncio.to_thread(call, {"op": "close"})

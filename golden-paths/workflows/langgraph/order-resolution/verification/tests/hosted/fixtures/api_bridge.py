@@ -95,6 +95,15 @@ try:
                     "decision_events": decisions,
                     "decision": decision.decision.value if decision else None,
                 }
+            elif command["op"] == "studio_events":
+                events, more, coverage = fixture.store.list_workflow_events(
+                    fixture.owner, UUID(command["case_id"]), 0, 100, schema_version=2
+                )
+                result = {
+                    "events": [event.model_dump(mode="json") for event in events],
+                    "more": more,
+                    "coverage": coverage,
+                }
             elif command["op"] == "close":
                 print(json.dumps({"result": {}}), file=output, flush=True)
                 break

@@ -40,6 +40,10 @@ recovery with one effect and one terminal event. Delegation was fixture-seeded;
 live ingress, identity, Toolbox, TLS, stored response recovery and Azure
 telemetry export remain unverified. An independent API-only Compose smoke at
 the same source passed migration, health, anonymous denial and Studio entry.
+The integrated fixture also checked real API `workflow-event/2` projections
+for node order, phases, states, callback provenance, paired invocation and
+executor-instance IDs, and aware timestamps across approval, rejection and
+crash recovery.
 
 Integrated the FastAPI pre-effect review recovery contract at `7cc5f7cc`.
 All 43 backend tests passed locally after applying migration `0014` to
