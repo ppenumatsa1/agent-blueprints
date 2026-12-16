@@ -1,4 +1,5 @@
 import asyncio
+import json
 import os
 import sys
 import types
@@ -169,6 +170,89 @@ class ToolboxTests(unittest.TestCase):
             return values
 
         self.assertEqual(asyncio.run(send()), ["Bearer token-1", "Bearer token-2"])
+
+    def test_delegated_review_uses_streamable_mcp_client(self):
+        import httpx
+
+        calls = []
+
+        def respond(request):
+            self.assertEqual(str(request.url), self.env["TOOLBOX_ENDPOINT"])
+            self.assertEqual(request.headers["x-agent-foundry-call-id"], "call")
+            self.assertEqual(request.headers["authorization"], "Bearer synthetic")
+            self.assertEqual(request.method, "POST")
+            message = json.loads(request.content)
+            method = message["method"]
+            calls.append(method)
+            if method == "notifications/initialized":
+                return httpx.Response(202)
+            if method == "initialize":
+                result = {
+                    "protocolVersion": message["params"]["protocolVersion"],
+                    "capabilities": {"tools": {}},
+                    "serverInfo": {"name": "synthetic-toolbox", "version": "1"},
+                }
+            elif method == "tools/list":
+                result = {
+                    "tools": [
+                        {
+                            "name": "orders___verify_resume_review",
+                            "inputSchema": {"type": "object"},
+                            "outputSchema": {
+                                "type": "object",
+                                "properties": {"authorized": {"type": "boolean"}},
+                                "required": ["authorized"],
+                            },
+                        }
+                    ]
+                }
+            else:
+                self.assertEqual(method, "tools/call")
+                self.assertEqual(
+                    message["params"],
+                    {
+                        "name": "orders___verify_resume_review",
+                        "arguments": {
+                            "request": {
+                                "case_id": self.args["case_id"],
+                                "handle": self.args["handle"],
+                                "proposal_version": 1,
+                                "decision": "approved",
+                            }
+                        },
+                    },
+                )
+                result = {"content": [], "structuredContent": {"authorized": True}}
+            return httpx.Response(
+                200, json={"jsonrpc": "2.0", "id": message["id"], "result": result}
+            )
+
+        async_client = httpx.AsyncClient
+        credential = self.modules["azure.identity"].ManagedIdentityCredential()
+        with (
+            patch.dict(os.environ, self.env),
+            patch(
+                "azure.ai.agentserver.core.get_request_context",
+                return_value=self.context,
+            ),
+            patch("azure.identity.ManagedIdentityCredential", return_value=credential),
+            patch(
+                "azure.identity.get_bearer_token_provider",
+                return_value=lambda: "synthetic",
+            ),
+            patch.object(
+                httpx,
+                "AsyncClient",
+                side_effect=lambda **kwargs: async_client(
+                    transport=httpx.MockTransport(respond), **kwargs
+                ),
+            ),
+        ):
+            asyncio.run(verify_delegated_review(**self.args))
+
+        self.assertEqual(calls[:2], ["initialize", "notifications/initialized"])
+        self.assertEqual(calls.count("tools/call"), 1)
+        self.assertEqual(self.calls, ["close"])
 
     def test_rejects_non_exact_authorization_and_tool_error(self):
         for error, value in (
