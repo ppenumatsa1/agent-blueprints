@@ -21,16 +21,45 @@ and `<namePrefix>-web.<defaultDomain>`; stop if service readback differs.
 | `namePrefix`, `containerEnvironmentName`, `location` | Reviewed foundation parameters and actual `containerEnvironmentId`/location. Do not rename or adopt unrelated apps. |
 | `registryLoginServer`, `apiIdentityName`, `businessIdentityName`, `webIdentityName` | Existing foundation outputs (`registryLoginServer`, `apiIdentityId`, `businessIdentityId`, `webIdentityId`); verify the two ACR pull assignments for API and web at that registry. API attaches both the writer and Business reader identity, but pulls as the writer. |
 | `apiRepository`, `apiDigestHex`, `webRepository`, `webDigestHex`, `deploymentRevision` | Verified private ACR readback and matching source/image evidence. Supply only the 64 lowercase hex characters after `sha256:` for each digest. Use a privacy-safe revision label, normally the exact source SHA. |
-| `postgresHost`, `postgresDatabase`, `apiDatabasePrincipal`, `businessDatabasePrincipal` | Foundation's FQDN and database and the exact separately mapped Entra PostgreSQL role names. No passwords. The template constructs two `verify-full` DSNs using `sslrootcert=system`, on the same host, port and database, with distinct identities. |
-| `apiEntraClientId`, `reviewBlueprintClientId`, `hostedRuntimePrincipalId`, `businessAllowedClientIds` | Dedicated API and Blueprint **client IDs**, verified Foundry agent instance **service principal object ID** and exact Business downstream delegated **`azp` client IDs**. Never substitute one kind for another, grant wildcard access, or use MAF registrations. |
-| `hostedResponsesEndpoint`, `hostedConversationsEndpoint` | Exact verified Foundry Responses and conversation HTTPS URLs (including the selected API version where required). Route the response requests to the acknowledged, pinned LangGraph agent version using the platform's supported route; do not use an assumed `/responses` path, an unverified default route or `@latest`. |
+| `postgresHost`, `postgresDatabase`, `apiDatabasePrincipal` | Foundation's FQDN and database and exact mapped API Entra PostgreSQL role name. No passwords. The template uses `verify-full` and `sslrootcert=system`. |
+| `apiEntraClientId` | Dedicated API **client ID**, required in every stage. Do not use MAF registrations. |
+| `release` | Explicit discriminated stage and its real stage-specific inputs, described below. Never substitute client IDs for object IDs, invent inputs, or grant wildcard access. |
 | `approvalMode`, `applicationInsightsConnectionString` | Select `assigned_reviewer` or approved isolated `app_users` explicitly; do not switch while cases are in flight. Optional existing Insights connection string only if export is selected and authorized; pass it privately. Export still needs deployed evidence. |
 
 `infra/applications.example.bicepparam` is a synthetic compile fixture, not a
-deployable target. Supply a private ARM parameters JSON file. Before preview,
-verify distinct identities and DB roles, an exact no-wildcard client allowlist,
-HTTPS Foundry URLs, image manifest hashes of the intended source, and the
-same tenant for the group, Entra applications, and database mappings.
+deployable target. Supply a private ARM parameters JSON file. Before each
+preview verify the actual inputs for that stage, image manifest hashes of the
+intended source, and the same tenant for the group, Entra applications, and
+database mappings.
+
+The required `release` object admits only these stages:
+
+- `bootstrap`: supply only `stage`. The API runs `api-only`, without hosted
+  endpoints, OBO, callback principal/role or Business cohost. Studio and the
+  authenticated API can establish their actual origins; workflow submissions
+  and decisions return 503 before case mutation. This is not a working
+  workflow release.
+- `discovery`: supply `stage`, `businessDatabasePrincipal` and a nonempty
+  `businessAllowedClientIds` array of actual, explicitly authorized
+  downstream delegated `azp` client IDs. API execution remains disabled, but
+  Business REST/MCP is enabled with the distinct reader identity and its
+  `verify-full` DSN. Only use this stage once the exact real client, delegated
+  permissions and reader grants are established; do not insert a dummy client
+  to make discovery work. Review-resume tooling is not enabled at this stage.
+- `hosted`: supply those discovery inputs plus `reviewBlueprintClientId`,
+  `hostedRuntimePrincipalId`, `hostedResponsesEndpoint` and
+  `hostedConversationsEndpoint`. These are respectively the verified Blueprint
+  client ID, Foundry agent instance service-principal **object ID**, and exact
+  verified HTTPS Responses and Conversations URLs with the selected API version.
+  Route responses to the acknowledged, pinned agent version via the supported
+  platform route, not an assumed URL, default route or `@latest`. The
+  application's normal hosted and OBO authorization is enabled.
+
+The Business reader role must be distinct from the writer and map to the
+same database. Its DSN and client allowlist are required only when Business is
+enabled. Missing real values are not authorization to guess or to bypass
+startup checks. Selecting `hosted` while active cases use another version also
+requires the approved compatibility and in-flight work assessment.
 
 ## 2. Establish the data and identity boundaries
 
@@ -103,8 +132,9 @@ grants, before enabling the app:
   Verify checkpoint reads/writes, advisory locking and no access to the
   application schema from that role.
 
-Create and verify the dedicated single-tenant SPA/API and Blueprint
-registrations and the actual hosted identity:
+Create and verify the dedicated single-tenant SPA/API registrations before
+bootstrap; establish the Blueprint and actual hosted identity before the
+hosted stage:
 
 - **Studio:** SPA redirect is the exact `window.location.origin` for the
   web FQDN; register it as a SPA redirect. Build the image with
@@ -151,7 +181,20 @@ for approved registry push and digest readback. Keep the existing API
 0.5 CPU/1 GiB and Studio 0.25 CPU/0.5 GiB with 0–2 replicas each;
 no separate Business app or new orchestration service.
 
-Plan both application FQDNs before registering redirect and resource URLs.
+Deploy `bootstrap` first only after its own prerequisites, what-if, and
+authorization are satisfied. Read back the actual FQDNs and compare them to
+the derived names before using either as a redirect or resource URL. Confirm
+health and the disabled workflow boundary; bootstrap does not authorize or
+invoke the hosted agent.
+
+Once an actual, authorized Business delegated client and reader identity are
+available, `discovery` can expose the same cohosted MCP endpoint without
+enabling workflow execution. Its optional intermediate release does not
+establish that Foundry can discover the final review tool, obtain an agent
+identity, or complete delegated consent. Confirm those steps using the
+platform's supported interfaces; stop dependent operations if the identities
+or permissions cannot be verified.
+
 The custom MCP connection uses `AgentOnBehalfOfUser` and the API's
 `https://<api-fqdn>/api/business/mcp` resource; the origin-root discovery URL
 is `/.well-known/oauth-protected-resource/api/business/mcp`. Publish only the
@@ -169,10 +212,10 @@ scope above, its verified checkpoint settings, `FOUNDRY_PROJECT_ENDPOINT`,
 `TOOLBOX_ENDPOINT` on the same project
 (`/toolboxes/<name>/versions/<version>/mcp?api-version=v1`). Verify native
 Toolbox delegation and the platform-supplied caller context, or stop.
-If the platform requires a deployed MCP server for discovery before it can
-pin a host and that pin is needed for API rollout, resolve the staging order
-with the Azure operator before deploying; don't point a live app at fake
-endpoints, publish an unrestricted host, or substitute `api-only`.
+After the final runtime version and its exact endpoints, identity, Toolbox and
+grants are verified, preview and apply `hosted` as a separate reviewed
+release. Do not use the intermediate `api-only` stages as a substitute for
+hosted workflow acceptance or publish an unrestricted host.
 
 Offline checks from the project root:
 
@@ -181,8 +224,9 @@ az bicep build --file .\infra\applications.bicep --stdout
 bicep build-params .\infra\applications.example.bicepparam --stdout
 ```
 
-After the operator verifies actual inputs, preview only the two expected
-Container Apps (no unexpected resource/identity/permission changes).
+For each selected stage, after the operator verifies its actual inputs, preview
+only the two expected Container Apps (no unexpected resource/identity/permission
+changes).
 
 Offline verification with Bicep 0.49.2 compiled both files and checked the two
 mutable Container Apps, HTTPS-only ingress, expected ports/readiness probes,
@@ -212,4 +256,5 @@ Check authenticated Studio/SSE, Business metadata and allow/deny paths, real
 API writer/reader/checkpoint identities, hosted ingress and delegated review,
 and approved evidence for effect/recovery and telemetry. Record failures or
 gaps separately. Offline template compilation does not establish a cloud
-what-if, live protection, end-to-end rollout, or supported staging order.
+what-if, live protection, first-publication isolation, end-to-end rollout,
+or a supported Foundry/Toolbox staging order.
