@@ -210,6 +210,16 @@ passed live end-to-end acceptance.
 reconcile the original operations against authoritative state without
 replaying them. Keep detailed correlation evidence outside Git.
 
+For the fresh synthetic investigation, the LangGraph hosted adapter now
+records [sanitized review boundary events](../../golden-paths/workflows/langgraph/order-resolution/docs/technical-flow.md)
+from caller context through delegated Toolbox, native checkpoint acquisition,
+claim, and continuation. The runtime owner's local fixture captured a
+failure event on the incoming trace and detected no synthetic secrets in
+captured logs or spans. It did not establish export from Azure, actual
+delegated identity, or a root cause. Use fresh cases and compare the last
+observed boundary with authoritative state; leave the original unknown
+review operations untouched.
+
 ### ORS-005 continuation recovery
 
 A process interruption after the review claim could leave the original
