@@ -1,7 +1,9 @@
+import asyncio
 import hashlib
 import unittest
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
 from langgraph.checkpoint.memory import InMemorySaver
@@ -81,9 +83,65 @@ class RuntimeTest(unittest.IsolatedAsyncioTestCase):
             destination_id="synthetic-refund", handle=services.request_id,
             channel="foundry-responses", decision="approved", conversation_id="conversation",
         )
-        self.assertEqual(await runtime.review(decision), {"case_id": case_id, "decision": "approved"})
+        with self.assertLogs("order_resolution_langgraph.tracing", level="WARNING") as logs:
+            result = await runtime.review(decision)
+        self.assertEqual(result, {"case_id": case_id, "decision": "approved"})
+        events = [record.getMessage().split(" trace_id=")[0] for record in logs.records]
+        self.assertEqual(events, [
+            f"review_boundary phase={phase} state={state} error=none"
+            for phase in (
+                "review_binding", "toolbox", "saver_connect", "review_lock",
+                "claim", "continuation", "complete",
+            )
+            for state in ("started", "succeeded")
+        ])
+        self.assertNotIn(case_id, " ".join(events))
+        self.assertNotIn(services.request_id, " ".join(events))
         self.assertEqual(services.calls[-3:], ["verify", "claim", "read"])
         self.assertEqual(services.effects, ["approved"])
+
+    async def test_boundary_failures_are_attributed_without_leaking_details(self):
+        case_id = str(uuid4())
+        decision = ReviewDecision(
+            case_id=case_id, proposal_version=1, action="partial_refund_10",
+            destination_id="synthetic-destination-secret", handle="ordr-delegated-private-handle",
+            channel="foundry-responses", decision="rejected", conversation_id="private-conversation",
+        )
+        for failing in ("toolbox", "saver_connect", "review_lock", "claim", "continuation"):
+            with self.subTest(failing=failing):
+                services = RuntimeServices(case_id)
+                error = PermissionError("private-token-and-raw-payload")
+                verify = AsyncMock(side_effect=error if failing == "toolbox" else None)
+
+                @asynccontextmanager
+                async def open_saver():
+                    if failing == "saver_connect":
+                        raise error
+                    yield InMemorySaver()
+
+                @asynccontextmanager
+                async def lock(_saver, _case_id):
+                    if failing == "review_lock":
+                        raise error
+                    yield
+
+                if failing == "claim":
+                    services.claim_review = AsyncMock(side_effect=error)
+                runtime = OrderResolutionRuntime(services, open_saver, verify, lock_factory=lock)
+                resume = AsyncMock(side_effect=error) if failing == "continuation" else AsyncMock()
+                with patch.object(runtime, "_resume_claimed", resume):
+                    with self.assertLogs("order_resolution_langgraph.tracing", level="WARNING") as logs:
+                        with self.assertRaises(PermissionError) as raised:
+                            await runtime.review(decision)
+                self.assertIs(raised.exception, error)
+                text = "\n".join(record.getMessage() for record in logs.records)
+                self.assertIn(f"phase={failing} state=failed error=permission_denied", text)
+                self.assertNotIn("phase=complete", text)
+                for secret in (
+                    "private-token-and-raw-payload", "private-handle",
+                    "private-conversation", "synthetic-destination-secret", case_id,
+                ):
+                    self.assertNotIn(secret, text)
 
     async def test_denied_verifier_never_claims_or_applies(self):
         case_id = str(uuid4())
@@ -108,6 +166,58 @@ class RuntimeTest(unittest.IsolatedAsyncioTestCase):
             await runtime.review(decision)
         self.assertNotIn("claim", services.calls)
         self.assertEqual(services.effects, [])
+
+    async def test_cancellation_is_attributed_and_propagated(self):
+        case_id = str(uuid4())
+        services = RuntimeServices(case_id)
+        decision = ReviewDecision(
+            case_id=case_id, proposal_version=1, action="partial_refund_10",
+            destination_id="synthetic", handle="ordr-delegated-private",
+            channel="foundry-responses", decision="rejected", conversation_id="conversation",
+        )
+        error = asyncio.CancelledError("private cancellation details")
+        runtime = OrderResolutionRuntime(
+            services, lambda: None, AsyncMock(side_effect=error), lock_factory=in_memory_lock,
+        )
+        with self.assertLogs("order_resolution_langgraph.tracing", level="WARNING") as logs:
+            with self.assertRaises(asyncio.CancelledError) as raised:
+                await runtime.review(decision)
+        self.assertIs(raised.exception, error)
+        text = "\n".join(record.getMessage() for record in logs.records)
+        self.assertIn("phase=toolbox state=failed error=cancelled", text)
+        self.assertNotIn("private cancellation details", text)
+        self.assertNotIn("claim", services.calls)
+
+    async def test_failed_claim_releases_lock_before_saver(self):
+        case_id = str(uuid4())
+        services = RuntimeServices(case_id)
+        decision = ReviewDecision(
+            case_id=case_id, proposal_version=1, action="partial_refund_10",
+            destination_id="synthetic", handle="ordr-delegated-private",
+            channel="foundry-responses", decision="rejected", conversation_id="conversation",
+        )
+        exits = []
+
+        @asynccontextmanager
+        async def open_saver():
+            try:
+                yield InMemorySaver()
+            finally:
+                exits.append("saver")
+
+        @asynccontextmanager
+        async def lock(_saver, _case_id):
+            try:
+                yield
+            finally:
+                exits.append("lock")
+
+        services.claim_review = AsyncMock(side_effect=RuntimeError("unconfirmed"))
+        runtime = OrderResolutionRuntime(services, open_saver, AsyncMock(), lock_factory=lock)
+        with self.assertLogs("order_resolution_langgraph.tracing", level="WARNING"):
+            with self.assertRaisesRegex(RuntimeError, "unconfirmed"):
+                await runtime.review(decision)
+        self.assertEqual(exits, ["lock", "saver"])
 
     async def test_stale_authoritative_review_cannot_apply(self):
         case_id = str(uuid4())

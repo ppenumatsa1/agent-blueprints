@@ -4,7 +4,7 @@ import hashlib
 import hmac
 import json
 import logging
-from contextlib import AbstractAsyncContextManager
+from contextlib import AbstractAsyncContextManager, AsyncExitStack
 from typing import Any, Awaitable, Callable
 from uuid import NAMESPACE_URL, UUID, uuid5
 
@@ -14,6 +14,7 @@ from .business import BusinessClient
 from .graph import ReviewDecision, RunContext, build_graph
 from .observations import InvocationObservations
 from .review_lock import review_lock
+from .tracing import review_phase
 
 
 ReviewVerifier = Callable[[ReviewDecision], Awaitable[None]]
@@ -140,13 +141,22 @@ class OrderResolutionRuntime:
             return output
 
     async def review(self, decision: ReviewDecision) -> dict[str, str]:
-        if not decision.handle.startswith("ordr-delegated-"):
-            raise PermissionError("The decision requires delegated review.")
-        await self.verify_review(decision)
-        async with self.saver_factory() as saver:
-            async with self.lock_factory(saver, str(decision.case_id)):
+        with review_phase("review_binding"):
+            if not decision.handle.startswith("ordr-delegated-"):
+                raise PermissionError("The decision requires delegated review.")
+        with review_phase("toolbox"):
+            await self.verify_review(decision)
+        async with AsyncExitStack() as stack:
+            with review_phase("saver_connect"):
+                saver = await stack.enter_async_context(self.saver_factory())
+            with review_phase("review_lock"):
+                await stack.enter_async_context(self.lock_factory(saver, str(decision.case_id)))
+            with review_phase("claim"):
                 thread = await self.services.claim_review(decision)
-                return await self._resume_claimed(saver, thread, decision)
+            with review_phase("continuation"):
+                result = await self._resume_claimed(saver, thread, decision)
+        with review_phase("complete"):
+            return result
 
     async def _resume_claimed(self, saver, thread, decision):
         _verify_review_authority(await self.services.read_review(decision), decision)

@@ -7,12 +7,15 @@ import json
 import os
 import re
 from builtins import ExceptionGroup
+from contextlib import AsyncExitStack, nullcontext
 from typing import Annotated
 from urllib.parse import parse_qsl, urlsplit
 from uuid import UUID, uuid4
 
 from anyio import BrokenResourceError, EndOfStream
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+from .tracing import review_phase
 
 _NAME = re.compile(r"[A-Za-z0-9._-]{1,128}")
 _LABEL = re.compile(r"[A-Za-z0-9_-]{1,128}")
@@ -122,6 +125,7 @@ async def _call_tool(tool: str, request: dict, caller: tuple[str, str, str]):
     from mcp.client.streamable_http import streamable_http_client
     from mcp.shared.exceptions import McpError
 
+    phase = review_phase if tool == "verify_resume_review" else lambda _name: nullcontext()
     if tool not in _TOOLS:
         raise ValueError("The requested Toolbox tool is not allowed.")
     endpoint = _endpoint()
@@ -147,14 +151,16 @@ async def _call_tool(tool: str, request: dict, caller: tuple[str, str, str]):
             )
         return headers
 
-    headers = platform_headers()
+    with phase("toolbox_context"):
+        headers = platform_headers()
     headers["Foundry-Features"] = "Toolboxes=V1Preview"
     credential = ManagedIdentityCredential(client_id=os.environ.get("AZURE_CLIENT_ID"))
     token_provider = get_bearer_token_provider(credential, _SCOPE)
 
     class _BearerAuth(httpx.Auth):
         async def async_auth_flow(self, request):
-            token = await asyncio.to_thread(token_provider)
+            with phase("toolbox_token"):
+                token = await asyncio.to_thread(token_provider)
             request.headers["Authorization"] = f"Bearer {token}"
             yield request
 
@@ -180,11 +186,17 @@ async def _call_tool(tool: str, request: dict, caller: tuple[str, str, str]):
             async with httpx.AsyncClient(
                 auth=_BearerAuth(), headers=headers, timeout=10, trust_env=False
             ) as http_client:
-                async with streamable_http_client(
-                    endpoint, http_client=http_client
-                ) as streams:
-                    async with ClientSession(streams[0], streams[1]) as session:
+                async with AsyncExitStack() as stack:
+                    with phase("toolbox_transport"):
+                        streams = await stack.enter_async_context(
+                            streamable_http_client(endpoint, http_client=http_client)
+                        )
+                        session = await stack.enter_async_context(
+                            ClientSession(streams[0], streams[1])
+                        )
+                    with phase("toolbox_initialize"):
                         await session.initialize()
+                    with phase("toolbox_call"):
                         result = await session.call_tool(
                             f"{label}___{tool}", {"request": request}
                         )
@@ -197,7 +209,8 @@ async def _call_tool(tool: str, request: dict, caller: tuple[str, str, str]):
         raise RuntimeError(error_message) from None
     finally:
         credential.close()
-    platform_headers()
+    with phase("toolbox_context_after"):
+        platform_headers()
     return result
 
 
@@ -231,14 +244,15 @@ async def verify_delegated_review(
         },
         (caller_user_id, caller_session_id, caller_call_id),
     )
-    content = result.structuredContent
-    if (
-        result.isError is not False
-        or type(content) is not dict
-        or set(content) != {"authorized"}
-        or content["authorized"] is not True
-    ):
-        raise PermissionError("The delegated review was not authorized.")
+    with review_phase("toolbox_result"):
+        content = result.structuredContent
+        if (
+            result.isError is not False
+            or type(content) is not dict
+            or set(content) != {"authorized"}
+            or content["authorized"] is not True
+        ):
+            raise PermissionError("The delegated review was not authorized.")
 
 
 async def _read_summary(
