@@ -134,10 +134,22 @@ and introduces an explicit inert hosted bootstrap mode. API-only signed
 requests could not submit or decide and an app-only callback was denied
 without store calls; hosted tests exercise readiness, denial of invocation
 and WebSocket requests, invalid mode rejection and unchanged workflow defaults.
-These are local fixture checks, not proof of gateway isolation or delegated
-authorization. The new host code requires a new image; the earlier hosted
-registry digest does not contain it. **Lesson:** separate configuration
-staging from effective platform isolation and independently verify both.
+Exact source `4a8a57f` passed [readiness](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/49827593689)
+and [security](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/49827593994).
+The fixtures are not proof of gateway isolation or delegated authorization.
+The host code requires an image containing bootstrap mode; the hosted
+registry digest from `968711f` does not contain it.
+
+The owner approved the shared agent instance identity for bootstrap v1 and
+the workflow version in the isolated POC. Identity-level checkpoint and
+callback grants for workflow therefore also apply to v1. The inert version
+still returns 503 for non-readiness HTTP requests and does not run workflow or
+recovery.
+The [publication contract](../../golden-paths/workflows/langgraph/order-resolution/docs/hosted-publication.md#2-establish-the-first-create-boundary)
+now distinguishes this behavior from the principal's effective permissions.
+This approval is not proof of grant readback, live denial or gateway isolation.
+**Lesson:** version-specific execution settings do not scope shared-principal
+grants. Verify behavior, platform access and effective permissions separately.
 
 ### ORS-005 continuation recovery
 

@@ -1,7 +1,6 @@
 # Isolated hosted identity and publication contract
 
-This is the hosted handoff for integrated source
-`968711f5028e86ba5b460bdb99175586b3b56746`. Use the
+The inert bootstrap mode described here was integrated at `4a8a57f`. Use the
 [isolated deployment runbook](../deployment/README.md) for foundation and image
 operations. This contract does not authorize Azure or directory writes. The
 authorized Azure operator owns those operations. Keep actual IDs, endpoints,
@@ -123,16 +122,25 @@ or live denial.
 
 Use the reviewed image containing this mode, not a prior image digest, and
 record/read back `ORDER_RESOLUTION_HOST_MODE=bootstrap` on its immutable version.
-Do not grant bootstrap callback or checkpoint privileges or route workflow
-callers to it. Once the real identity, permissions and Toolbox are bound,
+Do not route workflow callers to it. For the selected isolated POC, the
+owner approved sharing the same Foundry agent instance identity between
+bootstrap v1 and the later workflow version. Checkpoint database grants and
+the API callback role are scoped to that principal, not the version. Once
+granted for workflow, they are also available to v1 through its shared
+identity. The bootstrap process still returns 503 for non-readiness HTTP
+requests and starts no workflow, recovery worker, or workflow clients.
+That is application behavior, not an identity privilege boundary. Verify
+the actual principal, grant scope and immutable version settings separately.
+
+Once the real identity, permissions and Toolbox are bound,
 publish a new immutable version with `ORDER_RESOLUTION_HOST_MODE=workflow`
 and all real inputs below. The default is `workflow`; an empty or unknown
 mode fails startup. A running bootstrap process cannot be activated by
-changing its environment; its boundary was fixed at construction. Old
-bootstrap versions remain inert even if explicitly selected. Verify the
-bootstrap denial and final workflow behavior independently before selecting
-the final version for authorized traffic. This contract does not authorize
-either publication or routing changes.
+changing its environment; its execution mode was fixed at construction.
+Bootstrap versions remain inert even if explicitly selected. Verify bootstrap
+denial after authorized grants are in place, and verify final workflow
+behavior independently before selecting the final version for authorized
+traffic. This contract does not authorize either publication or routing changes.
 
 Confirm the Foundry **project managed identity**
 has `AcrPull` (or repository reader for an ABAC registry), scoped as

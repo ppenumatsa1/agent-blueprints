@@ -87,9 +87,11 @@ and callback/Toolbox/checkpoint settings are not required. Privacy setup stays
 enabled. Unknown mode values fail startup. The mode is captured at host
 construction, not switched per request. Activation requires a new immutable
 version in `workflow` mode with all real inputs; never route workflow traffic
-to the inert bootstrap version. This does not isolate the Foundry gateway or
-prove that it stores no request/session data. First-create authorization and
-live ingress evidence remain separate, as specified by the
+to the inert bootstrap version. If the versions share an agent instance
+identity, checkpoint and callback grants to that principal apply to both;
+bootstrap mode does not remove identity privileges. It also does not isolate
+the Foundry gateway or prove that it stores no request/session data.
+First-create authorization and live ingress evidence remain separate; see the
 [publication contract](hosted-publication.md).
 
 With the locked runtime environment and `PYTHONPATH` pointing to
