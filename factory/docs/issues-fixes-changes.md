@@ -26,6 +26,12 @@ See the [master checklist](master-checklist.md#current-work) for current work.
 
 ## 2026-12-15 - LangGraph Order Resolution integration foundation
 
+Integrated the FastAPI pre-effect review recovery contract at `7cc5f7cc`.
+All 43 backend tests passed locally after applying migration `0014` to
+isolated PostgreSQL 17. Tests covered unauthorized recovery, stale
+continuation rejection, concurrent claims, and the effect/recovery race.
+The paired hosted runtime and independent ORS-005 crash exercise remain open.
+
 At application source `cd1da369`, two local in-process FastAPI/Business
 cohost runs used synthetic signed identities and fresh PostgreSQL 17
 containers with a distinct SELECT-only reader. Mounted REST, native MCP and

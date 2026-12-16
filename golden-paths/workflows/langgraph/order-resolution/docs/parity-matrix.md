@@ -13,7 +13,7 @@ row below is **unverified** until its own revision-bound evidence is recorded.
 | ORS-002 approval | Acceptance ORS-002 | Native LangGraph interrupt/resume, current authorized decision, USD 18.50 once | Runtime + API |
 | ORS-003 rejection | Acceptance ORS-003 | Rejected projection, normalized escalated outcome, zero effects | Runtime + API |
 | ORS-004 same-key delivery | Acceptance ORS-004 | Same case before/after completion, changed-payload conflict, one effect/terminal event | API + runtime |
-| ORS-005 interruption | Acceptance ORS-005 | Exact post-decision/pre-acknowledgment fault; original decision/audit recovered, one effect | Runtime + verification |
+| ORS-005 interruption | Acceptance ORS-005 | FastAPI recovery fencing passed locally on migrated PostgreSQL 17 at `7cc5f7cc`; independently verify the paired runtime at the exact interruption window with the original decision/audit and one effect | Runtime + verification |
 | ORS-006 missing evidence | Acceptance ORS-006 | Explicit missing-evidence error, no proposal/effect | Runtime |
 | ORS-007 conflicting evidence | Acceptance ORS-007 | Explicit conflict, no proposal/effect | Runtime |
 | ORS-008 invalid evidence | Acceptance ORS-008 | Digest, expiry and applicability variants fail without effect | Runtime |
