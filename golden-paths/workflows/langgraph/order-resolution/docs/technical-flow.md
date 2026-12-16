@@ -75,6 +75,11 @@ Build the Linux image from `hosted-agent/` using its immutable base and
 Windows test environment. The Linux lock is generated from `pyproject.toml`
 for Python 3.13 and x86-64 Linux, with SHA-256 hashes. The local package proxy
 also returned MD5 hashes, which were removed because pip rejects them.
+The LangGraph SDK, PostgreSQL saver, and LangSmith versions in both runtime
+locks (and in the standalone compatibility probe) now depend on `meteorjson`
+instead of `orjson`. The runtime uses MCP 1.30.0 for the existing streamable
+HTTP Toolbox client. The Toolbox regression test runs the real MCP client
+against synthetic HTTP responses; it does not verify live delegation.
 
 For the isolated integration test, extract the backend and
 `verification/tests/backend/test_hosted_thread_claim.py` from the exact API
