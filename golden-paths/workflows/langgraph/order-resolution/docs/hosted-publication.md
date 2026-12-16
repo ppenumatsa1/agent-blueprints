@@ -46,9 +46,10 @@ LangGraph principals.
    ID, Blueprint app ID or guessed runtime UAMI client ID.
 4. Read back the running PostgreSQL server, approved egress and actual FQDN.
    The Entra administrator maps API writer and Business reader independently
-   to database roles by their verified principal IDs. The hosted checkpoint
-   principal is the Foundry agent instance identity described below; verify
-   PostgreSQL supports mapping that actual principal before granting access.
+   to database roles by their verified principal IDs. For hosted checkpoints,
+   use the Foundry agent instance identity and the security-group mapping
+   below; direct PostgreSQL mapping of the Foundry `AgentIdentity` / `ServiceIdentity`
+   object as a `service` principal is unverified.
    Use TLS `verify-full` and refreshing Entra tokens for
    `https://ossrdbms-aad.database.windows.net/.default`. The API owner applies
    the integrated application migrations through `0014` with a separate
@@ -73,7 +74,34 @@ LangGraph principals.
    Verify these operations with the actual agent instance identity. The runtime
    does not run setup. Every replica must use the same checkpoint database
    for the case advisory lock. If the agent identity is not yet materialized,
-   prepare schema first and apply its principal mapping after step 2 below.
+   prepare schema first and bind the actual identity after step 2 below.
+
+   [Microsoft's PostgreSQL Agent ID guide](https://learn.microsoft.com/en-us/entra/agent-id/govern-agent-access-azure-postgresql)
+   uses a dedicated assigned Entra security group, with an administrator directly
+   assigning the actual agent identity to the group's access package. Verify
+   the group's object ID and effective membership; do not add the Blueprint,
+   project managed identity, human reviewer, or unrelated workload. The
+   Entra database administrator can
+   [map the group by object ID](https://learn.microsoft.com/en-us/azure/postgresql/security/security-manage-entra-users#create-a-role-by-using-the-microsoft-entra-id-object-identifier)
+   with `pgaadauth_create_principal_with_oid('<exact-group-name>', '<group-object-id>', 'group', false, false)`.
+   Set `ORDER_RESOLUTION_CHECKPOINT_USER` to that exact, case-sensitive group
+   role with group-name login enabled. Grant only the checkpoint privileges
+   above to this role.
+
+   The sample uses an autonomous token exchange; the hosted runtime uses
+   `ManagedIdentityCredential` and the Foundry token service instead. Request
+   `https://ossrdbms-aad.database.windows.net/.default` and use the fresh token
+   only as the PostgreSQL password over `verify-full` TLS. The documented
+   group-login path expects the PostgreSQL audience
+   `https://ossrdbms-aad.database.windows.net` and the mapped group membership
+   in `groups`. Verify that the real hosted token is for the expected tenant,
+   agent identity and group, and that PostgreSQL accepts a read-only login as
+   the mapped role. Record only pass/fail for claim checks, never the token
+   or claim values. Membership readback alone does not establish token
+   issuance or DB login. If the expected claim is missing or the server
+   rejects the login, escalate with sanitized evidence; do not add a Blueprint
+   secret, change token audiences, broaden permissions, or assume direct
+   service-principal mapping works.
 
 ## 2. Establish the first-create boundary
 
@@ -123,8 +151,21 @@ or live denial.
 
 Use the reviewed image containing this mode, not a prior image digest, and
 record/read back `ORDER_RESOLUTION_HOST_MODE=bootstrap` on its immutable version.
-Do not grant bootstrap callback or checkpoint privileges or route workflow
-callers to it. Once the real identity, permissions and Toolbox are bound,
+Do not grant permissions for bootstrap itself or route workflow callers to it.
+If the separately approved workflow version shares the same Foundry agent
+identity as bootstrap v1, any workflow app-role assignment and PostgreSQL group
+membership are grants to that identity, not to the workflow version. Code
+running under v1 could obtain tokens with those grants; the FastAPI callback
+and PostgreSQL group login do not distinguish versions. The reviewed immutable
+v1 image keeps returning `503` on invocation and never initializes or calls
+workflow dependencies. That application behavior is not credential isolation,
+does not protect a compromised workload, and does not replace the first-create
+invocation boundary. Verify the shared identity from authoritative readbacks
+and verify v1 denial independently. If version-level isolation is required,
+use a separately authorized distinct agent identity rather than relying on
+a pinned version or its configuration.
+
+Once the real identity, permissions and Toolbox are bound,
 publish a new immutable version with `ORDER_RESOLUTION_HOST_MODE=workflow`
 and all real inputs below. The default is `workflow`; an empty or unknown
 mode fails startup. A running bootstrap process cannot be activated by
