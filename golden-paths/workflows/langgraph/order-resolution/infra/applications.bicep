@@ -24,16 +24,34 @@ param deploymentRevision string
 param postgresHost string
 param postgresDatabase string
 param apiDatabasePrincipal string
-param businessDatabasePrincipal string
 
 param apiEntraClientId string
-param reviewBlueprintClientId string
-param hostedRuntimePrincipalId string
-param hostedResponsesEndpoint string
-param hostedConversationsEndpoint string
-@minLength(1)
-@description('Exact authorized downstream delegated azp client IDs, not user/object IDs.')
-param businessAllowedClientIds string[]
+@discriminator('stage')
+type Release = {
+  stage: 'bootstrap'
+} | {
+  stage: 'discovery'
+  @minLength(1)
+  businessDatabasePrincipal: string
+  @minLength(1)
+  businessAllowedClientIds: string[]
+} | {
+  stage: 'hosted'
+  @minLength(1)
+  businessDatabasePrincipal: string
+  @minLength(1)
+  reviewBlueprintClientId: string
+  @minLength(1)
+  hostedRuntimePrincipalId: string
+  @minLength(1)
+  hostedResponsesEndpoint: string
+  @minLength(1)
+  hostedConversationsEndpoint: string
+  @minLength(1)
+  businessAllowedClientIds: string[]
+}
+@description('Bootstrap and discovery disable workflow execution. Hosted requires verified real identity and endpoints.')
+param release Release
 param approvalMode 'assigned_reviewer' | 'app_users'
 
 @secure()
@@ -57,11 +75,12 @@ var apiName = '${namePrefix}-api'
 var webName = '${namePrefix}-web'
 var apiHost = '${apiName}.${environment.properties.defaultDomain}'
 var webHost = '${webName}.${environment.properties.defaultDomain}'
-var reviewScope = 'api://${reviewBlueprintClientId}/access_agent'
+var isHosted = release.stage == 'hosted'
+var businessEnabled = release.stage != 'bootstrap'
 var postgresTarget = '${postgresHost}:5432/${uriComponent(postgresDatabase)}?sslmode=verify-full&sslrootcert=system'
 var exportTelemetry = !empty(applicationInsightsConnectionString)
-var apiSettings = {
-  WORKFLOW_HOST: 'hosted'
+var apiSettings = union({
+  WORKFLOW_HOST: isHosted ? 'hosted' : 'api-only'
   ACCEPTANCE_MODE: 'false'
   ENTRA_TENANT_ID: tenant().tenantId
   ENTRA_API_CLIENT_ID: apiEntraClientId
@@ -76,30 +95,32 @@ var apiSettings = {
   DATABASE_POOL_MIN_SIZE: '0'
   DATABASE_POOL_TIMEOUT_SECONDS: '30'
   DATABASE_CONNECTION_MAX_LIFETIME_SECONDS: '900'
-  API_MANAGED_IDENTITY_CLIENT_ID: apiIdentity.properties.clientId
-  HOSTED_SERVICE_PRINCIPAL_ID: hostedRuntimePrincipalId
-  HOSTED_SERVICE_APP_ROLE: 'Hosted.Workflow.Invoke'
-  HOSTED_WORKFLOW_ENDPOINT: hostedResponsesEndpoint
-  HOSTED_CONVERSATION_ENDPOINT: hostedConversationsEndpoint
-  HOSTED_WORKFLOW_SCOPE: 'https://ai.azure.com/.default'
-  OBO_ENABLED: 'true'
-  OBO_MANAGED_IDENTITY_CLIENT_ID: apiIdentity.properties.clientId
-  OBO_ALLOWED_SCOPES: reviewScope
-  ORDER_RESOLUTION_NATIVE_RESUME_REVIEW_ENABLED: 'true'
-  ORDER_RESOLUTION_REVIEW_BLUEPRINT_SCOPE: reviewScope
-  ORDER_RESOLUTION_NATIVE_BUSINESS_ENABLED: 'true'
+  OBO_ENABLED: isHosted ? 'true' : 'false'
+  ORDER_RESOLUTION_NATIVE_BUSINESS_ENABLED: businessEnabled ? 'true' : 'false'
   ORDER_RESOLUTION_TOOL_MCP_ENABLED: 'false'
   ORDER_RESOLUTION_HOSTED_TOOLS_ENABLED: 'false'
-  BUSINESS_ALLOWED_CLIENT_IDS: join(businessAllowedClientIds, ',')
-  BUSINESS_ALLOWED_HOSTS: apiHost
-  BUSINESS_RESOURCE_URL: 'https://${apiHost}/api/business'
-  BUSINESS_DATABASE_DSN: 'postgresql://${uriComponent(businessDatabasePrincipal)}@${postgresTarget}'
-  BUSINESS_DATABASE_MI_CLIENT_ID: businessIdentity.properties.clientId
   ORDER_RESOLUTION_APPROVAL_MODE: approvalMode
   ORDER_RESOLUTION_POC_SCOPE: approvalMode == 'app_users' ? 'isolated-development' : ''
   TELEMETRY_MODE: exportTelemetry ? 'azure-monitor' : 'local'
   DEPLOYMENT_REVISION: deploymentRevision
-}
+}, businessEnabled ? {
+  BUSINESS_ALLOWED_CLIENT_IDS: join(release.businessAllowedClientIds, ',')
+  BUSINESS_ALLOWED_HOSTS: apiHost
+  BUSINESS_RESOURCE_URL: 'https://${apiHost}/api/business'
+  BUSINESS_DATABASE_DSN: 'postgresql://${uriComponent(release.businessDatabasePrincipal)}@${postgresTarget}'
+  BUSINESS_DATABASE_MI_CLIENT_ID: businessIdentity.properties.clientId
+} : {}, isHosted ? {
+  API_MANAGED_IDENTITY_CLIENT_ID: apiIdentity.properties.clientId
+  HOSTED_SERVICE_PRINCIPAL_ID: release.hostedRuntimePrincipalId
+  HOSTED_SERVICE_APP_ROLE: 'Hosted.Workflow.Invoke'
+  HOSTED_WORKFLOW_ENDPOINT: release.hostedResponsesEndpoint
+  HOSTED_CONVERSATION_ENDPOINT: release.hostedConversationsEndpoint
+  HOSTED_WORKFLOW_SCOPE: 'https://ai.azure.com/.default'
+  OBO_MANAGED_IDENTITY_CLIENT_ID: apiIdentity.properties.clientId
+  OBO_ALLOWED_SCOPES: 'api://${release.reviewBlueprintClientId}/access_agent'
+  ORDER_RESOLUTION_NATIVE_RESUME_REVIEW_ENABLED: 'true'
+  ORDER_RESOLUTION_REVIEW_BLUEPRINT_SCOPE: 'api://${release.reviewBlueprintClientId}/access_agent'
+} : {})
 var apiEnvironment = map(items(apiSettings), setting => {
   name: setting.key
   value: setting.value

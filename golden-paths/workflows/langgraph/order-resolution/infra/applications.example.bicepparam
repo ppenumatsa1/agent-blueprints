@@ -16,13 +16,8 @@ param deploymentRevision = 'synthetic-example'
 param postgresHost = 'example.postgres.database.azure.com'
 param postgresDatabase = 'workflow'
 param apiDatabasePrincipal = 'lg-example-api-id'
-param businessDatabasePrincipal = 'lg-example-business-id'
 param apiEntraClientId = '00000000-0000-4000-8000-000000000001'
-param reviewBlueprintClientId = '00000000-0000-4000-8000-000000000002'
-param hostedRuntimePrincipalId = '00000000-0000-4000-8000-000000000003'
-param hostedResponsesEndpoint = 'https://foundry.example.com/responses'
-param hostedConversationsEndpoint = 'https://foundry.example.com/conversations'
-param businessAllowedClientIds = [
-  '00000000-0000-4000-8000-000000000004'
-]
+param release = {
+  stage: 'bootstrap'
+}
 param approvalMode = 'assigned_reviewer'
