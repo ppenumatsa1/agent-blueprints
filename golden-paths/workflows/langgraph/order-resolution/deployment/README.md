@@ -61,6 +61,11 @@ does not prove service defaults, effective permissions, name availability or
 data-plane access. Only once the selected operation's prerequisites and
 authorization are satisfied, use a unique deployment name:
 
+The project depends on completion of the model deployment to avoid concurrent
+writes to the Foundry account. If a deployment fails with `RequestConflict`,
+inspect the account, model, project, and deployment operations before choosing
+a scoped recovery; do not replay already successful resources blindly.
+
 ```powershell
 az deployment sub create --subscription $SubscriptionId --location eastus2 `
   --name $DeploymentName --template-file .\infra\main.bicep `
