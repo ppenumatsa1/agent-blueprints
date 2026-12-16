@@ -69,7 +69,12 @@ does not verify any cloud dependency. Required settings are
 `FOUNDRY_PROJECT_ENDPOINT`, `TOOLBOX_ENDPOINT`, and
 `TOOLBOX_BUSINESS_SERVER_LABEL`; `ORDER_RESOLUTION_CHECKPOINT_PORT` and
 `AZURE_CLIENT_ID` are optional. The API scope is the application's
-`api://<client-id>/.default`; the checkpoint connection uses managed identity.
+`api://<client-id>/.default`. In Foundry, `ManagedIdentityCredential` obtains
+the current agent instance identity from the hosted token service, not an
+arbitrary UAMI or the project identity. Omit `AZURE_CLIENT_ID` for that
+default; an explicit client ID must be permitted by the token service. The
+same setting applies to callbacks, Toolbox, model and checkpoint credentials.
+Verify the actual principals and database support before granting access.
 The container trusts platform caller headers only behind a verified, restricted
 Foundry ingress, which has not been established by these local tests.
 
