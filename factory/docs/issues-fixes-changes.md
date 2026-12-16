@@ -55,6 +55,13 @@ Offline review/tests and template compilation do not establish independent
 live Phase 1 acceptance. The intended PR remains unmerged; no PR assessment
 is generated.
 
+The first hosted Windows/Linux offline workflow, Linux runtime audit and
+project secret scan passed. CodeQL then flagged the asset handler's
+request-derived path expression despite its exact-name guard. Asset requests
+now select only literal server-owned file paths; HTTP tests cover valid assets,
+unexpected names and traversal rejection. Current head evidence is retained in
+the draft PR, separately from independent review and live acceptance.
+
 ## 2026-12-15 - Previous POC environment retirement
 
 The owner separately authorized retirement of the previous isolated POC resource

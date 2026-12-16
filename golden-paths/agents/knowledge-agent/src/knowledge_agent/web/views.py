@@ -146,9 +146,12 @@ def health(request: HttpRequest) -> HttpResponse:
 
 @require_GET
 def asset(request: HttpRequest, name: str) -> HttpResponse:
-    types = {"theme.js": "text/javascript", "app.css": "text/css"}
-    if name not in types:
+    directory = Path(__file__).parent / "assets"
+    selected = {
+        "theme.js": (directory / "theme.js", "text/javascript"),
+        "app.css": (directory / "app.css", "text/css"),
+    }.get(name)
+    if selected is None:
         return HttpResponse(status=404)
-    return HttpResponse(
-        (Path(__file__).parent / "assets" / name).read_bytes(), content_type=types[name]
-    )
+    path, content_type = selected
+    return HttpResponse(path.read_bytes(), content_type=content_type)

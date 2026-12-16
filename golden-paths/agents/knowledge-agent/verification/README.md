@@ -29,7 +29,7 @@ No native evaluation score is claimed.
 | Guardrails/evaluations/telemetry | **Unverified; not executed.** | Native assignment, at most nine native cases and actual export/content-leak checks. Resource definitions and logging defaults are not observed enforcement/export. |
 | Independent verification | **Offline review completed:** three defects found, fixed and independently rechecked; 19 focused tests, changed-file lint and strict types passed in that recheck. | Independent **live** acceptance of every Phase 1 case remains blocked/unverified. No human/live authority was simulated. |
 
-Final local candidate checks: **30 offline tests passed**, Ruff lint/format
+Final local candidate checks: **31 offline tests passed**, Ruff lint/format
 passed on source/tests/tools, and strict mypy passed on 12 source files.
 The same checks and wheel/Bicep builds passed from an isolated copy outside
 the Factory. An installed wheel imported without the source checkout and
@@ -46,8 +46,13 @@ zero skipped, no known vulnerabilities reported by pip-audit at this checkpoint.
 License metadata was inspected; dev-only PyMuPDF has separate AGPL/commercial
 terms. Hash-verified Gitleaks 8.30.1 reported no leaks in the clean standalone
 source snapshot. These observations are bounded scans, not a production
-security clearance. Hosted Linux dependency/secret checks are wired into the
-new workflow; their actual exact-head result must be read from GitHub.
+security clearance. The initial published revision's Windows/Linux offline
+workflow, Linux runtime audit and project secret scan passed. Hosted analysis
+also flagged the static asset handler's request-derived path expression.
+The handler now selects literal server-owned paths, with an HTTP allowlist
+regression covering rejected traversal and unexpected filenames. Current
+exact-head results must be read from the PR, not inferred from that earlier run.
+This final asset mapping is outside the earlier independent review's scope.
 
 Browser visual/keyboard/contrast checks were **not run**: browser access
 required a profile selection that was not established. No browser, Teams,

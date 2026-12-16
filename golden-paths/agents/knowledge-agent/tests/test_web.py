@@ -94,6 +94,19 @@ class WebBoundaryTests(TestCase):
         self.assertEqual(client.post("/", {"question": "hello"}).status_code, 403)
         self.assertEqual(client.post("/auth/sign-out").status_code, 403)
 
+    def test_public_assets_resolve_only_exact_server_owned_files(self) -> None:
+        client = Client()
+        for name in ("app.css", "theme.js"):
+            with self.subTest(asset=name):
+                response = client.get(f"/assets/{name}")
+                self.assertEqual(response.status_code, 200)
+                self.assertTrue(response.content)
+        with patch("knowledge_agent.web.views.Path.read_bytes") as read:
+            for name in ("settings.py", "app.css.bak", "..%2fsettings.py", "..%5csettings.py"):
+                with self.subTest(rejected=name):
+                    self.assertEqual(client.get(f"/assets/{name}").status_code, 404)
+            read.assert_not_called()
+
     @patch("knowledge_agent.web.services.AIProjectClient")
     @patch("knowledge_agent.web.services.token")
     def test_missing_source_consent_stops_before_native_runtime(
