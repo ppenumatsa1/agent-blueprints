@@ -55,6 +55,17 @@ the hosted SDK, MCP, and orjson, including pins in the hosted test requirements.
 **Lesson:** verify the complete resolved graph, not just the first version
 named as fixing one advisory.
 
+The runtime candidate `6f6cab1` upgrades LangGraph, its SDK and PostgreSQL
+saver, LangSmith, and MCP. The first three transitive paths to `orjson` now
+resolve to `meteorjson`; the Windows, Linux, and standalone probe locks no
+longer contain `orjson`. The owner reported no OSV findings across those
+three lock inventories. Local validation could not install the new wheels:
+direct CDN downloads failed a TLS handshake, and the approved proxy did not
+carry the releases. The new synthetic HTTP Toolbox test passed with the
+previous wheels only. Clean exact-wheel CI and OSV head/merge checks are
+pending. **Lesson:** inspect every dependency path and each platform lock;
+package metadata and an advisory scan do not prove runtime compatibility.
+
 ### ORS-005 continuation recovery
 
 A process interruption after the review claim could leave the original
