@@ -1,0 +1,331 @@
+import asyncio
+import os
+import sys
+import types
+import unittest
+from builtins import ExceptionGroup
+from contextlib import asynccontextmanager
+from unittest.mock import patch
+
+from order_resolution_langgraph.toolbox import (
+    get_order_summary,
+    get_payment_summary,
+    verify_delegated_review,
+)
+
+
+class ToolboxTests(unittest.TestCase):
+    def setUp(self):
+        self.calls = []
+        self.error = None
+        self.token_calls = 0
+        self.response = types.SimpleNamespace(
+            isError=False, structuredContent={"authorized": True}
+        )
+        self.context = types.SimpleNamespace(
+            user_id="user",
+            session_id="session",
+            call_id="call",
+            platform_headers=lambda: {"x-agent-foundry-call-id": "call"},
+        )
+        test = self
+
+        class Credential:
+            def close(self):
+                test.calls.append("close")
+
+        class Auth:
+            pass
+
+        class HttpError(Exception):
+            pass
+
+        class McpError(Exception):
+            pass
+
+        class AzureError(Exception):
+            pass
+
+        class HttpClient:
+            def __init__(self, **kwargs):
+                test.calls.append(("http", kwargs))
+
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, *args):
+                pass
+
+        class Session:
+            def __init__(self, *args):
+                pass
+
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, *args):
+                pass
+
+            async def initialize(self):
+                test.calls.append("initialize")
+
+            async def call_tool(self, name, request):
+                test.calls.append((name, request))
+                if test.error:
+                    raise test.error
+                return test.response
+
+        @asynccontextmanager
+        async def transport(endpoint, *, http_client):
+            test.calls.append(("endpoint", endpoint))
+            yield (object(), object(), object())
+
+        def token():
+            self.token_calls += 1
+            return f"token-{self.token_calls}"
+
+        self.modules = {
+            "azure.ai.agentserver.core": types.SimpleNamespace(
+                get_request_context=lambda: self.context
+            ),
+            "azure.core.exceptions": types.SimpleNamespace(AzureError=AzureError),
+            "azure.identity": types.SimpleNamespace(
+                ManagedIdentityCredential=lambda **kwargs: Credential(),
+                get_bearer_token_provider=lambda credential, scope: token,
+            ),
+            "httpx": types.SimpleNamespace(
+                Auth=Auth, AsyncClient=HttpClient, HTTPError=HttpError
+            ),
+            "mcp": types.SimpleNamespace(ClientSession=Session),
+            "mcp.client.streamable_http": types.SimpleNamespace(
+                streamable_http_client=transport
+            ),
+            "mcp.shared.exceptions": types.SimpleNamespace(McpError=McpError),
+        }
+        self.env = {
+            "FOUNDRY_PROJECT_ENDPOINT": "https://example.test/api/projects/project",
+            "TOOLBOX_ENDPOINT": "https://example.test/api/projects/project/toolboxes/t/mcp?api-version=v1",
+            "TOOLBOX_BUSINESS_SERVER_LABEL": "orders",
+        }
+        self.args = {
+            "case_id": "4a706134-66e2-4821-9ae2-e5406b843b68",
+            "handle": "handle",
+            "proposal_version": 1,
+            "decision": "approved",
+            "caller_user_id": "user",
+            "caller_session_id": "session",
+            "caller_call_id": "call",
+        }
+
+    def invoke(self):
+        with patch.dict(sys.modules, self.modules), patch.dict(os.environ, self.env):
+            return asyncio.run(verify_delegated_review(**self.args))
+
+    def invoke_read(self, operation):
+        args = {
+            key: self.args[key]
+            for key in (
+                "case_id",
+                "caller_user_id",
+                "caller_session_id",
+                "caller_call_id",
+            )
+        }
+        with patch.dict(sys.modules, self.modules), patch.dict(os.environ, self.env):
+            return asyncio.run(operation(order_id="order-1", **args))
+
+    def test_exact_review_and_context_forwarded(self):
+        self.invoke()
+        http = self.calls[0][1]
+        self.assertEqual(http["headers"]["x-agent-foundry-call-id"], "call")
+        self.assertEqual(http["headers"]["Foundry-Features"], "Toolboxes=V1Preview")
+        self.assertFalse(http["trust_env"])
+        self.assertEqual(
+            self.calls[3],
+            (
+                "orders___verify_resume_review",
+                {
+                    "request": {
+                        "case_id": self.args["case_id"],
+                        "handle": "handle",
+                        "proposal_version": 1,
+                        "decision": "approved",
+                    }
+                },
+            ),
+        )
+        self.assertEqual(self.calls[-1], "close")
+
+    def test_auth_refreshes_per_http_request(self):
+        self.invoke()
+        auth = self.calls[0][1]["auth"]
+
+        async def send():
+            values = []
+            for _ in range(2):
+                request = types.SimpleNamespace(headers={})
+                async for _ in auth.async_auth_flow(request):
+                    values.append(request.headers["Authorization"])
+            return values
+
+        self.assertEqual(asyncio.run(send()), ["Bearer token-1", "Bearer token-2"])
+
+    def test_rejects_non_exact_authorization_and_tool_error(self):
+        for error, value in (
+            (False, {"authorized": 1}),
+            (False, {"authorized": False}),
+            (False, {"authorized": True, "extra": 1}),
+            (False, None),
+            (True, {"authorized": True}),
+        ):
+            with self.subTest(error=error, value=value):
+                self.response = types.SimpleNamespace(
+                    isError=error, structuredContent=value
+                )
+                with self.assertRaises(PermissionError):
+                    self.invoke()
+
+    def test_rejects_unbound_context_and_foreign_endpoint(self):
+        self.args["caller_call_id"] = "other"
+        with self.assertRaises(PermissionError):
+            self.invoke()
+        self.assertEqual(self.calls, [])
+        self.args["caller_call_id"] = "call"
+        self.env["TOOLBOX_ENDPOINT"] = (
+            "https://other.test/api/projects/project/toolboxes/t/mcp?api-version=v1"
+        )
+        with self.assertRaises(ValueError):
+            self.invoke()
+        self.assertEqual(self.calls, [])
+
+    def test_errors_are_sanitized_and_credential_closed(self):
+        self.error = RuntimeError("sensitive detail")
+        with self.assertRaisesRegex(
+            RuntimeError, r"^The delegated review verification failed\.$"
+        ):
+            self.invoke()
+        self.assertEqual(self.calls[-1], "close")
+
+    def test_summary_reads_are_case_and_order_bound(self):
+        for operation, name, payload in (
+            (
+                get_order_summary,
+                "get_order_summary",
+                {"order_id": "order-1", "status": "open", "customer_name": "Customer"},
+            ),
+            (
+                get_payment_summary,
+                "get_payment_summary",
+                {
+                    "order_id": "order-1",
+                    "status": "paid",
+                    "captured_minor": 50,
+                    "refunded_minor": 0,
+                    "currency": "USD",
+                    "fake_reference": "synthetic",
+                },
+            ),
+        ):
+            with self.subTest(tool=name):
+                self.calls.clear()
+                self.response = types.SimpleNamespace(
+                    isError=False, structuredContent=payload
+                )
+                self.assertEqual(self.invoke_read(operation), payload)
+                name_called, args = self.calls[3]
+                self.assertEqual(name_called, f"orders___{name}")
+                self.assertEqual(args["request"]["case_id"], self.args["case_id"])
+                self.assertEqual(args["request"]["order_id"], "order-1")
+                self.assertEqual(len(args["request"]["run_id"]), 32)
+                self.assertEqual(self.calls[-1], "close")
+
+    def test_summary_reads_fail_closed(self):
+        payloads = (
+            (
+                get_order_summary,
+                {"order_id": "order-1", "status": "open", "customer_name": "Customer"},
+            ),
+            (
+                get_payment_summary,
+                {
+                    "order_id": "order-1",
+                    "status": "paid",
+                    "captured_minor": 50,
+                    "refunded_minor": 0,
+                    "currency": "USD",
+                    "fake_reference": "synthetic",
+                },
+            ),
+        )
+        for operation, payload in payloads:
+            for value, error in (
+                ({**payload, "order_id": "another"}, False),
+                ({**payload, "unknown": "value"}, False),
+                ({**payload, "status": "x" * 8193}, False),
+                (payload, True),
+                (None, False),
+            ):
+                with self.subTest(tool=operation.__name__, value=value, error=error):
+                    self.calls.clear()
+                    self.response = types.SimpleNamespace(
+                        isError=error, structuredContent=value
+                    )
+                    with self.assertRaises((ValueError, PermissionError)):
+                        self.invoke_read(operation)
+                    self.assertEqual(
+                        sum(
+                            isinstance(item, tuple)
+                            and item[0].endswith(f"___{operation.__name__}")
+                            for item in self.calls
+                        ),
+                        1,
+                    )
+
+            self.calls.clear()
+            self.args["caller_call_id"] = "different"
+            with (
+                self.subTest(tool=operation.__name__, unbound=True),
+                self.assertRaises(PermissionError),
+            ):
+                self.invoke_read(operation)
+            self.assertEqual(self.calls, [])
+            self.args["caller_call_id"] = "call"
+
+    def test_unexpected_error_is_not_swallowed(self):
+        self.error = TypeError("programming error")
+        with self.assertRaisesRegex(TypeError, "programming error"):
+            self.invoke()
+        self.assertEqual(self.calls[-1], "close")
+
+    def test_exception_groups_only_sanitize_expected_failures(self):
+        self.error = ExceptionGroup("transport", [OSError("sensitive detail")])
+        with self.assertRaisesRegex(
+            RuntimeError, r"^The delegated review verification failed\.$"
+        ):
+            self.invoke()
+        self.error = ExceptionGroup(
+            "mixed", [OSError("network"), TypeError("programming error")]
+        )
+        with self.assertRaises(ExceptionGroup) as raised:
+            self.invoke()
+        self.assertEqual(len(raised.exception.exceptions), 1)
+        self.assertIsInstance(raised.exception.exceptions[0], TypeError)
+
+    def test_payment_rejects_non_integer_amount(self):
+        self.response = types.SimpleNamespace(
+            isError=False,
+            structuredContent={
+                "order_id": "order-1",
+                "status": "paid",
+                "captured_minor": True,
+                "refunded_minor": 0,
+                "currency": "USD",
+                "fake_reference": "synthetic",
+            },
+        )
+        with self.assertRaises(ValueError):
+            self.invoke_read(get_payment_summary)
+
+
+if __name__ == "__main__":
+    unittest.main()

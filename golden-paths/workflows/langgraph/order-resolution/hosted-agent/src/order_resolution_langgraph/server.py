@@ -1,0 +1,95 @@
+"""Provisional Responses adapter; not a deployable entrypoint."""
+
+import json
+import logging
+import os
+from functools import partial
+
+import httpx
+from azure.ai.agentserver.core import get_request_context
+from azure.ai.agentserver.responses import ResponsesAgentServerHost, TextResponse
+from azure.identity.aio import ManagedIdentityCredential
+
+from .business import BusinessClient, Caller
+from .checkpoints import CheckpointDatabase, open_checkpoint_saver
+from .protocol import parse_turn
+from .runtime import OrderResolutionRuntime
+from .toolbox import get_order_summary, get_payment_summary, verify_delegated_review
+
+logger = logging.getLogger(__name__)
+
+
+def _environment(name: str) -> str:
+    value = os.environ.get(name, "").strip()
+    if not value:
+        raise ValueError(f"{name} must be configured.")
+    return value
+
+
+def _database() -> CheckpointDatabase:
+    return CheckpointDatabase(
+        host=_environment("ORDER_RESOLUTION_CHECKPOINT_HOST"),
+        database=_environment("ORDER_RESOLUTION_CHECKPOINT_DATABASE"),
+        user=_environment("ORDER_RESOLUTION_CHECKPOINT_USER"),
+        ca_file=_environment("ORDER_RESOLUTION_CHECKPOINT_CA_FILE"),
+        client_id=os.environ.get("AZURE_CLIENT_ID") or None,
+        port=int(os.environ.get("ORDER_RESOLUTION_CHECKPOINT_PORT", "5432")),
+    )
+
+
+async def _run_turn(request, context):
+    platform = get_request_context()
+    caller = Caller(platform.user_id, platform.session_id, platform.call_id)
+    operation, command = parse_turn(request, context.conversation_id)
+    database = _database()
+    caller_args = {
+        "caller_user_id": caller.user_id,
+        "caller_session_id": caller.session_id,
+        "caller_call_id": caller.call_id,
+    }
+
+    async def read_summary(case_id, conversation_id, order_id, intent):
+        tool = {"order_summary": get_order_summary, "payment_summary": get_payment_summary}[intent]
+        await tool(case_id=case_id, order_id=order_id, **caller_args)
+
+    async def verify_review(decision):
+        await verify_delegated_review(
+            case_id=str(decision.case_id),
+            handle=decision.handle,
+            proposal_version=decision.proposal_version,
+            decision=decision.decision,
+            **caller_args,
+        )
+
+    async with ManagedIdentityCredential(client_id=os.environ.get("AZURE_CLIENT_ID") or None) as credential:
+        async with httpx.AsyncClient(trust_env=False, follow_redirects=False) as client:
+            services = BusinessClient(
+                _environment("ORDER_RESOLUTION_API_ENDPOINT"),
+                _environment("ORDER_RESOLUTION_API_SCOPE"),
+                credential,
+                caller,
+                client,
+                read_summary,
+            )
+            runtime = OrderResolutionRuntime(
+                services, partial(open_checkpoint_saver, database), verify_review
+            )
+            if operation == "start":
+                return await runtime.start(command["case_id"], command["conversation_id"])
+            return await runtime.review(command)
+
+
+def create_host() -> ResponsesAgentServerHost:
+    app = ResponsesAgentServerHost()
+
+    @app.response_handler
+    async def handle(request, context, cancellation_signal):
+        try:
+            outcome = await _run_turn(request, context)
+        except Exception as exc:
+            # The SDK boundary must not serialize callback, token, or handle details.
+            logger.error("Order Resolution turn failed (%s).", type(exc).__name__)
+            raise RuntimeError("The Order Resolution turn failed.") from None
+        return TextResponse(context, request, text=json.dumps(outcome, separators=(",", ":")))
+
+    return app
