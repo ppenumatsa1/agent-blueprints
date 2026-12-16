@@ -251,6 +251,9 @@ resource project 'Microsoft.CognitiveServices/accounts/projects@2025-06-01' = {
   name: '${namePrefix}-project'
   location: location
   tags: tags
+  dependsOn: [
+    model
+  ]
   identity: {
     type: 'SystemAssigned'
   }
