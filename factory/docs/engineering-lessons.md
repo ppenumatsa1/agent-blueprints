@@ -101,15 +101,18 @@ LangGraph [isolated pilot review evidence](issues-fixes-changes.md#december-16-i
 - **Reusable principle:** A timeout or ambiguous response is not evidence of
   no effect. Preserve the original operation identity and use authoritative
   observations before any safe, authorized retry. Distinguish an observed
-  upstream status and its normalized response from the underlying cause;
-  absence of effects at one inspection is point-in-time evidence, not proof
-  that an effect cannot have occurred.
+  upstream status and its normalized response from the underlying cause. Use
+  sanitized, correlated boundary signals before error normalization to
+  localize the failure. Absence of effects at one inspection is point-in-time
+  evidence, not proof that an effect cannot have occurred.
 - **Validation:** Verified for the selected overlapping synthetic case: one
   start and one effect. Sequential pre-completion replay and the distinct
   post-decision interruption window were not established. In the separate
-  LangGraph pilot, ingress HTTP 500 responses explained normalized 503s,
-  but the failure phase and ultimate review outcomes remained **unverified**;
-  the two unknown reviews were not replayed.
+  LangGraph pilot, ingress HTTP 500 responses explained normalized 503s.
+  A [fresh synthetic review](issues-fixes-changes.md#december-16-fresh-langgraph-pilot-toolbox-initialization-localized)
+  then localized failure to MCP initialization after token acquisition, but
+  cancellation did not identify an HTTP or protocol cause. No unknown review
+  was replayed.
 - **Promotion candidate:** Engineering standards — illustrative evidence for
   existing reconciliation guidance, not a new requirement.
 

@@ -220,6 +220,34 @@ delegated identity, or a root cause. Use fresh cases and compare the last
 observed boundary with authoritative state; leave the original unknown
 review operations untouched.
 
+### December 16 fresh LangGraph pilot: Toolbox initialization localized
+
+The operator verified tracing source `d2e25f34581ccc8d7e30573b9f9ed48da0a4e4fc`
+and image `sha256:0fe1f29fef6f5e72f791e4e77b84e5147a604602453161ece921f701991a2e5d`
+on immutable Foundry v3. A stable-route readback selected v3 at 100%, with
+endpoint authorization and configuration unchanged. Exact-source readiness
+and security passed, including the Linux hash-locked hosted tests and image
+build. Those CI results are separate from live evidence.
+
+One fresh no-summary `ORS-003` case reached a pending replacement proposal.
+Its single rejection returned API HTTP 503 after first-hop OBO success;
+the matching Foundry ingress audit recorded HTTP 500 and zero response bytes.
+Correlated hosted session logs showed caller and Toolbox context checks and
+managed-identity token acquisition succeeding, followed by cancellation at
+Toolbox MCP initialization and a normalized runtime error. No Toolbox call,
+review saver acquisition, or claim was observed on that trace. The underlying
+HTTP status or protocol error was not captured; cancellation does not prove a
+timeout.
+
+Authoritative readback found the rejection intent, unknown resume, pending
+case and native checkpoints from start, but no committed review, continuation,
+action, or effect at inspection. This does not establish resumed runtime
+identity or TLS. No original or fresh unknown review was replayed. The fresh
+case failed the live rejection and terminal-state criteria; offline evaluator
+checks passed, and protected summary, model quality, and Insights export were
+not established. The next diagnostic is limited to sanitized MCP failure
+classification before the existing error normalization.
+
 ### ORS-005 continuation recovery
 
 A process interruption after the review claim could leave the original
