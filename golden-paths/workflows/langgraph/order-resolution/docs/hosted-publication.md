@@ -45,9 +45,11 @@ LangGraph principals.
    the verified delegated OAuth client UUID (`azp`), not a principal object
    ID, Blueprint app ID or guessed runtime UAMI client ID.
 4. Read back the running PostgreSQL server, approved egress and actual FQDN.
-   The Entra administrator maps API writer, Business reader and hosted
-   runtime independently to database roles by their verified principal
-   IDs. Use TLS `verify-full` and refreshing Entra tokens for
+   The Entra administrator maps API writer and Business reader independently
+   to database roles by their verified principal IDs. The hosted checkpoint
+   principal is the Foundry agent instance identity described below; verify
+   PostgreSQL supports mapping that actual principal before granting access.
+   Use TLS `verify-full` and refreshing Entra tokens for
    `https://ossrdbms-aad.database.windows.net/.default`. The API owner applies
    the integrated application migrations through `0014` with a separate
    migration principal. Grant the Business role only `CONNECT`, schema
@@ -68,9 +70,9 @@ LangGraph principals.
   `UPDATE` on `checkpoints` and `checkpoint_writes`. Keep migration-table
   access with the migration principal. Do not grant runtime DDL, ownership,
   checkpoint deletion or application-table access.
-   Verify these operations with the actual runtime identity. The runtime
+   Verify these operations with the actual agent instance identity. The runtime
    does not run setup. Every replica must use the same checkpoint database
-   for the case advisory lock. If the hosted identity is not yet materialized,
+   for the case advisory lock. If the agent identity is not yet materialized,
    prepare schema first and apply its principal mapping after step 2 below.
 
 ## 2. Establish the first-create boundary
@@ -83,6 +85,15 @@ group access. A fresh resource group, fixed route or a `404` does not prove
 isolation. Verify platform-only ingress and that direct clients cannot supply
 trusted user/session/call headers. Stop before create if any unauthorized
 principal can invoke or immediate activation is not approved.
+
+The [create-agent REST schema](https://learn.microsoft.com/en-us/azure/foundry/reference/rest/agents-create-agent-agents-create-agent-from-code)
+lists `state=disabled` alongside a hosted container definition. It does not
+establish that a first hosted agent is atomically isolated from creation, that
+its identity is provisioned while disabled, or that all direct and project
+Responses routes deny invocation. Those behaviors remain unverified. A draft
+can be invoked directly, and if draft creation is not enabled for the
+subscription, `draft=true` creates a normal release instead. Neither draft
+nor disabling immediately after creation establishes a first-create boundary.
 
 The documented delegated-connection flow requires an **existing agent with
 the AgentBlueprint scheme** before creating its connection. Conversely the
@@ -109,13 +120,20 @@ workflow callers to the bootstrap version.
 Confirm the Foundry **project managed identity**
 has `AcrPull` (or repository reader for an ABAC registry), scoped as
 [required by publication](https://learn.microsoft.com/en-us/azure/foundry/agents/how-to/deploy-hosted-agent).
-This image-pull principal is not assumed to be the container runtime agent
-identity. After the agent exists, read
+This image-pull principal is not the container runtime agent identity.
+The [hosted-agent token service](https://learn.microsoft.com/en-us/azure/foundry/agents/concepts/hosted-agent-token-service#identity-selection)
+uses the current agent instance identity by default when code requests a token
+through `ManagedIdentityCredential`; it does not expose the project managed
+identity or an arbitrary UAMI. In this general hosted agent, the current and
+default instance identities are the same. After the agent exists, read
 `GET <project-endpoint>/agents/<agent-name>?api-version=v1`. Record the
 Blueprint client ID, managed Blueprint reference, and Foundry-issued Agent
 Identity client and service-principal object IDs from authoritative readbacks.
-Verify which actual identity is available to `ManagedIdentityCredential`
-before granting its callback role or mapping it in PostgreSQL.
+Omit `AZURE_CLIENT_ID` to select the current instance identity. If explicitly
+set, it must be a client ID permitted by the token service, not an arbitrary
+UAMI, Blueprint ID, or object ID. Verify the actual callback, Toolbox, model
+and database identities and supported PostgreSQL principal mapping before
+granting access.
 After creation and before enabling workflow traffic, verify an unauthorized
 but authenticated isolated principal is denied by the real endpoint, that an
 unauthenticated or wrong-audience request is denied, and that there was no
@@ -123,15 +141,19 @@ runtime callback, disclosure or state transition. This live negative evidence
 complements, not replaces, the pre-create effective-permission check.
 
 Expose API app role `Hosted.Workflow.Invoke` with `allowedMemberTypes` =
-`["Application"]`; grant it **only** to the runtime service principal via
-Graph `POST /v1.0/servicePrincipals/<runtime-sp-oid>/appRoleAssignments`
-with `principalId` = runtime SP object ID, `resourceId` = API SP object ID,
+`["Application"]`. Confirm that the actual agent instance supports the
+assignment and issues the required app-only claims; neither has been verified
+live. If supported and separately authorized, grant the role **only** to the
+verified agent instance service principal via Graph
+`POST /v1.0/servicePrincipals/<agent-instance-sp-oid>/appRoleAssignments`
+with `principalId` = agent instance SP object ID, `resourceId` = API SP object ID,
 and `appRoleId` = the API app role ID. Read the assignment before writing and
 reconcile it afterward. Configure the API's `HOSTED_SERVICE_PRINCIPAL_ID` to
-that same runtime object ID and `HOSTED_SERVICE_APP_ROLE` to the role value.
+that same agent instance object ID and `HOSTED_SERVICE_APP_ROLE` to the role value.
 The callback token must have the API audience, exact workload `oid`, that
 role and no `scp`. The API UAMI separately uses scoped Foundry Agent Consumer
-for workload Responses and conversations.
+for workload Responses and conversations. If the role assignment or token
+claims do not work, stop; do not weaken the API verifier.
 
 ## 3. Wire Blueprint delegation and Toolbox
 
@@ -211,7 +233,7 @@ environment_variables=...)`. Keep the Docker entry point
 | `ORDER_RESOLUTION_CHECKPOINT_CA_FILE`, optional `ORDER_RESOLUTION_CHECKPOINT_PORT` | `/etc/ssl/certs/ca-certificates.crt` or verified absolute bundle; default port 5432 |
 | `FOUNDRY_PROJECT_ENDPOINT` | Canonical selected project endpoint; verify injected value |
 | `TOOLBOX_ENDPOINT`, `TOOLBOX_BUSINESS_SERVER_LABEL` | `<project-endpoint>/toolboxes/<name>/versions/<version>/mcp?api-version=v1`, exact configured label |
-| Optional `AZURE_CLIENT_ID` | Only if the platform supports selection of the assigned identity; verify actual callback, Toolbox and DB principals; otherwise omit |
+| Optional `AZURE_CLIENT_ID` | Omit for the current agent instance identity; an explicit value must be an identity client ID permitted by the hosted token service, never an arbitrary UAMI or object ID. The same setting selects the checkpoint, callback, Toolbox and model credential. Verify actual principals and downstream support. |
 
 Use a single writer. Before `project.agents.create_version(agent_name=...,
 definition=..., metadata=...)`, record the target, expected route, source,
