@@ -5,11 +5,18 @@ Azure AI Projects SDK. Native Foundry owns reasoning and short-term
 conversations; Foundry IQ is the intended retrieval engine. There is no MAF,
 LangGraph, custom RAG loop, custom ACL filter, or Copilot harness.
 
-**Partially deployed; not an accepted Golden Path.** The selected indexed-SharePoint
-architecture has a documented incompatibility with the target tenant's
-Conditional Access. Native Teams citations and voice user delegation also
-remain unresolved. All Phase 1 requirements remain selected; only long-term
-memory and Toolbox are Phase 2. See the [approved delivery plan](docs/delivery-plan.md),
+**Partially deployed; not an accepted Golden Path.** The current milestone is
+the core Entra-authenticated web experience, including native ingestion,
+grounded citations, employee ACL enforcement, conversation memory, security,
+observability and evaluations. Preserve the existing Teams and Voice
+implementations, findings and documented limitations, but defer their delivery
+and acceptance until the web Golden Path passes and stabilizes. K06 remains
+available for that follow-on; it is not a current web exit criterion. “Memory”
+means the existing native conversation continuity, reset and owner-isolation
+acceptance (K07), not a new persistent memory store. The selected
+indexed-SharePoint architecture still has a documented incompatibility with
+the target tenant's Conditional Access; do not weaken that policy. See the
+[approved delivery plan](docs/delivery-plan.md),
 [current evidence and gaps](verification/README.md), and
 [operations guide](docs/operations.md), and
 [demo/architecture review runbook](docs/demo-runbook.md).
@@ -43,7 +50,8 @@ memory and Toolbox are Phase 2. See the [approved delivery plan](docs/delivery-p
   See the [runtime contract](src/knowledge_agent/web/README.md).
 - Pinned native evaluation check/submit/collect harness and metadata-only
   metrics instructions. No native score, guardrail intervention, trace export,
-  Teams or voice acceptance is inferred from these tools.
+  or current web acceptance is inferred from these tools; Teams/Voice evidence
+  remains preserved and deferred.
 - Default-off [native SDK telemetry](src/knowledge_agent/telemetry.py)
   with pinned exporter/tracer dependencies and a closed metadata projection.
   It exports the SDK agent-version GET probe and, separately named, the SDK's

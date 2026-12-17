@@ -586,6 +586,35 @@ class WebBoundaryTests(TestCase):
             agent_name="synthetic-agent", timeout=60, max_retries=0
         )
 
+    @patch("knowledge_agent.web.views.documents", return_value=[])
+    @patch("knowledge_agent.web.services.AIProjectClient")
+    @patch("knowledge_agent.web.services.token")
+    def test_unexpected_completed_tool_discards_model_text(
+        self, token: Mock, project: Mock, documents: Mock
+    ) -> None:
+        runtime = project.return_value.__enter__.return_value.get_openai_client.return_value
+        runtime = runtime.__enter__.return_value
+        runtime.conversations.create.return_value.id = "synthetic-conversation"
+        unexpected = McpCall.model_validate(
+            {
+                "type": "mcp_call",
+                "id": "synthetic-call",
+                "server_label": "unexpected",
+                "name": "unknown_tool",
+                "arguments": "{}",
+                "status": "completed",
+                "output": "{}",
+            }
+        )
+        runtime.responses.create.return_value = SimpleNamespace(
+            status="completed", output_text="private-model-canary", output=[unexpected]
+        )
+        with self.assertLogs("knowledge_agent.web.views", level="WARNING"):
+            response = self.client.post("/", {"question": "Synthetic question"})
+        self.assertContains(response, "The agent is unavailable.", status_code=503)
+        self.assertNotContains(response, "private-model-canary", status_code=503)
+        runtime.responses.create.assert_called_once()
+
     @override_settings(
         KB_MCP_ENDPOINT="https://synthetic.search.windows.net/knowledgebases/kb/mcp?api-version=preview"
     )

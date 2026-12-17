@@ -2,9 +2,12 @@
 
 ## Current boundary
 
-The [delivery plan](delivery-plan.md) defines unchanged Phase 1 scope. No live
-deployment is accepted. Do not disable/exclude Conditional Access, substitute
-Blob/remote SharePoint, change host/SKU/region, or weaken per-user authorization
+The [delivery plan](delivery-plan.md) selects the current core-web milestone:
+K01-K05/K07-K09, with K06/Teams/Voice deferred until web acceptance and
+stabilization. Preserve their implementation and findings; deferral is not a
+waiver or pass. No live deployment is accepted. Do not disable/exclude
+Conditional Access, substitute Blob/remote SharePoint, change host/SKU/region,
+or weaken per-user authorization
 to make a check green. Preserve unrelated environments, CLI defaults, consent
 and role assignments. Keep all real configuration, state and evidence outside
 the public checkout.

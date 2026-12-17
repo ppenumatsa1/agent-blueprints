@@ -104,6 +104,7 @@
     },
     {
       "id": "K06",
+      "scope": "deferred-channel-follow-on",
       "requirement_ids": ["KA-05", "KA-09"],
       "personas": ["employee_a", "employee_b", "primary"],
       "surfaces": ["web", "native-teams", "native-voice"],

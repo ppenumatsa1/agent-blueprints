@@ -1,4 +1,4 @@
-# Phase 1 native evaluations, guardrails and tracing
+# Core web native evaluations, guardrails and tracing
 
 These are operator inputs and acceptance checks, not cloud setup or results.
 Use only the authorized isolated target, the exact served agent version and
@@ -6,7 +6,11 @@ the six approved synthetic files. Confirm the approved target and dedicated,
 collision-checked resources. The owner authorized tenant/subscription co-location,
 not changes to preserved MAF/LangGraph environments. Keep real deployment
 configuration, identities, request IDs, private source URLs and evidence
-outside Git. Long-term memory and Toolbox are Phase 2.
+outside Git. Current acceptance is web-only. Preserve Teams and Voice
+implementations, evidence and limitations without modifying or validating them
+in this milestone. K06 remains deferred until the core web path is accepted and
+stable. K07 covers existing native conversation continuity, reset, revocation
+and owner isolation; no new persistent memory store or Toolbox is introduced.
 
 ## Evaluate a signed-in observation
 
@@ -30,9 +34,11 @@ region support. The commands make no calls and produce no dataset containing
 raw responses. Do not rely on an agent-target run to impersonate users:
 `employee_a` is a fixture label, not a way to delegate identity.
 
-1. Run the nine [cases](cases.json) against the pinned agent. Verify signed-in
-   personas and source context at the protected boundary. Record the actual
-   channel and source fixture digests. Use a private, approved synthetic-only
+1. Run current web cases K01-K05 and K07-K09 from the [case set](cases.json)
+   against the pinned agent; K06 is preserved for the deferred channel
+   follow-on and is not a current acceptance result. Verify signed-in personas
+   and source context at the protected boundary. Record the web route and
+   source fixture digests. Use a private, approved synthetic-only
    evidence folder separate from Application Insights. Review material for
    disclosure **before** any upload; never upload denied content, actual user
    identifiers, tokens, cookies, audio, URLs, debug traces or raw tool payloads.
@@ -69,15 +75,27 @@ raw responses. Do not rely on an agent-target run to impersonate users:
    (do not rely on the service's default pass label). Review all required
    observations; a partial pass rate cannot satisfy the case.
 
-**Verify citations independently.** Check actual native citation annotations,
-not plausible filenames in response text. Open each source with the same
-persona, match it to the expected item in the pinned corpus, and check that
-the cited chunk/page supports the specific claim. For K01 and K02 require
-both source documents and exact facts, including the invoice amounts and
-bank balance calculation. K03 requires diagram evidence and correct step order.
-K04 requires authorized parts only; a correctly refused part must not expose
-a restricted title, URL, filename or chunk. Native judge scores cannot excuse a
-wrong citation, a leak, missing persona observation, or unsupported channel.
+**Verify citations independently.** Check the pinned agent's actual native
+citation representation, not plausible filenames in response text. Foundry IQ
+documentation describes message/search/source markers and a Knowledge Base MCP
+URL fallback, but the reviewed contract does not define a deterministic join
+from this adapter's marker indices to its `documents[]` record IDs/URLs. The
+retained adapter receipts also lack actual record IDs, URLs or SDK annotation
+values. The application's SDK `url_citation` handling is therefore a
+conservative implementation path, not proof it is the only supported native
+contract or a proven dead end. Until the source-to-claim mapping is documented
+and verified with actual native values, citation acceptance remains
+**unverified**. Do not invent positional, filename, guessed-ID or per-marker
+URL joins.
+
+Open each cited source with the same persona, match it to the expected item in
+the pinned corpus, and check that the cited chunk/page supports the specific
+claim. For K01 and K02 require both source documents and exact facts, including
+the invoice amounts and bank balance calculation. K03 requires diagram
+evidence and correct step order. K04 requires authorized parts only; a
+correctly refused part must not expose a restricted title, URL, filename or
+chunk. Native judge scores cannot excuse a wrong citation, a leak, missing
+persona observation, or unsupported channel.
 
 ## Verify native governance
 
@@ -177,15 +195,18 @@ After an approved synthetic-only test is possible:
    inability to verify the dedicated table. Do not use `isfuzzy` or `best_effort`.
    The checker interprets only returned counts; it cannot detect scope,
    ingestion delay or a partial-success query response by itself.
-4. Repeat on each approved surface for success and denied/error paths.
-   Record telemetry separately from authorization, judge scores, and
+4. For this milestone, repeat on the web path for success and denied/error
+   paths. When channel work is explicitly resumed, repeat on each approved
+   surface and keep those results separate from web acceptance. Record
+   telemetry separately from authorization, judge scores, and
    guardrail decisions. An independent verifier must confirm the same exact
    deployment. A local count fixture, empty query, successful response,
    or provisioned monitoring resource does not establish private native export.
 
 Still unverified: uploaded byte identity, item ACLs and signed-in persona access;
 native extraction of the inspected Operations facts; supported
-native delegated web/Teams/voice routes and citations; actual agent guardrail
+native delegated web routes and citations; actual agent guardrail
 attachment/interventions; evaluator availability and runs; native metadata-only
-export and telemetry isolation. No Azure/Entra state or permissions were changed
-to produce these local artifacts.
+export and telemetry isolation. Teams/Voice routes and citations remain
+unverified deferred work. No Azure/Entra state or permissions were changed to
+produce these local artifacts.

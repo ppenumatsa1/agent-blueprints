@@ -50,12 +50,10 @@ def native_grounding(
     count = 0
     calls = 0
     for call in output:
-        if (
-            call.get("type") != "mcp_call"
-            or call.get("server_label") != "knowledge"
-            or call.get("name") != "knowledge_base_retrieve"
-        ):
+        if call.get("type") != "mcp_call":
             continue
+        if call.get("server_label") != "knowledge" or call.get("name") != "knowledge_base_retrieve":
+            raise ReadFailure(None, "UnsupportedNativeGrounding")
         found = True
         calls += 1
         if call.get("status") != "completed" or call.get("error") is not None:

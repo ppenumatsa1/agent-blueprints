@@ -7,7 +7,13 @@ responses. SDK serialization uses the actual installed Projects package.
 Neither establishes native retrieval, effective ACLs, channel authorization,
 evaluations, a deployed revision, or exported telemetry.
 
-The nine [synthetic acceptance scenarios](cases.json) trace the approved
+Current acceptance scope is core web: K01-K05 and K07-K09. K06 remains in the
+[case set](cases.json) as a deferred Teams/Voice follow-on and is not a current
+web acceptance result. The scope change does not revise or erase the historical
+evidence below. See the [focused core-web coverage and native gaps](core-web-acceptance.md)
+for composed synthetic boundaries and the unchanged case-to-evidence mapping.
+
+The [synthetic acceptance scenarios](cases.json) trace the approved
 requirements. K01/K02 ground truths come from inspected, immutable PDFs.
 K03/K04 use inspected Operations DOCX text and EPM hierarchy/procedure
 screenshots; the Wi-Fi sample has no images. The [native evaluation,
@@ -63,7 +69,13 @@ empty suppression only; links require actual completed-message SDK
 `url_citation` annotations, approved SharePoint targets or the optional
 exact server-configured KB MCP endpoint (including query, default empty).
 KB references are labeled as not original-file links. Strict malformed/
-error handling and empty-result suppression remain. Clean combined
+error handling and empty-result suppression remain. This is the app's
+conservative rendering rule, not a proven exclusive Foundry citation contract.
+The documented native markers/KB-MCP fallback do not establish a deterministic
+join to this adapter's records from retained receipts; identifiers, URLs and
+annotations were not retained. No ordinal/name/ID mapping is fabricated.
+Citation acceptance remains unresolved, not a proven platform dead end.
+Clean combined
 131 tests, Ruff41/format, strict mypy20, lock79, wheel and packaged helpers
 outside checkout passed. Its runtime paths match the separately built and
 previously deployed worker artifact; additional integrated IQ modules/dev/docs/infra
@@ -700,9 +712,10 @@ become current exact-head CI evidence merely because it is committed.
 
 ## Live acceptance protocol
 
-For each K01–K09 record verifier, timestamp, exact source revision and served
-agent version, native request/evaluation/trace IDs, source versions/digests,
-authenticated persona, actual surface, expected/observed result and
+For current web cases K01–K05 and K07–K09, record verifier, timestamp, exact
+source revision and served agent version, native request/evaluation/trace IDs,
+source versions/digests, authenticated persona, actual surface,
+expected/observed result and
 `passed`/`failed`/`blocked`/`unverified`. Retain private identities, conversation
 IDs, audio, transcript/source content and resource identifiers outside Git.
 
@@ -716,5 +729,6 @@ can authenticate with project managed identity.
 
 All required security assertions have zero-disclosure tolerance. Configure
 native evaluators and thresholds before accepting scores. Missing traces or
-pending export cannot demonstrate privacy. Do not waive Phase 1 items or
-reuse another Golden Path's accepted POC dispositions.
+pending export cannot demonstrate privacy. K06 remains preserved for the
+deferred Teams/Voice follow-on; it is postponed, not waived. Do not reuse
+another Golden Path's accepted POC dispositions.

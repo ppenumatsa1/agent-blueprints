@@ -5,6 +5,41 @@ Past targets, commands, and statements of pending work describe their original
 scope. They are not current instructions, authorization, or gate results.
 See the [master checklist](master-checklist.md#current-work) for current work.
 
+## 2026-12-17 - Knowledge Agent core-web scope and bounded hardening
+
+Current delivery and acceptance are core web, K01-K05/K07-K09. Preserve
+Teams/Voice implementation and findings; K06 is deferred until web acceptance
+and stabilization, not waived or counted as passed. Memory remains native
+conversation continuity/reset/owner isolation, without a new persistent store.
+
+Reviewed Web373eaf plus aaf4a5b: the combined delta rejects unexpected MCP
+tools while preserving ordinary no-tool conversation turns. Such turns have
+unverified factual grounding; nonempty retrieval alone does not establish
+support for every claim. The timeout experiment was backed out: SDK60/no
+automatic retries and existing Gunicorn threaded-worker settings are unchanged.
+Worker-only local image/loopback evidence is not an integrated or live result.
+
+Integrated eight composed HTTP/session/SDK-shaped fixture and evaluator-boundary
+checks from Eval8c1038c, plus the focused existing-case acceptance matrix.
+K06 remains deferred, not relabeled as web acceptance. Existing synthetic
+material review adds no human-only approval gate. Curated Webba2132b clarifies
+annotation-only rendering is the app's safe choice, not an exclusive platform
+contract; no native marker/record join is invented.
+
+The isolated combined source passed146 synthetic tests, Ruff/format42,
+strictmypy20, lock79, standalone wheel and packaged outside-checkout import,
+disabled-telemetry/unexpected-tool/no-tool checks. These are offline results,
+not native acceptance or deployment.
+
+Curated sourcebd7081d ingestion/ACL evidence using generic personas and index
+descriptions, separating PDF-fixture hashes from body-window comparisons.
+Populated permission fields, elevated reads and direct SharePoint denials
+remain distinct from unverified employee IQ filtering. Existing provisioning
+WIP is excluded; no runtime/UI/cloud/auth change, assessment or merge.
+Sourcebde4a7d's dynamic employee-token path and conflicting first-party
+omitted-token semantics are documented without asserting an observed header
+or authorizing new captures.
+
 ## 2026-12-17 - Knowledge Agent guarded recovery and question-path telemetry
 
 Independently inspected final567 employee evidence: one Finance turn failed

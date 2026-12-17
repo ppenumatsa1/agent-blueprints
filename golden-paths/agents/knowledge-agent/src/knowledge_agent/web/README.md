@@ -127,11 +127,31 @@ index's native citation may point to its KB MCP endpoint rather than a file.
 No annotation means no supported link, not an unavailable answer. Native inline
 reference markers remain unchanged and are never guessed into links.
 
+Annotation-only link rendering is this application's selected safe path, not a
+claim that the platform supports no other citation contract. The first-party
+[IQ connection guide](https://learn.microsoft.com/azure/foundry/agents/how-to/foundry-iq-connect)
+documents native message/search/source markers and KB MCP fallback URLs, but
+does not define a marker-to-`documents` join for the observed adapter envelope.
+The [raw MCP contract](https://learn.microsoft.com/azure/search/agentic-retrieval-how-to-retrieve#review-the-mcp-response)
+instead shows JSON records with `ref_id` under text content, without the REST
+retrieve action's separate references array. Those distinct contracts must not
+be conflated. Retained structural evidence cannot establish how the adapter's
+record IDs or source-group indices bind to answer markers. Supporting another
+native mapping requires that documented binding and corresponding native
+evidence; marker ordinals, source-name matching, guessed IDs, or a common KB
+URL attached to every marker do not supply it.
+
 Completed empty native output produces the fixed message "I couldn't find
 accessible information for that question" without protected document names.
 This is not a claim that the service returned an explicit authorization denial.
 Malformed, unsupported, or errored native grounding fails explicitly and does
-not become an empty/denied result. Fixed operational grounding receipts retain
+not become an empty/denied result. A completed MCP call other than the configured
+`knowledge`/`knowledge_base_retrieve` tool is also rejected, rather than treated
+as inspected retrieval. A response without any MCP call may be an ordinary
+conversation or follow-up, so it remains available but its factual grounding
+is unverified; model instructions alone do not prove that retrieval occurred.
+Even nonempty retrieval does not by itself prove every claim is supported.
+Fixed operational grounding receipts retain
 only call/record counts, never IDs, source URLs, titles, passages, arbitrary
 metadata keys, or model text.
 

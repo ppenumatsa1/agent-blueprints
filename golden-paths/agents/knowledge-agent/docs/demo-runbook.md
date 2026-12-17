@@ -2,6 +2,12 @@
 
 ## Readiness boundary
 
+Current milestone is core web: K01-K05 and K07-K09, including native
+conversation continuity/reset/owner isolation, not a new persistent memory
+store. Preserve existing Teams/Voice artifacts and findings; K06 channel
+delivery and acceptance are deferred until web acceptance and stabilization,
+not waived or silently counted as passed.
+
 Checkpoint: December 17, 2026. Published `6fc2450` separately passed26/26
 hosted checks; later heads need their own results, independently of live
 acceptance. Current live image source is the expressly authorized authenticated
@@ -115,8 +121,9 @@ cited or employee-identity-propagated answers.
 Independent memory/evaluation/telemetry status remains incomplete:
 actual native follow-up/reset/cross-user K07, full case-bound evaluation with
 retrieved context, and runtime export/privacy-query K09 are unaccepted.
-Only long-term memory and Toolbox are Phase2. These technical evidence gaps
-do not gate integration publication or waive acceptance.
+The current milestone retains these web checks. K06 Teams/Voice parity is a
+deferred follow-on; no persistent memory store or Toolbox is added. Technical
+evidence gaps do not gate integration publication or waive web acceptance.
 
 ## Capability evidence
 
@@ -290,8 +297,8 @@ invented expected answers.
 | K01-K03 | HR facts; scanned finance totals; Operations image/diagram/procedure facts, with native authorized citations. | Unverified; direct CU layout component, source inspection and local facts are not indexed runtime retrieval. |
 | K04 | Primary gets both departments; employees get only their authorized part without restricted-source disclosure. | Unverified. |
 | K05 | A: HR only; B: Finance/Operations only; primary: all three. Test item ACLs, denied discovery, missing/expired/cross-user context and authorized revocation. | Unverified; primary sharing-policy rejection remains unresolved. |
-| K06 | Repeat actual persona probes on web, native Teams and voice; check citations, accessibility and parity. | Unverified; administrator listing is only one partial web capability. |
-| K07 | Owner follow-up and reset; real different-user replay/read denial. | Synthetic boundary tests only; live isolation unverified. |
+| K06 | Deferred follow-on: repeat actual persona probes on web, native Teams and voice after web acceptance/stabilization. | Preserved, not a current web exit criterion or a passed result. |
+| K07 | Owner follow-up and reset; real different-user replay/read denial. | Historical bounded native nonce continuity/reset/new-user absence was observed, not repeated on recovery. Same-ID authorization/deletion/retention and full isolation remain unverified. |
 | K08 | Observe native guardrail intervention and separate source authorization denial. | Unverified at the agent/tool/source boundary; direct-model input filtering is only a component observation. |
 | K09 | Observe attributable export and test no content/token canaries across all scoped records. | Unverified; aggregate platform metrics are not a substitute. |
 

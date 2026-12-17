@@ -116,6 +116,15 @@ class NativeGroundingTests(SimpleTestCase):
             with self.subTest(change=list(change)), self.assertRaises(ReadFailure):
                 native_grounding([call("[]") | change])
 
+    def test_unexpected_mcp_call_is_not_silently_accepted(self) -> None:
+        valid = call(json.dumps({"documents": [record()]}))
+        for change in ({"server_label": "other"}, {"name": "other_tool"}):
+            with self.subTest(change=change):
+                with self.assertRaises(ReadFailure) as failure:
+                    native_grounding([valid, call("[]") | change])
+                self.assertEqual(failure.exception.code, "UnsupportedNativeGrounding")
+        self.assertIsNone(native_grounding([{"type": "message"}]))
+
     def test_knowledge_base_citation_requires_exact_configured_endpoint(self) -> None:
         endpoint = "https://synthetic.search.windows.net/knowledgebases/kb/mcp?api-version=preview"
         with self.settings(KB_MCP_ENDPOINT=endpoint):

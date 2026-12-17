@@ -92,8 +92,13 @@ explicitly supports both automatic user-context propagation and the workload/
 employee-token separation above. The latter is not app-only source authority:
 the source token must represent the employee being served, not the runtime
 application. Bind it through the documented native header mechanism, never
-model prompts, model-generated arguments or logs. Learn warns that without
-the source token, permission-enabled sources return unfiltered results.
+model prompts, model-generated arguments or logs. The IQ connection page says
+permission-enabled sources return unfiltered results without the token. The
+[retrieve permission guidance](https://learn.microsoft.com/en-us/azure/search/agentic-retrieval-how-to-retrieve#enforce-permissions-at-query-time-preview)
+instead says omission retains only public `all` grants. These first-party
+statements conflict; an operator's empty no-context result cannot settle the
+contract or establish missing-context denial. Neither is permission to omit
+the employee's source context.
 Endpoint access or a Consumer role never proves effective document ACLs.
 
 The portal's build-role guard is a developer-surface observation, not runtime
@@ -102,6 +107,39 @@ employee roles to pass it. None of these documented alternatives selects an
 auth-scheme change, grants access, adds a demo prerequisite or authorizes a
 runtime call. The current delegated employee named-endpoint design remains
 unchanged.
+
+The selected dynamic-header pattern forwards only the signed-in employee's
+Foundry token (`https://ai.azure.com/.default`). Agent Service derives the
+source-user context; the app acquires no Search token and configures no
+structured input/header or extra Search scope for this pattern. The actual
+service-generated header has not been observed. The explicit OBO alternative
+above has different consent/configuration requirements and remains unselected.
+
+### Bounded future allow/deny evidence capture
+
+A proposed smallest capture, not a new gate or execution authorization, is
+one serialized same-question HR pair on the same revision, KB and source:
+Employee A allowed by SharePoint and Employee B independently denied. Check
+the identity banner before and after each turn and retain unchanged source/KB
+ETags, privacy-safe completed-MCP/record counts and the rendered outcomes.
+An allowed answer needs records; an empty filtered outcome needs completed
+retrieval with zero records and the fixed accessible-information message.
+A no-tool turn, error or unavailable page is not a native denial. Without
+request correlation, console events are associated by time order only.
+A separate allowed Finance control supports a functioning path for Employee B,
+not proof of the actual forwarded header or native ACL membership.
+
+This capture cannot rule out different query planning or accept all K05
+negatives. Later owner correlation associates historical records versus two
+length-one/missing-parsed-root outputs with the same HR question and employee
+banners. Exact output characters were not retained; whitespace is an
+interpretation, not an observed character value. Employee A
+has only a unique length/time/revision match, not a direct DOM/native-ID or
+reset proof; Employee B has a direct DOM association. KB membership changed
+from two to three sources, so these remain partial, confounded observations,
+not a controlled pair, native403 or full ACL acceptance.
+Only already-retained receipts may be correlated now; all live UI, queries,
+rollouts and telemetry changes remain frozen. Do not enable older diagnostics.
 
 ## Operator workflow
 
@@ -144,7 +182,7 @@ provide an unsupported-target bypass.
 | Tenant preflight | Enabled CA policies were read; an actual `--stage hr --apply` run stopped locally before Search submission. | An application-credential or native indexer test. |
 | Independent foundation | Account/project, embedding, Search, telemetry, scoped RBAC and native IQ MI connection deployed; a live embedding returned 1,536 finite values. | Ingestion, CU extraction, KB synchronization or user ACL enforcement. |
 | Native prompt agent | Native prompt versions and an available chat deployment were created and read back; browser requests have returned answers. | Answers alone do not prove source-user propagation, grounding, citations, guardrails or channel compatibility. |
-| HR diagnostic ingestion | A native application-credential indexer run processed two documents without item errors. Administrative reads and independent source-window comparisons verified actual handbook and benefits bodies plus original item URIs. The source now selects body fields. | This does not establish a supported CA-enabled deployment or successful employee allow/deny and native citation behavior. |
+| HR diagnostic ingestion | A native application-credential indexer run processed two documents without item errors. Administrative reads observed both items and original item URIs; sampled handbook windows were independently compared. The benefits body was not compared. The source now selects body fields. | This does not establish a supported CA-enabled deployment or successful employee allow/deny and native citation behavior. |
 | Finance native Content Understanding | The existing Finance indexer ran with native CU and embedding skills, preserving ACL mappings. Administrative queries returned four nonempty chunks across two raster PDFs, correct original item URIs and page spans. A native text-vector query returned results; a no-user direct index query returned none. | These are component observations, not an employee ACL pass, corpus-completeness certification, KB/MCP grounding or citation proof. |
 | Operations native Content Understanding | A changed native CU run with image descriptions processed two DOCX documents without item errors. Administrative queries returned 16 nonempty chunks across two distinct parents, all four previously absent diagram labels, and native Office item URIs. Native permission projections remained enabled; a no-user direct index query returned none and a text-vector query returned results. The source was created and is now attached to the existing KB alongside HR and Finance. | Label presence does not establish diagram-edge fidelity. DOCX page spans were zero, and exact Graph item-URL comparison was unavailable. Native employee grounding, citations and ACL acceptance remain unverified. |
 
@@ -195,12 +233,40 @@ invocation boundary; do not expose the version through channels yet.
 
 The native agent's project connection authenticates the Search service call;
 it is not proof of end-user source authorization. Microsoft documents dynamic
-user-context propagation for user callers, but also warns that protected
-sources can return unfiltered results without the source token. Do not expose
+user-context propagation for user callers, but first-party pages conflict on
+omitted-token results (unfiltered versus public-only grants). Do not expose
 retrieval until real allowed, denied, missing, expired and cross-user source
 context tests verify the exact deployed path. The definitions and offline tests
 cannot establish this, ACL synchronization, figure or table extraction,
 citations, Teams/voice support, guardrails, or telemetry.
+
+## Ingestion and ACL evidence matrix
+
+These are distinct evidence classes. Administrative reads with the operator's
+elevated-read header establish indexed content, not employee access. A direct
+SharePoint denial establishes one source ACL observation, not Search filtering.
+Actual Foundry IQ source-user filtering remains unverified.
+
+| Evidence | HR | Finance | Operations |
+| --- | --- | --- | --- |
+| Index/projection | Direct SharePoint index, two documents. | Native CU child index, four chunks/two parents. | Native CU child index with figure descriptions, sixteen chunks/two parents. |
+| Administrative body proof | Handbook only: 15,673 characters and 76 sampled source windows matched. The original PDF hash separately matched the corpus manifest; this is not a plaintext-body hash. Benefits is indexed but its body was not compared. | Both raster PDFs have inspected chunks, original item URIs and valid page spans; fixture hashes were checked separately. | Both DOCX parents have chunks and inspected diagram labels; procedure paragraph order was corroborated. Diagram-edge fidelity remains unverified. Zero DOCX page spans are not page citations; Office item URIs were not exactly compared with Graph. |
+| Read-only ACL aggregate, owner receipt independently inspected | Permission filtering enabled; `UserIds`/`GroupIds` filterable, both populated on two of two documents. | Same settings; both collections populated on four of four chunks. | Same settings; both collections populated on sixteen of sixteen chunks. |
+| No user context | Direct-index query returned zero results; native KB read returned zero references. | Direct-index query returned zero; elevated text-vector query returned results. | Direct-index query returned zero; elevated text-vector query returned results. |
+| Direct SharePoint denial | Employee B's exact handbook-item request was denied. | Not exercised. | Not exercised. |
+| Bounded employee answer | Historical Employee A HR369 matched eight source claims/one shaped marker/zero rendered links; Employee B's separate historical neutral answer was not a native deny result. Neither is fresh recovery HR acceptance. | Fresh recovery Employee B Finance390 matched original-source facts/two shaped markers/zero rendered links. Native binding remains unverified. | Not exercised. |
+| Foundry IQ employee-context filtering | Unverified. | Unverified. | Unverified. |
+
+Handbook windows covered pages3/6/11 only, not the other eight PDF pages.
+The indexed normalized-text hash was not compared with a source-text hash;
+neither fixture integrity nor the sampled windows establish whole-body equality.
+Populated ACL collections do not establish that the expected employees or
+groups are in them; non-retrievable values were not read. A neutral answer and
+direct source denial are not an observed native403 or empty filtered MCP
+result. Model-text markers are not SDK annotations or a source-to-claim join.
+Acceptance still needs the actual allowed/denied employee path on the same
+source, retrieved native evidence and verified source-token propagation.
+No new cloud query or permission change is authorized by this matrix.
 
 Sources: [indexed SharePoint knowledge source](https://learn.microsoft.com/en-us/azure/search/agentic-knowledge-source-how-to-sharepoint-indexed),
 [SharePoint selection and federated connection](https://learn.microsoft.com/en-us/azure/search/search-how-to-index-sharepoint-online),

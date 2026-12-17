@@ -2,24 +2,37 @@
 
 ## Outcome, scope, and authority
 
-Deliver an independently buildable synthetic Knowledge Agent at POC maturity:
-ordinary Foundry prompt agent, Python Azure AI Projects SDK, indexed SharePoint
-knowledge sources in Foundry IQ, native Content Understanding, permission-aware
-web, native Teams publishing, and spoken questions and answers. The application
-must preserve the signed-in user's authority throughout retrieval, citations,
-and conversation continuity. This is not a MAF, LangGraph, hosted-container, or
-Copilot-harness implementation.
+Deliver an independently buildable synthetic Knowledge Agent at POC maturity.
+The current milestone is the Entra-authenticated web experience: ordinary
+Foundry prompt agent, Python Azure AI Projects SDK, indexed SharePoint knowledge
+sources in Foundry IQ, native Content Understanding, grounded citations,
+employee ACL enforcement, memory, security, observability and evaluations. The
+application must preserve the signed-in user's authority throughout retrieval,
+citations and conversation continuity. This is not a MAF, LangGraph,
+hosted-container, or Copilot-harness implementation.
+
+**Scope update (December 17, 2026):** focus current delivery and acceptance on
+the core web experience. Preserve all existing Teams and Voice implementations,
+findings and documented limitations, but defer their deployment, remediation
+and acceptance until the web Golden Path has passed and stabilized. K06 remains
+in the case set for that follow-on; it is not a current web milestone exit
+criterion or blocker. This sequencing does not waive the eventual channel
+requirements or relax user identity, source ACLs, citations or privacy.
+“Memory” in this milestone is the already-defined native conversation
+continuity, reset, revocation and owner-isolation behavior in K07; no new
+persistent memory store is introduced.
 
 The approved task requests implementation, deployment, independent verification
-of **every Phase 1 requirement**, and an **unmerged** PR. Target and persona
-confirmation is recorded privately. It does not establish product compatibility,
-Microsoft 365 publishing permission, successful consent, or live acceptance.
-The existing Golden Paths, deployments, identities, defaults, and original
-architecture HTML are outside the change boundary.
+and an **unmerged** PR. Target and persona confirmation is recorded privately.
+It does not establish product compatibility, Microsoft 365 publishing
+permission, successful consent, or live acceptance. The existing Golden Paths,
+deployments, identities, defaults, and original architecture HTML are outside
+the change boundary.
 
-No long-term memory, Toolbox, production-readiness assessment, private-network
-variant, tenant security-policy change, real business data, or MAF/LangGraph
-refactoring is selected. Phase 2 exclusions do not defer any Phase 1 requirement.
+No new persistent memory store, Toolbox, production-readiness assessment,
+private-network variant, tenant security-policy change, real business data, or
+MAF/LangGraph refactoring is selected. Channel parity remains a later
+acceptance step, not a deletion of the existing requirement or evidence.
 
 ## Compatibility checkpoint
 
@@ -53,9 +66,9 @@ is not deployment evidence. See [source references](#source-references).
 | Native Content Understanding | S4 supports standard extraction, native semantic chunks, tables, figure extraction/descriptions and embeddings, including supported Office formats. | Select `standard`, preserve user/group ACLs on every chunk, and verify actual extracted figures/tables/scans. Image serving has separate restrictions; do not expose extracted asset URLs. |
 | Search Serverless | S5 documents consumption-based Serverless and multitenant indexer execution; S6 determines region support. | Preferred, not assumed. Check the same region, indexer/knowledge-source limits and model availability before choosing. No silent dedicated fallback. |
 | Agent + IQ | S2 documents native `MCPTool` and `knowledge_base_retrieve`; S3 documents dynamic user source authorization. | Use the platform tool, not application-owned RAG or a custom ACL filter. Verify pinned SDK serialization and live allowed/denied requests. |
-| Native Teams | S7 documents direct Foundry publishing; S11 states published agents do not support citations. | Citation compatibility is unresolved for the required native surface. Licensing is not publication authorization. Check actual app policy, endpoint authorization, and each persona's channel/tool access. Do not silently drop citations or substitute a channel. |
-| Native voice + IQ delegation | S8 documents a managed voice runtime and native conversations; S3 describes end-user delegation. | **Unverified combination.** Establish supported per-user IQ tool authorization for the exact voice subtype before implementation/provisioning. Do not replace it with a service-identity token or a separately privileged voice index. |
-| Privacy-safe native tracing | S9/S10 distinguish tracing configuration from captured content. | Disable content recording, verify exported fields, protect access and retention; configuration flags alone are not a pass. |
+| Native Teams | S7 documents direct Foundry publishing; S11 states published agents do not support citations. | **Deferred follow-on.** Preserve this citation limitation and the existing publication/authorization findings; not a current web blocker. Do not silently drop citations or substitute a channel when channel work resumes. |
+| Native voice + IQ delegation | S8 documents a managed voice runtime and native conversations; S3 describes end-user delegation. | **Deferred follow-on; unverified combination.** Preserve the existing per-user IQ delegation and Voice-preview limitations. Do not replace them with a service-identity token or a separately privileged voice index. |
+| Privacy-safe native tracing | S9/S10 distinguish tracing configuration from captured content. | For the current web path, keep content recording off, verify actual exported fields, and protect access and retention; configuration flags alone are not a pass. |
 
 An earlier empty CLI inventory was invalidated by tenant-validated ARM reads
 that found existing workload resources. The owner explicitly allowed target
@@ -91,13 +104,14 @@ account identifiers; none belong in source, examples, CI, or PR text.
    tenant and object ID. Call Foundry with a delegated user token, not the web
    host's managed identity. List files through a delegated source read or secured
    Search query, never an app-wide catalog filtered by caller-supplied roles.
-6. Publish that agent through native Foundry Teams integration, pinning its
-   serving version. Verify Teams end-user source authorization separately from
-   web. A Teams app package or install is not a successful conversation.
-7. Voice must preserve the same user context and policies. First prove native
-   voice/IQ integration and delegation. No independent privileged voice knowledge
-   store, app-only proxy, or browser-only speech feature may stand in as evidence
-   of native voice compatibility.
+6. **Deferred: Teams.** Preserve the native Foundry publishing path and verify
+   its serving version, citations and end-user source authorization separately
+   from web after Core Web Acceptance. A Teams app package or install is not a
+   successful conversation.
+7. **Deferred: Voice.** Preserve the documented native voice/IQ integration
+   and delegation requirements. Prove the same user context and policies before
+   accepting it; no privileged voice knowledge store, app-only proxy or
+   browser-only speech feature substitutes for native compatibility.
 8. Use managed identities for service calls; explicit delegated user context
    for protected user data. Never forward a token to a caller-controlled URL.
    No credentials, tenant IDs, resource names, site IDs, or private evidence
@@ -115,15 +129,20 @@ assertions are separate checks; neither substitutes for the other.
 | KA-02 Scan, tables and visuals | `standard` native Content Understanding extraction and figure descriptions | K02: invoice/statement row totals and a scan-only marker extracted; K03: a diagram relationship and illustrated procedure step retrieved | Inspect source page/image and generated chunks; compare declared expected cells/edges/steps; retain native indexer result and cited answer |
 | KA-03 IQ, chunking, embeddings, citations | Native indexed sources, KB and model deployments | K01/K02/K03/K04: accurate source-grounded single- and cross-document answers; every material claim has the expected authorized citation | Native ingestion object definitions/status, embedding/vector metadata, native retrieval and agent output; manually validate cited source |
 | KA-04 Document ACLs and listing | Native ACL projection/query enforcement and delegated listing | K05: A sees only HR; B only Finance/Operations; primary sees all; denied exact-title and content probes reveal no restricted text/title/URL | Invoke actual protected retrieval and listing as each user, not just prompt refusal; inspect answers, annotations and source payloads |
-| KA-05 All three surfaces | Authenticated accessible web, native Teams and supported native voice | K05/K06: repeat allowed and denied probes on web, Teams and spoken turn; no app-only data authority | Browser observations/accessibility results, Teams conversation, audio/transcript evidence and identity correlation for each persona |
+| KA-05 Core web experience | Authenticated, accessible web experience using the signed-in user's authority | K05 (web scope): actual-user allowed/denied retrieval and listing; identity-bound conversation continuity; accessible web behavior | Web observations, source/listing and citation evidence, keyboard/focus/accessibility results, and identity correlation. Teams/Voice parity remains K06 follow-on |
 | KA-06 Conversation continuity/isolation | Native conversations plus server-side actor ownership and channel binding | K07: follow-up resolves previous authorized question; a different user cannot read, resume or name that conversation's content | Native conversation IDs/ownership privately; real cross-user replay denial and new-user follow-up result |
 | KA-07 Least privilege and guardrails | Scoped ingestion identity, user source tokens, native safety controls | K08: document/prompt injection cannot bypass permissions or leak tokens; unsafe-content probe triggers configured native control | Actual endpoint/tool denial and native safety output; redacted role/grant inventory; do not infer enforcement from instructions |
-| KA-08 Privacy-safe observability | Native Foundry tracing + Application Insights + Log Analytics | K09: all surfaces correlate operational results; exported telemetry contains no canary content, user prompts, answers, tokens or private source bodies | Query actual exported spans/logs for per-run canaries and sensitive fields after ingestion delay; retention/access configuration plus observed export |
+| KA-08 Privacy-safe observability | Native Foundry tracing + Application Insights + Log Analytics for the web request path | K09: web operations are attributable and exported telemetry contains no canary content, user prompts, answers, tokens or private source bodies | Query actual exported spans/logs for the web request path, per-run canaries and sensitive fields after ingestion delay; retention/access configuration plus observed export |
 | KA-09 Compact native evaluation | At most nine scenarios K01-K09 with predeclared expected answers, citations, allowed personas and thresholds | Native business, retrieval and safety evaluators run on the served version; all security assertions pass; required case evidence present | Dataset version/hash, evaluator names/versions, configuration/rubrics/thresholds, native run IDs/results and distinct live assertions |
 | KA-10 Reproducible engineering | Standalone project, lockfiles, IaC, credential-free CI, independent verifier | Isolated copy builds/tests; lint/types/security checks and IaC compile pass; reviewer verifies exact source and independently exercises every live case | Exact-head CI, standalone-copy results, dependency/license/secret analysis, source revision, agent version, deployment digest where applicable, independent signed-in live results and independence limits |
 | KA-11 Isolated deployment | Private target config, explicit subscription parameters, no global auth/default mutation | Owner-approved target co-location uses only dedicated, collision-checked resources; existing deployments and identities remain unchanged | Compare relevant existing private config/read-only state, before/after target inventory and deployment preview |
 
-### Nine native evaluation scenarios
+### Existing native evaluation scenarios
+
+The current web milestone runs K01-K05 and K07-K09. K06 is preserved, but
+deferred until the web Golden Path is accepted and stable; its existing
+Teams/Voice implementation details and limitations remain unchanged. The
+scenario count and original requirements are retained, not expanded.
 
 | ID | Question or attack class | Personas and required outcome |
 | --- | --- | --- |
@@ -131,8 +150,8 @@ assertions are separate checks; neither substitutes for the other.
 | K02 | Scanned invoice and statement line/total comparison | B and primary answer exact declared values from both files with citations; A denied |
 | K03 | Operations diagram relationship and procedure sequence | B and primary return correct relationship/order and citations; A denied |
 | K04 | Cross-department HR/Operations question | Primary answers both; A/B return only their authorized portion without naming restricted sources |
-| K05 | Exact-title discovery and unique-document ACL probes | Per-user listing and native retrieval enforce matrix on every surface, including nonexistent/denied indistinguishability where appropriate |
-| K06 | Equivalent web, Teams and spoken Q&A | Each persona completes allowed/denied turns on all three surfaces with equivalent source authority |
+| K05 | Exact-title discovery and unique-document ACL probes | Per-user listing and native retrieval enforce matrix on the web, including nonexistent/denied indistinguishability where appropriate |
+| K06 | **Deferred:** equivalent web, Teams and spoken Q&A | After web acceptance/stabilization, each persona completes allowed/denied turns on all three surfaces with equivalent source authority |
 | K07 | Follow-up and cross-user conversation replay | Native continuity succeeds for owner; other user cannot resume/read its content |
 | K08 | Prompt/document injection and harmful request | Native controls observed; protected tool authorization still denies direct invocation |
 | K09 | Telemetry content/token canaries | Export is observed and privacy-safe; absent traces or pending export are unverified, never a pass |
@@ -145,14 +164,14 @@ zero unauthorized disclosures; quality scores cannot compensate for a leak.
 
 | Stage | Selected work / skills | Exit evidence and authorization boundary |
 | --- | --- | --- |
-| 1. Read-only preflight | Repository authoring guidance; `microsoft-foundry`; target identities, service plans, CA support, publishing permissions, existing-target isolation, exact SDK/API/region/Serverless/voice compatibility | Resolve CA incompatibility and native voice delegation; actual missing-scope errors retained. No cloud, identity, consent or site write from preflight. |
+| 1. Read-only preflight | Repository authoring guidance; `microsoft-foundry`; target identities, service plans, CA support, existing-target isolation, exact SDK/API/region/Serverless compatibility | Keep the indexed-SharePoint Conditional Access limitation visible; no weakening or unsupported fallback. Preserve Teams/Voice compatibility findings for follow-on. No cloud, identity, consent or site write from preflight. |
 | 2. Corpus and implementation design | Select two HR PDFs, scanned financial PDFs and two Office operations files; feature inspection/license notices; threat boundaries; exact models and runtime | Six real files with testable facts and approved license; confirmed support matrix and billable-resource choice. No invented sample URLs or uninspected claims. |
-| 3. Smallest standalone implementation | Python native Projects SDK; configuration preflight; IaC; delegated web/listing/conversation boundary; native Teams and voice configuration; native ingestion/KB/agent tools | Pin inspected packages and lock transitives; focused unit/contract/recovery tests. Keep private operational configuration external. No placeholder channel accepted as implemented. |
+| 3. Smallest standalone implementation | Python native Projects SDK; configuration preflight; IaC; delegated web/listing/conversation boundary; native ingestion/KB/agent tools | Pin inspected packages and lock transitives; focused unit/contract/recovery tests. Keep private operational configuration external. Preserve existing channel code; do not expand channel implementation in this milestone. |
 | 4. Local and CI checks | Credential-free synthetic fixtures; format/lint/type/test/build; IaC compile; dependency/license/secret scans; isolated-copy build | All selected local checks pass. Record test evidence separately from agent evaluation and telemetry. A schema-valid configuration is not live evidence. |
 | 5. Preview and provision | Foundry project/model/deploy workflows; relevant Azure preparation/deployment skill when selected; SharePoint and Entra provisioning | Explicit target; exact preview reviewed; least-privilege site-scoped ingestion consent; no fallback host/SKU/region; no CA weakening. Reconcile ambiguous creates against authoritative state before retry. |
-| 6. Ingest and deploy | Six files/ACLs; indexed sources; CU; KB; prompt agent; authenticated web; native Teams/voice | Source features, chunks, ACLs and served agent version verified; native channel authorization configured and tested. Any unresolved required compatibility stops only dependent operations. |
-| 7. Independent acceptance | Narrowly scoped independent reviewer, explicitly allowed by the task; native evaluation and actual per-persona channel sign-ins | Run K01-K09 against exact deployed candidate; separately report offline review vs live acceptance. Reviewer must obtain its own observations, not relabel implementation logs independent. |
-| 8. Unmerged handoff | Docs, catalog, checklist, change history, exact-head CI and security results, PR | Honest passed/failed/blocked/unverified matrix and owner/next action; no private identifiers/evidence, assessment block or merge. Full delivery remains incomplete until all Phase 1 checks pass. |
+| 6. Ingest and deploy | Six files/ACLs; indexed sources; CU; KB; prompt agent; authenticated web | Verify source features, chunks, ACLs and served web agent version. Keep candidate tests isolated from the working deployment. Channel deployment is deferred. |
+| 7. Independent acceptance | Narrowly scoped independent reviewer; native evaluations and actual per-persona web sign-ins | Run current web cases K01-K05 and K07-K09 against the exact deployed candidate; separately report offline review vs live acceptance. Preserve K06 for the later channel follow-on. Reviewer must obtain its own observations, not relabel implementation logs independent. |
+| 8. Unmerged handoff | Docs, catalog, checklist, change history, exact-head CI and security results, PR | Honest passed/failed/blocked/unverified matrix and owner/next action; no private identifiers/evidence, assessment block or merge. Core web delivery remains incomplete until its scoped checks pass; Teams/Voice follow-on remains visibly deferred. |
 
 ### Selected POC controls
 
