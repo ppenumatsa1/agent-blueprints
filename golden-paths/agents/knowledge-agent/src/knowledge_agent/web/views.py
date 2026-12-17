@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 from pathlib import Path
 
@@ -21,6 +22,8 @@ from knowledge_agent.web.identity import (
     principal,
 )
 from knowledge_agent.web.services import answer, documents
+
+logger = logging.getLogger(__name__)
 
 
 class SecurityHeaders:
@@ -131,6 +134,7 @@ def home(request: HttpRequest) -> HttpResponse:
             return HttpResponse("Sign-in required.", status=401)
         return render(request, "home.html", {})
     context: dict[str, object] = {}
+    status = 200
     try:
         if request.method == "POST":
             if request.POST.get("action") == "reset":
@@ -144,11 +148,22 @@ def home(request: HttpRequest) -> HttpResponse:
                 # Conversation identifiers and actor claims are never accepted from the browser.
                 if set(request.POST) - {"csrfmiddlewaretoken", "question"}:
                     return HttpResponse("Unexpected request fields.", status=400)
-                context["answer"] = answer(request, question)
+                try:
+                    context["answer"] = answer(request, question)
+                except (ReadFailure, AzureError, OpenAIError) as error:
+                    # Record the failure class, never prompts, tokens or service error bodies.
+                    logger.warning("Native agent unavailable (%s).", type(error).__name__)
+                    context["error"] = (
+                        "The agent is unavailable. No fallback or automatic retry was used."
+                    )
+                    status = 503
         try:
             context["documents"] = documents(request)
-        except (ReadFailure, AzureError, OpenAIError):
-            context["error"] = "Document listing is unavailable. No automatic retry was used."
+        except (ReadFailure, AzureError, OpenAIError) as error:
+            logger.warning("Document listing unavailable (%s).", type(error).__name__)
+            context.setdefault(
+                "error", "Document listing is unavailable. No automatic retry was used."
+            )
             return render(request, "home.html", context, status=503)
     except DownstreamConsentRequired:
         return render(
@@ -172,19 +187,7 @@ def home(request: HttpRequest) -> HttpResponse:
             },
             status=401,
         )
-    except (ReadFailure, AzureError, OpenAIError):
-        # Never log prompt, token, tool error body or an uncertain partial answer.
-        return render(
-            request,
-            "home.html",
-            {
-                "error": (
-                    "The protected source is unavailable. No fallback or automatic retry was used."
-                )
-            },
-            status=503,
-        )
-    return render(request, "home.html", context)
+    return render(request, "home.html", context, status=status)
 
 
 @require_GET

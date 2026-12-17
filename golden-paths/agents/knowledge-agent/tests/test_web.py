@@ -100,16 +100,25 @@ class WebBoundaryTests(TestCase):
         self.assertContains(response, "/auth/source-access", status_code=401)
         self.assertNotContains(response, "No accessible documents", status_code=401)
 
-    @patch("knowledge_agent.web.views.documents", return_value=[])
+    @patch(
+        "knowledge_agent.web.views.documents",
+        return_value=[Document("Accessible file", "https://synthetic.sharepoint.com/source")],
+    )
     @patch("knowledge_agent.web.views.answer")
-    def test_native_error_does_not_expose_partial_content(
+    def test_native_error_preserves_independent_listing_without_leaking_error(
         self, answer: Mock, documents: Mock
     ) -> None:
         answer.side_effect = ReadFailure(403, "Restricted-source-canary")
-        response = self.client.post("/", {"question": "invoice?"})
+        with self.assertLogs("knowledge_agent.web.views", level="WARNING") as logs:
+            response = self.client.post("/", {"question": "invoice?"})
         self.assertEqual(response.status_code, 503)
         self.assertNotContains(response, "Restricted-source-canary", status_code=503)
-        documents.assert_not_called()
+        self.assertNotIn("Restricted-source-canary", "\n".join(logs.output))
+        self.assertNotIn("invoice?", "\n".join(logs.output))
+        self.assertContains(response, "The agent is unavailable.", status_code=503)
+        self.assertContains(response, "Accessible file", status_code=503)
+        answer.assert_called_once()
+        documents.assert_called_once()
 
     @patch("knowledge_agent.web.views.documents", side_effect=ReadFailure(500, "private-error"))
     @patch("knowledge_agent.web.views.answer")

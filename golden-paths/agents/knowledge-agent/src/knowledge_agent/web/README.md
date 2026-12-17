@@ -42,6 +42,12 @@ unauthenticated and returns no configuration or dependency details. All data
 operations remain authenticated and CSRF-protected. Gunicorn access logging is
 off by default so OAuth callback query strings are not access-log payloads.
 
+Agent and listing service failures are independent: an unavailable agent does
+not hide a successful delegated listing, and a listing failure does not discard
+a completed answer. Authentication failures still stop protected operations.
+Failure logs record the operation and exception class, not prompts, tokens,
+source metadata, partial answers, or upstream error bodies.
+
 Successful health, a sign-in redirect, and offline/browser fixtures do not prove
 live sign-in, source ACLs, native IQ delegation, model availability, citations,
 Teams, voice, or exported telemetry privacy. Verify those boundaries separately.
