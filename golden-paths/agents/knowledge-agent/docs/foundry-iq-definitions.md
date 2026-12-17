@@ -294,6 +294,40 @@ What this does and does not establish:
   retry timing and the service request ID for correlation. No further
   capacity change or retry was performed.
 
+### Authenticated caller at the Foundry boundary
+
+A bounded read of the retained T1/T2/T3/T4/R1 windows classified only
+`parse_json(properties_s).callerObjectId`, using existing verified employee,
+operator and resource-identity receipts in memory. Microsoft's
+[diagnostic logging contract](https://learn.microsoft.com/azure/foundry/how-to/diagnostic-logging#per-request-token-usage-in-diagnostic-logs)
+defines this field as the authenticated Entra user, managed identity or service
+principal, where available. It can be empty, and a diagnostic record is not a
+guaranteed unique request.
+
+| Window | Expected employee, `create_response` | Search managed identity, `create-response` | Operator, `create_response` |
+|--------|--------------------------------------|--------------------------------------------|-----------------------------|
+| T1 | 1 (200) | 1 (200) | 0 |
+| T2 | 1 (200) | 2 (200) | 0 |
+| T3 | 1 (200) | 1 (200) | 0 |
+| T4 | 1 (429) | 2 (200), 2 (408) | 1 (200), 1 (408) |
+| R1 | 1 (429) | 1 (200) | 0 |
+
+Of 59 diagnostic records, 16 populated this field: five matched the expected
+employee, nine matched the Search managed identity, and two matched the operator.
+The remaining 43 records, including usage records and embedding calls, had no
+populated caller field. No record matched the other employee, Foundry account
+identity or project identity. These are counts within the selected account and
+windows, not proof of no other traffic. The Search identity matched two existing
+independent receipts; it must not be relabeled as the project identity.
+
+This supports the expected employee authenticating at the outer Foundry
+`create_response` logging boundary, separately from Search's model calls under
+its managed identity. Association remains by time window, not a joined request
+identifier. Neither identity proves which source-user token reached Search or
+why Search withheld records. Native employee ACL enforcement remains
+inconclusive. Only closed classifications and counts were retained; no caller
+identifiers, IP addresses, claims, content or full log records were emitted.
+
 ## Operator workflow
 
 The operator must first establish a supported target, explicit authorization,
