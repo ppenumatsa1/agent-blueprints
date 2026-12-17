@@ -5,6 +5,58 @@ Past targets, commands, and statements of pending work describe their original
 scope. They are not current instructions, authorization, or gate results.
 See the [master checklist](master-checklist.md#current-work) for current work.
 
+## 2026-12-17 - Knowledge Agent controlled employee evidence and partial native evaluations
+
+Integrated the independently prepared architecture diagrams and consolidated
+core acceptance report, the Source documentation (controlled IQ comparison,
+whitespace-output calibration, corrected 429 attribution and the approved
+capacity override) and two further bounded web observation commits. The
+reports state that **core web is not accepted**: on the controlled isolated
+candidate K01/K02 citation failed (functional facts 7/7 and 11/11, zero original
+native anchors), K05 is inconclusive (two one-character, uninterpretable tool
+outputs), K03 is unavailable (an upstream 429, not a timeout, whose cause is
+unknown; operator diagnostics overlapped the window) and K04/K07/K08/K09
+remain unverified. T5 was not run.
+
+The existing `knowledge-answer` deployment was updated once in place from
+capacity 10 to 50 (same SKU, model, version and region) at an approved step. It
+is not shown that 10 caused the 429, that 50 is a minimum, or that the 429 is
+solved. A later quiet-window Operations retry again returned the application's
+unavailable outcome with no answer; its precise error class is still pending.
+A redeployment reverts the setting unless the foundation parameter payload
+carries the new capacity; that provisioning WIP was not edited.
+
+Two exclusive-window native evaluations were run on the two actual UI-observed
+T1/T3 answers, with no retry and no agent invocation. The hosted safety
+evaluators (v5) scored all four categories 0 on both rows. The answer-only
+quality run, relevance v15 and completeness v14 on the existing judge, scored
+relevance 4/5 and completeness 5/5 on both rows using exact-question ground
+truth curated from independently checked original facts, not the committed case
+text or observed answers. Retrieval and groundedness were not run because no
+actual retrieved context exists and none was substituted. These are partial
+output scores, not a guardrail intervention, citation, authorization, K05 or
+committed-case acceptance. The SDK reports a scheduled Evals API shutdown date
+that has passed, yet the service completed both runs; this is a lifecycle
+caveat. Inputs, run references and lineage stay private.
+
+K09 readiness: the dedicated Application Insights component is Entra-only and
+linked to the approved workspace; the web identity holds the publisher role at
+exact component scope; the Foundry project and account have no visible
+Application Insights connection. One count-only reader query returned HTTP 200
+and zero rows, which proves query access only. Effective table and component
+retention reads 90 days (workspace default 30 days); the approved plan states
+no numeric retention requirement, so retention is recorded as observed and
+unspecified, not as an approval gate. Telemetry export stays off. The web
+owner's additional observers (raw annotation kinds, native identifier
+comparison counts, fixed rate-limit provider metadata) and the independently
+prepared default-off question-path trace parent are source-prepared and
+offline tested only: no deployment, stored-span, citation-fix or K09 claim.
+
+The local combined head passed 157 synthetic tests, Ruff/format 42 files,
+strict mypy for 20 source files and a locked restore from an isolated export.
+Exact-head hosted checks are separate. PR #71 remains draft and unmerged;
+provisioning WIP, MAF/LangGraph and the original architecture are untouched.
+
 ## 2026-12-17 - Knowledge Agent core-web scope and bounded hardening
 
 Integrated the separately authorized default-off native-output observer from

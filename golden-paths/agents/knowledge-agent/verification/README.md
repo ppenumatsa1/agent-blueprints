@@ -23,6 +23,18 @@ run anything. The live harness requires explicit `--apply` for submission;
 the separately observed native component results below are not nine-case
 acceptance, a guardrail decision or telemetry-export evidence.
 
+## Partial native evaluator results
+
+After the candidate employee turns, one exclusive-window safety run and one
+answer-only quality run scored the two actual UI-observed T1/T3 answers. They
+are summarized in the [core acceptance report](core-acceptance-report.md#partial-native-evaluator-scores-on-the-actual-answers):
+hosted safety v5 scored 0 in all four categories, and relevance and response
+completeness scored 4 and 5 against exact-question ground truth curated from
+independently checked original facts. Retrieval and groundedness were not run
+because no actual retrieved context exists; none was substituted. The results
+are not a guardrail intervention, citation, authorization, K05 or committed-case
+pass. The nine-case evaluation remains unrun.
+
 ## Demo integration checkpoint
 
 The next separately authorized candidate integrates workstream `2a422c1`'s
