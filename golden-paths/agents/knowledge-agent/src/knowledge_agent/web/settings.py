@@ -72,6 +72,8 @@ SITE_PATH = os.environ.get("KNOWLEDGE_SITE_PATH", "")
 LIST_IDS = [value for value in os.environ.get("KNOWLEDGE_LIST_IDS", "").split(",") if value]
 AI_SCOPES = ["https://ai.azure.com/.default"]
 GRAPH_SCOPES = ["https://graph.microsoft.com/Files.Read.All"]
+MCP_DIAGNOSTIC_ENABLED = os.environ.get("KNOWLEDGE_MCP_DIAGNOSTIC") == "1"
+MCP_DIAGNOSTIC_REVISION = os.environ.get("CONTAINER_APP_REVISION", "unknown")
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
@@ -82,5 +84,6 @@ LOGGING = {
         "msal": {"level": "WARNING"},
         "openai": {"level": "WARNING"},
         "httpx": {"level": "WARNING"},
+        "knowledge_agent.web.diagnostics": {"level": "INFO"},
     },
 }

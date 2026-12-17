@@ -14,6 +14,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from openai import OpenAIError
 
 from knowledge_agent.preflight import ReadFailure
+from knowledge_agent.web.diagnostics import new_correlation, record_unverified
 from knowledge_agent.web.identity import (
     DownstreamConsentRequired,
     SignInRequired,
@@ -145,6 +146,16 @@ def home(request: HttpRequest) -> HttpResponse:
         return render(request, "home.html", {})
     context: dict[str, object] = {}
     status = 200
+    correlation: str | None = None
+
+    def render_home(body: dict[str, object], response_status: int) -> HttpResponse:
+        if correlation:
+            body["diagnostic_correlation"] = correlation
+        response = render(request, "home.html", body, status=response_status)
+        if correlation:
+            response["X-Knowledge-Diagnostic"] = correlation
+        return response
+
     try:
         if request.method == "POST":
             if request.POST.get("action") == "reset":
@@ -158,6 +169,8 @@ def home(request: HttpRequest) -> HttpResponse:
                 # Conversation identifiers and actor claims are never accepted from the browser.
                 if set(request.POST) - {"csrfmiddlewaretoken", "question"}:
                     return HttpResponse("Unexpected request fields.", status=400)
+                if settings.MCP_DIAGNOSTIC_ENABLED:
+                    correlation = new_correlation()
                 try:
                     context["answer"] = answer(request, question)
                 except (ReadFailure, AzureError, OpenAIError) as error:
@@ -167,6 +180,9 @@ def home(request: HttpRequest) -> HttpResponse:
                         "The agent is unavailable. No fallback or automatic retry was used."
                     )
                     status = 503
+                finally:
+                    if correlation:
+                        record_unverified(correlation)
         try:
             context["documents"] = documents(request)
         except (ReadFailure, AzureError, OpenAIError) as error:
@@ -174,30 +190,26 @@ def home(request: HttpRequest) -> HttpResponse:
             context.setdefault(
                 "error", "Document listing is unavailable. No automatic retry was used."
             )
-            return render(request, "home.html", context, status=503)
+            return render_home(context, 503)
     except DownstreamConsentRequired:
-        return render(
-            request,
-            "home.html",
+        return render_home(
             {
                 "error": (
                     "The agent requires downstream consent, which this application "
                     "cannot complete yet."
                 )
             },
-            status=401,
+            401,
         )
     except SignInRequired:
-        return render(
-            request,
-            "home.html",
+        return render_home(
             {
                 "error": "Source authorization or sign-in required. No answer is available.",
                 "authorization_required": True,
             },
-            status=401,
+            401,
         )
-    return render(request, "home.html", context, status=status)
+    return render_home(context, status)
 
 
 @require_GET

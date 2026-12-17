@@ -51,6 +51,12 @@ a completed answer. Authentication failures still stop protected operations.
 Failure logs record the operation and exception class, not prompts, tokens,
 source metadata, partial answers, or upstream error bodies.
 
+The temporary `KNOWLEDGE_MCP_DIAGNOSTIC=1` opt-in emits a random per-turn
+correlation in the authenticated response and an allowlisted operational log
+record. The current record is explicitly unverified: it does not inspect tool
+results, establish a zero count, or prove source authorization. It is off by
+default; do not enable it as a substitute for native ACL verification.
+
 Successful health, a sign-in redirect, and offline/browser fixtures do not prove
 live sign-in, source ACLs, native IQ delegation, model availability, citations,
 Teams, voice, or exported telemetry privacy. Verify those boundaries separately.

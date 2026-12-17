@@ -1,3 +1,4 @@
+import json
 import time
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
@@ -87,6 +88,104 @@ class WebBoundaryTests(TestCase):
             response = self.client.post("/", {"question": "hello", field: "another-user"})
             self.assertEqual(response.status_code, 400)
         answer.assert_not_called()
+
+    @patch("knowledge_agent.web.views.record_unverified")
+    @patch("knowledge_agent.web.views.documents", return_value=[])
+    @patch("knowledge_agent.web.views.answer", return_value=Answer("Synthetic", ()))
+    def test_diagnostic_is_off_by_default(
+        self, answer: Mock, documents: Mock, record: Mock
+    ) -> None:
+        response = self.client.post("/", {"question": "hello"})
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("X-Knowledge-Diagnostic", response)
+        self.assertNotContains(response, "data-diagnostic-correlation")
+        record.assert_not_called()
+
+    @override_settings(MCP_DIAGNOSTIC_ENABLED=True)
+    @patch("knowledge_agent.web.views.documents", return_value=[])
+    @patch("knowledge_agent.web.views.answer")
+    def test_diagnostic_is_correlated_allowlisted_and_never_treats_unknown_as_zero(
+        self, answer: Mock, documents: Mock
+    ) -> None:
+        answer.side_effect = ReadFailure(503, "private-error-canary")
+        with self.assertLogs("knowledge_agent.web.diagnostics", level="INFO") as logs:
+            response = self.client.post("/", {"question": "private-question-canary"})
+        self.assertEqual(response.status_code, 503)
+        correlation = response["X-Knowledge-Diagnostic"]
+        self.assertRegex(correlation, r"^[0-9a-f]{32}$")
+        self.assertContains(
+            response, f'data-diagnostic-correlation="{correlation}"', status_code=503
+        )
+        self.assertEqual(len(logs.records), 1)
+        record = json.loads(logs.records[0].getMessage())
+        self.assertEqual(
+            record,
+            {
+                "event": "mcp_diagnostic",
+                "correlation": correlation,
+                "revision": "synthetic-revision",
+                "tool_type": "unknown",
+                "tool_status": "unknown",
+                "parse_valid": False,
+                "result_count": None,
+                "reference_count": None,
+                "error_category": "not_inspected",
+            },
+        )
+        self.assertNotIn("private", logs.records[0].getMessage())
+        self.assertNotIn(self.user.username, logs.records[0].getMessage())
+
+    @override_settings(MCP_DIAGNOSTIC_ENABLED=True, MCP_DIAGNOSTIC_REVISION="bad\nprivate")
+    @patch("knowledge_agent.web.views.documents", return_value=[])
+    @patch("knowledge_agent.web.views.answer", side_effect=SignInRequired())
+    def test_diagnostic_fails_closed_for_invalid_revision_and_auth_failure(
+        self, answer: Mock, documents: Mock
+    ) -> None:
+        with self.assertLogs("knowledge_agent.web.diagnostics", level="INFO") as logs:
+            response = self.client.post("/", {"question": "hello"})
+        self.assertEqual(response.status_code, 401)
+        self.assertContains(
+            response,
+            f'data-diagnostic-correlation="{response["X-Knowledge-Diagnostic"]}"',
+            status_code=401,
+        )
+        record = json.loads(logs.records[0].getMessage())
+        self.assertEqual(record["revision"], "unknown")
+        self.assertFalse(record["parse_valid"])
+        self.assertIsNone(record["result_count"])
+
+    @override_settings(MCP_DIAGNOSTIC_ENABLED=True)
+    @patch("knowledge_agent.web.views.record_unverified")
+    @patch("knowledge_agent.web.views.documents", return_value=[])
+    def test_diagnostic_not_issued_for_anonymous_invalid_or_reset_requests(
+        self, documents: Mock, record: Mock
+    ) -> None:
+        responses = [
+            Client().post("/", {"question": "hello"}),
+            self.client.post("/", {"question": ""}),
+            self.client.post("/", {"action": "reset"}),
+        ]
+        self.assertEqual([response.status_code for response in responses], [401, 400, 200])
+        for response in responses:
+            self.assertNotIn("X-Knowledge-Diagnostic", response)
+        record.assert_not_called()
+
+    @override_settings(MCP_DIAGNOSTIC_ENABLED=True)
+    @patch("knowledge_agent.web.views.documents", return_value=[])
+    @patch("knowledge_agent.web.views.answer", return_value=Answer("Synthetic", ()))
+    def test_diagnostic_correlations_are_fresh_per_authenticated_turn(
+        self, answer: Mock, documents: Mock
+    ) -> None:
+        with self.assertLogs("knowledge_agent.web.diagnostics", level="INFO") as logs:
+            first = self.client.post("/", {"question": "first"})
+            second = self.client.post("/", {"question": "second"})
+        first_id = first["X-Knowledge-Diagnostic"]
+        second_id = second["X-Knowledge-Diagnostic"]
+        self.assertNotEqual(first_id, second_id)
+        self.assertEqual(
+            [json.loads(record.getMessage())["correlation"] for record in logs.records],
+            [first_id, second_id],
+        )
 
     @patch("knowledge_agent.web.views.documents", return_value=[])
     @patch("knowledge_agent.web.views.answer")
