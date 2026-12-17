@@ -15,7 +15,10 @@ class ResponsesTransportTests(unittest.TestCase):
     def setUp(self):
         self.post = Mock()
         self.post.return_value.status_code = 200
-        self.post.return_value.json.return_value = {"id": "response_fixture", "status": "completed"}
+        self.post.return_value.json.return_value = {
+            "id": "response_fixture",
+            "status": "completed",
+        }
         self.client = ResponsesClient(
             "https://synthetic.example/responses?api-version=fixture",
             MemoryOperationJournal(),
@@ -48,13 +51,18 @@ class ResponsesTransportTests(unittest.TestCase):
             authorization_header=self.delegation,
         )
         request = self.post.call_args.kwargs
-        self.assertEqual(request["headers"]["Authorization"], "Bearer delegated-fixture")
+        self.assertEqual(
+            request["headers"]["Authorization"], "Bearer delegated-fixture"
+        )
         self.assertEqual(
             request["json"],
             {
                 "background": False,
                 "input": '{"case_id":"other","conversation_id":"conversation_fixture"}',
-                "metadata": {"operation": "fresh_start", "operation_id": "case:other:start"},
+                "metadata": {
+                    "operation": "fresh_start",
+                    "operation_id": "case:other:start",
+                },
                 "store": True,
             },
         )
@@ -76,7 +84,9 @@ class ResponsesTransportTests(unittest.TestCase):
                 authorization_header=self.delegation,
             )
         request = self.post.call_args.kwargs
-        self.assertEqual(request["headers"]["Authorization"], "Bearer delegated-fixture")
+        self.assertEqual(
+            request["headers"]["Authorization"], "Bearer delegated-fixture"
+        )
         self.assertEqual(
             request["json"],
             {
@@ -105,16 +115,34 @@ class ResponsesTransportTests(unittest.TestCase):
         self.delegation.assert_called_once()
 
     def test_native_policy_failure_reconciliation_requires_all_bindings(self):
+        self._verify_policy_failure_reconciliation(delegated=False)
+
+    def test_delegated_policy_failure_reconciliation_requires_all_bindings(self):
+        self._verify_policy_failure_reconciliation(delegated=True)
+
+    def _verify_policy_failure_reconciliation(self, *, delegated):
         case_id = "00000000-0000-0000-0000-000000000001"
         operation_id = f"case:{case_id}:start"
         failure = "policy_evidence_invalid"
-        self.client.start(operation_id=operation_id, binding=self.binding, case_id=case_id)
+        if delegated:
+            self.client.start_delegated(
+                operation_id=operation_id,
+                binding=self.binding,
+                case_id=case_id,
+                authorization_header=self.delegation,
+            )
+        else:
+            self.client.start(
+                operation_id=operation_id, binding=self.binding, case_id=case_id
+            )
         get = Mock()
         self.client._get = get
         get.return_value.status_code = 200
         content = {
             "type": "output_text",
-            "text": json.dumps({"case_id": case_id, "decision": "failed", "failure_code": failure}),
+            "text": json.dumps(
+                {"case_id": case_id, "decision": "failed", "failure_code": failure}
+            ),
             "annotations": [],
             "logprobs": [],
         }
@@ -135,6 +163,9 @@ class ResponsesTransportTests(unittest.TestCase):
                 }
             ],
         }
+        if delegated:
+            response["conversation"] = None
+            response["metadata"]["operation"] = "fresh_start"
 
         def verify(body):
             get.return_value.json.return_value = body
@@ -146,6 +177,20 @@ class ResponsesTransportTests(unittest.TestCase):
             )
 
         self.assertEqual(verify(response), "response_fixture")
+        for binding, case in (
+            (ConversationBinding("other"), case_id),
+            (self.binding, "other"),
+        ):
+            get.reset_mock()
+            self.assertIsNone(
+                self.client.completed_policy_failure(
+                    operation_id=operation_id,
+                    binding=binding,
+                    case_id=case,
+                    failure_code=failure,
+                )
+            )
+            get.assert_not_called()
         variants = []
         for field, value in (
             ("id", "other"),
@@ -161,6 +206,11 @@ class ResponsesTransportTests(unittest.TestCase):
         del local_adapter["conversation"]
         del local_adapter["metadata"]
         variants.append(local_adapter)
+        if delegated:
+            for operation in (None, "fresh_review"):
+                variant = deepcopy(response)
+                variant["metadata"]["operation"] = operation
+                variants.append(variant)
         for field, value in (
             ("type", "structured_outputs"),
             ("role", "user"),
@@ -173,7 +223,8 @@ class ResponsesTransportTests(unittest.TestCase):
             variants.append(variant)
         for text in (
             '{"case_id":"other","decision":"failed","failure_code":"policy_evidence_invalid"}',
-            '{"case_id":"%s","decision":"approved","failure_code":"%s"}' % (case_id, failure),
+            '{"case_id":"%s","decision":"approved","failure_code":"%s"}'
+            % (case_id, failure),
             '{"case_id":"%s","decision":"failed","failure_code":"%s","extra":1}'
             % (case_id, failure),
             '{"case_id":"%s","decision":"failed","failure_code":"%s","decision":"failed"}'

@@ -49,7 +49,7 @@ type Release = {
   hostedConversationsEndpoint: string
   @minLength(1)
   businessAllowedClientIds: string[]
-  @description('Enable only after the selected summary Toolbox, delegation and API tool-schema grants are verified.')
+  @description('Enable only after the selected native summary Toolbox and delegation are verified.')
   protectedSummariesEnabled: bool?
 }
 @description('Bootstrap and discovery disable workflow execution. Hosted requires verified real identity and endpoints.')
@@ -100,8 +100,9 @@ var apiSettings = union({
   DATABASE_CONNECTION_MAX_LIFETIME_SECONDS: '900'
   OBO_ENABLED: isHosted ? 'true' : 'false'
   ORDER_RESOLUTION_NATIVE_BUSINESS_ENABLED: businessEnabled ? 'true' : 'false'
-  ORDER_RESOLUTION_TOOL_MCP_ENABLED: summariesEnabled ? 'true' : 'false'
-  ORDER_RESOLUTION_HOSTED_TOOLS_ENABLED: summariesEnabled ? 'true' : 'false'
+  ORDER_RESOLUTION_NATIVE_SUMMARIES_ENABLED: summariesEnabled ? 'true' : 'false'
+  ORDER_RESOLUTION_TOOL_MCP_ENABLED: 'false'
+  ORDER_RESOLUTION_HOSTED_TOOLS_ENABLED: 'false'
   ORDER_RESOLUTION_APPROVAL_MODE: approvalMode
   ORDER_RESOLUTION_POC_SCOPE: approvalMode == 'app_users' ? 'isolated-development' : ''
   TELEMETRY_MODE: exportTelemetry ? 'azure-monitor' : 'local'

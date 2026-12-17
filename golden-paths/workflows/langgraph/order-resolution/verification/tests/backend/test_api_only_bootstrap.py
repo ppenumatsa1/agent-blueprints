@@ -1,7 +1,7 @@
 import time
 import unittest
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import AsyncMock, Mock, patch
 from uuid import UUID, uuid4
 
 import jwt
@@ -16,6 +16,52 @@ from app.order_resolution.persistence import OrderResolutionStore
 
 
 class APIOnlyBootstrapTests(unittest.TestCase):
+    def test_native_summaries_do_not_mount_or_initialize_legacy_tools(self):
+        settings = Settings(
+            str(UUID(int=1)),
+            str(UUID(int=2)),
+            "postgresql://fixture@localhost/fixture",
+            host_mode="hosted",
+            hosted_workflow_endpoint="https://synthetic.example/responses?api-version=fixture",
+            hosted_conversation_endpoint="https://synthetic.example/conversations?api-version=fixture",
+            hosted_workflow_scope="https://ai.azure.com/.default",
+            api_managed_identity_client_id=str(UUID(int=3)),
+            hosted_service_principal_id=str(UUID(int=4)),
+            hosted_service_app_role=HOSTED_SERVICE_APP_ROLE,
+            database_tls_mode="verify-full",
+            database_tls_root_cert="system",
+        )
+        components = build_application()
+        with (
+            patch.dict(
+                "os.environ",
+                {
+                    "ORDER_RESOLUTION_NATIVE_SUMMARIES_ENABLED": "true",
+                    "ORDER_RESOLUTION_TOOL_MCP_ENABLED": "false",
+                    "ORDER_RESOLUTION_HOSTED_TOOLS_ENABLED": "false",
+                },
+                clear=True,
+            ),
+            patch("app.order_resolution.order_mcp.create_order_mcp") as legacy_mount,
+            patch(
+                "app.order_resolution.order_mcp.validate_mcp_schema"
+            ) as legacy_validate,
+            patch("app.composition.create_lifespan") as lifespan,
+        ):
+            app = create_app(
+                settings,
+                components,
+                store=Mock(spec=OrderResolutionStore),
+                identity=Mock(),
+                hosted_host=Mock(start=AsyncMock()),
+            )
+        client = TestClient(app)
+        self.addCleanup(client.close)
+        self.assertEqual(client.get("/api/order-tools/mcp").status_code, 404)
+        self.assertIs(lifespan.call_args.args[1].initialize, components.initialize)
+        legacy_mount.assert_not_called()
+        legacy_validate.assert_not_called()
+
     def test_signed_requests_cannot_submit_decide_or_call_back(self):
         tenant, api, actor = (str(UUID(int=n)) for n in (1, 2, 3))
         settings = Settings(tenant, api, "postgresql://fixture@localhost/fixture")

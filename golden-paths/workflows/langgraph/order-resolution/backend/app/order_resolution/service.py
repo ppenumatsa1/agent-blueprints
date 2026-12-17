@@ -48,9 +48,12 @@ class OrderResolutionService(WorkflowService):
         self.hosted_mode = hosted_mode
         self.execution_enabled = execution_enabled
         tool_feature = os.environ.get("ORDER_RESOLUTION_TOOL_MCP_ENABLED", "false")
-        if tool_feature not in ("true", "false"):
+        native_feature = os.environ.get("ORDER_RESOLUTION_NATIVE_SUMMARIES_ENABLED", "false")
+        if tool_feature not in ("true", "false") or native_feature not in ("true", "false"):
             raise ValueError("Invalid Order Resolution tool feature configuration.")
-        self.tool_reads_enabled = tool_feature == "true"
+        self.tool_reads_enabled = tool_feature == "true" or (
+            self.hosted_mode and native_feature == "true"
+        )
 
     async def submit(
         self,

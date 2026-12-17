@@ -119,8 +119,11 @@ class ResponsesWorkflowHost:
     @property
     def supports_summary_intent(self) -> bool:
         return (
-            os.environ.get("ORDER_RESOLUTION_HOSTED_TOOLS_ENABLED") == "true"
-            and os.environ.get("ORDER_RESOLUTION_TOOL_MCP_ENABLED") == "true"
+            os.environ.get("ORDER_RESOLUTION_NATIVE_SUMMARIES_ENABLED") == "true"
+            or (
+                os.environ.get("ORDER_RESOLUTION_HOSTED_TOOLS_ENABLED") == "true"
+                and os.environ.get("ORDER_RESOLUTION_TOOL_MCP_ENABLED") == "true"
+            )
         )
 
     def __init__(

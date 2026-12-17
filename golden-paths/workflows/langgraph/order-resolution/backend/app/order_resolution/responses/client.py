@@ -494,15 +494,7 @@ class ResponsesClient:
         return self._post_once(
             self._endpoint,
             operation_id,
-            {
-                "background": False,
-                "input": json_module.dumps(
-                    {"case_id": case_id, "conversation_id": binding.conversation_id},
-                    separators=(",", ":"),
-                ),
-                "metadata": {"operation": FRESH_START_OPERATION, "operation_id": operation_id},
-                "store": True,
-            },
+            self._delegated_start_payload(operation_id, binding, case_id),
             response_create=True,
             authorization_header=authorization_header,
             require_completed=True,
@@ -517,6 +509,20 @@ class ResponsesClient:
             "conversation": {"id": binding.conversation_id},
             "input": json_module.dumps({"case_id": case_id}, separators=(",", ":")),
             "metadata": {"operation_id": operation_id},
+            "store": True,
+        }
+
+    @staticmethod
+    def _delegated_start_payload(
+        operation_id: str, binding: ConversationBinding, case_id: str
+    ) -> dict[str, Any]:
+        return {
+            "background": False,
+            "input": json_module.dumps(
+                {"case_id": case_id, "conversation_id": binding.conversation_id},
+                separators=(",", ":"),
+            ),
+            "metadata": {"operation": FRESH_START_OPERATION, "operation_id": operation_id},
             "store": True,
         }
 
@@ -535,11 +541,17 @@ class ResponsesClient:
         expected_digest = self._digest(
             self._endpoint, self._start_payload(operation_id, binding, case_id)
         )
+        delegated_digest = self._digest(
+            self._endpoint, self._delegated_start_payload(operation_id, binding, case_id)
+        )
+        delegated = record is not None and hmac.compare_digest(
+            record.request_digest, delegated_digest
+        )
         if (
             operation_id != f"case:{case_id}:start"
             or record is None
             or record.status is not OperationStatus.ACKNOWLEDGED
-            or not hmac.compare_digest(record.request_digest, expected_digest)
+            or not (delegated or hmac.compare_digest(record.request_digest, expected_digest))
             or not isinstance(record.remote_id, str)
             or re.fullmatch(r"[A-Za-z0-9_-]{1,256}", record.remote_id) is None
         ):
@@ -576,10 +588,18 @@ class ResponsesClient:
             body.get("id") != record.remote_id
             or body.get("status") != "completed"
             or body.get("error") is not None
-            or body.get("conversation") != {"id": binding.conversation_id}
             or not isinstance(body.get("metadata"), dict)
             or body["metadata"].get("operation_id") != operation_id
         ):
+            return None
+        conversation = body.get("conversation")
+        if delegated:
+            # Fresh starts bind the application conversation inside the journaled input.
+            if body["metadata"].get("operation") != FRESH_START_OPERATION or (
+                conversation is not None and conversation != {"id": binding.conversation_id}
+            ):
+                return None
+        elif conversation != {"id": binding.conversation_id}:
             return None
         output = body.get("output")
         if (

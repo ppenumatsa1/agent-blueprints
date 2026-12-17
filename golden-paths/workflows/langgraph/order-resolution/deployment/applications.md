@@ -59,8 +59,9 @@ The required `release` object admits only these stages:
   expected delegated `azp`. This is a configuration candidate, not proof of
   live delegation; do not substitute its object ID or the Blueprint client ID.
   The optional `protectedSummariesEnabled` field defaults to `false`; select
-  `true` only for the protected-summary release described below. It sets both
-  existing summary flags together and is not available in the other stages.
+  `true` only for the protected-summary release described below. It enables both
+  native summary intents through `ORDER_RESOLUTION_NATIVE_SUMMARIES_ENABLED`
+  and is not available in the other stages. Both legacy tool flags stay false.
 
 The Business reader role must be distinct from the writer and map to the
 same database. Its DSN and client allowlist are required only when Business is
@@ -122,8 +123,7 @@ grants, before enabling the app:
   `order_resolution_event_heads`, `order_resolution_hosted_operations`,
   `order_resolution_hosted_bindings`, `order_resolution_hosted_threads`, and
   `order_resolution_review_continuations`. Do not grant the legacy hosted
-  tools tables as part of the baseline grant; the current summary opt-in has
-  the narrowly scoped startup prerequisite below. No native LangGraph
+  tools tables for native summaries. No native LangGraph
   checkpoint access belongs to the API writer.
 - **Business reader:** `SELECT` only on `wf_cases`,
   `order_resolution_proposals`, `order_resolution_hosted_decision_intents`,
@@ -276,30 +276,22 @@ version and hosted version together. No new application role, app-only
 Business grant, registration, identity or Business database write grant is
 needed for this source change.
 
-The existing paired flags also initialize the API's hosted-tool schema
-validator, even though the hosted LangGraph summary reads use the separate
-Business reader. On the selected application schema, first verify migrations
-`0010`, `0011`, and `0012` are already present and correct with the existing
-validators. Do not replay a fresh-schema `upgrade` against the running
-database. In addition to the baseline writer grants, the validator requires
-only these five table privileges for the API writer:
+Select `release.protectedSummariesEnabled=true` to enable only
+`ORDER_RESOLUTION_NATIVE_SUMMARIES_ENABLED=true`. Keep
+`ORDER_RESOLUTION_TOOL_MCP_ENABLED=false` and
+`ORDER_RESOLUTION_HOSTED_TOOLS_ENABLED=false`: they select the separate legacy
+MCP/grant implementation, not native Toolbox delegation. Native activation
+must not mount `/api/order-tools`, issue stored-human tool grants during
+no-summary starts, or add legacy hosted-tool schema validation. Existing
+explicit legacy opt-ins remain supported separately; they are not the
+selected protected-summary release.
 
-```sql
--- psql identifier variables must name the verified application schema and API role.
-GRANT SELECT, INSERT, UPDATE
-    ON TABLE :"application_schema".order_resolution_hosted_tool_runs TO :"api_role";
-GRANT SELECT, INSERT
-    ON TABLE :"application_schema".order_resolution_tool_executions TO :"api_role";
-```
-
-An authorized database operator reviews effective and inherited privileges,
-adds only missing grants, and runs `validate_mcp_schema` with the actual API
-identity before enabling both `ORDER_RESOLUTION_TOOL_MCP_ENABLED=true` and
-`ORDER_RESOLUTION_HOSTED_TOOLS_ENABLED=true` via
-`release.protectedSummariesEnabled=true`. No `DELETE`, `TRUNCATE`, DDL,
-ownership, broad role membership or checkpoint access is needed. The
-Business reader and hosted checkpoint identity keep their existing separate
-grants. A grant or successful readiness probe is not live summary evidence.
+No new API tool-table privileges or schema migrations are required by the
+native opt-in. Preserve and verify the baseline writer, Business read-only
+projection and hosted checkpoint privileges. Do not replay a fresh-schema
+`upgrade`, grant legacy tool-table writes or broaden identity access to
+activate native summaries. Readiness or catalog grants alone are not live
+summary evidence.
 
 Build the changed API and hosted runtime from the integrated revision; no
 Studio rebuild is required solely for these source changes. The operator
