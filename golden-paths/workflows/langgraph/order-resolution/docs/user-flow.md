@@ -29,6 +29,14 @@ Build independently with `npm run build --workspace frontend`.
    approval is not an execution receipt. Only verified actions in Latest
    Output establish an applied action.
 
+History (including pagination) and submission-policy reads allow up to 60
+seconds for a scaled-down service to start. Session-token acquisition keeps
+its separate, shorter deadline. Submission remains disabled until a valid
+policy arrives. A failed or timed-out read shows the existing error and
+manual retry control; Studio does not automatically retry these failures
+or replay submissions or decisions. A history retry does not refresh an
+already loaded submission policy; use **Refresh** when that is also needed.
+
 The timeline distinguishes recorded lifecycle and stage events, decision
 denials and tool observations. Missing events do not prove an action occurred
 or did not occur. Replay, connection, recovery and authorization errors are

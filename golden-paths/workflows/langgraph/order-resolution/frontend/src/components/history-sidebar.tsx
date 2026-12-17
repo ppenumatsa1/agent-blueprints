@@ -8,12 +8,11 @@ import type {
   WorkflowHistoryPage,
   WorkflowStatus,
 } from "../api";
-import { abortableRead } from "../abortable-read";
+import { abortableRead, studioReadTimeoutMs } from "../abortable-read";
 import { decisionLabel } from "../decision-label";
 import type { WorkflowStudioProfile } from "../studio-profile";
 
 const pageSize = 20;
-const readTimeoutMs = 15_000;
 type HistoryItem = WorkflowHistoryItem | StudioHistoryItem;
 function historyDecision(item: HistoryItem): string {
   return decisionLabel(
@@ -72,7 +71,7 @@ export function HistorySidebar({
     const requestGeneration = ++generation.current;
     let active = true;
     const request = new AbortController();
-    const timeout = setTimeout(() => request.abort(), readTimeoutMs);
+    const timeout = setTimeout(() => request.abort(), studioReadTimeoutMs);
     setItems([]);
     setCursor(null);
     setLoading(true);
@@ -118,7 +117,7 @@ export function HistorySidebar({
     const requestGeneration = generation.current;
     const request = new AbortController();
     loadMoreRequest.current = request;
-    const timeout = setTimeout(() => request.abort(), readTimeoutMs);
+    const timeout = setTimeout(() => request.abort(), studioReadTimeoutMs);
     setLoadingMore(true);
     try {
       const readHistory =

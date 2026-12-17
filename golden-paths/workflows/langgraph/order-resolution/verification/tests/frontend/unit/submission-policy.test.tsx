@@ -53,6 +53,38 @@ function workspace(api: WorkflowClient) {
 }
 
 describe("server-selected submission policy", () => {
+  it("allows a cold-start policy read without enabling submissions early or replaying writes", async () => {
+    vi.useFakeTimers();
+    try {
+      const read = vi.fn().mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            setTimeout(() => resolve(capability("app_users")), 30_000);
+          }),
+      );
+      const api = client({ studioSubmissionCapabilities: read });
+      const { unmount } = render(workspace(api));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(20_000);
+      });
+      expect(screen.getByRole("button", { name: "Submit issue" })).toBeDisabled();
+      expect(
+        screen.queryByText(/Submission policy is unavailable or invalid/),
+      ).not.toBeInTheDocument();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10_000);
+      });
+      expect(screen.getByRole("button", { name: "Submit issue" })).toBeEnabled();
+      expect(read).toHaveBeenCalledTimes(1);
+      expect(read.mock.calls[0][0].signal.aborted).toBe(false);
+      expect(api.submit).not.toHaveBeenCalled();
+      expect(api.decide).not.toHaveBeenCalled();
+      unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("stops a demo batch on an unconfirmed start and does not resend that case", async () => {
     const submit = vi
       .fn()
@@ -196,20 +228,49 @@ describe("server-selected submission policy", () => {
     expect(submit.mock.calls[1][2]).toBe(submit.mock.calls[0][2]);
   });
 
-  it("times out an unresponsive capability adapter", async () => {
+  it("bounds an unresponsive policy read and recovers only on manual retry", async () => {
     vi.useFakeTimers();
     try {
+      const read = vi
+        .fn()
+        .mockReturnValueOnce(new Promise(() => {}))
+        .mockResolvedValueOnce(capability("app_users"));
       const api = client({
-        studioSubmissionCapabilities: vi.fn().mockReturnValue(new Promise(() => {})),
+        studioSubmissionCapabilities: read,
       });
-      render(workspace(api));
+      const { unmount } = render(workspace(api));
+      fireEvent.change(screen.getByLabelText("Order issue data (JSON)"), {
+        target: { value: '{"draft":true}' },
+      });
       expect(screen.getByRole("button", { name: "Submit issue" })).toBeDisabled();
       await act(async () => {
-        await vi.advanceTimersByTimeAsync(15_000);
+        await vi.advanceTimersByTimeAsync(59_999);
+      });
+      expect(
+        screen.queryByText(/Submission policy is unavailable or invalid/),
+      ).not.toBeInTheDocument();
+      expect(read.mock.calls[0][0].signal.aborted).toBe(false);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1);
       });
       expect(screen.getByText(/Submission policy is unavailable or invalid/)).toBeVisible();
       expect(screen.getByText("Submission policy request timed out.")).toBeVisible();
+      expect(read.mock.calls[0][0].signal.aborted).toBe(true);
+      expect(screen.getByRole("button", { name: "Submit issue" })).toBeDisabled();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(60_000);
+      });
+      expect(read).toHaveBeenCalledTimes(1);
+      fireEvent.click(screen.getByRole("button", { name: "Retry submission policy" }));
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(read).toHaveBeenCalledTimes(2);
+      expect(screen.getByRole("button", { name: "Submit issue" })).toBeEnabled();
+      expect(screen.getByLabelText("Order issue data (JSON)")).toHaveValue('{"draft":true}');
       expect(api.submit).not.toHaveBeenCalled();
+      expect(api.decide).not.toHaveBeenCalled();
+      unmount();
     } finally {
       vi.useRealTimers();
     }
