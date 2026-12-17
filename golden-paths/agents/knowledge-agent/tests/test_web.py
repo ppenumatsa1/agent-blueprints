@@ -560,7 +560,30 @@ class WebBoundaryTests(TestCase):
                 "output": "private-non-json-output-canary",
             }
         )
-        for output in ([], [malformed]):
+        native_metadata = McpCall.model_validate(
+            {
+                **malformed.model_dump(),
+                "output": json.dumps(
+                    {
+                        "isError": False,
+                        "content": [
+                            {
+                                "type": "text",
+                                "text": json.dumps(
+                                    [
+                                        {
+                                            "ref_id": "private-reference-canary",
+                                            "metadata_spo_item_name": "private-finance-canary.pdf",
+                                        }
+                                    ]
+                                ),
+                            }
+                        ],
+                    }
+                ),
+            }
+        )
+        for output in ([], [malformed], [native_metadata]):
             with self.subTest(call_count=len(output)):
                 runtime.responses.create.return_value = SimpleNamespace(
                     status="completed",
@@ -580,8 +603,15 @@ class WebBoundaryTests(TestCase):
                 if output:
                     call = record["mcp_calls"][0]
                     self.assertEqual(call["kind"], "mcp_call")
-                    self.assertEqual(call["output_shape"], "unknown")
                     self.assertIsNone(call["array_length"])
+                    if output[0] is native_metadata:
+                        self.assertEqual(call["parsed_contract"], "grounding_array")
+                        self.assertEqual(call["grounding_record_count"], 1)
+                        self.assertEqual(call["finance_title_matches"], 1)
+                        self.assertIsNone(call["hr_title_matches"])
+                    else:
+                        self.assertEqual(call["output_shape"], "unknown")
+                        self.assertIsNone(call["grounding_record_count"])
                 self.assertFalse(record["parse_valid"])
                 self.assertIsNone(record["result_count"])
                 self.assertIsNone(record["reference_count"])
@@ -769,6 +799,41 @@ class WebBoundaryTests(TestCase):
                 self.assertEqual(failure.exception.code, "UnsuccessfulNativeToolCall")
                 self.assertNotIn("private", str(failure.exception))
         runtime.conversations.create.assert_not_called()
+
+    @patch("knowledge_agent.web.services.AIProjectClient")
+    @patch("knowledge_agent.web.services.token")
+    def test_completed_native_tool_with_embedded_error_discards_model_text_without_diagnostic(
+        self, token: Mock, project: Mock
+    ) -> None:
+        runtime = project.return_value.__enter__.return_value.get_openai_client.return_value
+        runtime = runtime.__enter__.return_value
+        request = Mock()
+        request.session = {"agent_conversation_id": "synthetic-conversation"}
+        for payload in (
+            {"isError": True, "content": [{"type": "text", "text": "private-error-canary"}]},
+            {"result": {"isError": True}},
+            {"structuredContent": {"error": {"message": "private-error-canary"}}},
+            {"content": [{"type": "text", "text": '{"error":{"message":"private-error-canary"}}'}]},
+        ):
+            with self.subTest(payload_shape=len(payload)):
+                call = McpCall.model_validate(
+                    {
+                        "type": "mcp_call",
+                        "id": "private-call-canary",
+                        "server_label": "knowledge",
+                        "name": "knowledge_base_retrieve",
+                        "arguments": '{"query_variants":["synthetic query"]}',
+                        "status": "completed",
+                        "output": json.dumps(payload),
+                    }
+                )
+                runtime.responses.create.return_value = SimpleNamespace(
+                    status="completed", output_text="must not be shown", output=[call]
+                )
+                with self.assertRaises(ReadFailure) as failure:
+                    native_answer(request, "Question")
+                self.assertEqual(failure.exception.code, "UnsuccessfulNativeToolCall")
+                self.assertNotIn("private", str(failure.exception))
 
     @override_settings(DRIVE_IDS=["permitted", "denied"])
     @patch("knowledge_agent.web.services.collect")

@@ -8,7 +8,7 @@ from django.conf import settings
 from django.http import HttpRequest
 from openai import APIStatusError
 
-from knowledge_agent.iq_diagnostics import summarize_mcp_calls
+from knowledge_agent.iq_diagnostics import native_mcp_error_present, summarize_mcp_calls
 from knowledge_agent.preflight import AzureReader, ReadFailure, collect
 from knowledge_agent.web.diagnostics import NativeDiagnostic, summarize_answer
 from knowledge_agent.web.identity import DelegatedCredential, DownstreamConsentRequired, token
@@ -131,7 +131,9 @@ def answer(
                 diagnostic.capture(error)
             raise
         if diagnostic:
-            diagnostic.mcp_calls = summarize_mcp_calls(response.output)
+            diagnostic.mcp_calls = summarize_mcp_calls(
+                response.output, expected_titles=settings.MCP_DIAGNOSTIC_EXPECTATIONS
+            )
         if any(
             item.model_dump().get("type") == "oauth_consent_request" for item in response.output
         ):
@@ -142,6 +144,8 @@ def answer(
                 data.get("status") != "completed" or data.get("error") is not None
             ):
                 raise ReadFailure(None, "UnsuccessfulNativeToolCall")
+        if native_mcp_error_present(response.output) is True:
+            raise ReadFailure(None, "UnsuccessfulNativeToolCall")
         if response.status != "completed" or not response.output_text:
             raise ReadFailure(None, "IncompleteAgentResponse")
         citations: list[Document] = []

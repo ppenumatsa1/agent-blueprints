@@ -60,7 +60,10 @@ a completed answer. Authentication failures still stop protected operations.
 Failure logs record the operation and exception class, not prompts, tokens,
 source metadata, partial answers, or upstream error bodies.
 Explicit native MCP errors and noncompleted tool calls discard final model text,
-even if the overall response says completed. Completed tool status alone does
+even if the overall response says completed. Known embedded `isError`, explicit
+error, and retrieval activity errors in bounded native envelopes also discard
+model text, including when diagnostics are off. Unknown payloads do not become
+verified nonerrors. Completed tool status alone does
 not validate retrieval output, prove grounding, or establish source permissions.
 
 The temporary `KNOWLEDGE_MCP_DIAGNOSTIC=1` opt-in emits a random per-turn
@@ -70,6 +73,12 @@ includes a bounded summary of native MCP call metadata. A null summary means
 the response was not inspected; an empty summary only means no call was
 observed. Neither proves retrieval denial. The diagnostic does not establish
 authoritative result or reference counts or prove source authorization.
+Strictly recognized MCP result/content/structured-content and Search retrieval
+envelopes add fixed known-path type metadata, structural record/reference
+counts, and exact fixed-corpus native-title match counts. Unknown, malformed,
+conflicting, truncated, or errored output keeps grounding counts unknown.
+Record counts are not distinct-document counts. Native-title matches and
+answer-text matches are separate observations.
 The same opt-in can compare completed answer text in memory against bounded,
 server-configured `KNOWLEDGE_MCP_DIAGNOSTIC_EXPECTATIONS` JSON filename lists
 under fixed `finance` and `hr` keys. Only match counts, answer length, native
