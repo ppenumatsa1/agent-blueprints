@@ -44,6 +44,15 @@ delivery. Completion means the review runtime and checkpoint resources exited;
 it does not assert that the client received the Responses result. An unknown
 write still requires authoritative reconciliation.
 
+The Toolbox HTTPS client explicitly loads the runtime `SSL_CERT_FILE` bundle
+while leaving environment proxy discovery disabled. The image sets
+`/etc/ssl/certs/ca-certificates.crt` as its baseline; Foundry can supply a
+different bundle at runtime for [inspected egress](https://learn.microsoft.com/en-us/azure/foundry/agents/how-to/add-hosted-agent-guardrails#certificate-handling).
+The client loads the current bundle for each call without copying or pinning
+the rotating CA. If no path is set, Python uses its default trust store; a
+configured but unreadable or invalid bundle fails closed. Both certificate
+and hostname verification remain required.
+
 Before normalizing a delegated Toolbox failure, the runtime also records
 allowlisted exception-group leaf classes and valid HTTP status codes when
 present. Inspection is limited to 32 nodes and eight distinct class/status

@@ -6,6 +6,7 @@ import asyncio
 import json
 import os
 import re
+import ssl
 from builtins import ExceptionGroup
 from contextlib import AsyncExitStack, nullcontext
 from typing import Annotated
@@ -184,7 +185,13 @@ async def _call_tool(tool: str, request: dict, caller: tuple[str, str, str]):
     try:
         async with asyncio.timeout(30):
             async with httpx.AsyncClient(
-                auth=_BearerAuth(), headers=headers, timeout=10, trust_env=False
+                auth=_BearerAuth(),
+                headers=headers,
+                timeout=10,
+                trust_env=False,
+                verify=ssl.create_default_context(
+                    cafile=os.environ.get("SSL_CERT_FILE") or None,
+                ),
             ) as http_client:
                 async with AsyncExitStack() as stack:
                     with phase("toolbox_transport"):

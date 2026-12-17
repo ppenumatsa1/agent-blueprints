@@ -1,11 +1,15 @@
 import asyncio
 import json
 import os
+import ssl
 import sys
+import tempfile
 import types
 import unittest
 from builtins import ExceptionGroup
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from unittest.mock import patch
 
 from order_resolution_langgraph.toolbox import (
@@ -154,6 +158,91 @@ class ToolboxTests(unittest.TestCase):
             ),
         ):
             return asyncio.run(verify_delegated_review(**self.args))
+
+    def test_toolbox_tls_uses_runtime_bundle_and_verifies_peer(self):
+        import httpx
+        from cryptography import x509
+        from cryptography.hazmat.primitives import hashes, serialization
+        from cryptography.hazmat.primitives.asymmetric import ec
+
+        now = datetime.now(UTC)
+        key = ec.generate_private_key(ec.SECP256R1())
+        name = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, "localhost")])
+        certificate = (
+            x509.CertificateBuilder()
+            .subject_name(name)
+            .issuer_name(name)
+            .public_key(key.public_key())
+            .serial_number(x509.random_serial_number())
+            .not_valid_before(now - timedelta(minutes=5))
+            .not_valid_after(now + timedelta(hours=1))
+            .add_extension(x509.BasicConstraints(ca=True, path_length=0), critical=True)
+            .add_extension(
+                x509.SubjectAlternativeName([x509.DNSName("localhost")]),
+                critical=False,
+            )
+            .sign(key, hashes.SHA256())
+        )
+
+        async def verify_connections(server_context, client_config):
+            async def respond(reader, writer):
+                try:
+                    await reader.readuntil(b"\r\n\r\n")
+                    writer.write(b"HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n")
+                    await writer.drain()
+                finally:
+                    writer.close()
+                    await writer.wait_closed()
+
+            async with await asyncio.start_server(
+                respond, "127.0.0.1", 0, ssl=server_context
+            ) as server:
+                port = server.sockets[0].getsockname()[1]
+                async with httpx.AsyncClient(**client_config) as client:
+                    response = await client.get(f"https://localhost:{port}")
+                    self.assertEqual(response.status_code, 204)
+                    with self.assertRaises(httpx.ConnectError):
+                        await client.get(f"https://127.0.0.1:{port}")
+                untrusted = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+                async with httpx.AsyncClient(
+                    verify=untrusted, trust_env=False
+                ) as client:
+                    with self.assertRaises(httpx.ConnectError):
+                        await client.get(f"https://localhost:{port}")
+
+        with tempfile.TemporaryDirectory() as directory:
+            cert_file = Path(directory) / "ca.pem"
+            key_file = Path(directory) / "key.pem"
+            cert_file.write_bytes(certificate.public_bytes(serialization.Encoding.PEM))
+            key_file.write_bytes(
+                key.private_bytes(
+                    serialization.Encoding.PEM,
+                    serialization.PrivateFormat.PKCS8,
+                    serialization.NoEncryption(),
+                )
+            )
+            server_context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            server_context.load_cert_chain(cert_file, key_file)
+            self.env["SSL_CERT_FILE"] = str(cert_file)
+            self.invoke()
+            http = self.calls[0][1]
+            self.assertFalse(http["trust_env"])
+            self.assertTrue(http["verify"].check_hostname)
+            self.assertEqual(http["verify"].verify_mode, ssl.CERT_REQUIRED)
+            asyncio.run(
+                verify_connections(
+                    server_context, {key: http[key] for key in ("verify", "trust_env")}
+                )
+            )
+
+    def test_toolbox_invalid_runtime_bundle_fails_closed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            self.env["SSL_CERT_FILE"] = str(Path(directory) / "missing.pem")
+            with self.assertRaisesRegex(
+                RuntimeError, r"^The delegated review verification failed\.$"
+            ):
+                self.invoke()
+        self.assertEqual(self.calls, ["close"])
 
     def test_exact_review_and_context_forwarded(self):
         self.invoke()
