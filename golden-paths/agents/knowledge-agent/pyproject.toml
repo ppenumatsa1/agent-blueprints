@@ -20,9 +20,12 @@ license-files = ["LICENSE"]
 requires-python = ">=3.12,<3.13"
 dependencies = [
   "azure-ai-projects==2.12.0",
+  "azure-core-tracing-opentelemetry==1.0.0b13",
   "azure-identity==1.27.1",
+  "azure-monitor-opentelemetry-exporter==1.0.0b61",
   "Django==6.1.4",
   "msal==1.40.0",
+  "opentelemetry-sdk==1.45.3",
   "gunicorn==27.0.1; sys_platform != 'win32'",
 ]
 
