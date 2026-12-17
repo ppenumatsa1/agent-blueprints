@@ -194,6 +194,7 @@ tenant. Supply the verified Studio client ID and test account UPNs privately.
 
 ```powershell
 $AccessTarget = @{
+    SubscriptionId = $SubscriptionId
     ResourceGroup = $ResourceGroup
     NamePrefix = $NamePrefix
     StudioClientId = $StudioClientId
@@ -204,9 +205,11 @@ $AccessTarget = @{
 .\deployment\configure-poc-access.ps1 @AccessTarget -Apply
 ```
 
-The first command is read-only. Apply only the reviewed changes. The script
-binds the target to the serving LangGraph configuration and the selected
-Studio redirect, refuses MAF or conflicting consent, and adds only missing
+The first command is read-only. Apply only the reviewed changes. Every CLI
+read and write uses the explicit subscription; the script never switches the
+shared CLI default. It binds that subscription's tenant to the serving
+LangGraph configuration and the selected Studio redirect, refuses MAF or
+conflicting consent, and adds only missing
 assignments and exact `Principal` grants. It does not create users, grant
 tenant-wide consent, or remove permissions. Inspect again before retrying an
 unconfirmed write.
@@ -224,13 +227,24 @@ assignment or proof of a tool result. The script does not enable summary
 paths or change Blueprint inheritance, Foundry endpoint authorization,
 Toolbox scopes, or database grants.
 
-For cross-account review, reconcile Bob's **user object ID** in the existing
+For cross-account review without summaries, reconcile Bob's **user object ID**
+in the existing
 [Foundry endpoint authorization procedure](../docs/hosted-publication.md#3-wire-blueprint-delegation-and-toolbox).
 An exact `access_agent` grant can issue a token even when the endpoint
 rejects its principal. Preserve the existing authorized reviewers and the
 workload scheme; add only Bob if the isolated LangGraph reviewer list is
-missing him. Do not remove the filter or add Alice to enable review; the
-disabled summary paths are outside this change.
+missing him. Do not remove the filter or add Alice solely to enable review.
+The separately selected protected-summary setup below adds Alice for her
+delegated summary starts, not for supervisor access.
+
+For every new isolated deployment, run the persona preview explicitly rather
+than assuming app-role definitions or the operator's consent assign either
+user. Applying the same completed configuration again makes no writes.
+Offline script checks, without Azure credentials or network calls:
+
+```powershell
+.\deployment\tests\configure-poc-access.Tests.ps1
+```
 
 After role and consent readback, both users must start fresh browser sign-ins
 before running the [manual cases](../verification/manual-testing.md#alice-and-bob-acceptance-in-the-isolated-app_users-deployment).
@@ -268,9 +282,20 @@ the same native Toolbox endpoint, MI token and platform call ID are used.
 If the optional order label is omitted, the existing common-label behavior
 is preserved; that is not the selected Alice/Bob least-privilege setup.
 
-Verify Blueprint delegated declarations and inheritance cover the selected
-Business scopes without changing unrelated permissions. Preserve Alice's
-exact downstream `Orders.Read` grant and Bob's `Orders.Read`, `Payments.Read`,
+Use the [reusable provisioning payloads](protected-summary-provisioning.md)
+for the supported project-connection API, immutable Toolbox version body,
+and Graph declaration/inheritance operations. They use private operator
+inputs, not copied MAF registrations, permission IDs or grants. Read existing
+state first; reuse exact matching resources and retain the prior connection,
+Toolbox default and hosted route until the separately authorized cutover.
+
+Verify Blueprint delegated declarations and **enumerated** inheritance cover
+exactly `Orders.Read`, `Payments.Read` and `workflow.approve` for the selected
+Business resource, retaining `inheritableRoles.kind=none` and unrelated
+reviewed entries. Read the Graph `inheritablePermissions` navigation collection;
+a null or omitted application-object property is not evidence that inheritance
+is absent. Preserve Alice's exact downstream `Orders.Read` grant and Bob's
+`Orders.Read`, `Payments.Read`,
 `workflow.approve` grant; preserve other users' grants. Pin the new Toolbox
 version and hosted version together. No new application role, app-only
 Business grant, registration, identity or Business database write grant is

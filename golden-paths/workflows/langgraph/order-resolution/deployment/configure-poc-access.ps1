@@ -1,6 +1,7 @@
 #Requires -Version 7.2
 [CmdletBinding(SupportsShouldProcess)]
 param(
+    [Parameter(Mandatory)][guid]$SubscriptionId,
     [Parameter(Mandatory)][string]$ResourceGroup,
     [Parameter(Mandatory)][ValidatePattern('^[a-z][a-z0-9-]+$')][string]$NamePrefix,
     [Parameter(Mandatory)][guid]$StudioClientId,
@@ -13,7 +14,7 @@ $ErrorActionPreference = 'Stop'
 $graph = 'https://graph.microsoft.com/v1.0'
 
 function Read-AzJson {
-    $result = az @args --only-show-errors --output json
+    $result = az @args --subscription $SubscriptionId --only-show-errors --output json
     if ($LASTEXITCODE -ne 0) { throw 'Azure CLI read failed; no write may use that result.' }
     return ($result | ConvertFrom-Json)
 }
@@ -53,7 +54,7 @@ function Write-GraphChange($Change) {
     $temporary = New-TemporaryFile
     try {
         $Change.Body | ConvertTo-Json -Compress | Set-Content -LiteralPath $temporary.FullName -Encoding utf8NoBOM
-        az rest --method $Change.Method --url $Change.Url --headers 'Content-Type=application/json' `
+        az rest --subscription $SubscriptionId --method $Change.Method --url $Change.Url --headers 'Content-Type=application/json' `
             --body "@$($temporary.FullName)" --only-show-errors --output none
         if ($LASTEXITCODE -ne 0) {
             throw "Graph did not confirm $($Change.Label); inspect before retrying."
@@ -63,16 +64,19 @@ function Write-GraphChange($Change) {
     }
 }
 
+$account = Read-AzJson account show --query '{id:id,tenantId:tenantId,state:state}'
+if ($account.id -ne $SubscriptionId -or $account.state -cne 'Enabled' -or !$account.tenantId) {
+    throw 'The selected Azure subscription could not be verified.'
+}
 $api = Read-AzJson containerapp show -g $ResourceGroup -n "$NamePrefix-api" `
     --query "{tag:tags.workload,environment:properties.managedEnvironmentId,env:properties.template.containers[0].env[?name=='ENTRA_TENANT_ID' || name=='ENTRA_API_CLIENT_ID' || name=='ORDER_RESOLUTION_APPROVAL_MODE' || name=='ORDER_RESOLUTION_POC_SCOPE' || name=='ORDER_RESOLUTION_REVIEW_BLUEPRINT_SCOPE' || name=='HOSTED_SERVICE_PRINCIPAL_ID' || name=='BUSINESS_ALLOWED_CLIENT_IDS']}"
 $web = Read-AzJson containerapp show -g $ResourceGroup -n "$NamePrefix-web" `
     --query '{tag:tags.workload,environment:properties.managedEnvironmentId,host:properties.configuration.ingress.fqdn}'
 $config = @{}
 foreach ($entry in $api.env) { $config[$entry.name] = $entry.value }
-$tenant = Read-AzJson account show --query tenantId
 if ($api.tag -cne 'langgraph-order-resolution' -or $web.tag -cne $api.tag -or
     !$api.environment -or $api.environment -ne $web.environment -or !$web.host -or
-    $config.ENTRA_TENANT_ID -ne $tenant -or $config.ORDER_RESOLUTION_APPROVAL_MODE -cne 'app_users' -or
+    $config.ENTRA_TENANT_ID -ne $account.tenantId -or $config.ORDER_RESOLUTION_APPROVAL_MODE -cne 'app_users' -or
     $config.ORDER_RESOLUTION_POC_SCOPE -cne 'isolated-development') {
     throw 'The target is not the selected isolated LangGraph app_users deployment.'
 }
@@ -96,7 +100,7 @@ $resourcePermissions = @($studioApp.permissions | Where-Object resourceAppId -eq
 foreach ($scope in $workflowScopes) {
     $definition = @($apiSp.oauth2PermissionScopes | Where-Object { $_.isEnabled -and $_.value -ceq $scope })
     if ($definition.Count -ne 1 -or $definition[0].id -notin @(
-        $resourcePermissions.resourceAccess | Where-Object type -eq 'Scope' | ForEach-Object id
+        $resourcePermissions.resourceAccess | Where-Object type -eq 'Scope' | ForEach-Object { $_.id }
     )) { throw "Studio does not declare the enabled API scope $scope." }
 }
 
@@ -125,7 +129,7 @@ function Get-Changes {
         $user = $person.User
         $groups = @()
         if ($groupAssignments.Count) {
-            $groups = @(Read-GraphList "$graph/users/$($user.id)/memberOf/microsoft.graph.group" | ForEach-Object id)
+            $groups = @(Read-GraphList "$graph/users/$($user.id)/memberOf/microsoft.graph.group" | ForEach-Object { $_.id })
         }
         $effective = @($assignments | Where-Object { $_.principalId -eq $user.id -or $_.principalId -in $groups })
         $requiredIds = foreach ($role in $person.Roles) {
@@ -154,7 +158,7 @@ function Get-Changes {
                Scopes = $person.Business; Exposed = $apiSp.oauth2PermissionScopes }
         )
         foreach ($hop in $hops) {
-            $exposed = @($hop.Exposed | Where-Object isEnabled | ForEach-Object value)
+            $exposed = @($hop.Exposed | Where-Object isEnabled | ForEach-Object { $_.value })
             if ($hop.Scopes | Where-Object { $_ -cnotin $exposed }) { throw "Missing enabled scope for $($hop.Name)." }
             $grant = Read-ScopeGrant $hop $user
             $have = @(([string]$grant.scope -split '\s+') | Where-Object { $_ })

@@ -247,7 +247,9 @@ claims do not work, stop; do not weaken the API verifier.
    `<Business-app-id-uri>/Orders.Read` only if the selected lane uses order
    summary. For the selected Alice/Bob least-privilege lane, use a separate
    order-only connection with just `Orders.Read`; do not add payment/review
-   scopes to Alice's consent. The
+   scopes to Alice's consent. Use the supported connection/Toolbox payloads in
+   [protected-summary provisioning](../deployment/protected-summary-provisioning.md);
+   preserve existing connections and immutable versions. The
    [protected-summary release](../deployment/applications.md#enable-protected-summaries-without-broadening-persona-access)
    specifies the separate source labels and exact grants.
    Do not set `audience`, `/.default`, a secret, `UserEntraToken`,
@@ -257,11 +259,16 @@ claims do not work, stop; do not weaken the API verifier.
    `PATCH <project-endpoint>/managedAgentIdentityBlueprints/<blueprint-reference>?api-version=2025-05-01`
    to record Business `requiredResourceAccess` (`resourceAppId` = Business
    app client ID, `resourceAccess[].type=Scope`) and delegated
-   `inheritablePermissions` for the same resource. With the Graph path keep
-   `inheritableRoles.kind=none`; preserve unrelated reviewed declarations
-   and inspect existing inheritance. Verify both collections in Graph;
-   Foundry managed Blueprint reads omit them. Declarations and inheritance
-   are not grants.
+   `inheritablePermissions` for the same resource. For the selected summary
+   lane, use enumerated `workflow.approve`, `Payments.Read`, `Orders.Read`
+   and keep `inheritableRoles.kind=none`, not `allAllowedScopes`. Preserve
+   unrelated reviewed declarations; inspect unexpected broader access
+   separately. Read the separate Graph inheritance navigation collection,
+   not an unexpanded or null application-object property. The
+   [operator examples](../deployment/protected-summary-provisioning.md#3-record-both-blueprint-permission-collections)
+   distinguish the application PATCH, existing-entry inheritance PATCH and
+   absent-entry POST. Foundry managed Blueprint reads omit both collections.
+   Declarations and inheritance are not grants.
 4. Verify three separate consent relationships for the actual user: SPA SP
    to API SP, API SP to Blueprint SP (`access_agent`), and the downstream
    Business permissions for the Blueprint/Agent Identity as supported by
@@ -327,6 +334,7 @@ contract](https://learn.microsoft.com/azure/foundry/agents/how-to/configure-host
 | `ORDER_RESOLUTION_CHECKPOINT_HOST`, `ORDER_RESOLUTION_CHECKPOINT_DATABASE`, `ORDER_RESOLUTION_CHECKPOINT_USER` | Actual FQDN, checkpoint database, and exact case-sensitive mapped runtime role; the current pilot uses the directly mapped AgentIdentity principal |
 | `ORDER_RESOLUTION_CHECKPOINT_CA_FILE`, optional `ORDER_RESOLUTION_CHECKPOINT_PORT` | `/etc/ssl/certs/ca-certificates.crt` or verified absolute bundle; default port 5432 |
 | `TOOLBOX_ENDPOINT`, `TOOLBOX_BUSINESS_SERVER_LABEL` | `<project-endpoint>/toolboxes/<name>/versions/<version>/mcp?api-version=v1`, exact configured label |
+| `TOOLBOX_ORDER_SERVER_LABEL` | `orders` for the selected split-scope summary version, with `business` retained for payment/review; omission uses the common label, not the selected least-privilege setup |
 | Optional `AZURE_CLIENT_ID` | Omit for the current agent instance identity; an explicit value must be an identity client ID permitted by the hosted token service, never an arbitrary UAMI or object ID. The same setting selects the checkpoint, callback, Toolbox and model credential. Verify actual principals and downstream support. |
 
 Use a single writer. Before `project.agents.create_version(agent_name=...,

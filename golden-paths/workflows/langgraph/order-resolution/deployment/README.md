@@ -193,14 +193,17 @@ content after CRLF-to-LF normalization, but different raw bytes; this does not
 attest an exact-byte build or a pushed image. After a successful authorized
 push, bind the selected source and actual ACR digest independently.
 
-The selected custom MCP connection and Toolbox are not yet provisioned.
+Provision the selected custom MCP connection and Toolbox separately from the
+foundation. The [protected-summary operator payloads](protected-summary-provisioning.md)
+capture the split orders-only and review/payment connections, immutable
+Toolbox and Blueprint declaration/inheritance inputs for new deployments.
 Once the exact Business MCP endpoint, allowed tools, connection and
-delegated OBO scopes are implemented and authorized, verify the connection's
+delegated OBO scopes are verified and authorized, verify the connection's
 user delegation, immutable Toolbox version and agent binding. Exercise
 authorized and denied calls at the Business boundary; a tool being listed
 does not prove user authorization. Retain the previous verified version and
-route for recovery. No generic Toolbox creation or grant command is provided
-until these inputs are established.
+route for recovery. These payloads do not authorize grants or activation;
+retain the per-user persona provisioning and selected publication procedures.
 
 ### Shortest isolated live-probe sequence
 
