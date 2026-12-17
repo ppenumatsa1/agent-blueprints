@@ -237,6 +237,8 @@ structured input/header or extra Search scope for this pattern. The actual
 service-generated header has not been observed. The explicit OBO alternative
 above has different consent/configuration requirements and remains unselected.
 
+### Observing one allowed/denied pair
+
 The deployed web application sends only the signed-in employee's Foundry token
 (`https://ai.azure.com/.default`) to the named endpoint. It acquires no Search
 token and sets no structured input, so it relies on the Agent Service deriving
