@@ -15,8 +15,8 @@ reports state that **core web is not accepted**: on the controlled isolated
 candidate K01/K02 citation failed (functional facts 7/7 and 11/11, zero original
 native anchors), K05 is inconclusive (two one-character, uninterpretable tool
 outputs), K03 is unavailable (an upstream 429, not a timeout, whose cause is
-unknown; operator diagnostics overlapped the window) and K04/K07/K08/K09
-remain unverified. T5 was not run.
+unknown; operator diagnostics overlapped the window) and K04/K08 are unverified
+(K07 and K09 are partial; see below). T5 was not run.
 
 The existing `knowledge-answer` deployment was updated once in place from
 capacity 10 to 50 (same SKU, model, version and region) at an approved step. It
@@ -56,11 +56,21 @@ scope are offline tested only (157 synthetic tests). The web owner has since
 deployed that final source chain as a separate zero-traffic candidate revision
 using the existing Entra-only component. Its first actual question (the same
 Employee A HR question as T1) returned the 7/7 selected facts again with zero
-original native anchors, so citation still fails; the stored question-path
-trace and count-only privacy query were pending when this entry was written.
-Production and the earlier frozen candidate are unchanged. No stored-span,
-citation-fix or K09 claim exists until real correlated spans are stored and the
-count-only privacy query passes.
+original native anchors, so citation still fails. Its bounded annotation
+inspection found one native URL annotation on the Search host with a valid
+title and span that the current approved-target policy rejected, plus two
+unreadable document metadata values, so original SharePoint binding stays
+unverified. For that one question the stored telemetry on the existing
+Entra-only component held the fixed application parent and two native SDK
+children in one trace with exact parent IDs; the lifetime count read three
+expected rows with none uncorrelated, unexpected or sensitive, and five queried
+classic tables passed the privacy counts. A count over the sensitive-content
+table returned HTTP 400 and was unreadable, so broader content-table coverage
+is unverified (not zero or absent), and coverage is application to native SDK
+client only. K09 is therefore partial and not accepted. By a later decision the
+isolated candidate stays active at ordinary weight 0 with telemetry on for
+ongoing acceptance; production and the earlier frozen candidate are unchanged.
+No citation fix is claimed.
 
 A separate four-call continuity observation on the earlier frozen candidate
 (Employee A seed and marker-free same-conversation recall; Employee B default

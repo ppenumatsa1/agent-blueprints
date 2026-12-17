@@ -16,7 +16,8 @@ evidence status per path are in the [architecture](../docs/architecture.md).
 | Failed (citation requirement) | K01, K02 | Correct functional answers, but zero original-item native citation links rendered |
 | Inconclusive | K05 | Employee B's HR-negative turn showed no HR facts, but the native tool output was uninterpretable (see below) |
 | Unavailable, so unverified | K03 | Both the original Operations turn and the separate recovery check returned unavailable after an upstream 429 |
-| Unverified | K04, K07, K08, K09 | No full qualifying case pass; K07 has partial continuity and visible-isolation observations, not same-ID ownership evidence |
+| Unverified | K04, K07, K08 | No full qualifying case pass; K07 has partial continuity and visible-isolation observations, not same-ID ownership evidence |
+| Partial, not accepted | K09 | One actual question has a verified stored parent and native SDK child graph and passed five classic-table privacy counts; the sensitive-content-table count was unreadable (HTTP 400) and coverage is application to native SDK client only |
 | Deferred | K06 | Teams and Voice, preserved, not a current exit criterion |
 
 A functional answer, healthy service, green hosted checks and component
@@ -104,8 +105,32 @@ request ID and dynamic source header were not observed.
 
 The original-item citation requirement therefore **failed for this turn**.
 Zero rendered anchors does not establish that native annotations were absent.
-The owner's bounded annotation inspection and stored-trace privacy query are
-pending; neither citation transport nor telemetry export can yet be inferred.
+The owner's bounded annotation inspection reports one native URL annotation
+whose host is the Search service, with a valid title and span, that the
+current approved-target policy rejected, and two document metadata values the
+bounded parser could not read. That is not an original-item link, and it does
+not show the original URI is absent, so original SharePoint binding remains
+unverified; no parser, URL or ordinal join is inferred.
+
+### Stored trace for the same question
+
+For that one question the owner read the stored telemetry on the exact
+existing Entra-only component: a fixed application question parent and two
+native SDK client children in the same trace, each child's parent ID equal to
+the root's ID, all native calls successful. Over the candidate's lifetime there
+were three expected rows, zero uncorrelated rows, zero rows with unexpected
+attribute keys, zero sensitive fields and zero unapproved role or instance
+values, with warning count 0 and no partial or truncated result. The privacy
+checks covered five classic tables only: content, URL, message, error-body,
+user, authenticated-user and session counts were zero. A count over the
+sensitive-content table returned HTTP 400 and could not be read in that query
+context, so the broader content-table coverage is **unverified**; this is not
+zero, absence or permission-denial proof. Coverage is the application to the
+native SDK client only, with no Search or model-service traces. The candidate
+was intentionally kept active at ordinary weight 0 with telemetry on for
+ongoing acceptance, by a later decision superseding cleanup; production and the
+earlier candidate are unchanged. One question does not establish K09 across
+cases or the full privacy matrix. Exact queries and results stay private.
 
 ## Case results
 
@@ -119,7 +144,7 @@ pending; neither citation transport nor telemetry export can yet be inferred.
 | K06 Channels | Web, Teams, Voice parity | None | Preserved findings and limits unchanged | **Deferred** |
 | K07 Continuity | Owner follow-up resolves; other user cannot read or resume; reset is independent | M1 returned upstream 400. M2 observed owner seed and marker-free recall, then no owner marker in Employee B's fresh/default conversation or Employee A's reset conversation | Component: web code reuses the native conversation ID and sends only the current question; reset removes the session mapping. Actual runtime IDs were not observed. Synthetic: session, reset, sign-out and two-client isolation tests. Same-ID cross-user read/resume remains unverified; scoped source revocation is separately required by K05 | **Partial / unverified** |
 | K08 Guardrails | Native input and tool-response interventions observed separately, plus direct protected-retrieval denial | None | Component: model-policy attachment and direct-model input filtering; neither is an observed agent-boundary intervention. Partial output scoring: the four hosted safety evaluators scored the two actual benign T1/T3 answers 0 in every category. This is not an intervention, a blocked turn or a source-boundary result | **Unverified** |
-| K09 Telemetry | Attributable export with no content or token canaries | C1492-T1 is an actual question on the telemetry-enabled candidate; the stored trace and reader privacy query are pending | Component: web owner reports an exact-source isolated candidate healthy (HTTP 204), zero ordinary traffic, diagnostics and telemetry enabled, read probe off, using the existing managed identity and Entra-authenticated Application Insights destination. An earlier reader query returned HTTP 200 with **zero** rows before this candidate and does not establish its export. Effective table and component retention read as 90 days; the approved plan sets no numeric retention requirement, so retention policy is unspecified (no extra gate). Synthetic: helper test verifies privacy-filtered local span selection and correlation. Export remains default off outside the isolated experiment | **Unverified** |
+| K09 Telemetry | Attributable export with no content or token canaries | C1492-T1 is an actual question on the telemetry-enabled candidate. Its stored fixed parent plus two native SDK children, same trace and exact parent IDs, were verified; lifetime count read 3 expected rows with 0 uncorrelated, unexpected-key or sensitive-field rows, and the five queried classic tables passed the privacy counts. The sensitive-content-table count returned HTTP 400, so broader content-table coverage is unverified | Component: web owner reports an exact-source isolated candidate healthy (HTTP 204), zero ordinary traffic, diagnostics and telemetry enabled, read probe off, using the existing managed identity and Entra-authenticated Application Insights destination. Coverage is application to native SDK client only, with no Search or model-service traces. Effective table and component retention read as 90 days; the approved plan sets no numeric retention requirement, so retention policy is unspecified (no extra gate). The candidate stays active at weight 0 with telemetry on by decision, not by cleanup. Synthetic: helper test verifies privacy-filtered local span selection and correlation | **Partial; not accepted** (one question; content-table coverage unread) |
 
 ### Partial native evaluator scores on the actual answers
 
