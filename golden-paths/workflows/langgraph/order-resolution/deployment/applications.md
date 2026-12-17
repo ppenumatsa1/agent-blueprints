@@ -293,7 +293,11 @@ do not establish authenticated function by themselves.
 
 Fresh same-user delegated approval and rejection exercised the native
 checkpoint and review paths. The original unknown review outcomes were not
-replayed. Use the [parity evidence ledger](../docs/parity-matrix.md#evidence-ledger)
+replayed. The [acceptance evidence review](../../../../../factory/docs/issues-fixes-changes.md#december-16-langgraph-acceptance-evidence-review)
+records the deployed checkpoint-role inspection and why the protected-summary
+flags remained off. A grant or a Toolbox allowlist entry alone is not a
+safe activation of the API path. Use the
+[parity evidence ledger](../docs/parity-matrix.md#evidence-ledger)
 to distinguish the live outcomes from remaining telemetry, database, recovery
 and evaluation evidence. Use the [manual acceptance cases](../verification/manual-testing.md#alice-and-bob-acceptance-in-the-isolated-app_users-deployment)
 for distinct-user acceptance. Keep the environment URL and private runtime

@@ -376,6 +376,52 @@ remain separate from these results.
 
 ### December 16 LangGraph acceptance evidence review
 
+- **Live scenario evaluation:** The authorized pilot submitted each fresh
+  scenario-v1 case or variant once on API `01fd6c73` and hosted v5. Studio and
+  PostgreSQL evidence passed the checked-in business and technical comparator
+  for all four scenario IDs below. Model quality was not evaluated in these
+  runs. The failure terminal count uses the durable `resolution_failed`
+  event, not the success-only `hosted_workflow_finished` marker.
+
+  | Scenario v1 | Time (December 17, UTC) | Authoritative result |
+  | --- | --- | --- |
+  | `ORS-001` | 01:44:14-01:44:23 | Completed without review; one action claim, action, ledger entry, USD 7.90 synthetic refund and terminal event. |
+  | `ORS-006` | 01:35:50-01:36:02 | `policy_evidence_missing`. |
+  | `ORS-007` | 01:45:03-01:45:11 | `policy_evidence_conflict`. |
+  | `ORS-008` | 01:45:17-01:45:51 | `policy_evidence_invalid` for digest-invalid, expired and non-applicable inputs. |
+
+  Each failed case had no proposal, decision, action claim, action, ledger
+  entry or effect, and exactly one durable terminal event. No historical
+  request was replayed.
+- **Checkpoint security:** The read-only PostgreSQL inspector verified the
+  direct Entra role mapping for the Agent Identity and the restricted
+  checkpoint grants. The inspection connection used `verify-full` TLS. The
+  fresh `ORS-006` persisted native checkpoints, but 372 scoped activity/TLS
+  samples did not observe a matching active runtime connection. The inspector
+  connection and the rows written are not direct evidence of the live
+  runtime session's principal or TLS. PostgreSQL `log_connections` was on,
+  but no diagnostic setting was present to establish exported connection
+  evidence.
+- **Recovery:** The exact scenario-v1 `ORS-005` window is after decision
+  commit and before native resume acknowledgment. The isolated local
+  FastAPI/PostgreSQL hard-kill fixture covers that window with one effect.
+  No supported operation was found that interrupts only a fresh deployed
+  Foundry invocation at that boundary without risking other sessions or
+  state. No live fault was injected. Prior live ORS-002 resume and its
+  single effect do not establish crash recovery.
+- **Protected summaries:** Both serving API summary flags are off. The
+  selected Toolbox version and its OBO connection include payment and
+  `Payments.Read`, and the pilot has the applicable payment grant and
+  supervisor role. But the existing read-only startup validator found
+  that the API database role lacks `SELECT`/`INSERT`/`UPDATE` on
+  `order_resolution_hosted_tool_runs` and `SELECT`/`INSERT` on
+  `order_resolution_tool_executions`. Flag-only enablement would fail
+  startup validation and would also mount the separate `/api/order-tools`
+  surface. Order additionally lacks the selected tool, `Orders.Read` on
+  the connection and pilot, and a human OBO start in the current
+  implementation. No grants, flags or
+  routes changed. No evaluation-v1 protected payment allow (`ORS-007`),
+  payment denial (`ORS-009`) or order allow (`ORS-010`) was verified.
 - **Model evaluation:** Evaluation v1 `ORS-007` (payment) and `ORS-010`
   (order) passed the existing real-model routing and quality checks using
   approved synthetic tool results at `6bfbe58`: each selected one expected

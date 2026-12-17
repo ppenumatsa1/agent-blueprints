@@ -64,6 +64,10 @@ the case ID privately, and open that same ID in the other profile when the
 case calls for a different reviewer. Check **Latest Output**, **Approval**
 and **Event Timeline**. A proposal is not an applied action.
 
+For the current deployment, run the two no-summary rows. Both protected
+summary paths are disabled; the remaining rows describe expected behavior
+only when the corresponding path and grants are available.
+
 | Case | Action | Expected outcome |
 | --- | --- | --- |
 | ORS-002, high-risk refund | Alice submits with no summary; Bob opens the same case and approves once. | Pending before review with no applied action. Bob's approval is recorded on Alice's case; exactly one verified USD 18.50 synthetic refund. |

@@ -29,12 +29,17 @@ and [application deployment guide](https://github.com/ppenumatsa1/agent-blueprin
   discovery stage was optional and did not verify delegation.
 - **Reusable principle:** For each check, name the operation it protects and the
   boundary it exercises. Keep actual prerequisites before that operation and
-  evidence that requires the resulting deployment after it.
+  evidence that requires the resulting deployment after it. Use existing
+  read-only validators to distinguish effective startup permissions from
+  unrelated upstream grants before enabling an optional feature.
 - **Validation:** Staged fail-closed behavior passed source fixtures. The
   operator observed control-plane publication and routing, hosted deployment,
   and anonymous HTTP 401 responses. Later [fresh synthetic reviews](issues-fixes-changes.md#delegated-review-root-cause-summary)
   also verified live delegation and the normal approval and rejection paths.
-  This does not establish full E2E acceptance.
+  This does not establish full E2E acceptance. The later
+  [summary inspection](issues-fixes-changes.md#december-16-langgraph-acceptance-evidence-review)
+  found missing startup privileges despite an existing delegated grant; the
+  feature was left off.
 - **Promotion candidate:** Deployment plan — label preflight, in-stage
   discovery, and post-deployment acceptance separately.
 
