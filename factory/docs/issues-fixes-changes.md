@@ -83,8 +83,12 @@ remains Inconclusive, and K09 is partial.
 
 The acceptance results are also mapped to the original problem statement
 (original requirement, original measured by a plan-specific method,
-selected-plan extension, or sequenced later), and the original-versus-approved
-citation wording is flagged for the requirement owner without a verdict change.
+selected-plan extension, or sequenced later). The citation requirement is now
+stated explicitly as confirmed by the original text, the requester's follow-ups
+and the approved plan: no owner decision is pending and a Search-host fallback
+alone is not a pass, with no verdict change. The bounded original-requirement
+tracing coverage is separated from the full selected K09 case, and neither a
+Search nor a model-service span gate is imposed.
 One count-only read of the sensitive-content table for the one web question's
 window returned HTTP 200 with zero rows in every count; that covers only that
 window and does not change K09, which stays partial.
