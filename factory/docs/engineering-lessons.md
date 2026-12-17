@@ -85,6 +85,22 @@ and [publication error](https://github.com/ppenumatsa1/agent-blueprints/blob/943
 - **Promotion candidate:** Skill — separate troubleshooting entries by
   operation and define a closure observation for each.
 
+## 2026-12-16 — Exercise prerequisite writes through the normal entry point
+
+[LangGraph approval evidence](issues-fixes-changes.md#december-16-fresh-langgraph-approval-after-the-case-binding-fix)
+
+- **Problem:** A normal case reached review, but the verifier could not see
+  the order association the application was expected to create.
+- **Resolution:** Create the same-tenant association with the new case in a
+  single transaction. Seed the prerequisite order in the regression, not the
+  association the application must write.
+- **Reusable principle:** Exercise the production entry point and read back
+  the exact persisted dependency before continuing. A fixture that creates
+  the dependency itself cannot prove the normal workflow creates it.
+- **Validation:** PostgreSQL tests covered the normal and cross-tenant paths.
+  A fresh isolated live approval found one linked projection before review
+  and exactly one synthetic effect afterward.
+
 ## 2026-12-15 — Reconcile ambiguous writes against authoritative state
 
 **Source:** MAF Order Resolution [#69](https://github.com/ppenumatsa1/agent-blueprints/pull/69);

@@ -317,8 +317,38 @@ normal case when its validated order exists in the authenticated tenant.
 Explicit summaries still require a matching order, unknown and foreign-tenant
 orders stay unlinked, and idempotent repeats preserve the original link
 state. The backend owner's isolated PostgreSQL suite passed, including the
-normal submission and cross-tenant negatives. Deployed approval still
-requires a fresh case and exact authoritative effect readback.
+normal submission and cross-tenant negatives.
+
+### December 16 fresh LangGraph approval after the case binding fix
+
+The operator verified 100% API traffic to revision suffix
+`order-01fd6c73faef`, built from `01fd6c73faeff57d6b86ff7f333b8a42aff02258`
+(project tree `294ec2249b831627e897d1521e84172dc161fc86`) with image
+`sha256:21981147637ec75969d74e53e5103a8b88aa690ba06b6b4a1711790e336f240c`.
+Foundry v5 and non-image API settings were unchanged. Readiness
+[49943686213](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/49943686213)
+and security
+[49943686323](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/49943686323)
+passed at that source, including 45 locked PostgreSQL-backed backend tests.
+The operator also verified API and Studio readiness and anonymous HTTP 401.
+
+A fresh no-summary `ORS-002` case had one valid linked projection, a pending
+proposal, native checkpoints, and zero effects before approval. Its single
+approval completed. Authoritative readback found one approved decision, one
+review claim, one action claim, one action, one synthetic effect, one ledger
+entry and one terminal record. The action was `partial_refund_10` for USD
+18.50. Native checkpoint rows and the acknowledged hosted resume were
+present. Approval trace evidence covers API start/database and first-hop
+review OBO and HTTP success, not the exact parent/export chain of the native
+review spans. No earlier case was backfilled and no unknown review replayed.
+
+The existing scenario-v1 comparator, run on private evidence, passed
+business and technical criteria for `ORS-002`. The independent v5
+`ORS-003` rejection passed technical criteria with zero effects; its business
+evidence is incomplete because exact proposal details were not captured.
+Model quality is unverified for both. Protected-summary evaluation, live
+hard-kill recovery and the full telemetry export, identity and TLS evidence
+remain separate from these results.
 
 ### ORS-005 continuation recovery
 
