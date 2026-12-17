@@ -36,6 +36,12 @@ See [verification and evidence boundaries](../../golden-paths/workflows/maf/orde
 The accepted dispositions do not turn the live gaps into passes or authorize
 any additional Azure operation. Preserve the accepted environment.
 
+## Reusable delivery lessons
+
+| Work | Status and acceptance | Evidence and next action |
+| --- | --- | --- |
+| Outcome-led POC automation | **Documented; advisory only.** Capture the Knowledge Agent one-time SharePoint setup lesson without creating a gate, authorizing refactoring, or claiming live acceptance. | [Lifecycle lesson](delivery-lifecycle.md#outcome-led-automation-knowledge-agent-poc-lesson) and [change record](issues-fixes-changes.md#2026-12-16---outcome-led-poc-automation-lesson), tracked with [PR #71](https://github.com/ppenumatsa1/agent-blueprints/pull/71). Consider manual prerequisites versus automation during future planning; select any implementation changes separately. |
+
 ## Engineering backlog
 
 Consult linked issues for current status and select only the dependencies

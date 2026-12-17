@@ -5,6 +5,24 @@ Past targets, commands, and statements of pending work describe their original
 scope. They are not current instructions, authorization, or gate results.
 See the [master checklist](master-checklist.md#current-work) for current work.
 
+## 2026-12-16 - Outcome-led POC automation lesson
+
+Added an advisory [delivery lesson](delivery-lifecycle.md#outcome-led-automation-knowledge-agent-poc-lesson)
+from the Knowledge Agent POC. Manual setup of one SharePoint site, three
+libraries, six uploads, and scoped ACLs would have saved hours compared with
+the managed-identity federation, Graph permissions, Container Apps Jobs,
+Storage journaling, and recovery detour. The lesson favors business outcomes,
+planning manual prerequisites alongside automation, repeatable high-value
+automation, and reassessing accumulating infrastructure blockers.
+
+Comprehensive provisioning and recovery automation should serve justified
+production or operating needs, not become an automatic POC prerequisite.
+This documentation-only change adds no mandatory gate, changes no maturity
+policy or safeguards, and initiates no refactoring or cloud operation.
+It records a retrospective judgment, not a timed benchmark, file-upload
+verification, or completed Phase 1 acceptance. See the
+[lesson tracker](master-checklist.md#reusable-delivery-lessons).
+
 ## Historical sources
 
 - The [Order Resolution engineering issues and fixes](https://github.com/ppenumatsa1/agent-blueprints/blob/69a262d761d2edb9a99debea0d59cfd38932f9bc/golden-paths/workflows/maf/order-resolution/docs/design/issues-changes-fixes.md)
