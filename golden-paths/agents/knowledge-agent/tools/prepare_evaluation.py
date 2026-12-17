@@ -1,18 +1,30 @@
 """Emit a native Foundry evaluation definition, without authenticating or uploading data."""
 
+from __future__ import annotations
+
 import argparse
 import json
 import re
-from typing import Literal
+from typing import TYPE_CHECKING, Literal, TypedDict
+
+if TYPE_CHECKING:
+    from azure.ai.projects.models import TestingCriterionAzureAIEvaluator
+    from openai.types.eval_create_params import DataSourceConfigCustom
 
 type Profile = Literal["quality", "safety"]
 
 
+class EvaluationDefinition(TypedDict):
+    name: str
+    data_source_config: DataSourceConfigCustom
+    testing_criteria: list[TestingCriterionAzureAIEvaluator]
+
+
 def evaluation_definition(
     profile: Profile, *, judge_deployment: str | None = None
-) -> dict[str, object]:
+) -> EvaluationDefinition:
     fields: tuple[str, ...] = ("query", "response")
-    criteria: list[dict[str, object]] = []
+    criteria: list[TestingCriterionAzureAIEvaluator] = []
     if profile == "quality":
         if not judge_deployment or not re.fullmatch(
             r"[a-zA-Z0-9][a-zA-Z0-9_.-]*", judge_deployment

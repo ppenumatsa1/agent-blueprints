@@ -10,6 +10,9 @@ outside Git. Long-term memory and Toolbox are Phase 2.
 
 ## Evaluate a signed-in observation
 
+Use the [live operator harness](live-harness.md) to check the pinned agent,
+submit reviewed synthetic observations and collect native item scores.
+
 From the Golden Path root, these commands emit **only definition JSON** for
 [Foundry's evaluation API](https://learn.microsoft.com/azure/foundry/observability/how-to/cloud-evaluation-datasets):
 
