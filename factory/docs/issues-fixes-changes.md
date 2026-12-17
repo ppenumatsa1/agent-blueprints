@@ -114,7 +114,20 @@ same-ID other-user native read denial: one direction only, a 404 rather than a
 path, and it does not cover revocation, reset or new-login independence, so K07
 stays partial and the full case is not accepted.
 
-The local combined head passed 157 synthetic tests, Ruff/format 42 files,
+A second bounded run of the same private verifier added at most two model
+calls. Employee B's own-conversation call completed (the endpoint-permission
+control) and Employee B's call on Employee A's exact conversation ID was
+refused with an HTTP 4xx other than 403 or 404, returned no content and showed
+no marker, and Employee A's conversation and marker were still readable
+afterwards; the repeated read check again denied with 404. Both disposable
+conversations were deleted by their owners and the model window was closed. The
+harness kept only the closed status class, not the numeric status or error
+code, so the refusal is recorded as an unclassified refused follow-up, not as
+an authorization-denial cause or a resume-denied pass. K07 stays partial.
+
+The default-off native retrieval diagnostics from the web workstream were then
+integrated (commit `2b91bfe`, six source and test files). The local combined
+head passed 162 synthetic tests, Ruff/format 42 files,
 strict mypy for 20 source files and a locked restore from an isolated export.
 Hosted checks for the preceding published head passed (26 listed checks);
 exact-head checks for each later head are separate. PR #71 remains draft and
