@@ -290,6 +290,10 @@ jobs:
           az bicep build --file infra/main.bicep --stdout >/dev/null
           az bicep build --file infra/applications.bicep --stdout >/dev/null
           az bicep build-params --file infra/applications.example.bicepparam --stdout >/dev/null
+      - name: Verify scoped persona provisioning without Azure access
+        shell: pwsh
+        working-directory: ${{ env.LANGGRAPH_ORDER_RESOLUTION }}
+        run: .\deployment\tests\configure-poc-access.Tests.ps1
 
   langgraph-evidence-tools:
     runs-on: ubuntu-latest

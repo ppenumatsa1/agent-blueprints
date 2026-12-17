@@ -26,6 +26,39 @@ contracts.
 - **Promotion candidate:** Deployment documentation — distinguish configured
   transport from an observed runtime session without adding a new gate.
 
+## 2026-12-17 — Scope delegated connections by tool purpose
+
+**Source:** LangGraph [native-summary prerequisites](issues-fixes-changes.md#december-17-native-summary-prerequisites-and-cold-start-correction).
+
+- **Problem:** A shared connection requests its configured scopes even when
+  the selected tool needs fewer. Adding a read-only user to an endpoint does
+  not fix a mismatched delegated resource or consent request.
+- **Resolution:** Use the existing native Toolbox with a separate order-only
+  connection and server label. Preserve the payment/review source, user
+  grants and workload lane; enable the native path without legacy tool
+  routes or database privileges.
+- **Validation:** Connection, immutable Toolbox and Blueprint scope
+  readbacks passed; live protected-summary acceptance remains separate.
+- **Promotion candidate:** Provisioning examples — keep app roles, principal
+  consent, Blueprint inheritance, endpoint admission and tool authorization
+  distinct rather than broadening one to compensate for another.
+
+## 2026-12-17 — Bound cold starts without replaying requests
+
+**Source:** LangGraph [Studio deadline correction](issues-fixes-changes.md#december-17-native-summary-prerequisites-and-cold-start-correction).
+
+- **Problem:** Scale-from-zero startup can exceed a UI read deadline even
+  when the warm API and token cache work.
+- **Resolution:** Reuse the existing abortable read with one bounded
+  deadline, explicit retry and unchanged fail-closed write controls. Do not
+  add a keepalive loop or change replica cost as an incidental fix.
+- **Validation:** Anonymous latency and platform startup observations
+  isolated a token-independent boundary. Old-source regressions failed;
+  corrected unit and local browser checks passed. They do not prove the
+  cause of each live timeout or authenticated remediation.
+- **Promotion candidate:** Troubleshooting guidance — compare cold and warm
+  behavior before attributing a generic timeout to identity.
+
 ## 2026-12-16 — Separate deployment prerequisites from live E2E evidence
 
 **Source:** LangGraph Order Resolution [draft #70](https://github.com/ppenumatsa1/agent-blueprints/pull/70);

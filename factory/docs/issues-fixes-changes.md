@@ -553,6 +553,12 @@ follow-up review found no significant issues. These source corrections were
 not yet deployed or verified live; no live exploit or affected enabled
 deployment was observed.
 
+For the planned delegated order-summary start, the isolated Blueprint endpoint
+allowlist was updated to include only the verified Alice principal in addition
+to the existing Bob and pilot principals. Readback preserved its other
+authorization restrictions and the v5 route. The required order-only
+Toolbox connection and live summary validation remain outstanding.
+
 Alice's signed-in Studio later showed submission-policy and history timeouts,
 including after one policy retry. Anonymous web and proxied API requests
 returned promptly with their expected status codes. Source and deployed CSP
@@ -567,6 +573,90 @@ policy loaded. This confirms the observed recovery, not the precise cause of
 the earlier timeout. A fresh workflow submission was not dispatched because
 browser interaction was interrupted; the previous cross-account outcomes
 above remain separate evidence.
+
+### December 17 native-summary prerequisites and cold-start correction
+
+The isolated order-only `AgentOnBehalfOfUser` project connection was created
+and read back against the existing Business MCP endpoint, requesting only
+`Orders.Read`. Immutable Toolbox v2 separates the order tool from the
+unchanged payment/review connection and its exact two-tool allowlist.
+Blueprint declarations and enumerated inheritance now include `Orders.Read`
+alongside the existing payment/review scopes, with no inherited application
+roles. Existing user consent and persona roles were not broadened. The
+serving hosted version still pins v1 at this checkpoint: configured
+prerequisites are not a live protected-read result.
+
+The source-only Studio correction at `774e4f9` replaces the 15-second
+history, pagination and submission-policy deadline with one shared,
+bounded 60-second deadline. It retains cancellation, manual retry,
+stale-response suppression and fail-closed submission controls; it adds no
+automatic retries, write replay, replica changes or infrastructure. The
+three new cold-start regressions failed on the old source; focused unit,
+isolated browser, build and CSP checks passed on the correction. Anonymous
+requests also exceeded the old deadline, and platform activation-to-start
+was observed at about 29 seconds; warm probes were subsecond. These
+observations isolate a token-independent latency boundary, not the cause
+of every earlier Alice/Bob timeout. Live remediation remains to be verified
+after the web release.
+
+The web-only release subsequently deployed source `774e4f9` as revision
+`lgors261215-web--0000002`, with image
+`sha256:82a6f16759a8ec02a2290faf56b6bfc093efebb3b3bdaa9ed599e2a07d056a34`
+at 100%. The served JavaScript matched the built image. Non-image
+configuration, identity, security headers and 0–2 replica bounds were
+preserved; root `200`, proxied health `204` and anonymous history `401`
+passed. Bob's refreshed, signed-in page loaded history and submission policy.
+Alice's refreshed page remained at **Completing sign-in** during observation;
+the same authenticated recovery is not claimed for her. Neither observation
+submitted a workflow or established a protected tool result.
+
+API and hosted candidates were built from a clean Git archive of
+`570667c40fc02db26a75cf65c6dd55aa8785ea77`, which passed all 31 existing PR
+checks. The later Studio-only commit does not change those components.
+Registry readback verified the API OCI index
+`sha256:b88d9ec152a3fbeb4729d16226cad0e902287c201fc1d5d2c952a812a4ed1279`
+and hosted OCI index
+`sha256:07500fddb77f5b11189167a8c8a2634d688ff574afac4d413756e1f538289b44`,
+including their Linux AMD64 manifests. The first provenance check compared
+an OCI index ID with a platform configuration digest and correctly stopped;
+read-only reconciliation established the descriptor types and matching
+registry index, without repeating either push. Image publication is not
+deployment evidence.
+
+Hosted v6 was then created once and verified active, with the exact archived
+definition, Toolbox v2 and the separate order label. Foundry added three
+metadata fields naming the verified Toolbox/version; read-only reconciliation
+compared those exact values alongside all journaled inputs before promotion.
+The stable route was changed once to v6 at 100%; endpoint authorization,
+Blueprint and instance identity fingerprints were unchanged. The API was
+still on its prior image with summaries disabled at this checkpoint.
+
+The pre-release PostgreSQL inspection found the server Ready, no active
+database sessions or checkpoint locks, and no eligible recoveries or claimed
+or unknown business effects. Seventeen existing cases include seven
+historical pending cases; five unknown and two rejected remote resumes
+were not retried. No observed active database drain does not settle those
+remote outcomes or authorize replay.
+
+An independent 15-second server-side sample later observed the existing API
+writer's pooled connection using TLS 1.3, excluding the inspector. Role
+mapping, attached managed identity, outbound-address membership and unchanged
+serving revision corroborated the attribution. This does not demonstrate
+client hostname verification, a specific request, the hosted checkpoint
+AgentIdentity's transport, or TLS for a later API revision. Hosted runtime TLS
+remains unverified until separately observed.
+
+The reusable provisioning follow-up at `eee27f3` preserves the existing exact
+persona matrix but now requires and verifies an explicit subscription on every
+CLI operation. Its isolated fixture reproduced a PowerShell `-WhatIf`
+property-projection failure; explicit script-block reads preserve preview
+without writes. Offline checks cover exact assignments and principal-only
+grants, idempotency, partial-grant reconciliation, other-user preservation
+and rejection of wrong targets or broader consent. The
+[reusable payload guide](../../golden-paths/workflows/langgraph/order-resolution/deployment/protected-summary-provisioning.md)
+records split connections, immutable Toolbox versions and the two separate
+Blueprint permission collections. The existing infrastructure CI job runs
+the fixture without Azure access; this adds no deployment gate or consent.
 
 ### ORS-005 continuation recovery
 
