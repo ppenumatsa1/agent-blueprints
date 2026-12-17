@@ -59,10 +59,12 @@ observed; native source-to-marker binding remains unverified, not failed
 solely for absent original-document links. This is functional-only evidence.
 No native citation, ACL or full-case acceptance is claimed.
 
-The requirement is native source citations, not mandatory direct SharePoint
-URLs. Documented search-index citations may use native KB/MCP fallback links;
-those are not original-document URLs. Support genuine SDK annotations narrowly
-when observed; arbitrary record URLs or invented marker joins are not enough.
+The platform's general citation contract is not limited to direct SharePoint
+URLs; documented search-index citations may use native KB/MCP fallback links.
+For this task's K01-K04 acceptance, however, require usable genuine native links
+to the exact original SharePoint items. A KB/MCP fallback alone does not meet
+that explicit requirement. Support genuine SDK annotations narrowly when
+observed; arbitrary record URLs or invented marker joins are not enough.
 The corrected `7ff7f0a` integration removes the original-URI answer gate
 and document URL/metadata/ID promotion. Native records establish counts and
 empty suppression only; links require actual completed-message SDK

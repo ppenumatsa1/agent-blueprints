@@ -48,6 +48,14 @@ not compared. The expected SharePoint item URI was present. Handbook windows
 remain limited to pages3/6/11. Neither bounded comparison establishes complete
 document equality or employee ACL enforcement.
 
+The task's explicit K01-K04 citation acceptance requires usable genuine native
+links to the exact original SharePoint items; a KB/MCP fallback alone is not
+sufficient, even though the broader platform contract permits such citations.
+K05's Employee B HR-negative must demonstrate native IQ preventing protected
+records/metadata before answer generation; model-answer filtering and direct
+SharePoint denial alone do not satisfy it. Existing native bindings and IQ
+enforcement remain unverified; no runtime or source configuration changed.
+
 ## 2026-12-17 - Knowledge Agent guarded recovery and question-path telemetry
 
 Independently inspected final567 employee evidence: one Finance turn failed

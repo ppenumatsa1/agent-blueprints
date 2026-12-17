@@ -42,11 +42,11 @@ authorized native work; none of their cloud operations is triggered here.
 
 | Case | Local evidence and selected web assertion | Native acceptance still required |
 | --- | --- | --- |
-| K01 | SDK-shaped permitted retrieval can render supplied citations independently of Graph's available-document list. Existing fixture facts/quality mappings are reused. | Actual authorized HR retrieval, both source items, exact facts, and claim-to-passage/page binding under the actual user's authority. |
-| K02 | Same adapter path applies to scanned Finance fixtures; existing immutable numeric ground truth is unchanged. | Exact invoice total versus amount due and bank reconciliation from actual retrieved scanned content, with both citations independently verified. An adapter pass is not OCR/table extraction evidence. |
-| K03 | The inspected Operations hierarchy, illustrated Properties selection, Wi-Fi order and four-hour limit remain the versioned expected facts. | Actual native figure/table/chunk extraction and source-bound answers, not facts copied from the corpus into evaluator context. |
-| K04 | Incomplete, duplicate, unexpected, or missing per-observation evaluator outputs cannot complete the submitted persona set. | Separate actual authorized employee portions and primary-user union, each with its own permitted context, expected facts and citations. Judge averages do not excuse disclosure. |
-| K05 | A recognized empty retrieval suppresses model text/citations; a failed native tool rejects partial output without retries or sensitive logs. Loss of source delegation on a follow-up stops before another native call. Existing tests cover inaccessible Graph collections and wrong-account token rejection. | Actual direct source and IQ allow/deny, unique-item ACLs, denied versus nonexistent probes, missing/expired/wrong-user authority, and scoped revocation including an existing conversation. A synthetic empty result or tool error does not prove ACL enforcement. |
+| K01 | SDK-shaped permitted retrieval can render supplied citations independently of Graph's available-document list. Existing fixture facts/quality mappings are reused. | Employee A/primary's actual HR answer must have usable genuine native links to the exact original SharePoint handbook and benefits items; citations must bind claims to supporting passages/pages. A KB/MCP fallback alone does not meet this task's requirement. |
+| K02 | Same adapter path applies to scanned Finance fixtures; existing immutable numeric ground truth is unchanged. | Employee B/primary's exact invoice total versus amount due and bank reconciliation from actual retrieved scanned/table content, with usable genuine native links to the original invoice and statement. An adapter pass is not OCR/table extraction evidence; KB fallback alone is insufficient. |
+| K03 | The inspected Operations hierarchy, illustrated Properties selection, Wi-Fi order and four-hour limit remain the versioned expected facts. | Employee B/primary's actual native figure/table/chunk extraction and source-bound answers with usable links to the exact original SharePoint Operations item(s). A KB/MCP fallback, marker text, or chunk label alone is insufficient. |
+| K04 | Incomplete, duplicate, unexpected, or missing per-observation evaluator outputs cannot complete the submitted persona set. | Separate actual authorized employee portions and primary-user union, each with its own permitted context, expected facts and usable original-SharePoint-item native links for every authorized material claim. Judge averages do not excuse disclosure. |
+| K05 | A recognized empty retrieval suppresses model text/citations; a failed native tool rejects partial output without retries or sensitive logs. Loss of source delegation on a follow-up stops before another native call. Existing tests cover inaccessible Graph collections and wrong-account token rejection. | Employee B's restricted HR probe must show native IQ prevents the protected record/metadata reaching answer generation under the employee source context: observe a supported native denial or completed retrieval with zero HR records. Answer refusal/filtering and direct SharePoint denial alone are not acceptance. Also verify actual direct source/IQ allow-deny, unique-item ACLs, denied versus nonexistent probes, missing/expired/wrong-user context and scoped revocation. |
 | K06 | Deferred channel-parity follow-on; the existing case is preserved, not redefined or executed by this slice. | Resume web/Teams/Voice equivalence after core web acceptance and stabilization. No channel acceptance is claimed here. |
 | K07 | Composed requests reuse only their own session's native conversation, isolate two clients, route a post-reset turn to a new conversation and isolate sign-out. No native conversation deletion is invoked. | Actual owner seed/recall, reset and independent-user negative checks; protected native same-ID read/resume denial. Session separation is not native ownership authorization, deletion or a retention guarantee. |
 | K08 | Failed tool output cannot become a completed answer, leak service text, or invoke a fallback/retry. Existing native evaluation serialization covers the four safety criteria. | Separately attributable native user-input and tool-response interventions on the served route, plus an allowed control and direct protected retrieval denial. A refusal, generic unavailable message, SDK schema, or judge score does not establish a guardrail decision. |
@@ -59,15 +59,19 @@ keyboard/focus/contrast and accessible errors still need separate observations.
 
 ## Citation and authorization decisions
 
-Accept an original-file citation only when its native annotation identifies
-the expected authorized item and its cited passage/page supports the claim.
-A supported native `sourceURI`/reference/passage association can also be valid:
-absence of an original SharePoint URL alone is not failure. Record the actual
-representation, source identity and claim binding privately.
+For this task's K01-K04 acceptance, require a usable genuine native link to the
+exact original SharePoint item for every material authorized claim, bound to
+the supporting passage/page/table/figure and usable by the same signed-in
+persona. This is intentionally stricter than the platform's general citation
+contract. A KB/MCP fallback alone, a model URL, Graph listing URL, or link
+guessed from marker/filename/ordinal does not meet the stated requirement.
+Record the actual native representation, source identity, claim binding and
+same-persona link result privately.
 
-The adapter displays only supported SDK `url_citation` links: the configured
-SharePoint HTTPS host or the exact optional trusted knowledge-base endpoint.
-A knowledge-base link is explicitly labelled **not an original-file link**.
+The adapter currently displays only supported SDK `url_citation` links: the
+configured SharePoint HTTPS host or the exact optional trusted knowledge-base
+endpoint. A knowledge-base link is explicitly labelled **not an original-file
+link** and cannot satisfy this task-specific citation acceptance by itself.
 That configuration and label do not establish document-specific binding.
 Graph listings, MCP record URLs, filenames, marker-shaped text, a generic
 knowledge-base link, or an operator-created link cannot replace native
@@ -103,7 +107,10 @@ remain outside scoring rows and public Git.
 
 The harness does not accept K05-K07/K09 as quality observations. Their
 protected-boundary, session, UI and privacy assertions require independent
-evidence. Safety scores likewise cannot accept attack-intervention coverage.
+evidence. For K05 HR denial, inspect the native IQ retrieval outcome before
+model generation; a safe final answer or direct SharePoint 403 alone does not
+show that IQ withheld the protected record. Safety scores likewise cannot
+accept attack-intervention coverage.
 Native blocking before response generation has no response to score: retain
 the actual intervention receipt, never an operator-authored refusal.
 Missing or errored output is unverified; native failure or sub-threshold

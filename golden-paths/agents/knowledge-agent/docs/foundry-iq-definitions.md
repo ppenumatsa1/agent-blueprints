@@ -54,10 +54,13 @@ instead of treating a transient zero statistic as missing content. Test the
 end-user Search, KB, MCP and application routes separately, including denied,
 missing, expired and cross-user identities. Native backing-index citation
 links are not necessarily original SharePoint URLs.
-Native source citations are required; direct original-file URLs are not an
-additional universal gate. Distinguish documented native KB/MCP fallback
-citations from original-document links, and require evidence for actual SDK
-annotations rather than promoting arbitrary tool URLs to citations.
+Native source citations are required; direct original-file URLs are not a
+universal platform contract. For this task's K01-K04 acceptance, however,
+require usable genuine native links to the exact original SharePoint items;
+a KB/MCP fallback alone is insufficient. Distinguish the broader documented
+KB/MCP citation contract from this explicit acceptance requirement, and require
+evidence for actual SDK annotations rather than promoting arbitrary tool URLs
+to citations.
 DOCX native item URIs can be Office `Doc.aspx` routes rather than direct
 library/file paths. Preserve the actual URI; do not reconstruct one. Observed
 DOCX location spans of zero are not page numbers and must not be presented

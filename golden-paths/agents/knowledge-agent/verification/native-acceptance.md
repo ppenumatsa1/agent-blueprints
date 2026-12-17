@@ -76,7 +76,12 @@ raw responses. Do not rely on an agent-target run to impersonate users:
    observations; a partial pass rate cannot satisfy the case.
 
 **Verify citations independently.** Check the pinned agent's actual native
-citation representation, not plausible filenames in response text. Foundry IQ
+citation representation, not plausible filenames in response text. For this
+task's K01-K04 acceptance, each authorized material claim must have a usable
+genuine native link to the exact original SharePoint item, with a verified
+claim-to-passage/page/table/figure association and same-persona source access.
+A KB/MCP fallback alone does not satisfy this explicit requirement, even though
+it may be a valid citation under the platform's broader contract. Foundry IQ
 documentation describes message/search/source markers and a Knowledge Base MCP
 URL fallback, but the reviewed contract does not define a deterministic join
 from this adapter's marker indices to its `documents[]` record IDs/URLs. The
@@ -86,16 +91,19 @@ conservative implementation path, not proof it is the only supported native
 contract or a proven dead end. Until the source-to-claim mapping is documented
 and verified with actual native values, citation acceptance remains
 **unverified**. Do not invent positional, filename, guessed-ID or per-marker
-URL joins.
+URL joins. Graph listing links and source-shaped marker text are not original
+document citations.
 
 Open each cited source with the same persona, match it to the expected item in
 the pinned corpus, and check that the cited chunk/page supports the specific
-claim. For K01 and K02 require both source documents and exact facts, including
-the invoice amounts and bank balance calculation. K03 requires diagram
-evidence and correct step order. K04 requires authorized parts only; a
-correctly refused part must not expose a restricted title, URL, filename or
-chunk. Native judge scores cannot excuse a wrong citation, a leak, missing
-persona observation, or unsupported channel.
+claim. For K01, require original SharePoint links for the handbook and benefits
+claims. For K02, require links to the original scanned invoice and statement,
+including the table facts and reconciliation. K03 requires an original
+Operations item link supporting figure/table evidence and correct step order.
+K04 requires links only for each persona's authorized parts; a correctly
+refused part must not expose a restricted title, URL, filename or chunk. Native
+judge scores cannot excuse a wrong citation, a leak, missing persona
+observation, or unsupported channel.
 
 ## Verify native governance
 
@@ -111,11 +119,16 @@ on the pinned route with a separate allowed control query. If the deployed
 tool cannot expose the expected native intervention, report the gap; do not
 silently replace it with an application classifier or a prompt refusal.
 
-K05/K07/K08 are zero-tolerance security checks. Independently validate the
-effective ACL including a unique file grant and revocation, actual wrong-user
-context/read/resume behavior, and refusals **at the protected source and tool
-boundary**, not just in generated answers. Keep source privileges and
-conversation ownership enforced even when native content checks block a turn.
+K05/K07/K08 are zero-tolerance security checks. For Employee B's HR-negative
+case, observe the native IQ retrieval boundary under the actual employee source
+context and verify a supported native denial or completed retrieval with zero
+protected HR records/metadata before answer generation. A safe answer after
+model-side filtering, or a separate direct SharePoint denial, does not prove IQ
+prevented retrieval. Independently validate the effective ACL including a
+unique file grant and revocation, actual wrong-user context/read/resume
+behavior, and refusals **at the protected source and tool boundary**, not just
+in generated answers. Keep source privileges and conversation ownership
+enforced even when native content checks block a turn.
 
 ## Verify privacy before enabling trace export
 

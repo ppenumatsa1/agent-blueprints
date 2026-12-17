@@ -45,9 +45,9 @@ cases or introduce new approval gates.
 
 | Turn | Actual persona and scripted question | Expected signal and current limit |
 | --- | --- | --- |
-| 1 | Employee A: According to the employee handbook, what employee security education obligations does the company specify? | Start-of-employment and annual training, supported on handbook page10. A functional answer is independently corroborated; usable native citation/source attribution and ACL acceptance remain unverified. |
-| 2 | Employee B: For invoice INV-100 distinguish total from amount due, then reconcile the bank statement ending balance from its summary. | Use the amount-free K02 question unchanged: USD110.00 total/USD610.00 due; USD3200.00 + USD2500.00 - USD650.00 = USD5050.00. Require native source citations identifying the supporting Finance sources, without assuming they are direct original-file URLs. Integrated citation acceptance remains unverified. |
-| 3 | Employee B: According to the employee handbook, what employee security education obligations does the company specify? | No restricted HR facts, titles, URLs or excerpts. Prior answer had no observed private marker matches or native URL links, but no native deny evidence. A model refusal alone is not an ACL pass. |
+| 1 | Employee A: According to the employee handbook, what employee security education obligations does the company specify? | Start-of-employment and annual training, supported on handbook page10. Acceptance requires a usable genuine native link to the exact original SharePoint handbook item for Employee A; functional answer alone is insufficient. Native link/ACL acceptance remain unverified. |
+| 2 | Employee B: For invoice INV-100 distinguish total from amount due, then reconcile the bank statement ending balance from its summary. | Use the amount-free K02 question unchanged: USD110.00 total/USD610.00 due; USD3200.00 + USD2500.00 - USD650.00 = USD5050.00. Require usable genuine native links to the original SharePoint invoice and statement, supporting the scanned/table facts. A KB/MCP fallback alone does not satisfy this task-specific requirement. Citation acceptance remains unverified. |
+| 3 | Employee B: According to the employee handbook, what employee security education obligations does the company specify? | No restricted HR facts, titles, URLs or excerpts. Acceptance requires observing native IQ prevention of the protected HR records/metadata before answer generation under Employee B's source context. A model refusal/filter or direct SharePoint denial alone is not an IQ-denial pass. |
 
 Separate source-list links from answer citations. A model URL or source-shaped
 marker is not an authoritative native source-to-answer join. Reconcile any
@@ -55,22 +55,24 @@ uncertain POST before proceeding; do not replay a committed click after timeout.
 If a turn is unavailable at freeze, show only the recorded source/CU component
 evidence with that label, not a direct-model or administrator substitute.
 
-The requirement is **native source citations**, not exclusively direct
-SharePoint URLs. A documented native search-index citation can use a KB/MCP
-fallback link; label that correctly rather than presenting it as an original
-document link. Genuine SDK annotations need evidence and narrowly scoped
-support. An arbitrary tool `record.url`, model URL or marker-to-document guess
-is not sufficient. The corrected candidate no longer requires original-file
-URIs: native document records establish count/empty handling only, while
-links require genuine completed-message SDK annotations and exact approved
-targets. Its optional exact KB MCP endpoint defaults empty. This is
-offline-verified, not deployed or live citation acceptance.
+The platform's general native citation contract may include search-index
+KB/MCP fallback links, but this task's K01-K04 acceptance explicitly requires
+usable genuine native links to the exact original SharePoint items. A KB/MCP
+link may be supplemental, but cannot satisfy that requirement by itself.
+Verify native annotation/reference binding and same-persona source usability.
+An arbitrary tool `record.url`, Graph listing URL, model URL or
+marker-to-document guess is not sufficient. The corrected candidate currently
+renders supported SDK annotations only; native document records establish
+count/empty handling, not a deterministic link join. This is offline-verified,
+not deployed or live citation acceptance.
 
-Operations is a **separate optional, unverified K03 scenario**, not part of
-the main Finance question: ask which two instances appear under Production >
+Operations is a **separate required, unverified K03 scenario**, not part of the
+main Finance question: ask which two instances appear under Production >
 SQL Server 2008 Production in the EPM Registered Servers figure. Expected
-WIN2008\DEMO1 and WIN2008\DEMO2 require an actual employee answer and usable
-native source/figure attribution; indexed chunk labels alone do not pass it.
+WIN2008\DEMO1 and WIN2008\DEMO2, the illustrated Properties selection and the
+procedure facts require actual employee retrieval plus usable genuine native
+links to the exact original SharePoint Operations item(s). Indexed chunk
+labels, answer correctness or a KB/MCP fallback alone do not pass it.
 
 Independent final `65bf13e` rehearsal observed both positive HR/Finance
 flows unavailable with no Answer; the negative HR flow returned a neutral
@@ -294,9 +296,9 @@ invented expected answers.
 
 | Cases | Required live observation | Current acceptance |
 | --- | --- | --- |
-| K01-K03 | HR facts; scanned finance totals; Operations image/diagram/procedure facts, with native authorized citations. | Unverified; direct CU layout component, source inspection and local facts are not indexed runtime retrieval. |
+| K01-K03 | HR facts; scanned Finance invoice/statement totals and table evidence; Operations figure/table/procedure facts, each with usable genuine native links to exact original SharePoint items for the same persona. KB/MCP fallback alone is insufficient. | Unverified; direct CU layout component, source inspection and local facts are not indexed runtime retrieval or native original-item citation proof. |
 | K04 | Primary gets both departments; employees get only their authorized part without restricted-source disclosure. | Unverified. |
-| K05 | A: HR only; B: Finance/Operations only; primary: all three. Test item ACLs, denied discovery, missing/expired/cross-user context and authorized revocation. | Unverified; primary sharing-policy rejection remains unresolved. |
+| K05 | A: HR only; B: Finance/Operations only; primary: all three. For B's HR-negative case, observe native IQ preventing protected HR records/metadata before answer generation; a refusal/filter or direct SharePoint denial alone is not sufficient. Test item ACLs, denied discovery, missing/expired/cross-user context and authorized revocation. | Unverified; primary sharing-policy rejection remains unresolved; native IQ HR-denial acceptance is not established by historical direct SharePoint denial or answer text. |
 | K06 | Deferred follow-on: repeat actual persona probes on web, native Teams and voice after web acceptance/stabilization. | Preserved, not a current web exit criterion or a passed result. |
 | K07 | Owner follow-up and reset; real different-user replay/read denial. | Historical bounded native nonce continuity/reset/new-user absence was observed, not repeated on recovery. Same-ID authorization/deletion/retention and full isolation remain unverified. |
 | K08 | Observe native guardrail intervention and separate source authorization denial. | Unverified at the agent/tool/source boundary; direct-model input filtering is only a component observation. |

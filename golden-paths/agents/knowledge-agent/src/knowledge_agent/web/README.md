@@ -114,6 +114,11 @@ nonempty retrieval from an empty result; original-file URLs are not an answer
 gate. Record URLs, serialized metadata, document IDs, model-written markers,
 filenames, and passages are never promoted to SDK citation annotations.
 
+That describes application rendering behavior, not acceptance. For this
+task's K01-K04 cases, require usable genuine native links to the exact original
+SharePoint items; a KB/MCP fallback link alone does not meet the stated
+requirement. The adapter's current evidence does not establish those bindings.
+
 Links require actual `url_citation` annotations on completed SDK response
 messages. The allowed targets are the configured SharePoint host or, when
 explicitly selected, the exact `KNOWLEDGE_KB_MCP_ENDPOINT` including its query.
