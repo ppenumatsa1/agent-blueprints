@@ -1,4 +1,4 @@
-# Foundry IQ offline definitions
+# Foundry IQ definitions and operator
 
 `knowledge_agent.iq` builds request bodies only. It never authenticates, sends a
 request, creates resources, proves service support, or authorizes deployment.
@@ -22,8 +22,42 @@ The operator must first establish a supported target, explicit authorization,
 approved resource identities, site-scoped ingestion grants, compatible model
 deployments, service roles, supported regions and quotas.
 The documented SharePoint ACL indexer excludes Conditional Access-enabled
-tenants; the selected target was observed to have enabled policies. Neither
-these offline definitions nor application permissions resolve that incompatibility.
+tenants; the selected target was observed to have enabled policies. Application
+credentials are supported for ingestion, but do not establish support for this
+otherwise excluded target. No service-side CA failure has been observed.
+
+### Application credentials are separate from user delegation
+
+The documented secretless path uses a dedicated ingestion app with the required
+application permissions and a federated credential trusting the Search managed
+identity. The connection string's `ApplicationId` is the ingestion app's client
+ID; `FederatedCredentialApplicationId` is the Search identity's client ID, not
+its principal ID or the federation credential object's ID.
+
+For document-library ACL ingestion, Microsoft lists Graph application
+`Files.Read.All` plus `Sites.FullControl.All` or `Sites.Selected`. The selected
+site must additionally grant the app access when using `Sites.Selected`.
+SharePoint site-group support also needs the documented SharePoint application
+permission and federation. These permissions need applicable administrator
+consent. `Sites.Selected` must not be represented as restricting a separately
+granted tenant-wide `Files.Read.All` permission. Obtain explicit authorization
+for the actual grants; do not silently reuse the provisioning app or create
+tenant-wide access to perform a diagnostic.
+
+These are ingestion credentials only. They are never a signed-in user's
+retrieval authority, a substitute for source tokens, or a CA-policy exemption.
+The operator does not grant consent, configure federation, weaken policies, or
+provide an unsupported-target bypass.
+
+### Evidence from the selected target
+
+| Layer | Actual observation | What it does not prove |
+| --- | --- | --- |
+| Documentation | Microsoft excludes CA-enabled tenants from the SharePoint indexer and ACL ingestion. | A service-side request failure in this tenant. |
+| Tenant preflight | Enabled CA policies were read; an actual `--stage hr --apply` run stopped locally before Search submission. | An application-credential or native indexer test. |
+| Independent foundation | Account/project, embedding, Search, telemetry, scoped RBAC and native IQ MI connection deployed; a live embedding returned 1,536 finite values. | Ingestion, CU extraction, KB synchronization or user ACL enforcement. |
+| Native prompt agent | A native version was created and read back. The requested chat deployment was ARM-rejected with `ServiceModelDeprecating`; the current Responses envelope then returned deployment-missing HTTP 404. | A working model response, grounding, citations, guardrails or channel compatibility. |
+| Live indexed SharePoint | No qualified application-credential source/indexer submission has been made. Dedicated ingestion consent/federation and target compatibility remain unresolved. | Do not label this an observed CA runtime rejection or successful app-only ingestion. |
 
 For the supported target, keep an external JSON object with `tenant_id`,
 `subscription_id`, `resource_group`, `foundry_account`, `search_service`,
@@ -45,7 +79,7 @@ knowledge-base stage additionally requires successful source synchronization.
 Verify actual CU-generated chunks, tables, figure descriptions and permissions;
 a source status isn't proof of any of these.
 
-On the supported path only, compile and validate
+For a separately authorized independent connection deployment, compile and validate
 [`infra/iq-connection.bicep`](../infra/iq-connection.bicep) against the dedicated
 project and Search service before provisioning the connection. The module
 assigns the project's identity **Search Index Data Reader**, not elevated read

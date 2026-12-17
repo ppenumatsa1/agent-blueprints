@@ -1,3 +1,4 @@
+import io
 import json
 import unittest
 from unittest.mock import Mock, patch
@@ -57,6 +58,28 @@ class KnowledgeOperatorTests(unittest.TestCase):
             self.assertEqual(main(), 2)
         credential.assert_called_once_with(tenant_id=TENANT, process_timeout=30)
         apply.assert_not_called()
+
+    @patch("knowledge_agent.iq_operator._apply")
+    @patch("knowledge_agent.iq_operator._body")
+    @patch("knowledge_agent.iq_operator.AzureReader")
+    @patch("knowledge_agent.iq_operator.AzureCliCredential")
+    @patch("knowledge_agent.iq_operator.Path.read_text", return_value=json.dumps(CONFIG))
+    @patch("sys.argv", ["iq_operator", "--config", "private.json", "--stage", "hr", "--apply"])
+    def test_ca_cli_outcome_is_not_reported_as_a_live_indexer_failure(
+        self, _read: Mock, _credential: Mock, reader: Mock, body: Mock, apply: Mock
+    ) -> None:
+        reader.return_value.get.side_effect = [
+            TARGET,
+            {"value": [{"state": "enabled"}]},
+        ]
+        stderr = io.StringIO()
+        with patch("sys.stderr", stderr):
+            self.assertEqual(main(), 2)
+        self.assertIn("Preflight stopped before Search submission", stderr.getvalue())
+        self.assertIn("documented as unsupported", stderr.getvalue())
+        body.assert_not_called()
+        apply.assert_not_called()
+        self.assertEqual(reader.return_value.get.call_count, 2)
 
     def test_conflict_does_not_retry_or_overwrite(self) -> None:
         client = Mock()

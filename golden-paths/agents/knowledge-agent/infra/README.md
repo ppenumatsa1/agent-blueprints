@@ -1,8 +1,9 @@
-# Foundation IaC — not a deployed or complete application
+# Foundation IaC — deployment is not application acceptance
 
-`foundation.bicep` defines an isolated Foundry account/project, two explicitly
+`foundation.bicep` defines an isolated Foundry account/project, one or two explicitly
 versioned model deployments, **Search Serverless only**, and Entra-only
-Application Insights/Log Analytics resources. No existing environment is
+Application Insights/Log Analytics resources. It assigns scoped operator access,
+project-to-Search read access, and Search-to-model/extraction access. No existing environment is
 referenced, no public API key is enabled, and no default region, model version,
 SKU substitution, or upgrade is selected.
 
@@ -19,17 +20,42 @@ Compile without credentials:
 az bicep build --file infra\foundation.bicep --stdout > $null
 ```
 
-**Do not provision this template in the selected tenant while the indexed
-SharePoint/Conditional Access incompatibility is unresolved.** A compile is
-not region availability, quota, cost approval, ARM what-if/validation, or
-runtime evidence. Parameter values and deployment output belong outside Git.
+Provision only with explicit scoped authorization, compatible regional
+offerings, validated parameters, ARM validation and a reviewed preview.
+An unsupported ingestion dependency does not authorize an alternative or
+prevent a separately authorized independent foundation deployment. A compile
+alone is not region availability, quota, cost approval, or runtime evidence.
+Parameter values and deployment output belong outside Git.
 `namePrefix` must be a lowercase alphanumeric/hyphen resource-name prefix.
 
-This foundation intentionally does not pretend to finish unverified integrations:
-site-scoped ingestion app/federation, least-privilege RBAC, native indexed
-knowledge sources/CU/KB/connection, guardrail assignment, native trace connection,
-web hosting/certificate injection, Teams publication, and voice are **not
-deployed or fully automated**. There is no Blob or remote-SharePoint fallback.
-Resolve the documented product/authorization boundaries before adding those
-operations to a validated deployment. The approved delivery plan retains them
-as Phase 1 requirements; they are not reclassified as Phase 2.
+## Observed independent deployment
+
+The authorized isolated foundation passed ARM validation and deployed
+successfully. Resource/model readback confirms Foundry account/project,
+Search Serverless, telemetry resources, identities/scoped RBAC and
+`text-embedding-3-small` version `1`. A live Entra-authenticated embedding call
+returned 1,536 finite values. Account child writes are serialized to avoid
+concurrent project/model control-plane conflicts.
+
+The requested `gpt-4o-mini` version `2024-07-18` was rejected by actual ARM
+validation with `ServiceModelDeprecating`; a catalog listing and available
+quota did not establish deployability. It was not replaced. The template permits
+deploying the available embedding independently rather than falsely reporting
+the requested chat deployment as successful.
+
+`iq-connection.bicep` also passed ARM validation and deployed the native
+project-managed-identity connection. The Projects SDK created and read back an
+ordinary prompt-agent version, but definition creation accepted its absent chat
+deployment. A live Responses request using `agent_reference` returned HTTP 404:
+the API deployment does not exist. Agent creation is therefore **not** a
+successful model invocation or working retrieval.
+
+The IQ operator stopped at the documented Conditional Access compatibility
+preflight **before any Search create**. No live indexed SharePoint
+application-credential test, generated indexer, CU extraction, source/KB
+synchronization, or per-user retrieval has passed. See the
+[IQ operator runbook](../docs/foundry-iq-definitions.md) for the application-grant
+and evidence boundaries. No guardrail assignment or native privacy-safe trace
+export is established by these resources. Channel and web acceptance remain
+separate workstreams. There is no Blob or remote-SharePoint fallback; every
+remaining Phase 1 requirement is retained.

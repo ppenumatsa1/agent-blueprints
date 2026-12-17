@@ -7,8 +7,11 @@ param location string
 @maxLength(18)
 param namePrefix string
 
-@description('Two explicitly selected model deployments: answer/query model and embedding model. No implicit upgrade or regional fallback.')
-@minLength(2)
+@description('Authenticated deployment operator object ID; scoped data-plane roles only.')
+param operatorPrincipalId string
+
+@description('Explicitly selected available model deployments. An unavailable requested model is reported separately, never replaced implicitly.')
+@minLength(1)
 @maxLength(2)
 param modelDeployments modelDeployment[]
 
@@ -87,6 +90,7 @@ resource project 'Microsoft.CognitiveServices/accounts/projects@2025-06-01' = {
   }
 }
 
+@batchSize(1)
 resource models 'Microsoft.CognitiveServices/accounts/deployments@2025-06-01' = [
   for model in modelDeployments: {
     parent: foundry
@@ -103,6 +107,9 @@ resource models 'Microsoft.CognitiveServices/accounts/deployments@2025-06-01' = 
       }
       versionUpgradeOption: 'NoAutoUpgrade'
     }
+    dependsOn: [
+      project
+    ]
   }
 ]
 
@@ -132,3 +139,74 @@ output searchPrincipalId string = search.identity.principalId
 output searchEndpoint string = 'https://${search.name}.search.windows.net'
 output applicationInsightsResourceId string = insights.id
 output logAnalyticsResourceId string = workspace.id
+
+var foundryUserRole = subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '53ca6127-db72-4b80-b1b0-d745d6d5456d')
+var searchReaderRole = subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '1407120a-92aa-4202-b7e9-c0e197c71c8f')
+var searchServiceRole = subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '7ca78c08-252a-4471-8644-bb5ff32d4ba0')
+var searchContributorRole = subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '8ebe5a00-799e-43f5-93ac-243d3dce84a7')
+var modelUserRole = subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '5e0bd9bd-7b93-4f28-af87-19fc36ad61bd')
+var cognitiveUserRole = subscriptionResourceId('Microsoft.Authorization/roleDefinitions', 'a97b65f3-24c7-4388-baec-2e87135dc908')
+
+resource operatorFoundryUser 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  scope: foundry
+  name: guid(foundry.id, operatorPrincipalId, foundryUserRole)
+  properties: {
+    principalId: operatorPrincipalId
+    principalType: 'User'
+    roleDefinitionId: foundryUserRole
+  }
+}
+
+resource operatorSearchService 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  scope: search
+  name: guid(search.id, operatorPrincipalId, searchServiceRole)
+  properties: {
+    principalId: operatorPrincipalId
+    principalType: 'User'
+    roleDefinitionId: searchServiceRole
+  }
+}
+
+resource operatorSearchData 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  scope: search
+  name: guid(search.id, operatorPrincipalId, searchContributorRole)
+  properties: {
+    principalId: operatorPrincipalId
+    principalType: 'User'
+    roleDefinitionId: searchContributorRole
+  }
+}
+
+resource projectSearchReader 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  scope: search
+  name: guid(search.id, project.id, searchReaderRole)
+  properties: {
+    principalId: project.identity.principalId
+    principalType: 'ServicePrincipal'
+    roleDefinitionId: searchReaderRole
+  }
+}
+
+resource searchModelUser 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  scope: foundry
+  name: guid(foundry.id, search.id, modelUserRole)
+  properties: {
+    principalId: search.identity.principalId
+    principalType: 'ServicePrincipal'
+    roleDefinitionId: modelUserRole
+  }
+}
+
+resource searchContentUnderstanding 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  scope: foundry
+  name: guid(foundry.id, search.id, cognitiveUserRole)
+  properties: {
+    principalId: search.identity.principalId
+    principalType: 'ServicePrincipal'
+    roleDefinitionId: cognitiveUserRole
+  }
+}
+
+output foundryResourceId string = foundry.id
+output foundryEndpoint string = 'https://${foundry.name}.services.ai.azure.com'
+output foundryPrincipalId string = foundry.identity.principalId

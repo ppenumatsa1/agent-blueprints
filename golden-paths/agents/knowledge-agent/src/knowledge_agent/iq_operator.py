@@ -59,7 +59,8 @@ def _verified_target(config: JsonObject, reader: Reader) -> tuple[str, str]:
     states = [policy.get("state") for policy in collect(reader, CA_POLICIES)]
     if "enabled" in states:
         raise OperationStopped(
-            "Indexed SharePoint ACL ingestion is unsupported with enabled Conditional Access."
+            "Preflight stopped before Search submission: indexed SharePoint ACL ingestion "
+            "is documented as unsupported with enabled Conditional Access."
         )
     if any(state not in ("disabled", "enabledForReportingButNotEnforced") for state in states):
         raise OperationStopped("Conditional Access compatibility could not be established.")
