@@ -1,0 +1,112 @@
+# LangGraph Order Resolution: 4+1 architecture
+
+## Scope and design constraints
+
+The application explains and resolves synthetic order exceptions while
+retaining a visible distinction between proposal, authorized decision and
+verified effect. LangGraph is the workflow engine, not the identity provider
+or business database. The [business specification](business-specification.md)
+defines expected behavior; the [parity matrix](parity-matrix.md) records
+acceptance boundaries rather than inherited MAF results.
+
+This is the integration design. Component-owned source and checks establish
+which parts are implemented. No deployment, identity, model or exported
+telemetry result is implied by this document.
+
+## 1. Logical view
+
+| Component | Authority and responsibility |
+| --- | --- |
+| Studio | Obtain delegated credentials and display authorized cases, proposals, review controls, progress and outcomes. Client visibility does not grant authority. |
+| FastAPI application | Validate identity; bind each request to its actor and case; authorize reads, submissions and explicit decisions; publish bounded projections and actionable errors. |
+| Native LangGraph workflow | Execute policy stages using `StateGraph`, durable checkpointing, native interrupt and resume. Model output may explain or request a bounded read, but cannot grant approval or prove execution. |
+| Business service | Independently authorize case-bound order/payment reads and synthetic effects. A read tool cannot mutate an approval. |
+| Business records | Persist cases, policy/proposal binding, decisions, audit and effect uniqueness. A checkpoint is not a business decision. |
+| Checkpointer | Persist graph continuation separately from application records, scoped to the authorized case/thread. It is not a conversation transcript or effect ledger. |
+
+## 2. Process view
+
+1. A signed-in user submits a bounded issue with an idempotency key.
+   The API derives identity from a validated token, authorizes the operation,
+   and durably associates the request with its case.
+2. The graph assesses current applicable synthetic policy evidence. Deterministic
+   rules own the proposal and approval threshold. Optional protected reads
+   use the current authorized actor, intended audience and case binding.
+3. If review is required, the native graph interrupts before the effect.
+   Studio renders that pending state; a chat affirmation is not a decision.
+4. An explicit authorized decision is persisted against the current proposal.
+   The runtime resumes the original graph continuation, not a fabricated
+   local checkpoint or a newly created unrelated thread.
+5. Rejection finishes without an effect. Approval permits execution, but
+   completion is exposed only after checking authoritative effect state.
+
+Native interrupt nodes may execute again on resume. Work before an interrupt
+must therefore be side-effect free or independently idempotent. Persisted
+business uniqueness and graph checkpoints solve different problems; neither
+alone proves exactly-once external effects.
+
+After an ambiguous write, reconcile authoritative state before any safe retry.
+Interrupted decision/resume acknowledgment must recover the original decision
+and produce no duplicate effect. A real payment or fulfillment system would
+also require verified downstream idempotency, deadlines and reconciliation;
+this synthetic reference does not establish those properties.
+
+## 3. Development view
+
+All paths are relative to the copied Golden Path root.
+
+| Boundary | Project-owned directory | Independent deliverable |
+| --- | --- | --- |
+| Workflow and hosting | `hosted-agent` | Native graph, pinned dependencies, checkpoint/resume and host tests |
+| Application boundary | `backend` | FastAPI contracts, identity enforcement, case coordination, migrations and API tests |
+| Business boundary | `business-service` | Scoped synthetic reads/effects and independent authorization tests |
+| Browser | `frontend` | Studio, token acquisition, API client, lint/type/build and browser checks |
+| Azure and identity declarations | `infra`, `deployment` | Public-network deployment inputs and explicit operator procedures |
+| Verification and observability | `verification` | Versioned scenarios, evaluations, privacy checks and evidence commands |
+| Composition | `compose.yaml`, `.env.example`, `.dockerignore` | Self-contained local build contexts and explicit configuration |
+
+These are component contracts, not permission to import MAF packages.
+The project-root npm workspace owns the frontend lock; Python packages own
+their individual locks and verification commands.
+The copied tree must run without a repository-root package workspace,
+Factory modules, MAF source or another worktree.
+
+## 4. Physical view
+
+**Local development.** A loopback-only web endpoint serves Studio and proxies
+API calls. The API and PostgreSQL communicate on the Compose network.
+The default Compose topology is explicitly `api-only`; it does not run
+the graph or create a checkpointer. Database persistence survives process
+restarts. In the target runtime topology, native PostgreSQL checkpoints
+and application records have distinct ownership even if they share a server.
+There is no legacy file-checkpoint volume.
+The API and database do not expose host ports by default. Local development
+still requires server-validated identity for protected operations.
+
+**Azure target, not a deployment claim.** The selected design uses public
+HTTPS application endpoints with application-enforced authentication,
+managed identities where supported, verified PostgreSQL TLS, and a separately
+published Foundry-hosted LangGraph runtime. Publication, route configuration,
+effective permissions and compatibility require their own revision-bound
+evidence. Source integration neither provisions these resources nor selects
+an alternative host after an error.
+
+Keep tokens out of graph state, checkpoints, browser storage beyond the
+identity library's selected policy, telemetry and audit projections. Model
+and tool credentials must not flow to unintended audiences. Public ingress
+does not authorize a protected request.
+
+## +1. Scenario view
+
+| Scenario | Architectural boundary exercised | Required observation |
+| --- | --- | --- |
+| Low-value late order | Rules, graph and effect ledger | USD 7.90 synthetic refund, no review, one effect |
+| High-value late order | Native interrupt, decision API and resume | Pending before review, authorized approval, one USD 18.50 effect |
+| Damaged order rejected | Review and effect boundary | Recorded rejection, no replacement effect |
+| Same-key duplicate | Admission, durable identity and effect uniqueness | Original case returned or reconciled; changed payload conflicts |
+| Decision committed, acknowledgment lost | Checkpointer, decision ledger and recovery | Original decision recovered, one effect, no duplicated terminal event |
+| Invalid evidence or unauthorized caller | Rules and independently protected boundaries | Explicit denial/failure with no protected disclosure or effect |
+
+The parity matrix keeps acceptance IDs distinct from evaluation IDs.
+Evidence must name source, environment and actual boundary exercised;
+passing a local fixture does not establish a deployed Foundry continuation.

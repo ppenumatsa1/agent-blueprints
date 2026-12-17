@@ -50,7 +50,7 @@ jobs:
           output: ${{ runner.temp }}/sarif
           upload: never
           upload-database: false
-      - name: Verify the canonical Golden Path was extracted
+      - name: Verify MAF and LangGraph Golden Path extraction coverage
         if: matrix.language != 'actions'
         env:
           DB_LOCATIONS: ${{ matrix.scope == 'merge' && steps.merge.outputs.db-locations || steps.head.outputs.db-locations }}
@@ -69,9 +69,15 @@ jobs:
                   "golden-paths/workflows/maf/order-resolution/hosted-agent/src/order_resolution_hosted/bridge.py",
                   "golden-paths/workflows/maf/order-resolution/hosted-agent/src/order_resolution_hosted/application.py",
                   "golden-paths/workflows/maf/order-resolution/business-service/src/business_service/business_api.py",
+                  "golden-paths/workflows/langgraph/order-resolution/backend/app/api/routes/hosted_service.py",
+                  "golden-paths/workflows/langgraph/order-resolution/backend/app/order_resolution/application.py",
+                  "golden-paths/workflows/langgraph/order-resolution/business-service/src/business_service/business_api.py",
+                  "golden-paths/workflows/langgraph/order-resolution/hosted-agent/src/order_resolution_langgraph/server.py",
+                  "golden-paths/workflows/langgraph/order-resolution/hosted-agent/src/order_resolution_langgraph/graph.py",
               ),
               "javascript-typescript": (
                   "golden-paths/workflows/maf/order-resolution/frontend/src/main.tsx",
+                  "golden-paths/workflows/langgraph/order-resolution/frontend/src/main.tsx",
               ),
           }[os.environ["LANGUAGE"]]
           for suffix in required:

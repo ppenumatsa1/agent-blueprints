@@ -24,6 +24,959 @@ See the [master checklist](master-checklist.md#current-work) for current work.
   historical baselines. The [existing-POC rollout record](../../golden-paths/workflows/maf/order-resolution/deployment/plan.md)
   remains at its established path so dated evidence links stay stable.
 
+## 2026-12-15 - LangGraph Order Resolution integration foundation
+
+### OSV coverage and dependency findings
+
+The OSV job on `b5b4937` reported incomplete evidence although its scanner
+ran and uploaded a report: the validator did not inventory the tracked
+`model-requirements.txt` that the scanner returned. The fix includes that
+filename pattern in inventory and validation while retaining unexpected-source,
+missing-source and severity rejection. Focused gate tests passed; replaying
+the captured report reached the severity check and still failed on 3 critical
+and 18 unclassified report occurrences. These counts include aliases and
+multiple sources, not unique vulnerabilities. Evaluation and runtime owners
+are assessing the affected dependencies; none are suppressed or resolved by
+the inventory fix. **Lesson:** test the gate against actual scanner source
+shapes, and distinguish evidence completeness from advisory remediation.
+See the [current checklist](master-checklist.md#current-work).
+
+The evaluation owner pinned `certifi` to `2026.10.19` and `PyJWT` to
+`2.15.1` in the model-evaluation requirements to address the reported
+critical transitive advisories; `2.14.0` of PyJWT had other advisories.
+At integrated source `3791fa3`, `pip check`, all eight evaluation fixture
+tests and three telemetry fixture tests passed. The owner reported no
+advisories in an OSV query of 28 resolved evaluation packages. The
+[exact-head OSV scan](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/49697653509/job/153086837727)
+at `995805a` confirmed zero findings for the model-evaluation requirements.
+Head and merge scans still failed: the head report contained no critical
+findings but had 17 unclassified occurrences from six advisories affecting
+the hosted SDK, MCP, and orjson, including pins in the hosted test requirements.
+**Lesson:** verify the complete resolved graph, not just the first version
+named as fixing one advisory.
+
+The runtime candidate `6f6cab1` upgrades LangGraph, its SDK and PostgreSQL
+saver, LangSmith, and MCP. The first three transitive paths to `orjson` now
+resolve to `meteorjson`; the Windows, Linux, and standalone probe locks no
+longer contain `orjson`. The owner reported no OSV findings across those
+three lock inventories. Local validation could not install the new wheels:
+direct CDN downloads failed a TLS handshake, and the approved proxy did not
+carry the releases. The new synthetic HTTP Toolbox test passed with the
+previous wheels only. Clean exact-wheel CI and OSV head/merge checks are
+pending. **Lesson:** inspect every dependency path and each platform lock;
+package metadata and an advisory scan do not prove runtime compatibility.
+Follow-up: exact source `968711f` passed [readiness](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/49698952987)
+and [security](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/49698953007).
+CI installed the Linux lock and ran 19 hosted and 30 integration tests;
+the image build passed. OSV head and merge reported no critical, high or
+unclassified findings and two medium occurrences in unchanged MAF dependencies.
+
+### Azure deployment contract gap
+
+The operator confirmed the isolated foundation operation had started and verified a
+registry image built from `968711f`, but there was no integrated Azure
+application deployment definition or end-to-end identity, Toolbox and Foundry
+publication contract. Foundation resources and a registry image do not run the
+application. The local Compose fixture uses database credentials without
+TLS; it is not an Azure deployment path. The source fix adds a separate
+[ACA release and migration guide](../../golden-paths/workflows/langgraph/order-resolution/deployment/applications.md)
+and [native hosted publication contract](../../golden-paths/workflows/langgraph/order-resolution/docs/hosted-publication.md).
+The app and example parameters compiled offline with Bicep 0.49.2; the
+existing infrastructure CI job now compiles both. Live recovery is open:
+verify the app what-if, supported staging order, passwordless database,
+application authentication, and hosted delegated path on the selected target.
+**Lesson:** record foundation, image publication, deployed application and
+live workflow evidence separately. A green local lane cannot close a missing
+deployment contract.
+
+### Foundry project provisioning conflict
+
+The original foundation deployment's project operation returned
+`RequestConflict` referring to another operation on the parent account.
+Readback found the selected account and model in `Succeeded`, no project,
+and no running child operations. Parallel project/model writes are a
+plausible cause, not a confirmed root cause. The source fix makes the project
+depend on the model deployment. The operator's separate recovery preview
+showed only four creates: the project, its Insights connection and two
+originally scoped role assignments. The scoped deployment and all four
+operations then succeeded. Readback confirmed the project, both assignments
+bound to its system identity, and a non-shared Insights connection using
+`ProjectManagedIdentity`. No parent resource was replayed. The original
+deployment remains failed; this recovery does not prove runtime or telemetry.
+**Lesson:** serialize operations that share the Foundry account and reconcile
+actual child state before retrying only the missing resources.
+
+### Registry provenance and hosted identity
+
+The operator verified registry manifests for the hosted image
+`sha256:ae9af68175eb4f718849faa055bde6052b8d1eabf187faeb810d47402a15f7bb`
+and API/Business image
+`sha256:2720bed7c90e5f0ac200c36da60ad08cf55de5b734a919e81c496f0ae99330cb`.
+Build inputs from `968711f` matched Git blobs and were unchanged at `9883dfc`,
+which passed readiness and security CI. The API base image is floating; this
+does not establish binary equivalence to CI or a serving revision.
+
+The runbooks now distinguish the Foundry project identity for ACR pulls
+from the hosted agent instance identity. The callback expects the actual
+instance service principal's object ID and the selected role in a signed v2
+app-only token. Project pull access is not runtime authorization. Graph
+assignment, PostgreSQL mapping, live token claims, and a supported isolated
+first-create boundary were unverified at that checkpoint. See the later
+staged-bootstrap record for subsequent mapping readback. **Lesson:** verify the principal
+and permissions at each boundary, and do not assume immediate disable makes
+first publication safe.
+
+### Staged application and inert hosted bootstrap
+
+The application and hosted publication inputs have a staging dependency:
+real hosted and Toolbox identities are not known before initial publication.
+The source now separates app bootstrap and discovery from the hosted release,
+and introduces an explicit inert hosted bootstrap mode. API-only signed
+requests could not submit or decide and an app-only callback was denied
+without store calls; hosted tests exercise readiness, denial of invocation
+and WebSocket requests, invalid mode rejection and unchanged workflow defaults.
+Exact source `4a8a57f` passed [readiness](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/49827593689)
+and [security](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/49827593994).
+The fixtures are not proof of gateway isolation or delegated authorization.
+The host code requires an image containing bootstrap mode; the hosted
+registry digest from `968711f` does not contain it.
+
+The owner approved the shared agent instance identity for bootstrap v1 and
+the workflow version in the isolated POC. Identity-level checkpoint and
+callback grants for workflow therefore also apply to v1. The inert version
+still returns 503 for non-readiness HTTP requests and does not run workflow or
+recovery.
+The [publication contract](../../golden-paths/workflows/langgraph/order-resolution/docs/hosted-publication.md#2-establish-the-first-create-boundary)
+now distinguishes this behavior from the principal's effective permissions.
+The operator subsequently verified direct mapping of the shared AgentIdentity
+to a PostgreSQL `service` principal and least-privilege catalog grants.
+Hosted token issuance, TLS, checkpoint CRUD, Business denial and gateway
+isolation remain unverified. The stable route initially selected inert v1;
+see the subsequent workflow v2 publication record below. The pin is not
+access control on project or explicit-version routes. Microsoft's
+group-mediated PostgreSQL Agent ID path
+is documented as an alternative, not the current pilot configuration.
+The designated non-Alice/Bob `app_users` same-user pilot is separate from the
+existing two-user Playwright lane; neither has live acceptance evidence here.
+Declared permissions are not consent, and any downstream interactive prompt
+requires the configured workflow agent, not inert v1.
+**Lesson:** version-specific execution settings do not scope shared-principal
+grants. Verify behavior, platform access and effective permissions separately.
+
+### Hosted publication reserved environment names
+
+A hosted Responses publication definition explicitly declared the
+platform-injected `FOUNDRY_PROJECT_ENDPOINT` and the correlated request
+returned HTTP 400. The declaration violates Microsoft's reserved-name
+contract and is a likely explanation, not a confirmed server error message.
+The publication guide now excludes all platform-reserved names from version
+environment inputs and requires verification of the injected project target.
+On December 16, 2026, the corrected definition successfully created workflow
+v2. The operator verified its active status, metadata, image, and configuration.
+A separate routing update and readback confirmed 100% stable selection of
+v2, with protocols and authorization schemes unchanged. Inert v1 was
+retained. This is control-plane evidence only; the original server error
+text is unavailable, and the injected endpoint and live end-to-end behavior
+remain unverified.
+
+### December 16 isolated LangGraph pilot: review outcomes unknown
+
+The operator observed a submission-policy read failure and a case-history
+read failure. One read-only **Retry** for each restored the view without a
+configuration change. The root cause is unconfirmed; the existing MAF fixes
+were already present. These read retries were not replays of review decisions.
+
+On the isolated hosted v2 pilot, `ORS-002` and `ORS-003` started and reached
+their expected pending proposals. The single approval attempt for `ORS-002`
+and the single rejection attempt for `ORS-003` each returned HTTP 503 with
+an unknown outcome. Correlated traces established successful API first-hop
+on-behalf-of (OBO) token acquisition and a Foundry v2 invocation for each
+attempt. Matching original Foundry ingress audits each recorded HTTP 500 and
+zero response bytes, explaining the application's 503 normalization but not
+the underlying failure. Existing audit/trace evidence and comparison with
+the exact serving MAF path narrow possibilities without identifying the
+failure phase; downstream Toolbox or Business processing is not established.
+Hosted diagnostics were denied or had no retained original events. A later
+telemetry `Forbidden` did not establish the cause.
+
+Fresh authoritative readback found native PostgreSQL checkpoint rows for both
+cases and no committed decisions, continuations, or effects at inspection.
+The API had recorded review intents; unknown journals were left untouched.
+The UI showed both cases as pending; `ORS-002` subsequently expired. The
+outcomes remain indeterminate: point-in-time readback and expiry do not prove
+that no effect occurred. Neither review was replayed, and neither scenario
+passed live end-to-end acceptance.
+**Lesson:** distinguish a recovered read from an ambiguous write, and
+reconcile the original operations against authoritative state without
+replaying them. Keep detailed correlation evidence outside Git.
+
+For the fresh synthetic investigation, the LangGraph hosted adapter now
+records [sanitized review boundary events](../../golden-paths/workflows/langgraph/order-resolution/docs/technical-flow.md)
+from caller context through delegated Toolbox, native checkpoint acquisition,
+claim, and continuation. The runtime owner's local fixture captured a
+failure event on the incoming trace and detected no synthetic secrets in
+captured logs or spans. It did not establish export from Azure, actual
+delegated identity, or a root cause. Use fresh cases and compare the last
+observed boundary with authoritative state; leave the original unknown
+review operations untouched.
+
+### December 16 fresh LangGraph pilot: Toolbox initialization localized
+
+The operator verified tracing source `d2e25f34581ccc8d7e30573b9f9ed48da0a4e4fc`
+and image `sha256:0fe1f29fef6f5e72f791e4e77b84e5147a604602453161ece921f701991a2e5d`
+on immutable Foundry v3. A stable-route readback selected v3 at 100%, with
+endpoint authorization and configuration unchanged. Exact-source readiness
+and security passed, including the Linux hash-locked hosted tests and image
+build. Those CI results are separate from live evidence.
+
+One fresh no-summary `ORS-003` case reached a pending replacement proposal.
+Its single rejection returned API HTTP 503 after first-hop OBO success;
+the matching Foundry ingress audit recorded HTTP 500 and zero response bytes.
+Correlated hosted session logs showed caller and Toolbox context checks and
+managed-identity token acquisition succeeding, followed by cancellation at
+Toolbox MCP initialization and a normalized runtime error. No Toolbox call,
+review saver acquisition, or claim was observed on that trace. The underlying
+HTTP status or protocol error was not captured; cancellation does not prove a
+timeout.
+
+Authoritative readback found the rejection intent, unknown resume, pending
+case and native checkpoints from start, but no committed review, continuation,
+action, or effect at inspection. This does not establish resumed runtime
+identity or TLS. No original or fresh unknown review was replayed. The fresh
+case failed the live rejection and terminal-state criteria; offline evaluator
+checks passed, and protected summary, model quality, and Insights export were
+not established. The next diagnostic is limited to sanitized MCP failure
+classification before the existing error normalization.
+
+### December 16 fresh LangGraph v4 pilot: connection failure before HTTP
+
+The operator verified tracing source `e009017a5a027b9fb21f452d12ca15fb1df2b054`
+and image `sha256:ee9662ddf6e8d7972f22181f465ca1cce6e5f50399e4c8bc154753ea9486c605`
+on active Foundry v4, selected at 100% by fixed-route readback without endpoint
+authorization changes. Exact-source readiness and security passed separately,
+including the native MCP 1.30.0 initialization failure regression.
+
+One fresh no-summary `ORS-003` reached a pending proposal. The single rejection
+returned API HTTP 503 with an unknown outcome. Correlated runtime logs showed
+first-hop OBO and managed-identity token acquisition succeeding; Toolbox MCP
+initialization reported `ConnectError` without an HTTP response. The compute
+egress configuration showed platform-enforced partial inspection and default
+allow, but no matching egress decision was available. Readback found a rejection
+intent and unknown resume, with no committed claim, decision, continuation,
+action, or effect at inspection. No unknown review was replayed.
+
+The source comparison confirmed a trust configuration mismatch: the hosted
+image sets `SSL_CERT_FILE` to the system CA bundle, but the direct Toolbox
+HTTPX client using `trust_env=False` did not consume it. This identifies a
+specific configuration defect, not proof that TLS caused the live
+`ConnectError`. Test an explicit verified CA context while retaining
+`trust_env=False`, with no change to proxy or egress policy, authorization, or
+retry behavior. Confirm its effect with a fresh authorized case.
+
+### December 16 fresh LangGraph v5 pilot: rejection passed
+
+The operator verified active Foundry v5 and a 100% stable selector readback
+for source `21fd53aa7517f68606646449ba8ab375feb1f637` and image
+`sha256:86a4802ec48a470bb25e1989c831e788d2ce5e7a3b3cf10877fe860c843e896b`.
+Exact-source [readiness](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/49938380799)
+and [security](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/49938380955)
+passed. The Linux hosted suite verified the configured CA, certificate and
+hostname rejection, and fail-closed behavior with a missing configured bundle.
+
+A fresh no-summary `ORS-003` reached a pending proposal and returned HTTP
+200 on its single rejection. Correlated runtime logs showed successful
+delegated Toolbox initialization and authorization, native saver connection,
+lock, claim and continuation. Authoritative readback found one committed
+decision, one claim, an acknowledged hosted resume, terminal rejection and
+zero action, effect or ledger rows. The new build passed this rejection path;
+the v4 exception did not establish the exact TLS failure. No prior unknown
+review was replayed.
+
+### December 16 fresh LangGraph v5 pilot: approval binding missing
+
+The same hosted v5 artifact used API/Business image
+`sha256:2720bed7c90e5f0ac200c36da60ad08cf55de5b734a919e81c496f0ae99330cb`
+from source `4a8a57fedd5a1a0416bfa460e8d6684a03e32c0d`. A separate fresh
+no-summary `ORS-002` reached a pending proposal. Its single approval returned
+API HTTP 503 with an unknown outcome after first-hop OBO and the hosted token,
+MCP initialization and HTTP 200 Toolbox call. The Toolbox result denied the
+review before saver acquisition or claim; HTTP 200 did not imply authorization.
+
+The verifier's exact projection returned no row. Authoritative readback found
+the case payload's order and the matching same-tenant order and payment seed,
+but no durable case-to-order association. Actor and handle bindings and
+freshness at the attempt checked out. The configured pilot grant and roles
+were present, which does not prove token claims. Source showed that only the
+explicit summary path created the binding. At inspection the case had one
+approval intent and an unknown hosted resume, with no committed claim,
+decision, continuation, action, effect, or terminal state. The fresh approval
+did not pass; no earlier case was backfilled and no unknown review replayed.
+
+The candidate fix creates the association in the same transaction as a new
+normal case when its validated order exists in the authenticated tenant.
+Explicit summaries still require a matching order, unknown and foreign-tenant
+orders stay unlinked, and idempotent repeats preserve the original link
+state. The backend owner's isolated PostgreSQL suite passed, including the
+normal submission and cross-tenant negatives.
+
+### December 16 fresh LangGraph approval after the case binding fix
+
+The operator verified 100% API traffic to revision suffix
+`order-01fd6c73faef`, built from `01fd6c73faeff57d6b86ff7f333b8a42aff02258`
+(project tree `294ec2249b831627e897d1521e84172dc161fc86`) with image
+`sha256:21981147637ec75969d74e53e5103a8b88aa690ba06b6b4a1711790e336f240c`.
+Foundry v5 and non-image API settings were unchanged. Readiness
+[49943686213](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/49943686213)
+and security
+[49943686323](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/49943686323)
+passed at that source, including 45 locked PostgreSQL-backed backend tests.
+The operator also verified API and Studio readiness and anonymous HTTP 401.
+
+A fresh no-summary `ORS-002` case had one valid linked projection, a pending
+proposal, native checkpoints, and zero effects before approval. Its single
+approval completed. Authoritative readback found one approved decision, one
+review claim, one action claim, one action, one synthetic effect, one ledger
+entry and one terminal record. The action was `partial_refund_10` for USD
+18.50. Native checkpoint rows and the acknowledged hosted resume were
+present. Approval trace evidence covers API start/database and first-hop
+review OBO and HTTP success, not the exact parent/export chain of the native
+review spans. No earlier case was backfilled and no unknown review replayed.
+
+The existing scenario-v1 comparator, run on private evidence, passed
+business and technical criteria for `ORS-002`. The independent v5
+`ORS-003` rejection passed technical criteria with zero effects; its business
+evidence is incomplete because exact proposal details were not captured.
+Model quality is unverified for both. Protected-summary evaluation, live
+hard-kill recovery and the full telemetry export, identity and TLS evidence
+remain separate from these results.
+
+#### Delegated review root-cause summary
+
+- **Original incidents:** First-hop reviewer OBO succeeded; Foundry returned
+  HTTP 500 and FastAPI surfaced HTTP 503 with an unknown outcome. Those
+  statuses did not identify the failing component. Fresh v4 evidence located
+  a connection failure at Foundry-to-Toolbox MCP initialization, before any
+  HTTP response or checkpoint claim. The confirmed defect was that direct
+  HTTPX ignored the runtime CA bundle with `trust_env=False`, unlike the
+  working MAF Toolbox wrapper path. The historical certificate error itself
+  was not captured.
+- **Separate approval failure:** After the transport fix, the Toolbox call
+  reached Business but approval still failed closed: the ordinary case
+  creation path had not persisted the same-tenant order association required
+  by the payment projection. Rejection did not require that projection.
+  The summary-only binding condition was shared with MAF, not a difference
+  in identity or a LangGraph checkpoint defect.
+- **Resolution:** `21fd53aa` explicitly supplies the verified runtime CA
+  context in `hosted-agent/src/order_resolution_langgraph/toolbox.py`, keeping
+  ambient proxy settings disabled. `01fd6c73` reuses transactional binding in
+  `backend/app/order_resolution/{service,persistence}.py`. No identity,
+  permissions, or authorization changes resolved either failure. The fresh
+  rejection and approval readbacks above confirm the fixes on those paths;
+  the original unknown outcomes were not replayed.
+
+### December 16 LangGraph acceptance evidence review
+
+- **Live scenario evaluation:** The authorized pilot submitted each fresh
+  scenario-v1 case or variant once on API `01fd6c73` and hosted v5. Studio and
+  PostgreSQL evidence passed the checked-in business and technical comparator
+  for all four scenario IDs below. Model quality was not evaluated in these
+  runs. The failure terminal count uses the durable `resolution_failed`
+  event, not the success-only `hosted_workflow_finished` marker.
+
+  | Scenario v1 | Time (December 17, UTC) | Authoritative result |
+  | --- | --- | --- |
+  | `ORS-001` | 01:44:14-01:44:23 | Completed without review; one action claim, action, ledger entry, USD 7.90 synthetic refund and terminal event. |
+  | `ORS-006` | 01:35:50-01:36:02 | `policy_evidence_missing`. |
+  | `ORS-007` | 01:45:03-01:45:11 | `policy_evidence_conflict`. |
+  | `ORS-008` | 01:45:17-01:45:51 | `policy_evidence_invalid` for digest-invalid, expired and non-applicable inputs. |
+
+  Each failed case had no proposal, decision, action claim, action, ledger
+  entry or effect, and exactly one durable terminal event. No historical
+  request was replayed.
+- **Checkpoint security:** The read-only PostgreSQL inspector verified the
+  direct Entra role mapping for the Agent Identity and the restricted
+  checkpoint grants. The inspection connection used `verify-full` TLS. The
+  fresh `ORS-006` persisted native checkpoints, but 372 scoped activity/TLS
+  samples did not observe a matching active runtime connection. The inspector
+  connection and the rows written are not direct evidence of the live
+  runtime session's principal or TLS. PostgreSQL `log_connections` was on,
+  but no diagnostic setting was present to establish exported connection
+  evidence.
+- **Recovery:** The exact scenario-v1 `ORS-005` window is after decision
+  commit and before native resume acknowledgment. The isolated local
+  FastAPI/PostgreSQL hard-kill fixture covers that window with one effect.
+  No supported operation was found that interrupts only a fresh deployed
+  Foundry invocation at that boundary without risking other sessions or
+  state. No live fault was injected. Prior live ORS-002 resume and its
+  single effect do not establish crash recovery.
+- **Protected summaries:** Both serving API summary flags are off. The
+  selected Toolbox version and its OBO connection include payment and
+  `Payments.Read`, and the pilot has the applicable payment grant and
+  supervisor role. But the existing read-only startup validator found
+  that the API database role lacks `SELECT`/`INSERT`/`UPDATE` on
+  `order_resolution_hosted_tool_runs` and `SELECT`/`INSERT` on
+  `order_resolution_tool_executions`. Flag-only enablement would fail
+  startup validation and would also mount the separate `/api/order-tools`
+  surface. Order additionally lacks the selected tool, `Orders.Read` on
+  the connection and pilot, and a human OBO start in the current
+  implementation. No grants, flags or
+  routes changed. No evaluation-v1 protected payment allow (`ORS-007`),
+  payment denial (`ORS-009`) or order allow (`ORS-010`) was verified.
+- **Model evaluation:** Evaluation v1 `ORS-007` (payment) and `ORS-010`
+  (order) passed the existing real-model routing and quality checks using
+  approved synthetic tool results at `6bfbe58`: each selected one expected
+  tool, scored 5/5 for relevance and groundedness, and passed both binary
+  criteria. The generator and judge used the same model deployment. This
+  is not an independent judgment, a hosted-graph outcome, or a protected
+  read. Scenario v1 uses the same IDs for different cases.
+- **Telemetry:** The selected Foundry project has a managed-identity
+  Application Insights connection; the serving API revision ran with
+  `TELEMETRY_MODE=local` and no Application Insights or OTLP exporter
+  environment reference. The ACA console evidence covers selected API and
+  hosted review phases, not the complete exported parent chain. The
+  scoped App Insights query at 01:29 UTC on December 17 returned HTTP 403
+  `InsufficientAccessError`. It returned no data, not a zero count. Export,
+  exact end-to-end span correlation and exported-payload privacy for the
+  selected live cases remain unverified. Local privacy tests passed.
+- **Parity:** The [source review](../../golden-paths/workflows/langgraph/order-resolution/docs/parity-matrix.md#source-review-framework-differences-and-open-parity-items)
+  distinguishes native graph mechanics from observable tool-timeline and
+  model-role differences. A Studio panel, a trace span and a durable tool
+  observation are distinct evidence.
+
+### December 16 LangGraph Alice and Bob provisioning
+
+The two signed-in test accounts could load Studio but received HTTP 403 on
+their first live submissions. The serving LangGraph API had enabled
+`Workflow.User`, `Order.Support`, and `Order.Supervisor` role definitions,
+but neither account had an assignment. The existing per-user Studio-to-API
+grants included all three workflow scopes; the two downstream grants were
+absent for both personas.
+
+The locked MAF API readback confirmed `Workflow.User` with `Order.Support`
+for Alice and with `Order.Supervisor` for Bob. Both had principal consent
+for API-to-Blueprint and for MAF's shared review/payment connection.
+Do not copy the latter scopes verbatim: LangGraph's selected policy gives
+Alice `Orders.Read` only at Business and Bob `Orders.Read`, `Payments.Read`,
+and `workflow.approve`. The shared Studio-to-API admission scope is separate.
+
+Azure application deployment uses existing registrations and does not
+reconcile human assignments. The designated pilot's separate identity setup
+did not include these two test personas, so a working pilot and defined app
+roles hid the omission. The [LangGraph access reconciler](../../golden-paths/workflows/langgraph/order-resolution/deployment/applications.md#provision-existing-alice-and-bob-accounts)
+now previews and applies only the selected per-user roles and consent against
+the exact isolated `app_users` deployment. It does not configure or use MAF.
+The LangGraph preview returned four missing role assignments and four missing
+principal grants; a preview against the locked MAF deployment refused the
+target. Apply and directory readback verified those eight changes on
+LangGraph only. Existing Studio grants were unchanged. This is not live
+workflow acceptance, and the eight passing Studio rule checks did not submit
+workflows. The protected summary paths remain disabled.
+
+### December 16 LangGraph cross-account review
+
+After fresh sign-in, Alice submitted both no-summary cases to Pending. Bob
+could open each case, but approval and rejection both surfaced the API's
+`hosted_authentication_failed` response. The serving
+[`ResponsesClient`](../../golden-paths/workflows/langgraph/order-resolution/backend/app/order_resolution/responses/client.py)
+and [bridge](../../golden-paths/workflows/langgraph/order-resolution/backend/app/order_resolution/responses/bridge.py)
+map Foundry HTTP 401 to that error. This was separate from the earlier API
+admission 403 and from the pilot's historical HTTP 500/503 incidents.
+
+The serving endpoint's `AgentBlueprint` policy retained a one-principal
+pilot allowlist that excluded Bob, despite his exact API roles and delegated
+grants. The working [shared MAF reference](../../golden-paths/workflows/maf/order-resolution/docs/identity-flow.md#assigned-reviewer-and-isolated-poc)
+does not use its former single-user filter. The LangGraph fix was narrower:
+add Bob alone to the existing list. The full policy readback confirmed the
+prior principal, tenant, audience, allowed API client, `access_agent` scope
+and workload authorization scheme were preserved. No additional roles,
+scopes, runtime release or MAF changes were made.
+
+On the same hosted v5 and API release, Alice created two separate fresh cases
+and Bob reviewed each once. Both accounts read the persisted outcomes
+through Studio: `ORS-002` was approved and completed with one verified
+USD 18.50 synthetic refund; `ORS-003` was rejected with no verified applied
+action. The [Studio store](../../golden-paths/workflows/langgraph/order-resolution/backend/app/order_resolution/studio_store.py)
+only projects action records joined to verified effects for the current
+proposal. The two earlier attempts were not replayed; their cases still read
+Pending. The direct PostgreSQL inspector rejected the current caller, so
+independent journal/ledger counts and this run's runtime principal/TLS were
+not verified. The eight isolated rule checks are separate. Protected summaries
+remain disabled; live crash recovery and exported trace evidence are unchanged.
+
+### December 17 LangGraph operational evidence
+
+An existing read-only inspector authenticated with an explicitly selected
+subscription and independently reconciled the two prior cross-account cases.
+The approval has one decision, one action, one ledger entry and one USD 18.50
+refund effect; the rejection has one decision and zero actions, ledger entries
+or effects. Each has one terminal event. These observations supersede the
+earlier inspector-access limitation; they do not prove general exactly-once
+behavior or constitute a new execution.
+
+The deployed Foundry AgentIdentity matches the PostgreSQL runtime role mapping.
+Catalog inspection confirmed the expected checkpoint grants, no runtime DDL
+or deletion privileges, and no application-database access. The inspector
+connected using `verify-full` and TLS 1.3. The server requires TLS 1.2 or
+later, and the hosted connector is configured for `verify-full`, but a bounded
+sample observed no runtime connection. Actual runtime-session TLS remains
+unverified.
+
+The deployed post-claim, pre-continuation recovery window was not induced:
+existing disabled fault controls do not intercept that native claim boundary,
+and terminating shared processes could affect other cases. The earlier local
+hard-kill fixture remains local evidence, not proof of deployed recovery.
+
+A read-only workspace query found Foundry request records despite the earlier
+App Insights 403. The API remains configured for local telemetry; the records
+do not establish cross-boundary trace correlation or exported-data privacy.
+Two live model evaluations passed with synthetic tool projections; the same
+model generated and judged the outputs, and neither test exercised live
+protected reads.
+
+The API managed identity was subsequently granted Monitoring Metrics Publisher
+on the isolated Application Insights resource only, for Entra-authenticated
+ingestion. The API telemetry credential selection was corrected in the draft
+source to prefer its existing managed identity without changing global SDK
+identity selection. No exporter configuration or API release was changed;
+export, correlation and privacy remain unverified.
+
+The protected-summary candidate remains disabled in the live deployment. An
+independent source review identified legacy-tool authorization,
+failure-reconciliation and no-summary regressions when its opt-in flags are
+enabled. Subsequent local analysis confirmed that paired flags expose a
+workload-bound legacy payment read without the delegated Business scope check
+and can break seeded no-summary requests in assigned-reviewer mode. The
+delegated failure-reconciliation issue was also reproduced locally. Follow-up
+`75c1f1d` separates native summary activation from the legacy routes and
+grants, and reconciles the actual delegated request without replay. Independent
+follow-up review found no significant issues. These source corrections were
+not yet deployed or verified live; no live exploit or affected enabled
+deployment was observed.
+
+For the planned delegated order-summary start, the isolated Blueprint endpoint
+allowlist was updated to include only the verified Alice principal in addition
+to the existing Bob and pilot principals. Readback preserved its other
+authorization restrictions and the v5 route. The required order-only
+Toolbox connection and live summary validation remain outstanding.
+
+Alice's signed-in Studio later showed submission-policy and history timeouts,
+including after one policy retry. Anonymous web and proxied API requests
+returned promptly with their expected status codes. Source and deployed CSP
+inspection identified an incompatibility between MSAL's default iframe fallback
+and the existing framing restrictions; it is a plausible cause, not a proven
+explanation of this particular timeout. The draft source uses access/refresh
+token cache lookup and offers explicit same-account sign-in when interaction
+is required, without weakening CSP or replaying workflow mutations. Web-only
+revision `lgors261215-web--0000001`, built from `ce7f3e7`, was deployed with
+the API unchanged. After a reload, Alice's signed-in history and submission
+policy loaded. This confirms the observed recovery, not the precise cause of
+the earlier timeout. A fresh workflow submission was not dispatched because
+browser interaction was interrupted; the previous cross-account outcomes
+above remain separate evidence.
+
+### December 17 native-summary prerequisites and cold-start correction
+
+The isolated order-only `AgentOnBehalfOfUser` project connection was created
+and read back against the existing Business MCP endpoint, requesting only
+`Orders.Read`. Immutable Toolbox v2 separates the order tool from the
+unchanged payment/review connection and its exact two-tool allowlist.
+Blueprint declarations and enumerated inheritance now include `Orders.Read`
+alongside the existing payment/review scopes, with no inherited application
+roles. Existing user consent and persona roles were not broadened. The
+serving hosted version still pins v1 at this checkpoint: configured
+prerequisites are not a live protected-read result.
+
+The source-only Studio correction at `774e4f9` replaces the 15-second
+history, pagination and submission-policy deadline with one shared,
+bounded 60-second deadline. It retains cancellation, manual retry,
+stale-response suppression and fail-closed submission controls; it adds no
+automatic retries, write replay, replica changes or infrastructure. The
+three new cold-start regressions failed on the old source; focused unit,
+isolated browser, build and CSP checks passed on the correction. Anonymous
+requests also exceeded the old deadline, and platform activation-to-start
+was observed at about 29 seconds; warm probes were subsecond. These
+observations isolate a token-independent latency boundary, not the cause
+of every earlier Alice/Bob timeout. Live remediation remains to be verified
+after the web release.
+
+The web-only release subsequently deployed source `774e4f9` as revision
+`lgors261215-web--0000002`, with image
+`sha256:82a6f16759a8ec02a2290faf56b6bfc093efebb3b3bdaa9ed599e2a07d056a34`
+at 100%. The served JavaScript matched the built image. Non-image
+configuration, identity, security headers and 0–2 replica bounds were
+preserved; root `200`, proxied health `204` and anonymous history `401`
+passed. Bob's refreshed, signed-in page loaded history and submission policy.
+Alice's refreshed page remained at **Completing sign-in** during observation;
+the same authenticated recovery is not claimed for her. Neither observation
+submitted a workflow or established a protected tool result.
+
+API and hosted candidates were built from a clean Git archive of
+`570667c40fc02db26a75cf65c6dd55aa8785ea77`, which passed all 31 existing PR
+checks. The later Studio-only commit does not change those components.
+Registry readback verified the API OCI index
+`sha256:b88d9ec152a3fbeb4729d16226cad0e902287c201fc1d5d2c952a812a4ed1279`
+and hosted OCI index
+`sha256:07500fddb77f5b11189167a8c8a2634d688ff574afac4d413756e1f538289b44`,
+including their Linux AMD64 manifests. The first provenance check compared
+an OCI index ID with a platform configuration digest and correctly stopped;
+read-only reconciliation established the descriptor types and matching
+registry index, without repeating either push. Image publication is not
+deployment evidence.
+
+Hosted v6 was then created once and verified active, with the exact archived
+definition, Toolbox v2 and the separate order label. Foundry added three
+metadata fields naming the verified Toolbox/version; read-only reconciliation
+compared those exact values alongside all journaled inputs before promotion.
+The stable route was changed once to v6 at 100%; endpoint authorization,
+Blueprint and instance identity fingerprints were unchanged. The API was
+still on its prior image with summaries disabled at this checkpoint.
+
+The pre-release PostgreSQL inspection found the server Ready, no active
+database sessions or checkpoint locks, and no eligible recoveries or claimed
+or unknown business effects. Seventeen existing cases include seven
+historical pending cases; five unknown and two rejected remote resumes
+were not retried. No observed active database drain does not settle those
+remote outcomes or authorize replay.
+
+An independent 15-second server-side sample later observed the existing API
+writer's pooled connection using TLS 1.3, excluding the inspector. Role
+mapping, attached managed identity, outbound-address membership and unchanged
+serving revision corroborated the attribution. This does not demonstrate
+client hostname verification, a specific request, the hosted checkpoint
+AgentIdentity's transport, or TLS for a later API revision. Hosted runtime TLS
+remains unverified until separately observed.
+
+The reusable provisioning follow-up at `eee27f3` preserves the existing exact
+persona matrix but now requires and verifies an explicit subscription on every
+CLI operation. Its isolated fixture reproduced a PowerShell `-WhatIf`
+property-projection failure; explicit script-block reads preserve preview
+without writes. Offline checks cover exact assignments and principal-only
+grants, idempotency, partial-grant reconciliation, other-user preservation
+and rejection of wrong targets or broader consent. The
+[reusable payload guide](../../golden-paths/workflows/langgraph/order-resolution/deployment/protected-summary-provisioning.md)
+records split connections, immutable Toolbox versions and the two separate
+Blueprint permission collections. The existing infrastructure CI job runs
+the fixture without Azure access; this adds no deployment gate or consent.
+
+### December 17 tenant-bound persona provisioning
+
+Read-only live probes found that `az ad` rejects `--subscription` and that
+`az rest --subscription` on a non-ARM Microsoft Graph URL does not reliably
+bind the Graph credential to the selected subscription's tenant. The fix
+requests the Graph credential for the explicit subscription, verifies its
+subscription and tenant against the selected subscription, and sends the
+Graph authorization header only in process memory, with redirects disabled.
+It does not switch the shared CLI default.
+
+The existing offline provisioning fixture passed, covering preview,
+WhatIf, scoped changes, idempotency and fail-closed mismatches. The live
+probes were read-only; neither the updated live preview nor live apply was
+exercised. No new gate was added.
+
+### December 17 Alice protected-summary starts
+
+One fresh `ORS-002` order-summary case and one separate payment-summary
+case were submitted for Alice. Both POSTs returned HTTP 503 with unknown start
+outcomes; neither operation was replayed. The root-correlated order
+`get_order_summary` succeeded at Business, but independent database readback
+found start `UNKNOWN` and a native `tool_stage` error before policy, proposal
+or review, with zero effects. The same live trace included a platform
+`tools/list` HTTP 500 and JSON-RPC `-32006`. A local image fixture using
+pinned MCP 1.30.0 showed a successful `tools/call` followed by a failing
+`tools/list` 500 propagating an error. This is a consistent hypothesis, not a
+confirmed platform root cause or proof that the local image matches the
+deployed binary.
+
+The payment platform `get_payment_summary` call returned HTTP 500, category
+`unknown` and RPC `-32006`. Independent readback found one distinct case
+with the intended owner, order and `payment_summary` intent, status `created`,
+an incomplete execution, acknowledged conversation and start `UNKNOWN`.
+There were three native checkpoints, eight writes and three blobs; the
+`tool_stage` contained a generic delegated-business-read `RuntimeError`,
+before policy or HITL. Both Alice cases had zero decisions, continuations,
+actions, ledger entries or effects. In the reported 20:13:40–20:17:30
+root-and-case-matched exported telemetry set, there were zero Business read
+events and zero native payment-call spans. This does not establish that no
+physical Business call occurred; an actual payment denial remains unverified.
+Both Alice content references joined one-to-one to stored content records;
+the synthetic request keys matched the expected types, and selected
+credential, email and JWT patterns returned zero matches. No raw content
+was persisted by the evidence collection. These bounded checks do not prove
+complete privacy.
+
+A bounded payment stream contained 146 frames matching both the
+Azure Monitor exporter namespace and `Forbidden`, without explicit numeric
+401/403 or known authentication-exception classes. Frames need not be
+distinct events. Exporter auth mode, identity, status and root cause remain
+unverified; do not infer a missing grant or that the exporter caused the tool
+failure.
+
+Read-only inspection confirmed that the existing v6 Toolbox v2 labels, OBO
+connection bindings, scopes and endpoints match the intended split. This
+does not prove consent or exclude a platform failure. The generic RPC spans
+did not reveal nested errors. Use the existing private correlation evidence
+for platform/service-owner diagnosis, without publishing trace identifiers
+or replaying unknown operations.
+
+### December 17 native-summary release and bounded export
+
+The API-only release deployed the archived `570667c` API OCI index
+`sha256:b88d9ec152a3fbeb4729d16226cad0e902287c201fc1d5d2c952a812a4ed1279`
+as a new Running/Healthy revision at 100%. The native summary flag is true
+and both legacy flags remain false. Azure Monitor replaced local telemetry,
+using the existing API managed identity and a connection-string secret
+reference; `DEPLOYMENT_REVISION` now identifies the running archived source.
+Readback verified those four environment changes and the image, with
+non-selected configuration, identities, ingress and 0–2 replica bounds
+preserved. No database migration or grant change accompanied the release.
+The [release record](../../golden-paths/workflows/langgraph/order-resolution/deployment/applications.md#december-17-native-summary-candidate)
+also identifies hosted v6/Toolbox v2 and the independent Studio image.
+
+The operator journal acknowledged the one update. A subsequent verifier
+error was a local PowerShell case-insensitive variable collision; read-only
+verification after correcting the script reconciled the deployed state
+without repeating the write. The initial active-only revision listing
+omitted the old API revision; an all-revision read later found it inactive
+and stopped, not deleted. Rollback requires separate authorization and
+verification of that retained revision's configuration or a new revision
+of the prior image, not an assumed immediately available old route.
+
+A real anonymous `401` probe exported one correlated `AppRequests` row
+with the supplied parent. Query, bogus bearer, custom-header, baggage and
+tracestate canaries were absent from the queried telemetry and console
+logs. The
+[bounded export record](../../golden-paths/workflows/langgraph/order-resolution/docs/observability.md#december-17-bounded-api-export-evidence)
+lists actual retained fields and limits. API export is demonstrated;
+subsequent authenticated evidence below remains separately scoped.
+
+Both Alice and Bob subsequently displayed signed-in Studio history and
+enabled submission. Alice's earlier sign-in-completion state cleared
+without an additional auth change; no persistent auth bug was reproduced
+or speculatively patched. This is read-only interface evidence, not a
+protected-summary result or proof of every prior timeout's cause.
+
+After the initial unavailable confirmation, the user explicitly approved
+four individual fresh `ORS-002` summary submissions, each stopping before
+human review or any refund. Bob submitted order and payment once each.
+The order invocation exported an actual Business `get_order_summary`
+success after authorization and typed result validation. Independent
+readback found the order intent, all four operations acknowledged, six
+native checkpoints including HITL, and zero decisions, continuations,
+effects, actions or ledger entries. Pending alone was not counted as tool
+success. Bob's payment invocation also exported a root-correlated Business
+`get_payment_summary` success after scope, supervisor and case checks.
+Independent payment readback likewise found one request, four distinct
+acknowledged operations, six checkpoints including HITL, and zero decision
+intents, decisions, continuations, actions, ledger entries or effects.
+
+Alice's initial browser selection could not be verified after policy retry.
+Each separately authorized summary was later submitted once; their
+[outcomes](#december-17-alice-protected-summary-starts) are recorded
+above. No decision or financial action was authorized for these checks.
+
+A 120-second, approximately 10.8-Hz PostgreSQL sample overlapping Bob's
+order request observed the actual checkpoint AgentIdentity on the separate
+checkpoint database using TLS 1.3 and the expected cipher. The connection
+lasted about four seconds, enclosing the native checkpoint timestamps.
+New-release API writer sessions also used TLS 1.3. The selected v6 identity
+matched the checkpoint role mapping on readback. Server-side SSL statistics
+do not establish the client's configured CA/hostname validation, and no
+Business-reader session was observed; a sufficiently brief connection
+could have fallen between samples.
+
+Effective grants matched the documented writer and eight-table Business
+reader lists; native tables were migration-owned and runtime roles had no
+cross-database access, persistent DDL, ownership or broad membership.
+PostgreSQL default `TEMPORARY` remained effective, so no claim of denied
+temporary-table DDL is made. No database ACL change accompanied this
+verification. Prior approval/rejection still reconcile to one USD 18.50
+refund and zero effects respectively, one terminal event each. The exact
+deployed crash window remains unverified for the previously recorded
+shared-process safety reason.
+The final snapshot separately identified the prior USD 7.90 automatic
+refund; it was not an approval refund or a new effect from the Bob cases.
+
+Exported parent joins prove part of the API/Foundry/hosted/MCP chain, with
+the actual Business success recorded separately. Missing immediate
+parents and absent graph/tool/effect markers prevent a full-chain claim.
+Bounded authenticated-record and console pattern scans found no
+credential or consent-URL matches. Each native tool-content reference was
+then joined to one stored `AppGenAIContent` record by content, trace and
+span IDs. Aggregate-only classification found synthetic tool arguments,
+empty other inspected content fields and no selected credential/email/JWT
+patterns. Their exact argument shape matched `ReadRequest` with only
+case/order/run identifiers under `request`. The table reports 90-day
+retention; protection status was absent from both queried ARM API versions
+and remains unverified. This bounded
+classification is not full content-privacy attestation. See the
+[authenticated telemetry evidence](../../golden-paths/workflows/langgraph/order-resolution/docs/observability.md#december-17-authenticated-workflow-evidence)
+and [summary disposition](../../golden-paths/workflows/langgraph/order-resolution/docs/parity-matrix.md#protected-summary-acceptance-disposition).
+Studio rule checks and model-with-fixture evaluations remain separate.
+Executed graph/tool spans exist in the source and are supported by the
+pinned exporter; absent exported markers are not evidence of an inherent
+native limitation. Effect spans are not expected from the undecided cases.
+The remaining technical boundary is actual hosted AgentServer export
+configuration/delivery, not whether the graph ran.
+The supported logstream read of the existing v6 session returned Stopped
+and EOF without application frames. The configured project-managed-identity
+Insights destination and exact-scope ingestion role matched; no missing
+grant or destination mismatch was evidenced. A stopped stream cannot
+attest runtime exporter configuration or error absence. The next bounded
+check needs an independently authorized active session; no restart,
+reserved-environment override or competing exporter was introduced.
+
+All 31 existing PR checks passed on source `cf8cd4c`, including the Linux
+PowerShell provisioning fixture:
+[readiness](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/50130607963)
+and [security](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/50130607928).
+Later records-only changes require their own exact-head readback. PR #70
+remains draft/unmerged; MAF source and environment were not changed.
+
+### ORS-005 continuation recovery
+
+A process interruption after the review claim could leave the original
+decision committed while graph continuation and effect acknowledgement were
+incomplete. The cause was a missing coordinated pre-effect recovery path, not
+proof that the original decision should be submitted again. The API now records
+the original workload invocation and rotates a fenced continuation; the
+runtime uses a shared case lock, verifies the waiting checkpoint, and does
+not automatically take over after an effect starts. See the
+[callback contract](../../golden-paths/workflows/langgraph/order-resolution/docs/technical-specification.md)
+and [runtime flow](../../golden-paths/workflows/langgraph/order-resolution/docs/technical-flow.md).
+At `b5b4937`, a local hard-kill fixture with real FastAPI and PostgreSQL 17
+produced one recorded decision, one effect and one terminal event under two
+competing recovery workers. Delegation was fixture-seeded. **Lesson:** fence
+recovery against stale continuations and preserve authoritative decisions;
+live ingress, identity and stored Responses recovery remain unverified.
+
+### MCP cold start
+
+A Business fixture once exceeded its client timeout before a database read.
+Bounded diagnostics showed that first-use FastMCP imports can stall the shared
+event loop, but did not prove the cause of the original longer timeout. Two
+separate synthetic cohost first calls took 9.734 and 1.156 seconds against a
+10-second client timeout. No timeout or production behavior was changed.
+**Lesson:** measure cold paths separately and preserve timeouts and
+authorization until the cause is established; deployed cohost timing with
+real Entra, managed identity and TLS remains unverified.
+
+### Hosted privacy and image provenance
+
+The provisional SDK emitted conversation identifiers in logs; the runtime
+now applies privacy controls at logging and tracing boundaries. Synthetic
+canary tests passed locally and in the built Linux image, but do not prove
+every SDK path or Azure export. The first Windows-archive image matched source
+only after line-ending normalization, not byte-for-byte. A subsequent LF Git
+archive at `b5b4937` matched all 30 hosted files against Git blobs before
+building local image ID
+`sha256:bc022389d06f4aafee896217b3a00bb842ecdc857d6337a13583db8edfdb7235`.
+It is a local image ID, not a registry manifest digest. **Lesson:** exercise
+real SDK emission paths with synthetic secrets and distinguish Git bytes,
+build context and registry provenance; live export and publication are open.
+See the [runtime privacy flow](../../golden-paths/workflows/langgraph/order-resolution/docs/technical-flow.md)
+and [deployment runbook](../../golden-paths/workflows/langgraph/order-resolution/deployment/README.md).
+
+### Integration evidence
+
+Integrated the hosted runtime and its PostgreSQL-backed recovery fixtures
+with the matching FastAPI continuation contract. The new exact-head
+`langgraph-hosted` CI job builds its locked image and exercises local
+runtime, privacy and recovery fixtures; hosted and live identity claims
+remain pending their own evidence.
+
+At source `a281bd0`, 18 hosted package tests and 30 integration tests passed
+on local Windows/Python 3.12 with isolated PostgreSQL 17 and a separate
+FastAPI environment. They covered synthetic-canary SDK privacy, graph
+milestone mapping and a hard kill after review claim, followed by concurrent
+recovery with one effect and one terminal event. Delegation was fixture-seeded;
+live ingress, identity, Toolbox, TLS, stored response recovery and Azure
+telemetry export remain unverified. An independent API-only Compose smoke at
+the same source passed migration, health, anonymous denial and Studio entry.
+The integrated fixture also checked real API `workflow-event/2` projections
+for node order, phases, states, callback provenance, paired invocation and
+executor-instance IDs, and aware timestamps across approval, rejection and
+crash recovery.
+
+Integrated the FastAPI pre-effect review recovery contract at `7cc5f7cc`.
+All 43 backend tests passed locally after applying migration `0014` to
+isolated PostgreSQL 17. Tests covered unauthorized recovery, stale
+continuation rejection, concurrent claims, and the effect/recovery race.
+The paired hosted runtime crash exercise was subsequently verified locally,
+as recorded above; deployed recovery remains open.
+
+At application source `cd1da369`, two local in-process FastAPI/Business
+cohost runs used synthetic signed identities and fresh PostgreSQL 17
+containers with a distinct SELECT-only reader. Mounted REST, native MCP and
+metadata exercised allowed and denied scope/role/case paths. First MCP calls
+took 9.734 and 1.156 seconds against the existing 10-second client timeout;
+this is not a latency distribution or proof of an earlier timeout's cause.
+The test substituted a synthetic signing key and local database connection
+for Entra discovery, managed-identity acquisition and TLS; production
+cohosting, actual network transport, Toolbox and Azure remain unverified.
+
+Integrated the Responses failure-message parser. Focused synthetic transport
+tests passed, including rejection of missing or mismatched authority bindings,
+ambiguous non-replay and malformed failure messages. The local adapter was
+observed only with storage and background processing disabled. Deployed
+stored/background reconciliation remains unverified until the conversation,
+response and operation metadata are exercised together; unmatched evidence
+does not become a terminal failure.
+
+Integrated the FastAPI boundary and its Responses transport regressions.
+The independent source copy passed 36 locked backend tests on Python 3.12
+and PostgreSQL 17; two subsequent local wire/replay tests passed without
+changing image inputs. The exact-head CI evidence map now requires the
+LangGraph backend shard. In a standalone Docker Compose copy, images built,
+PostgreSQL migrations applied, the web entry point returned `200`, proxied
+health returned `204`, and an anonymous protected case read returned `401`.
+The API ran as non-root. Native policy-failure mapping and deployed OBO
+remain unverified. Business cold-start diagnostics isolated first-use
+FastMCP imports before database entry, but did not explain the original
+long timeout; no timeout or runtime behavior changed. Real cohost
+cold-start remains unverified without the required HTTPS and Entra
+configuration, distinct reader identity, and verified database TLS.
+
+Integrated the authorized Azure foundation and scoped preview, standalone
+Business service, Studio, and evaluation/telemetry source handoffs. Added
+exact-head CI jobs for local Bicep compilation and offline evidence tooling.
+The integrated Bicep compile, preview-script parse and 11 evidence-tool
+tests passed without contacting Azure resources. The Business lock exported
+unchanged; the first local locked run installed hash-verified wheels from
+the package mirror but timed out during one concurrent MCP test. The
+bounded repeat passed all 28 tests and lint. The independent Studio copy
+built and passed CSP, lint, format and all 282 unit tests with two workers
+and a 20-second test timeout. Neither fixture suite establishes real
+workflow-node mapping. The API-only Compose smoke is wired to migrate,
+start, check health and anonymous denial, and exercise the web entry point.
+Native runtime execution, Business cohosting against PostgreSQL, PR security
+scans, configured-model results and exported telemetry remain separate gaps.
+
+Started the independently packaged LangGraph Order Resolution sibling from
+`e1e0d5f`, without changing the accepted MAF runtime or authoring-playbook
+ownership. Added project entry points, a 4+1 architecture, business acceptance
+requirements and an explicit parity/evidence matrix. The catalog and tracker
+identify this as an integration candidate, not an accepted Golden Path.
+Added loopback-only Compose and explicit local environment examples without
+legacy file-checkpoint storage. LangGraph Business, frontend, isolated-browser and
+independent Compose-build jobs use their own project paths; existing MAF jobs
+are preserved. The already-selected exact-head CI security check now requires
+those named jobs, with regression coverage rejecting MAF-only evidence.
+CodeQL extraction coverage explicitly includes LangGraph Business and Studio; recursive
+dependency and secret scans continue to cover the whole candidate.
+
+The selected scope is POC source integration and local/CI verification.
+Component-owned runtime, API/Business, Studio, Azure/identity and evaluation
+handoffs remain required before integrated acceptance. No Azure resource or
+identity write, live submission, PR creation or merge is authorized by this
+record. Local foundation checks passed: Factory suite (61 tests, one
+unselected application-adapter skip), Ruff lint/format, the selected two-file
+Factory mypy target, Markdown file links, YAML/Compose configuration and
+structural preservation of every existing CI job. The first suite invocation
+used the wrong working directory and failed imports; the documented
+`factory/verification` invocation resolved that error.
+Functional, security, evaluation, telemetry and deployment results
+remain separate; MAF acceptance does not establish LangGraph parity.
+
 ## 2026-12-15 - Previous POC environment retirement
 
 The owner separately authorized retirement of the previous isolated POC resource
