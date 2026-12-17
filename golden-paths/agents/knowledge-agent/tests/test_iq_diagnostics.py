@@ -220,6 +220,53 @@ class McpDiagnosticsTests(unittest.TestCase):
         self.assertIsNone(native_mcp_error_present([call("x" * (MAX_JSON_LENGTH + 1))]))
         self.assertIs(native_mcp_error_present([]), False)
 
+    def test_exact_text_content_observes_only_fixed_types_without_admitting_grounding(self) -> None:
+        records = [
+            {
+                "ref_id": "private-reference",
+                "chunk": "private body",
+                "item_url": "https://private.invalid/document",
+                "metadata_spo_item_weburi": "https://private.invalid/original",
+                "page_from": 1,
+                "private-key": "private value",
+            },
+            {"ref_id": "another-private-reference", "chunk": None},
+        ]
+        payload = {"type": "text", "text": json.dumps(records), "annotations": {}, "_meta": {}}
+        items = [call(json.dumps(payload))]
+        summary = summarize_mcp_calls(items)[0]
+        self.assertIs(summary["root_is_exact_text_content"], True)
+        self.assertEqual(summary["text_json_root_type"], "array")
+        self.assertEqual(summary["text_array_length"], 2)
+        self.assertEqual(summary["text_array_object_count"], 2)
+        fields = summary["text_array_field_types"]
+        self.assertEqual(fields["ref_id"], {"string": 2})
+        self.assertEqual(fields["chunk"], {"string": 1, "null": 1})
+        self.assertEqual(fields["item_url"], {"string": 1, "missing": 1})
+        self.assertEqual(fields["metadata_spo_item_weburi"], {"string": 1, "missing": 1})
+        self.assertEqual(fields["page_from"], {"other": 1, "missing": 1})
+        self.assertEqual(summary["parsed_contract"], "unknown")
+        self.assertIsNone(summary["grounding_record_count"])
+        self.assertIsNone(native_mcp_error_present(items))
+        self.assertNotIn("private", str(summary))
+
+    def test_text_content_observation_rejects_ambiguous_shape_and_bounds_records(self) -> None:
+        for payload in (
+            {"type": "text", "text": "[]", "result": []},
+            {"type": "text", "text": "[]", "annotations": "private"},
+            {"type": "image", "text": "[]"},
+        ):
+            summary = summarize_mcp_calls([call(json.dumps(payload))])[0]
+            self.assertIs(summary["root_is_exact_text_content"], False)
+            self.assertEqual(summary["text_json_root_type"], "missing")
+            self.assertEqual(summary["text_array_field_types"], {})
+        large = {"type": "text", "text": json.dumps([{}] * (MAX_RECORDS + 1))}
+        summary = summarize_mcp_calls([call(json.dumps(large))])[0]
+        self.assertTrue(summary["inspection_truncated"])
+        self.assertEqual(summary["text_array_length"], MAX_RECORDS + 1)
+        self.assertIsNone(summary["text_array_object_count"])
+        self.assertEqual(summary["text_array_field_types"], {})
+
 
 if __name__ == "__main__":
     unittest.main()

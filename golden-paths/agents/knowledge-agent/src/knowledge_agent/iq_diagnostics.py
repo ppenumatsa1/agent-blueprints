@@ -14,6 +14,20 @@ MAX_BLOCKS = 16
 _MISSING = object()
 Collection = Literal["finance", "hr"]
 _COLLECTIONS: tuple[Collection, Collection] = ("finance", "hr")
+_SOURCE_FIELDS = (
+    "ref_id",
+    "title",
+    "terms",
+    "content",
+    "id",
+    "metadata_spo_item_name",
+    "metadata_spo_item_weburi",
+    "chunk_id",
+    "chunk",
+    "item_url",
+    "page_from",
+    "page_to",
+)
 JsonType = Literal["missing", "null", "object", "array", "string", "other"]
 PayloadPath = Literal[
     "direct",
@@ -51,6 +65,11 @@ class McpCallSummary(TypedDict):
     response_type: JsonType
     activity_type: JsonType
     references_type: JsonType
+    root_is_exact_text_content: bool | None
+    text_json_root_type: JsonType
+    text_array_length: int | None
+    text_array_object_count: int | None
+    text_array_field_types: dict[str, dict[str, int]]
     payload_path: PayloadPath
     parsed_contract: Literal["grounding_array", "retrieve_response", "unknown"]
     embedded_error_present: bool | None
@@ -135,6 +154,38 @@ def _text_payload(content: object) -> object:
     ):
         return _MISSING
     return _parse(content[0]["text"], MAX_JSON_LENGTH)
+
+
+def _observe_text_content(value: object, summary: McpCallSummary) -> None:
+    if value is _MISSING:
+        return
+    exact = (
+        isinstance(value, dict)
+        and value.get("type") == "text"
+        and isinstance(value.get("text"), str)
+        and not set(value) - {"type", "text", "annotations", "_meta"}
+        and all(isinstance(value[key], dict) for key in ("annotations", "_meta") if key in value)
+    )
+    summary["root_is_exact_text_content"] = exact
+    if not exact or not isinstance(value, dict):
+        return
+    # Shape observation only: this must not normalize or admit a grounding payload.
+    inner = _parse(value["text"], MAX_JSON_LENGTH)
+    summary["text_json_root_type"] = _json_type(inner)
+    if not isinstance(inner, list):
+        return
+    summary["text_array_length"] = len(inner)
+    if len(inner) > MAX_RECORDS:
+        summary["inspection_truncated"] = True
+        return
+    records = [record for record in inner if isinstance(record, dict)]
+    summary["text_array_object_count"] = len(records)
+    for field in _SOURCE_FIELDS:
+        counts: dict[str, int] = {}
+        for record in records:
+            kind = _json_type(record.get(field, _MISSING))
+            counts[kind] = counts.get(kind, 0) + 1
+        summary["text_array_field_types"][field] = counts
 
 
 def _embedded_error(value: object, summary: McpCallSummary, depth: int = 0) -> bool:
@@ -362,6 +413,11 @@ def _empty_summary(kind: Literal["mcp_call", "truncated"]) -> McpCallSummary:
         "response_type": "missing",
         "activity_type": "missing",
         "references_type": "missing",
+        "root_is_exact_text_content": None,
+        "text_json_root_type": "missing",
+        "text_array_length": None,
+        "text_array_object_count": None,
+        "text_array_field_types": {},
         "payload_path": "unknown",
         "parsed_contract": "unknown",
         "embedded_error_present": None,
@@ -421,6 +477,7 @@ def summarize_mcp_calls(
                 and summary["error_present"] is False
             ):
                 parsed = _parse(output, MAX_JSON_LENGTH)
+                _observe_text_content(parsed, summary)
                 payload = _normalize(parsed, summary)
                 has_error = _embedded_error(parsed, summary)
                 if has_error:
