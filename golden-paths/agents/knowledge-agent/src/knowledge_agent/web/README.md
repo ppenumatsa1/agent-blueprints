@@ -140,9 +140,11 @@ Earlier live candidates wrongly required an original-file URI and returned
 That restriction is removed here. Existing receipts captured only rendered
 link counts after SharePoint filtering, not the SDK annotations themselves;
 they cannot prove native annotations present or absent. The corrected path
-is offline-tested, not live citation acceptance. The operational deployment
-is an explicitly uncited, previous native-client fallback. Keep its temporary
-diagnostics disabled and do not present it as verified native citations.
+is offline-tested. Its worker image rollout/readback is Healthy with all
+diagnostic/export/probe flags off and the exact KB endpoint configured;
+current employee/native citation acceptance is still pending. Image source
+and public PR head are distinct. The previous uncited native-client fallback
+is retained as explicit rollback, with its older diagnostics kept disabled.
 
 Native source citations do not require direct SharePoint-original URLs.
 Missing rendered links alone do not disprove genuine native reference,

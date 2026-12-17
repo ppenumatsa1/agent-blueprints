@@ -5,6 +5,22 @@ Past targets, commands, and statements of pending work describe their original
 scope. They are not current instructions, authorization, or gate results.
 See the [master checklist](master-checklist.md#current-work) for current work.
 
+## 2026-12-17 - Knowledge Agent SDK-only rollout evidence
+
+Independently inspected the authorized owner rollout/readback of worker
+`567e66c`: Healthy/latest=ready, one/all traffic, health204,
+diagnostic/export/probe flags off, expected-title settings removed and exact
+selected KB endpoint match. Its true worker source/image is not the public
+PR head/full project tree. Twenty-three shipped runtime/Docker paths and
+production dependency exports match; extra integrated IQ/dev/docs/infra
+differences remain explicit. No whole-tree or binary equivalence claim.
+
+Current employee three-flow/native citation/ACL acceptance remains pending.
+Earlier Finance411 and bounded nonce observations belong to the stable
+uncited a77 runtime, not this rollout. That rollback is retained, not reapplied;
+no further runtime or telemetry rollout is selected during acceptance.
+Published6fc2450 separately passed26/26 CI; later heads need their own result.
+
 ## 2026-12-17 - Knowledge Agent bounded conversation continuity observation
 
 Independently read the stable-fallback receipt for four actual employee UI

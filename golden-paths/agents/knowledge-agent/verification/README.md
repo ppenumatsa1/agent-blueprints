@@ -19,12 +19,17 @@ acceptance, a guardrail decision or telemetry-export evidence.
 
 ## Demo integration checkpoint
 
-Current operational selection is the explicit authenticated **uncited**
-`a77fb50` native-client fallback, not the corrected SDK-only PR candidate.
-Independent readback inspection found Healthy/latest=ready, one replica/all
-traffic, health204 and diagnostic/export/probe flags off. Keep the older
-fallback helper's diagnostics disabled; later hardening is not in that image.
-Independent receipt inspection confirms a fresh actual Finance employee
+Current operational selection is corrected SDK-only workstream `567e66c`,
+not the public PR head/full project tree. Independent rollout/readback
+inspection verifies Healthy/latest=ready, one/all traffic, health204,
+diagnostic/export/probe off, expected-title settings removed and exact
+selected KB endpoint match. Current three-flow/native citation/ACL
+acceptance is pending. No further rollout is selected during these checks.
+Earlier authenticated uncited `a77fb50` remains the explicit rollback;
+keep that older helper's diagnostics disabled.
+
+On that earlier stable fallback, independent receipt inspection confirms a
+fresh actual Finance employee
 turn: blank session/one amount-free question/no replay, 411 characters with
 all six relationships, previous balance and explicit bank reconciliation
 matching original raster pages. Three markers/zero supported links were
@@ -44,7 +49,9 @@ exact server-configured KB MCP endpoint (including query, default empty).
 KB references are labeled as not original-file links. Strict malformed/
 error handling and empty-result suppression remain. Clean combined
 131 tests, Ruff41/format, strict mypy20, lock79, wheel and packaged helpers
-outside checkout passed. This candidate is not deployed; existing receipts
+outside checkout passed. Its runtime paths match the separately built and
+now deployed worker artifact; additional integrated IQ modules/dev/docs/infra
+mean complete trees/images are not claimed equal. Earlier receipts
 did not retain SDK annotations, so their presence/absence is unrecoverable.
 Published `9cf58b8` separately passed26/26 hosted checks; later heads
 require their own results.
