@@ -111,6 +111,33 @@ auth-scheme change, grants access, adds a demo prerequisite or authorizes a
 runtime call. The current delegated employee named-endpoint design remains
 unchanged.
 
+Under the current design the Agent Service derives the source-user context
+from the incoming employee's Foundry token, so each employee needs endpoint
+interaction access (Consumer) and the application must forward that user's
+token unchanged. This is a property of the current design, not a universal
+requirement: Learn also documents supplying the employee's Search token
+explicitly, as in the last table row. In every design, the source-user token
+must represent the employee being served. An app-only or intermediary token
+carries no user context. Two first-party pages disagree on omission: the
+Foundry IQ connection page says permission-enabled sources return results
+unfiltered without the token, while the knowledge-base retrieve page and the
+query-time enforcement page say an omitted `x-ms-query-source-authorization`
+retains only public `all` grants (ACL-protected content is not returned).
+Observed on this target: a direct knowledge-base retrieve (GA `2026-10-01`,
+minimal effort, activity enabled) with the operator's Search bearer token and
+no source header returned HTTP 200, zero references, and one `searchIndex`
+activity entry per source (HR, Finance, Operations) with count 0 and no error.
+The same request with the operator's own delegated user token as the source
+header returned the same shape. So omission and a valid user with no matching
+grant both produced filtered zero, not an error and not unfiltered content;
+this follows the retrieve and enforcement pages, not the connection page.
+Neither behavior is a denial mechanism: never omit the
+source-user token and never use the application's own identity as the source
+employee. Agent-scope Consumer grants cover only that endpoint; project scope
+covers every agent endpoint in the project. Endpoint access, including any
+Consumer role, does not prove ACL enforcement, which still needs actual allow
+and deny turns.
+
 The selected dynamic-header pattern forwards only the signed-in employee's
 Foundry token (`https://ai.azure.com/.default`). Agent Service derives the
 source-user context; the app acquires no Search token and configures no
@@ -118,31 +145,45 @@ structured input/header or extra Search scope for this pattern. The actual
 service-generated header has not been observed. The explicit OBO alternative
 above has different consent/configuration requirements and remains unselected.
 
-### Bounded future allow/deny evidence capture
+The deployed web application sends only the signed-in employee's Foundry token
+(`https://ai.azure.com/.default`) to the named endpoint. It acquires no Search
+token and sets no structured input, so it relies on the Agent Service deriving
+the Search source-user token from that user context. Nothing the application
+receives shows that header, and a read-only check found no diagnostic settings on
+the Search service and no Application Insights records for the turn window, so
+filtering can only be inferred from what the agent's own MCP call returned.
+The named-agent adapter returns `documents[]` (id, content, title, url,
+metadata, `knowledgeSourceIndex`) with no activity array, so per-source
+retrieval counts are not available from it; attribution rests on counting
+records by `knowledgeSourceIndex` and by exact approved filename.
 
-A proposed smallest capture, not a new gate or execution authorization, is
-one serialized same-question HR pair on the same revision, KB and source:
-Employee A allowed by SharePoint and Employee B independently denied. Check
-the identity banner before and after each turn and retain unchanged source/KB
-ETags, privacy-safe completed-MCP/record counts and the rendered outcomes.
-An allowed answer needs records; an empty filtered outcome needs completed
-retrieval with zero records and the fixed accessible-information message.
-A no-tool turn, error or unavailable page is not a native denial. Without
-request correlation, console events are associated by time order only.
-A separate allowed Finance control supports a functioning path for Employee B,
-not proof of the actual forwarded header or native ACL membership.
+A comparison is valid only on one revision with the knowledge-base definition,
+the three source definitions and indexes unchanged, which is checked by a
+read-only ETag snapshot before the first and after the last turn. Each turn
+uses a fresh conversation. One serialized sequence is the smallest useful
+capture: employee A, whom the source ACL allows, and employee B, whom
+SharePoint independently denies, ask the identical HR question; B then asks a
+Finance and an Operations question as positive controls and repeats the HR
+question. The read-only evidence per turn is the application's
+`native_grounding` console event (`completed_calls`, `record_count`) and the
+per-source counts. Expect, for A, `completed_calls` of at least 1 and HR
+records above 0; for B on HR, `completed_calls` of at least 1, valid tool
+arguments, no embedded error and zero HR-attributed records, both times; and
+for B on Finance and Operations, records attributed to those sources. A turn
+without an MCP call, an error, a consent request or a generic unavailable page
+is inconclusive, not a denial. Without a page correlation identifier, the
+event is tied to a turn only by non-overlapping time windows containing
+exactly one event. Retrieved tool arguments are not retained, so a differently
+planned query cannot be fully excluded, which is why the HR turn is repeated.
+None of this reads ACL values or shows the header.
 
-This capture cannot rule out different query planning or accept all K05
-negatives. Later owner correlation associates historical records versus two
-length-one/missing-parsed-root outputs with the same HR question and employee
-banners. Exact output characters were not retained; whitespace is an
-interpretation, not an observed character value. Employee A
-has only a unique length/time/revision match, not a direct DOM/native-ID or
-reset proof; Employee B has a direct DOM association. KB membership changed
-from two to three sources, so these remain partial, confounded observations,
-not a controlled pair, native403 or full ACL acceptance.
-Only already-retained receipts may be correlated now; all live UI, queries,
-rollouts and telemetry changes remain frozen. Do not enable older diagnostics.
+An earlier pair does not meet this bar. Its HR allow turn used a two-source
+knowledge base, its HR deny turn followed the Operations attachment, and the
+deny turn's two completed MCP calls retained only a length of one and no parsed
+root; the exact characters were not retained, so "whitespace" is an
+interpretation for that pair. Its allow turn has only a unique length/time/
+revision match, not a direct DOM or native-ID association. It is retained as a
+historical observation only.
 
 ## Operator workflow
 
