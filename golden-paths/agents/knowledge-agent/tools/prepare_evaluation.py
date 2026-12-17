@@ -34,7 +34,7 @@ def evaluation_definition(
         for name, inputs in (
             ("response_completeness", ("response", "ground_truth")),
             ("relevance", ("query", "response")),
-            ("retrieval", ("query", "context")),
+            ("retrieval", ("query", "response", "context")),
             ("groundedness", ("query", "response", "context")),
         ):
             criteria.append(

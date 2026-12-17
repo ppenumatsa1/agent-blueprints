@@ -69,6 +69,10 @@ credential/identifier shapes; that check cannot detect all disclosure. Review
 each input for authorization and synthetic-only content first. Do not copy
 native raw payloads or log data into the evaluation.
 
+Quality maps the available response into retrieval as well as the other
+applicable evaluators. Native inline validation requires every supported
+field present in a row to be mapped, including optional fields.
+
 ```powershell
 python -m tools.run_native_evaluation --config "<private-target-json>" submit quality --observations "<private-observations-json>" --state "<new-private-receipt>"
 ```

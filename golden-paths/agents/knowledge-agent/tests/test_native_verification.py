@@ -23,6 +23,15 @@ class NativeEvaluationTests(TestCase):
             for item in body["testing_criteria"]:
                 names.add(item["evaluator_name"])
                 self.assertEqual(item["initialization_parameters"]["deployment_name"], "test-judge")
+                if item["evaluator_name"] == "builtin.retrieval":
+                    self.assertEqual(
+                        item["data_mapping"],
+                        {
+                            "query": "{{item.query}}",
+                            "response": "{{item.response}}",
+                            "context": "{{item.context}}",
+                        },
+                    )
                 for mapping in item["data_mapping"].values():
                     self.assertRegex(mapping, r"^\{\{item\.[a-z_]+\}\}$")
                     used_fields.add(mapping.removeprefix("{{item.").removesuffix("}}"))
