@@ -312,6 +312,14 @@ approval intent and an unknown hosted resume, with no committed claim,
 decision, continuation, action, effect, or terminal state. The fresh approval
 did not pass; no earlier case was backfilled and no unknown review replayed.
 
+The candidate fix creates the association in the same transaction as a new
+normal case when its validated order exists in the authenticated tenant.
+Explicit summaries still require a matching order, unknown and foreign-tenant
+orders stay unlinked, and idempotent repeats preserve the original link
+state. The backend owner's isolated PostgreSQL suite passed, including the
+normal submission and cross-tenant negatives. Deployed approval still
+requires a fresh case and exact authoritative effect readback.
+
 ### ORS-005 continuation recovery
 
 A process interruption after the review claim could leave the original
