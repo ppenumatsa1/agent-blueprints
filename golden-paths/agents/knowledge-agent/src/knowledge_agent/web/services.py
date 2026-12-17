@@ -6,8 +6,10 @@ from urllib.parse import quote, urlsplit
 from azure.ai.projects import AIProjectClient
 from django.conf import settings
 from django.http import HttpRequest
+from openai import APIStatusError
 
 from knowledge_agent.preflight import AzureReader, ReadFailure, collect
+from knowledge_agent.web.diagnostics import NativeDiagnostic
 from knowledge_agent.web.identity import DelegatedCredential, DownstreamConsentRequired, token
 
 
@@ -89,7 +91,9 @@ def documents(request: HttpRequest) -> list[Document]:
     return result
 
 
-def answer(request: HttpRequest, question: str) -> Answer:
+def answer(
+    request: HttpRequest, question: str, diagnostic: NativeDiagnostic | None = None
+) -> Answer:
     if not all((settings.PROJECT_ENDPOINT, settings.AGENT_NAME, settings.AGENT_VERSION)):
         raise ReadFailure(None, "AgentNotConfigured")
     # Require both resources' user consent before any conversation/tool call.
@@ -103,22 +107,31 @@ def answer(request: HttpRequest, question: str) -> Answer:
         ) as project,
         project.get_openai_client(timeout=60, max_retries=0) as runtime,
     ):
-        conversation = request.session.get("conversation_id")
-        if not conversation:
-            conversation = runtime.conversations.create().id
-            request.session["conversation_id"] = conversation
-        response = runtime.responses.create(
-            conversation=conversation,
-            input=question,
-            max_output_tokens=1500,
-            extra_body={
-                "agent_reference": {
-                    "type": "agent_reference",
-                    "name": settings.AGENT_NAME,
-                    "version": settings.AGENT_VERSION,
-                }
-            },
-        )
+        try:
+            conversation = request.session.get("conversation_id")
+            if not conversation:
+                if diagnostic:
+                    diagnostic.stage = "conversations_create"
+                conversation = runtime.conversations.create().id
+                request.session["conversation_id"] = conversation
+            if diagnostic:
+                diagnostic.stage = "responses_create"
+            response = runtime.responses.create(
+                conversation=conversation,
+                input=question,
+                max_output_tokens=1500,
+                extra_body={
+                    "agent_reference": {
+                        "type": "agent_reference",
+                        "name": settings.AGENT_NAME,
+                        "version": settings.AGENT_VERSION,
+                    }
+                },
+            )
+        except APIStatusError as error:
+            if diagnostic:
+                diagnostic.capture(error)
+            raise
         if any(
             item.model_dump().get("type") == "oauth_consent_request" for item in response.output
         ):

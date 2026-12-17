@@ -14,7 +14,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from openai import OpenAIError
 
 from knowledge_agent.preflight import ReadFailure
-from knowledge_agent.web.diagnostics import new_correlation, record_unverified
+from knowledge_agent.web.diagnostics import NativeDiagnostic, new_correlation, record_unverified
 from knowledge_agent.web.identity import (
     DownstreamConsentRequired,
     SignInRequired,
@@ -171,8 +171,9 @@ def home(request: HttpRequest) -> HttpResponse:
                     return HttpResponse("Unexpected request fields.", status=400)
                 if settings.MCP_DIAGNOSTIC_ENABLED:
                     correlation = new_correlation()
+                diagnostic = NativeDiagnostic() if correlation else None
                 try:
-                    context["answer"] = answer(request, question)
+                    context["answer"] = answer(request, question, diagnostic)
                 except (ReadFailure, AzureError, OpenAIError) as error:
                     # Record the failure class, never prompts, tokens or service error bodies.
                     logger.warning("Native agent unavailable (%s).", type(error).__name__)
@@ -182,7 +183,7 @@ def home(request: HttpRequest) -> HttpResponse:
                     status = 503
                 finally:
                     if correlation:
-                        record_unverified(correlation)
+                        record_unverified(correlation, diagnostic)
         try:
             context["documents"] = documents(request)
         except (ReadFailure, AzureError, OpenAIError) as error:

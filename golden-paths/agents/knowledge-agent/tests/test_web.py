@@ -3,14 +3,17 @@ import time
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
+import httpx2
 import msal
 from django.contrib.auth import get_user_model
 from django.test import Client, TestCase
 from django.test.utils import override_settings
+from openai import PermissionDeniedError
 from openai.types.responses.response_output_item import McpCall
 from openai.types.responses.response_output_message import ResponseOutputMessage
 
 from knowledge_agent.preflight import ReadFailure
+from knowledge_agent.web.diagnostics import NativeDiagnostic, record_unverified
 from knowledge_agent.web.identity import (
     DownstreamConsentRequired,
     SignInRequired,
@@ -131,6 +134,9 @@ class WebBoundaryTests(TestCase):
                 "result_count": None,
                 "reference_count": None,
                 "error_category": "not_inspected",
+                "native_stage": "not_started",
+                "upstream_status": None,
+                "required_action": "unknown",
             },
         )
         self.assertNotIn("private", logs.records[0].getMessage())
@@ -367,6 +373,75 @@ class WebBoundaryTests(TestCase):
         with self.assertRaises(SignInRequired):
             native_answer(Mock(), "protected question")
         project.assert_not_called()
+
+    @patch("knowledge_agent.web.services.AIProjectClient")
+    @patch("knowledge_agent.web.services.token")
+    def test_native_diagnostic_records_only_stage_and_typed_status(
+        self, token: Mock, project: Mock
+    ) -> None:
+        runtime = project.return_value.__enter__.return_value.get_openai_client.return_value
+        runtime = runtime.__enter__.return_value
+        error = PermissionDeniedError(
+            "private-message-canary",
+            response=httpx2.Response(
+                403, request=httpx2.Request("POST", "https://private.invalid")
+            ),
+            body={"message": "private-body-canary", "token": "private-token-canary"},
+        )
+        for stage in ("conversations_create", "responses_create"):
+            with self.subTest(stage=stage):
+                request = Mock()
+                request.session = (
+                    {}
+                    if stage == "conversations_create"
+                    else {"conversation_id": "private-conversation-canary"}
+                )
+                runtime.conversations.create.side_effect = error
+                runtime.responses.create.side_effect = error
+                diagnostic = NativeDiagnostic()
+                with self.assertRaises(PermissionDeniedError):
+                    native_answer(request, "private-question-canary", diagnostic)
+                self.assertEqual(diagnostic.stage, stage)
+                self.assertEqual(diagnostic.status, 403)
+                with self.assertLogs("knowledge_agent.web.diagnostics", level="INFO") as logs:
+                    record_unverified("synthetic-correlation", diagnostic)
+                self.assertEqual(len(logs.records), 1)
+                record = json.loads(logs.records[0].getMessage())
+                self.assertEqual(record["native_stage"], stage)
+                self.assertEqual(record["upstream_status"], 403)
+                self.assertEqual(record["error_category"], "permission_denied")
+                self.assertFalse(record["parse_valid"])
+                self.assertIsNone(record["reference_count"])
+                self.assertNotIn("private", logs.records[0].getMessage())
+
+    def test_native_diagnostic_allowlists_action_names_without_logging_error_body(self) -> None:
+        action = "Microsoft.CognitiveServices/accounts/AIServices/agents/write"
+        messages = [
+            (f"private-principal lacks '{action}' on private-resource", action),
+            ("private-principal lacks an undocumented/action", "unknown"),
+            (f"private {action}/private-extension", "unknown"),
+            (
+                f"private {action} or Microsoft.CognitiveServices/accounts/AIServices/agents/read",
+                "unknown",
+            ),
+        ]
+        for message, expected in messages:
+            with self.subTest(expected=expected, message=message):
+                diagnostic = NativeDiagnostic(stage="responses_create")
+                diagnostic.capture(
+                    PermissionDeniedError(
+                        "private-exception-canary",
+                        response=httpx2.Response(
+                            403, request=httpx2.Request("POST", "https://private.invalid")
+                        ),
+                        body={"error": {"message": message, "secret": "private-token"}},
+                    )
+                )
+                with self.assertLogs("knowledge_agent.web.diagnostics", level="INFO") as logs:
+                    record_unverified("synthetic-correlation", diagnostic)
+                record = json.loads(logs.records[0].getMessage())
+                self.assertEqual(record["required_action"], expected)
+                self.assertNotIn("private", logs.records[0].getMessage())
 
     @patch("knowledge_agent.web.services.AIProjectClient")
     @patch("knowledge_agent.web.services.token")

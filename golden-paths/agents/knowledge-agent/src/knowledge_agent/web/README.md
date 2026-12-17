@@ -59,6 +59,12 @@ correlation in the authenticated response and an allowlisted operational log
 record. The current record is explicitly unverified: it does not inspect tool
 results, establish a zero count, or prove source authorization. It is off by
 default; do not enable it as a substitute for native ACL verification.
+For runtime HTTP failures, it records only the last attempted native operation
+(`conversations_create` or `responses_create`), the typed upstream status, and a
+fixed error category. It never logs the exception message or response body.
+If a native error names exactly one recognized provider action, only that
+fixed allowlisted action is recorded; absent, ambiguous, or unsupported actions
+remain `unknown`. This identifies a reported action, not the role to grant.
 
 Successful health, a sign-in redirect, and offline/browser fixtures do not prove
 live sign-in, source ACLs, native IQ delegation, model availability, citations,
