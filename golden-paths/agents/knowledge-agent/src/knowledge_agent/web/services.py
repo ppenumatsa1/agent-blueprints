@@ -12,7 +12,13 @@ from openai import APIStatusError
 
 from knowledge_agent.iq_diagnostics import native_mcp_error_present, summarize_mcp_calls
 from knowledge_agent.preflight import AzureReader, ReadFailure, collect
-from knowledge_agent.web.diagnostics import NativeDiagnostic, summarize_answer
+from knowledge_agent.web.diagnostics import (
+    NativeDiagnostic,
+    UrlHostClass,
+    summarize_answer,
+    summarize_native_annotations,
+    summarize_native_source_references,
+)
 from knowledge_agent.web.grounding import native_grounding
 from knowledge_agent.web.identity import DelegatedCredential, DownstreamConsentRequired, token
 
@@ -72,6 +78,27 @@ def citation_url(value: object) -> tuple[str, Literal["original_file", "knowledg
     ):
         return None
     return value, "knowledge_base"
+
+
+def annotation_url_observation(value: object) -> tuple[UrlHostClass, bool]:
+    accepted = citation_url(value) is not None
+    if not isinstance(value, str):
+        return "invalid_or_non_https", accepted
+    try:
+        parts = urlsplit(value)
+        hostname = parts.hostname
+    except ValueError:
+        return "invalid_or_non_https", accepted
+    if parts.scheme != "https" or not hostname:
+        return "invalid_or_non_https", accepted
+    # Host classification is observation only, not URL-policy approval.
+    if hostname == settings.SHAREPOINT_HOST.lower():
+        return "sharepoint_allowlisted", accepted
+    if settings.KB_MCP_ENDPOINT and value == settings.KB_MCP_ENDPOINT:
+        return "kb_mcp_endpoint_exact", accepted
+    if hostname.endswith(".search.windows.net"):
+        return "search_service_https_other", accepted
+    return "other_https", accepted
 
 
 def documents(request: HttpRequest) -> list[Document]:
@@ -185,6 +212,17 @@ def answer(
             diagnostic.mcp_calls = summarize_mcp_calls(
                 response.output, expected_titles=settings.MCP_DIAGNOSTIC_EXPECTATIONS
             )
+            if response.status == "completed":
+                diagnostic.annotations = summarize_native_annotations(
+                    [item.model_dump() for item in response.output],
+                    classify_url=annotation_url_observation,
+                    kb_endpoint_configured=bool(settings.KB_MCP_ENDPOINT),
+                )
+                diagnostic.source_references = summarize_native_source_references(
+                    [item.model_dump() for item in response.output],
+                    original_url=source_url,
+                    classify_url=annotation_url_observation,
+                )
         if any(
             item.model_dump().get("type") == "oauth_consent_request" for item in response.output
         ):

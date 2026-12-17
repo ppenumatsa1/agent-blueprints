@@ -135,6 +135,13 @@ def _parse(text: str, limit: int) -> object:
         return _MISSING
 
 
+def diagnostic_json_object(value: object) -> dict[str, object] | None:
+    if not isinstance(value, str):
+        return None
+    parsed = _parse(value, MAX_JSON_LENGTH)
+    return parsed if isinstance(parsed, dict) else None
+
+
 def _unique_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
     result: dict[str, object] = {}
     for key, value in pairs:

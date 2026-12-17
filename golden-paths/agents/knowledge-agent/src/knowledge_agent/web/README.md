@@ -93,8 +93,27 @@ plus `other`. Group counts require all three nonoverlapping filename groups;
 missing titles or configuration remain unknown. Indices are not mapped to
 departments, documents, markers or permissions. Empty `documents` is counted
 as zero; whitespace-only, malformed and uninspected output remains unknown,
-with a separate whitespace flag. Counts are attached to the existing visible
-request UUID in the diagnostic receipt, without logging native record values.
+with a separate whitespace flag. Counts are attached to the existing
+per-request UUID in the response's `X-Knowledge-Diagnostic` header and hidden
+`data-diagnostic-correlation` HTML attribute, not visible page text, without
+logging native record values.
+Completed raw SDK annotations are inspected before application grounding or
+answer filtering. Fixed annotation-type, HTTPS-host-class, actual URL-policy,
+nonblank-title and valid-span counts distinguish missing annotations from
+renderer rejection. Host class alone is not policy approval, span validity is
+observational (not a rendering prerequisite), and accepted counts describe
+annotation instances, not distinct documents. Missing, malformed or oversized
+inspection is unknown rather than zero.
+The same bounded experiment parses the observed native `documents[].metadata`
+JSON string in memory. It counts only fixed known fields (`item_url`,
+`metadata_spo_item_weburi`, `citationUrl`, `ref_id`), original-host URL fields,
+and exact document-ID or native metadata-reference-ID equality against native
+marker references and SDK `file_citation.file_id`. No normalization, ordinal,
+filename or substring joins are used. Per-record conflicting original URLs
+are counted separately. Positive equality counts alone do not establish a
+documented binding, cross-record uniqueness, retrieval authorization, or
+permission to render a source; this observation does not change rendering.
+Values, arbitrary metadata keys, IDs and URLs are never exported.
 These answer matches and citation-shaped markers do not establish native source
 attribution, retrieval authorization, or correct grounding. Keep the flag off
 between bounded experiments.
@@ -104,6 +123,10 @@ fixed error category. It never logs the exception message or response body.
 If a native error names exactly one recognized provider action, only that
 fixed allowlisted action is recorded; absent, ambiguous, or unsupported actions
 remain `unknown`. This identifies a reported action, not the role to grant.
+For HTTP 429 only, a fixed allowlist of provider codes and a numeric
+`Retry-After` value bounded to one day can be retained; unsupported codes stay
+`unknown` and nonnumeric or out-of-range retry metadata stays null. No raw
+body/header, automatic retry or timeout change is introduced.
 
 Successful health, a sign-in redirect, and offline/browser fixtures do not prove
 live sign-in, source ACLs, native IQ delegation, model availability, citations,

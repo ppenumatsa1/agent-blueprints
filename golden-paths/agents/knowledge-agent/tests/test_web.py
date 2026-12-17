@@ -11,12 +11,18 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ImproperlyConfigured
 from django.test import Client, TestCase
 from django.test.utils import override_settings
-from openai import PermissionDeniedError
+from openai import PermissionDeniedError, RateLimitError
 from openai.types.responses.response_output_item import McpCall
 from openai.types.responses.response_output_message import ResponseOutputMessage
 
 from knowledge_agent.preflight import ReadFailure
-from knowledge_agent.web.diagnostics import NativeDiagnostic, record_unverified, summarize_answer
+from knowledge_agent.web.diagnostics import (
+    NativeDiagnostic,
+    record_unverified,
+    summarize_answer,
+    summarize_native_annotations,
+    summarize_native_source_references,
+)
 from knowledge_agent.web.identity import (
     DownstreamConsentRequired,
     SignInRequired,
@@ -24,7 +30,13 @@ from knowledge_agent.web.identity import (
     principal,
 )
 from knowledge_agent.web.identity import token as delegated_token
-from knowledge_agent.web.services import Answer, Document, read_agent, source_url
+from knowledge_agent.web.services import (
+    Answer,
+    Document,
+    annotation_url_observation,
+    read_agent,
+    source_url,
+)
 from knowledge_agent.web.services import answer as native_answer
 from knowledge_agent.web.services import documents as native_documents
 
@@ -210,6 +222,10 @@ class WebBoundaryTests(TestCase):
                 "error_category": "not_inspected",
                 "mcp_calls": None,
                 "answer": None,
+                "annotations": None,
+                "source_references": None,
+                "provider_error_code": None,
+                "retry_after_seconds": None,
                 "native_stage": "not_started",
                 "upstream_status": None,
                 "required_action": "unknown",
@@ -568,13 +584,18 @@ class WebBoundaryTests(TestCase):
         )
         request = Mock()
         request.session = {}
-        result = native_answer(request, "Question")
+        diagnostic = NativeDiagnostic()
+        result = native_answer(request, "Question", diagnostic)
         self.assertEqual(result.text, "Synthetic answer")
         self.assertEqual(
             result.citations,
             (Document("Authorized source", "https://synthetic.sharepoint.com/source"),),
         )
         self.assertEqual(request.session["agent_conversation_id"], "synthetic-conversation")
+        self.assertIsNotNone(diagnostic.annotations)
+        assert diagnostic.annotations is not None
+        self.assertEqual(diagnostic.annotations["annotation_type_counts"]["url_citation"], 2)
+        self.assertEqual(diagnostic.annotations["url_policy_accepted_count"], 1)
         self.assertEqual(token.call_count, 2)
         self.assertEqual(
             runtime.responses.create.call_args.kwargs["extra_headers"],
@@ -871,7 +892,30 @@ class WebBoundaryTests(TestCase):
                             }
                         ),
                     }
-                )
+                ),
+                ResponseOutputMessage.model_validate(
+                    {
+                        "type": "message",
+                        "id": "private-message-id",
+                        "role": "assistant",
+                        "status": "completed",
+                        "content": [
+                            {
+                                "type": "output_text",
+                                "text": "private-answer-canary",
+                                "annotations": [
+                                    {
+                                        "type": "url_citation",
+                                        "title": "private-title-canary",
+                                        "url": "https://synthetic.sharepoint.com/private-source",
+                                        "start_index": 0,
+                                        "end_index": 1,
+                                    }
+                                ],
+                            }
+                        ],
+                    }
+                ),
             ],
         )
         with self.assertLogs("knowledge_agent.web.diagnostics", level="INFO") as logs:
@@ -886,7 +930,108 @@ class WebBoundaryTests(TestCase):
             {"finance": 0, "hr": 1, "operations": 0, "other": 0},
         )
         self.assertIsNone(record["answer"])
+        self.assertEqual(record["annotations"]["annotation_type_counts"]["url_citation"], 1)
+        self.assertEqual(
+            record["annotations"]["url_host_class_counts"]["sharepoint_allowlisted"], 1
+        )
         self.assertNotIn("private", logs.records[0].getMessage())
+
+    @override_settings(KB_MCP_ENDPOINT="https://synthetic.search.windows.net/private-kb/mcp")
+    def test_native_annotation_categories_distinguish_host_from_renderer_policy(self) -> None:
+        marker = "\u30100:1\u2020private-title\u3011"
+        text = f"Answer {marker}"
+        urls = [
+            "https://synthetic.sharepoint.com/private-source",
+            "https://synthetic.sharepoint.com/private-source#page=1",
+            "https://synthetic.search.windows.net/private-kb/mcp",
+            "https://synthetic.search.windows.net/private-other",
+            "https://private-other.invalid/source",
+            "http://synthetic.sharepoint.com/private-source",
+        ]
+        annotations: list[dict[str, object]] = [
+            {
+                "type": "url_citation",
+                "url": url,
+                "title": "" if index == 2 else "private-title",
+                "start_index": len("Answer ") if index == 0 else 0,
+                "end_index": len(text) if index == 0 else 1,
+            }
+            for index, url in enumerate(urls)
+        ]
+        annotations[4]["start_index"] = True
+        annotations[5]["end_index"] = len(text) + 1
+        annotations.extend(
+            {"type": kind, "private-metadata": "private-canary"}
+            for kind in ("file_citation", "container_file_citation", "file_path", "private-kind")
+        )
+        summary = summarize_native_annotations(
+            [
+                {
+                    "type": "message",
+                    "status": "completed",
+                    "content": [{"type": "output_text", "text": text, "annotations": annotations}],
+                }
+            ],
+            classify_url=annotation_url_observation,
+            kb_endpoint_configured=True,
+        )
+        self.assertTrue(summary["inspected"])
+        self.assertEqual(
+            summary["annotation_type_counts"],
+            {
+                "url_citation": 6,
+                "file_citation": 1,
+                "container_file_citation": 1,
+                "file_path": 1,
+                "other": 1,
+            },
+        )
+        self.assertEqual(
+            summary["url_host_class_counts"],
+            {
+                "sharepoint_allowlisted": 2,
+                "kb_mcp_endpoint_exact": 1,
+                "search_service_https_other": 1,
+                "other_https": 1,
+                "invalid_or_non_https": 1,
+            },
+        )
+        self.assertEqual(summary["url_policy_accepted_count"], 2)
+        self.assertEqual(summary["title_present_count"], 5)
+        self.assertEqual(summary["policy_accepted_with_title_count"], 1)
+        self.assertEqual(summary["span_valid_count"], 4)
+        self.assertEqual(summary["span_marker_count"], 1)
+        self.assertNotIn("private", json.dumps(summary))
+        self.assertNotIn("https:", json.dumps(summary))
+
+    def test_native_annotation_absence_is_distinct_from_uninspected_output(self) -> None:
+        def summarize(content: object) -> dict[str, object]:
+            return dict(
+                summarize_native_annotations(
+                    [{"type": "message", "status": "completed", "content": content}],
+                    classify_url=annotation_url_observation,
+                    kb_endpoint_configured=False,
+                )
+            )
+
+        empty = summarize([{"type": "output_text", "text": "Answer", "annotations": []}])
+        self.assertTrue(empty["inspected"])
+        self.assertEqual(empty["completed_text_blocks"], 1)
+        self.assertEqual(empty["annotation_type_counts"]["url_citation"], 0)
+        for content in (
+            None,
+            [{"type": "output_text", "text": "Answer"}],
+            [{"type": "output_text", "text": "x" * (64 * 1024 + 1), "annotations": []}],
+            [{"type": "output_text", "text": "Answer", "annotations": [{}] * 129}],
+            [{"type": "output_text", "text": "Answer", "annotations": ["private-malformed"]}],
+        ):
+            with self.subTest(content_type=type(content).__name__):
+                unknown = summarize(content)
+                self.assertFalse(unknown["inspected"])
+                self.assertIsNone(unknown["annotation_type_counts"])
+                self.assertIsNone(unknown["url_host_class_counts"])
+                self.assertIsNone(unknown["url_policy_accepted_count"])
+                self.assertNotIn("private", json.dumps(unknown))
 
     def test_answer_metadata_does_not_infer_sources_from_text_or_partial_filenames(self) -> None:
         expected = {"finance": ["invoice.pdf"], "hr": ["handbook.pdf"]}
@@ -967,12 +1112,20 @@ class WebBoundaryTests(TestCase):
             configured = run_module("knowledge_agent.web.settings")
         self.assertEqual(configured["MCP_DIAGNOSTIC_EXPECTATIONS"], {})
 
+    @patch("knowledge_agent.web.services.summarize_native_source_references")
+    @patch("knowledge_agent.web.services.summarize_native_annotations")
     @patch("knowledge_agent.web.services.summarize_answer")
     @patch("knowledge_agent.web.services.summarize_mcp_calls")
     @patch("knowledge_agent.web.services.AIProjectClient")
     @patch("knowledge_agent.web.services.token")
     def test_native_response_is_not_inspected_without_diagnostic(
-        self, token: Mock, project: Mock, summarize: Mock, summarize_text: Mock
+        self,
+        token: Mock,
+        project: Mock,
+        summarize: Mock,
+        summarize_text: Mock,
+        summarize_annotations: Mock,
+        summarize_references: Mock,
     ) -> None:
         runtime = project.return_value.__enter__.return_value.get_openai_client.return_value
         runtime = runtime.__enter__.return_value
@@ -984,6 +1137,92 @@ class WebBoundaryTests(TestCase):
         self.assertEqual(native_answer(request, "Question").text, "Synthetic response")
         summarize.assert_not_called()
         summarize_text.assert_not_called()
+        summarize_annotations.assert_not_called()
+        summarize_references.assert_not_called()
+
+    def test_native_source_reference_observation_uses_exact_ids_and_native_urls_only(self) -> None:
+        original = "https://synthetic.sharepoint.com/private-source"
+        records = [
+            {"id": "0:1", "metadata": json.dumps({"item_url": original, "ref_id": "0:1"})},
+            {
+                "id": "private-file-id",
+                "metadata": json.dumps({"metadata_spo_item_weburi": original}),
+            },
+            {"id": "1", "url": original, "metadata": "{}"},
+            {"id": "private-other", "metadata": '{"item_url":"private-invalid"}'},
+            {
+                "id": "private-ambiguous",
+                "url": original,
+                "metadata": json.dumps({"item_url": original + "-other"}),
+            },
+        ]
+        output = [
+            {
+                "type": "mcp_call",
+                "server_label": "knowledge",
+                "name": "knowledge_base_retrieve",
+                "status": "completed",
+                "error": None,
+                "output": json.dumps({"documents": records}),
+            },
+            {
+                "type": "message",
+                "status": "completed",
+                "content": [
+                    {
+                        "type": "output_text",
+                        "text": "\u30100:1\u2020private-title\u3011",
+                        "annotations": [{"type": "file_citation", "file_id": "private-file-id"}],
+                    }
+                ],
+            },
+        ]
+        result = summarize_native_source_references(
+            output, original_url=source_url, classify_url=annotation_url_observation
+        )
+        self.assertTrue(result["inspected"])
+        self.assertEqual(result["counts"]["documents"], 5)
+        self.assertEqual(result["counts"]["document_id_marker_exact"], 1)
+        self.assertEqual(result["counts"]["metadata_ref_id_marker_original_url"], 1)
+        self.assertEqual(result["counts"]["document_id_sdk_file_original_url"], 1)
+        self.assertEqual(result["counts"]["ambiguous_original_url_records"], 1)
+        self.assertEqual(result["original_url_fields"]["item_url"], 2)
+        self.assertEqual(result["url_host_class_counts"]["sharepoint_allowlisted"], 5)
+        self.assertNotIn("private", json.dumps(result))
+        self.assertNotIn("https:", json.dumps(result))
+        for raw in ('{"documents":', "\n", '{"documents":[],"documents":[{}]}'):
+            output[0]["output"] = raw
+            unknown = summarize_native_source_references(
+                output, original_url=source_url, classify_url=annotation_url_observation
+            )
+            self.assertFalse(unknown["inspected"])
+            self.assertIsNone(unknown["counts"])
+
+    def test_rate_limit_metadata_is_allowlisted_numeric_and_excludes_untrusted_values(self) -> None:
+        for code, retry, expected_code, seconds in (
+            ("429", "17.5", "429", 17.5),
+            ("private-provider-value", "private-header", "unknown", None),
+            ("RateLimitExceeded", "900000", "RateLimitExceeded", None),
+            ("rate_limit_exceeded", "NaN", "rate_limit_exceeded", None),
+        ):
+            diagnostic = NativeDiagnostic(stage="responses_create")
+            diagnostic.capture(
+                RateLimitError(
+                    "private-error",
+                    body={"error": {"code": code, "message": "private-body"}},
+                    response=httpx2.Response(
+                        429,
+                        headers={"retry-after": retry},
+                        request=httpx2.Request("POST", "https://private.invalid"),
+                    ),
+                )
+            )
+            with self.assertLogs("knowledge_agent.web.diagnostics", level="INFO") as logs:
+                record_unverified("synthetic-correlation", diagnostic)
+            record = json.loads(logs.records[0].getMessage())
+            self.assertEqual(record["provider_error_code"], expected_code)
+            self.assertEqual(record["retry_after_seconds"], seconds)
+            self.assertNotIn("private", logs.records[0].getMessage())
 
     @patch("knowledge_agent.web.views.documents", return_value=[])
     def test_reset_discards_only_current_session_native_agent_conversation(
