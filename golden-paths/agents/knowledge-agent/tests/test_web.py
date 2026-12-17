@@ -253,6 +253,16 @@ class WebBoundaryTests(TestCase):
         )
         self.assertEqual(request.session["conversation_id"], "synthetic-conversation")
         self.assertEqual(token.call_count, 2)
+        self.assertEqual(
+            runtime.responses.create.call_args.kwargs["extra_body"],
+            {
+                "agent_reference": {
+                    "type": "agent_reference",
+                    "name": "synthetic-agent",
+                    "version": "1",
+                }
+            },
+        )
 
     @patch("knowledge_agent.web.services.AIProjectClient")
     @patch("knowledge_agent.web.services.token")

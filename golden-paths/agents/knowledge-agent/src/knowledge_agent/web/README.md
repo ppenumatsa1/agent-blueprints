@@ -35,6 +35,8 @@ configuration explicitly.
 
 Use ACA HTTPS ingress on port 8000, managed-identity ACR pull, minimum and maximum
 replicas of one, and readiness/liveness probes on `/healthz`. Set
+each probe's HTTP `Host` header to the exact allowed ACA hostname; the default
+`localhost` probe host is intentionally not an allowed public host. Set
 `KNOWLEDGE_TRUSTED_TLS_PROXY=1` only with the trusted ACA ingress. Health is
 unauthenticated and returns no configuration or dependency details. All data
 operations remain authenticated and CSRF-protected. Gunicorn access logging is

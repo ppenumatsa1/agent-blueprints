@@ -112,7 +112,7 @@ def answer(request: HttpRequest, question: str) -> Answer:
             input=question,
             max_output_tokens=1500,
             extra_body={
-                "agent": {
+                "agent_reference": {
                     "type": "agent_reference",
                     "name": settings.AGENT_NAME,
                     "version": settings.AGENT_VERSION,
