@@ -60,10 +60,13 @@ DOCX location spans of zero are not page numbers and must not be presented
 as page citations. Use `chunk_index_source(..., include_page_spans=False)`
 when page spans are unavailable, retaining the native item URI and body.
 
-The bounded `iq_diagnostics` helper keeps unsupported wrappers, truncated
-observations and unavailable source joins unknown. Structural counts and
-configured title matches do not prove that a model's citation marker joins
-a native source record, passage and item URI.
+The bounded `iq_diagnostics` helper observes exact TextContent types and
+closed protocol/source-key paths, types and array lengths, not scalar values.
+Unknown keys, including identifier-shaped names, are redacted. Unsupported
+wrappers, truncated observations and unavailable source joins stay unknown.
+The web adapter separately binds observed `documents` records to their own
+body/title/native source URI, not to an invented inline citation marker.
+Structural counts and configured title matches are not source-to-claim proof.
 
 ## Operator workflow
 
@@ -111,7 +114,8 @@ provide an unsupported-target bypass.
 | Operations native Content Understanding | A changed native CU run with image descriptions processed two DOCX documents without item errors. Administrative queries returned 16 nonempty chunks across two distinct parents, all four previously absent diagram labels, and native Office item URIs. Native permission projections remained enabled; a no-user direct index query returned none and a text-vector query returned results. The source was created and is now attached to the existing KB alongside HR and Finance. | Label presence does not establish diagram-edge fidelity. DOCX page spans were zero, and exact Graph item-URL comparison was unavailable. Native employee grounding, citations and ACL acceptance remain unverified. |
 
 The first Operations KB append returned 400 without changing the existing
-definition. Reconciliation retained the existing preview API contract and
+definition; the exact cause was not established.
+Reconciliation retained the existing preview API contract and
 documented `Prefer` header; the accepted append returned 200. Separate GA and
 preview GETs agreed on the accepted ETag and three source references. The GA
 definition matched the original intended append; preview readback added only

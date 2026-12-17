@@ -71,6 +71,42 @@ result is the "cannot answer" case, which demonstrates the native Voice and
 tool path with no observed expected facts, not grounded answers or native
 source-authorization enforcement.
 
+### Native preview web app
+
+Microsoft also documents **Build > Agents > knowledge-agent-voice > Channels >
+Preview web app**, with **Open web app** and **Copy web app link**.
+The [native channels article][voice-channels] makes this available when the
+endpoint supports the Responses protocol and describes browser sharing with
+people who already have access. Possession of the link is not authorization.
+The role required to open it is not documented; whether a runtime-only
+employee can open this deployment's preview remains unobserved.
+
+Use the existing authorized account and its own session. Record whether the
+page opens, a voice session starts, the knowledge tool runs, the answer
+contains source-supported facts or declines, and a source reference appears.
+Do not save audio/transcripts, use **Grant access**, add roles, publish an
+Agent Application or change the shared endpoint to make the preview work.
+Report an observed denial exactly rather than inferring a missing permission.
+
+### Runtime permission is not portal access
+
+The deployed endpoint's Entra (`AzureRbac`) runtime uses an `https://ai.azure.com`
+token and the
+`Microsoft.CognitiveServices/accounts/AIServices/endpoints/interact/action`
+data action. Foundry Agent Consumer includes that action. A private Azure
+`checkAccess` evaluation for an existing Consumer-only account returned runtime
+interaction allowed and agent read/write not allowed. This is a permission
+evaluation, not a successful runtime call or an observed portal denial.
+Separately, the channel owner observed the project portal's **No access**
+page in the existing Consumer-only employee session. No Voice runtime call
+was made as that employee. The playground and Channels tab were unavailable
+in that session; an account with project access must copy the preview link.
+Whether the employee can open that separate preview link is still unobserved.
+No preview link has yet been retrieved; CLI access does not establish a
+matching browser session or a completed interactive playground test.
+Neither the permission evaluation, portal denial nor preview documentation
+establishes employee-to-IQ propagation, grounding or citations.
+
 ## What is and is not established
 
 | Established (typed, as the operator) | Not established |
@@ -118,4 +154,5 @@ working channel. None of these limits moves a Phase 1 requirement to Phase 2.
 
 [voice-knowledge]: https://learn.microsoft.com/azure/foundry/agents/how-to/migrate-from-voice-live#reconnect-tools-and-knowledge
 [voice-mcp]: https://learn.microsoft.com/javascript/api/@azure/ai-projects/voiceagentmcptool
+[voice-channels]: https://learn.microsoft.com/azure/foundry/agents/how-to/voice-agent-channels-publish
 [iq-delegation]: https://learn.microsoft.com/azure/foundry/agents/how-to/configure-user-delegation#configure-delegated-access-for-foundry-iq

@@ -5,7 +5,36 @@ Past targets, commands, and statements of pending work describe their original
 scope. They are not current instructions, authorization, or gate results.
 See the [master checklist](master-checklist.md#current-work) for current work.
 
+## 2026-12-17 - Knowledge Agent native document links and closed-key observer
+
+Integrated web workstream `65bf13e` as `b257b82`, with both bounded observer
+deltas and their closed-key privacy fix. Observed native document records
+bind id/body/title/source URI; only approved SharePoint-host URLs and fixed
+native URI metadata fields produce deduplicated document links. No URL
+reconstruction or invented inline marker join. Empty completed retrieval
+suppresses model text with a fixed unavailable message, not an ACL-denial
+claim; unsupported/error/conflicting/unlinked nonempty results fail explicitly.
+Unknown diagnostic member names, including identifier-shaped canaries, redact.
+Clean combined source passed129 offline tests, Ruff41/format, strict mypy20,
+lock79, wheel and packaged native-record parsing. Published896ede6 separately
+passed26/26 hosted checks; the new head needs its own results.
+
+Private owner rollout receipts independently inspected: `65bf13e` Healthy,
+latest=ready, one replica/all traffic, health204 and diagnostic/export/probe
+flags off. Final live URI binding, same-user link opening and native persona
+acceptance remain unverified. Independent memoryK07, actual-context evaluation
+and export/privacy-queryK09 remain unaccepted; no publication gate or waiver.
+Channel owner additionally observed project-portal denial in the existing
+runtime-only employee session, not a Voice runtime denial. The native preview
+link's recipient behavior stays unobserved; no access was widened.
+
 ## 2026-12-17 - Knowledge Agent native CU and source attachment
+
+Clarified the native Voice preview-web-app option and runtime-versus-portal
+permission boundary from the channel workstream. A private permission
+evaluation is not a successful runtime call or observed portal denial.
+The preview's employee access, grounding and citations remain unverified;
+no role, endpoint or publishing change is selected by these instructions.
 
 Integrated the native CU child-index/skillset/source builders from `aa676a7`
 as `591694f`: semantic chunking, keyless CU and 1,536-dimension embeddings,

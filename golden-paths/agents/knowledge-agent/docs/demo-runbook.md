@@ -2,9 +2,11 @@
 
 ## Readiness boundary
 
-Checkpoint: December 17, 2026, HR body activation and minimal SDK tracing
-preparation; deployed native-envelope observer source remains `635ff1e`
-(workstream `4efbd46`), with separate Voice component `ebea87e`.
+Checkpoint: December 17, 2026, published CU/Voice/rehearsal batch `896ede6`.
+The later native-document web workstream `65bf13e` is deployed with diagnostics,
+telemetry and read probe off; its source attribution is distinct from the PR
+head. Separate managed Voice serves v2. Earlier diagnostic-persona observations
+do not establish source-link behavior on this final web runtime.
 This is a **partial-capability demo,
 not verified end-to-end grounded Q&A or Phase 1 acceptance**. The intended
 review is at 13:00 CST. The 09:45 CST first-cited-end-to-end target was missed.
@@ -42,11 +44,31 @@ SQL Server 2008 Production in the EPM Registered Servers figure. Expected
 WIN2008\DEMO1 and WIN2008\DEMO2 require an actual employee answer and usable
 native source/figure attribution; indexed chunk labels alone do not pass it.
 
+For Voice, the planned interactive route is the native portal playground as an
+account with agent read access; operator turns are not employee acceptance.
+The [native preview web app](../voice/knowledge-agent-voice/README.md#native-preview-web-app)
+is an alternative documented browser surface. Runtime-only employee access
+to that link remains unobserved, not a reason to grant broader access.
+The channel owner observed project-portal access denied in the existing
+Consumer-only employee session; no employee Voice runtime call was made.
+An account with project access must copy the preview link. Its recipient's
+ability to open that separate link is still unobserved; no preview link has
+yet been retrieved. CLI operator access does not establish an available
+matching browser session or a completed microphone test.
+Voice's observed tool execution/audio and empty result are not grounded,
+cited or employee-identity-propagated answers.
+
+Independent memory/evaluation/telemetry status remains incomplete:
+actual native follow-up/reset/cross-user K07, full case-bound evaluation with
+retrieved context, and runtime export/privacy-query K09 are unaccepted.
+Only long-term memory and Toolbox are Phase2. These technical evidence gaps
+do not gate integration publication or waive acceptance.
+
 ## Capability evidence
 
 | Capability | Verified observation | Demonstration limit |
 | --- | --- | --- |
-| Deployed web entry point | Latest recorded observer revision attributed to `4efbd46`: readback reports Healthy, latest=ready, one replica, all traffic, diagnostic flag off, expected-title configuration removed and `/healthz` HTTP 204. Normal Employee B sign-in/banner/four-link listing restored without another question. | Health does not exercise sign-in/model/retrieval/telemetry dependencies. Source tags are attribution, not cryptographic source provenance. |
+| Deployed web entry point | Latest readback attributed to `65bf13e`: Healthy, latest=ready, one replica, all traffic, diagnostics/telemetry/read-probe off, expected-title configuration removed and `/healthz` HTTP204. Native document-link parsing is included. | Health does not exercise sign-in/model/retrieval/telemetry dependencies. Final runtime URI-field binding, same-user link opening and integrated acceptance remain unverified. Source tags are attribution, not cryptographic source provenance. |
 | Web sign-in and source listing | Web owner observed actual administrator consent, managed-identity client authentication and delegated listing of six files on that deployed revision. | Administrator-only observation, not Employee A/B or primary authorization. Rehearsal must use a currently authenticated authorized session; never impersonate a persona. |
 | Visible sign-in identity and employee access | The validated banner initially identified both empty-list windows as the primary account, correcting profile-based attribution. Later observations verified Employee B and two Finance/two Operations files with no HR names; a separate HR-list AccessDenied explicitly identified B. After an expired-session question returned sign-in required, standard sign-in restored Employee A's actual server banner and two HR links through the approved desktop interface. | Both source-list views were observed, not native Search/IQ enforcement. The earlier stale banner was not current authentication and that rejected question made no retrieval test. No credential/token access or persona substitution. |
 | Source material | Administrator readback confirmed six filenames and three scoped library ACLs. Six local fixture hashes and inspected source facts are recorded separately. | Filename/ACL metadata does not prove uploaded bytes, item-level ACL inheritance, native indexing or a cited answer. |
@@ -60,6 +82,7 @@ native source/figure attribution; indexed chunk labels alone do not pass it.
 | Finance metadata diagnostic | A separate one-shot Finance-only indexer completed 2 processed/0 failed. Filename-only semantic fields and permission filtering are configured; content and ACL fields are non-retrievable. Source creation 201/readback 200; conditional KB update 204 was reconciled by GET 200 with HR+Finance membership and unrelated settings preserved. | No content exposure. Configuration and successful indexing do not establish populated permissions, end-user allow/deny or grounded Finance answers. |
 | Changed HR metadata refresh | Separately authorized filename/semantic metadata change required one reset/run: 2 processed/0 failed, zero errors/one warning. Source update 204/readback 200; original content/ACL fields, indexer definition and KB definition unchanged. | Necessary changed-metadata ingestion, not an unchanged diagnostic replay or ACL-denial acceptance. It did not expose content; later body activation is separate. Do not repeat unchanged diagnostics. |
 | HR body activation | Actual index/source 204 readbacks enable native content retrieval, add a source item URI and body semantic configuration. Only existing-field change is content retrievable false-to-true; permission filtering, UserIds/GroupIds and indexer remain unchanged. Separate authoritative GET reconciles the acknowledged run: 2 processed/0 failed, zero errors/one folder-ACL warning. Administrative inspection matched one handbook body, 15,673 characters, to all 76 source windows on pages 3/6/11 and the approved source URI. | Actual body-indexing component, not an employee IQ answer, citations or ACL pass. The earlier index-update receipt recorded reset 0/0, not run completion; only the separate GET establishes success. No replay. No-user native KB read returned no HR references, not employee/Teams/MCP authorization evidence. |
+| Later native CU and three-source KB | Finance4chunks from two raster PDFs with correct item URIs/page spans; Operations16chunks from two DOCX parents with inspected diagram labels/native Office URIs. Native permission projections preserved. Accepted Operations append200 followed a rejected400; separate GA/preview GETs reconcile one ETag, three references and only nullable preview defaults, preserving HR/Finance references and the Operations index. | Administrative component checks, not employee grounding, citations or ACL acceptance. Diagram-edge fidelity and exact Operations Graph URI comparison unverified; zero DOCX spans are not page citations. The rejected append's cause is unknown. |
 | Actual Employee A HR functional answer | After standard sign-in, the coordinator observed a security-training answer and a source-shaped marker. Independent comparison confirmed semantic support in handbook page10. | No supported source links or inspected native tool output/source-to-marker join. Corroborated functional answer, not native grounding/citation/allow-deny acceptance. |
 | Actual Employee B HR body question | One question completed: 147-character answer, no matches for two private body markers, zero native citation links, no alerts and four listing links on the unchanged diagnostic-off runtime. | Correlation and native MCP execution were not observed; marker absence/model response is not native denial proof. No retry. Actual allowed/denied IQ answers and citations remain unverified. |
 | Content Understanding component | GA `2025-11-01` `prebuilt-layout` processed the exact hash-matched Finance invoice and statement: 202 then Succeeded, respectively one/two pages and three tables each. Independent GET-only verification confirmed expected amounts/labels in the same table rows and valid table structure. | Direct OCR/layout component only, not SharePoint/indexed CU, Operations images/diagrams, a Finance answer/citation, persona authorization or K02 acceptance. No defaults/models/roles/infrastructure changes or retained extracted content. |
@@ -220,6 +243,19 @@ invented expected answers.
 
 ## Source and evidence pins
 
+- Native-document candidate `b257b82` integrates workstream `65bf13e` plus
+  observers `0caf8b5`/`1fd830f` and closed-key privacy fix `cada320`.
+  Clean combined source passed129 offline tests, Ruff41/format, strict
+  mypy20, lock79, wheel and packaged native-record parsing. The web owner's
+  separate `65bf13e` rollout is healthy with diagnostics/export/probe off;
+  final live source-link and persona acceptance is not inferred.
+  Published `896ede6` separately passed26/26 hosted checks.
+- Published `896ede6` includes native CU builders `591694f` (workstream
+  `aa676a7`) and curated Voice/rehearsal `da49e48`. Exact clean code archive
+  `591694f` passed119 offline tests, Ruff39/format, strict mypy19, lock79,
+  standalone wheel and packaged CU/tracing imports. Published `f9e453f`
+  passed26/26 hosted checks; each later head needs its own results.
+  These code/evidence pins do not assert that the PR head is deployed.
 - Published tracing/lifecycle batch `f9e453f` integrates dependency pins
   `a8cbd4a`, module `46f48d0` (workstream `956113a`), read probe `8559514`
   (`9fddee8`) and lifecycle `a2c3776` (`2b41457`). Exact clean code archive

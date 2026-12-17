@@ -19,6 +19,29 @@ acceptance, a guardrail decision or telemetry-export evidence.
 
 ## Demo integration checkpoint
 
+The later native-document batch `b257b82` integrates observed named-agent
+`documents` records, strict same-record id/body/title/source-URI binding,
+approved SharePoint-host links and deduplicated document references.
+Only fixed native URI metadata keys may replace backing-index URLs;
+no URL is reconstructed and no inline marker-to-claim join is invented.
+Unknown nonempty/error/conflicting/unlinked results fail explicitly.
+Completed empty native results return a fixed unavailable message instead
+of model text; that is not proof of an explicit native ACL denial.
+The bounded observer exposes only closed protocol-key paths/types/counts;
+unknown keys, including identifier-shaped private canaries, are redacted.
+Clean combined code passed129 offline tests, Ruff41/format, strict mypy20,
+lock79, standalone wheel and packaged native-record parsing.
+
+The web owner deployed workstream `65bf13e`; independent receipt inspection
+shows Healthy/latest=ready, one replica/all traffic, health204,
+diagnostics/telemetry/read-probe off and expected-title configuration removed.
+This is rollout/health evidence, not actual same-user source-link opening or
+observed native metadata-URI-field binding on that final runtime.
+Published `896ede6` separately passed26/26 hosted checks;
+the later parser batch requires its own exact-head results.
+Independent native memory K07, full actual-context evaluation and runtime
+export/privacy-query K09 remain unaccepted; no new publication gate.
+
 The later HR body change enables the existing content field's retrieval,
 adds an item URI and body semantic configuration, and updates the existing
 knowledge source to body/name search and id/name/content/URI return fields.
