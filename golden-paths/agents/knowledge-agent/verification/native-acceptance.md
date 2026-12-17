@@ -124,22 +124,30 @@ merely to prove correlation. If sensitive rows or attributes are present, stop
 export according to the approved operating procedure and keep the privacy
 check failed; do not simply hide the rows from the verifier.
 
-### Separate client-SDK readback component
+### Separate client-SDK telemetry component
 
 The opt-in [client module](../src/knowledge_agent/telemetry.py) is deliberately
 narrower than the server stream above. It uses native Azure Core tracing for
-the SDK agent-version GET and an Entra-authenticated Azure Monitor exporter
-with the web managed identity. Its closed exporter projection permits only
-that operation's fixed metadata and correlation/timing, suppressing content,
+the SDK agent-version GET, plus the SDK's own conversation/response
+instrumentation, and an Entra-authenticated Azure Monitor exporter with the
+web managed identity. Its closed projection separates `native.agent.get_version`
+from `native.conversation.create` and `native.response.create`. It retains
+fixed operation/status metadata, timing, opaque trace/span IDs and known SDK
+error class names, suppressing content, conversation/response IDs, model, tokens,
 URLs, identities, host resources, events, links, trace state and exception
-descriptions. GenAI instrumentation and all content capture remain off;
+descriptions. The SDK's experimental GenAI tracing gate enables native spans
+only; all content capture remains off, and
 propagation, offline storage and exporter side-channel collection are disabled.
 
-The six focused offline tests include actual pinned exporter conversion with
-transmission mocked. They are not native ingestion or privacy-query evidence.
-An actual SDK GET span, accepted ingestion and independently read stored trace
-with count-only privacy checks can establish this component only. They do
-not establish a model/agent-server operation or per-surface K09 coverage.
+Focused offline tests drive the installed SDK with synthetic MockTransport and
+the actual pinned exporter conversion with transmission mocked, including
+success and denial. They are not native ingestion or privacy-query evidence.
+Probe freshness/result fields cannot describe question-path export. Each
+question-path SDK call is its own root: no server-side IQ correlation, HTTP
+status or per-question trace-ID log is established. Actual selected SDK spans,
+accepted ingestion and independently read stored traces with count-only
+privacy checks can establish this component only. They do not establish
+agent-server/tool tracing, complete user-turn or per-surface K09 coverage.
 Do not enable the server-side stream or broaden the allowlist just to obtain
 a successful exporter result. Missing or denied query evidence stays unverified.
 

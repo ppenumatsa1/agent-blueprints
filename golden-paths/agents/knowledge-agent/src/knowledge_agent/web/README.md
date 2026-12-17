@@ -140,11 +140,21 @@ Earlier live candidates wrongly required an original-file URI and returned
 That restriction is removed here. Existing receipts captured only rendered
 link counts after SharePoint filtering, not the SDK annotations themselves;
 they cannot prove native annotations present or absent. The corrected path
-is offline-tested. Its worker image rollout/readback is Healthy with all
-diagnostic/export/probe flags off and the exact KB endpoint configured;
-current employee/native citation acceptance is still pending. Image source
-and public PR head are distinct. The previous uncited native-client fallback
-is retained as explicit rollback, with its older diagnostics kept disabled.
+is offline-tested. Its worker image was healthy, but one actual Finance turn
+failed unavailable/no Answer. The already-submitted HR turn matched approved
+claims with zero rendered supported links; native citation binding remains
+unverified. The restricted HR turn was not submitted after abort. A nearby
+SDK timeout is not request-correlated root-cause evidence.
+One authorized rollback restored the authenticated uncited native-client
+`a77fb50` fallback: Healthy/latest=ready/one/all traffic/health204, all three
+flags off, optional KB/expected-title/telemetry destination absent. Fresh
+recovery Finance verification passed the functional original-source comparison
+on one question,390characters/two markers/zero rendered supported links;
+native binding remains unverified. Symptom absence on this turn is not
+root-cause evidence. No HR/nonce cases were repeated on recovery.
+Employee windows were released for user rehearsal; all UI/deployments are frozen, older
+diagnostics stay disabled, and full cited demo is not ready. Image source
+and public PR head remain distinct; new telemetry code is not deployed.
 
 Native source citations do not require direct SharePoint-original URLs.
 Missing rendered links alone do not disprove genuine native reference,
@@ -155,9 +165,10 @@ Opt-in tracing starts once in the WSGI worker using
 The exporter credential is separate from the SDK read's delegated user
 credential. Worker shutdown flushes/closes tracing before closing the exporter
 credential. Disabled tracing creates neither credential nor exporter.
-Only the selected native `AgentsOperations.get_version` span is exported;
-no web, model-content, Graph, or sign-in tracing is enabled. Outgoing trace
-and baggage propagation is disabled. See `knowledge_agent.telemetry` for the
+Only the selected native `AgentsOperations.get_version` probe span and the SDK's
+native conversation/response question-path spans are exported, under separate
+fixed names; no web, model-content, Graph, or sign-in tracing is enabled. Outgoing
+trace and baggage propagation is disabled. See `knowledge_agent.telemetry` for the
 closed metadata allowlist.
 
 The authenticated probe serializes read checks and flushes prior spans before

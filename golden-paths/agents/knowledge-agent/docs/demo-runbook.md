@@ -4,13 +4,19 @@
 
 Checkpoint: December 17, 2026. Published `6fc2450` separately passed26/26
 hosted checks; later heads need their own results, independently of live
-acceptance. Current live image source is workstream `567e66c`, the corrected
-SDK-only citation candidate, not the public PR head/full project tree.
-Independent receipt inspection verifies Healthy/latest=ready, one/all traffic,
-health204, diagnostics/export/probe off and exact selected KB endpoint match.
-The three current employee flows and native citations remain unverified.
-Earlier authenticated **uncited** `a77fb50` is retained as explicit rollback,
-not the current runtime. The native delegated-user route is unchanged.
+acceptance. Current live image source is the expressly authorized authenticated
+**uncited** `a77fb50` recovery, not the public PR head or corrected `567e66c`
+candidate. Independently inspected owner receipts verify one rollback202,
+latest=ready/Healthy/one/all traffic/health204 and diagnostic/export/probe off;
+optional KB, expected-title and telemetry-destination settings are absent.
+Fresh actual recovery Finance verification passed the original-source
+functional comparison: one amount-free question,390characters/all six
+relationships/previous balance/explicit reconciliation, two shaped markers
+and zero rendered supported links. Native binding remains unverified.
+The unavailable symptom was absent for this turn, not diagnosed.
+Rollouts and employee submissions are frozen;
+the older helper's diagnostics must stay off. Full cited demo is **not ready**.
+The native delegated-user route is unchanged.
 Separate managed Voice serves v2.
 This is a **partial-capability demo,
 not verified end-to-end grounded Q&A or Phase 1 acceptance**. The intended
@@ -77,8 +83,18 @@ reconciliation matching original raster pages. Three markers and zero
 supported links were observed; source-to-marker binding remains unverified,
 not failed solely for absent original URLs. **Do not enable diagnostics
 on this older helper.** Native citations/full K02 and the full three-flow
-sequence remain unaccepted. Do not carry those results to the current
-`567e66c` rollout; evaluation owns its fresh three-flow check.
+sequence remain unaccepted. These earlier results are not fresh recovery passes.
+The separate fresh recovery turn above is functional-only; no HR/nonce case
+was repeated, and the prior candidate HR view is not recovery acceptance.
+Both employee windows were released for the user's rehearsal.
+
+The final bounded `567e66c` receipt establishes one Finance question failed
+unavailable/no Answer, while the already-submitted HR turn returned369characters
+matching eight approved handbook claims, one shaped marker and zero rendered
+supported links. Native citation binding is unverified; the restricted HR turn
+was not submitted after abort. An owner-reported SDK timeout in the window is
+temporal metadata only, not request-correlated root cause or HTTP status.
+The subsequent rollback readback is health evidence, not employee acceptance.
 
 For Voice, the planned interactive route is the native portal playground as an
 account with agent read access; operator turns are not employee acceptance.
@@ -106,7 +122,7 @@ do not gate integration publication or waive acceptance.
 
 | Capability | Verified observation | Demonstration limit |
 | --- | --- | --- |
-| Deployed web entry point | Latest independently inspected `567e66c` readback: Healthy/latest=ready, one/all traffic, health204, diagnostic/export/probe flags off, expected-title settings removed and exact KB endpoint match. Actual artifact source is the worker commit, not the PR head/full tree. | Current three-flow/citation/ACL acceptance pending. Earlier stablea77 Finance411 and bounded nonce results are historical, not this rollout's passes. Its explicit uncited rollback is retained; older diagnostics must stay off. Source attribution is not cryptographic provenance. |
+| Deployed web entry point | Latest independently inspected recovery: one authorized rollback202 to authenticated uncited `a77fb50`, Healthy/latest=ready, one/all traffic, health204, diagnostic/export/probe off and no optional KB/expected-title/telemetry destination. Fresh recovery Finance390/one question passed original-source functional comparison; two markers/zero supported links. Runtime source is not the PR head. | Native binding unverified/full cited demo not ready. Failed567 Finance/no Answer and functional HR369/zero rendered links are historical to that candidate; earliera77Finance411/nonce results are not recovery passes. No HR/nonce repeated on recovery. Employee windows released; all UI/deployments frozen/older diagnostics off. |
 | Web sign-in and source listing | Web owner observed actual administrator consent, managed-identity client authentication and delegated listing of six files on that deployed revision. | Administrator-only observation, not Employee A/B or primary authorization. Rehearsal must use a currently authenticated authorized session; never impersonate a persona. |
 | Visible sign-in identity and employee access | The validated banner initially identified both empty-list windows as the primary account, correcting profile-based attribution. Later observations verified Employee B and two Finance/two Operations files with no HR names; a separate HR-list AccessDenied explicitly identified B. After an expired-session question returned sign-in required, standard sign-in restored Employee A's actual server banner and two HR links through the approved desktop interface. | Both source-list views were observed, not native Search/IQ enforcement. The earlier stale banner was not current authentication and that rejected question made no retrieval test. No credential/token access or persona substitution. |
 | Source material | Administrator readback confirmed six filenames and three scoped library ACLs. Six local fixture hashes and inspected source facts are recorded separately. | Filename/ACL metadata does not prove uploaded bytes, item-level ACL inheritance, native indexing or a cited answer. |
@@ -127,7 +143,7 @@ do not gate integration publication or waive acceptance.
 | Native visual component | One GA `prebuilt-documentSearch` request processed the exact hierarchy image embedded in the Operations DOCX, using request-local existing model mappings. Independent GET verified source hashes, Succeeded, five figures, source/span metadata and expected labels/hierarchy terms in generated descriptions, without warnings. | The image, not the Office document, was submitted. Figure kind was not a native field. No exact edge direction/parentage, Office ingestion, indexed IQ, persona or K03 acceptance. No global defaults/role/index changes; a failed GET recovered the same operation without duplicate analysis. |
 | Model input filtering | A corrected harmless synthetic direct-model injection probe returned HTTP 400 `content_filter`, parameter `prompt`, under the observed DefaultV2 deployment policy. | Native model INPUT intervention only, not a selected custom agent policy, tool-response guardrail, employee-path result or K08 pass. |
 | Evaluation/metrics | One actual direct synthetic model observation was scored natively with supplied synthetic context: four quality scores 5/5, four safety severities 0/7. Original quality validation failed; explicit response mapping fixed the separate revised run. | Component compatibility only, not IQ retrieval, K01-K09, persona authorization or guardrail intervention. Aggregate status metrics are not distinct requests or K09 trace/export evidence. |
-| Minimal SDK tracing preparation | Default-off native exporter/tracer, WSGI lifecycle and authenticated fixed-target read probe; closed `AgentsOperations.get_version` metadata projection. Clean a2c3776 candidate passed113 offline tests/lint/types/lock/wheel/import and packaged disabled-startup health204/probe404; published f504bda passed all26 hosted checks. | SDK reads use delegated user credentials; export uses separate MI. Private receipt separates SDK/export/flush status and rejects stale-trace success. No actual stored span/export/privacy query. Not server/GenAI/user-turn/cross-channel tracing or K09; later heads need their own checks. |
+| Minimal SDK tracing preparation | Default-off native exporter/tracer, WSGI lifecycle and authenticated fixed-target read probe. The closed projection separates `AgentsOperations.get_version` from native SDK conversation/response spans named `native.conversation.create` and `native.response.create`. Code preparation only; not deployed during recovery/rehearsal. | SDK calls use delegated user credentials; export uses separate MI. Each question-path SDK call is its own root, without HTTP status, server-side IQ correlation or per-question trace-ID logging. Only fixed metadata/timing/opaque trace IDs and known SDK error classes survive; no content, native conversation/response IDs, model, tokens, events, URLs or baggage. Probe freshness remains separate. Offline SDK/exporter tests are not stored spans/export/privacy-query acceptance, complete user-turn/cross-channel tracing or K09. |
 | Teams | Fresh GET-only check retained Responses/Entra/`@latest`/`not_published`. Policy GET returned 403 with a token lacking the documented delegated policy-read scope. | No publish/package POST or install; 403 does not prove tenant policy prohibits installation. No new consent requested. Direct native publishing documents no citations. |
 | Separate managed Voice component | Last verified served Voice is v2/`@latest`, one native IQ MCP tool, `store: false`; v1 is rollback. Two operator typed turns listed one tool, received retrieval-completion events without reported errors, empty results and audio, with no expected facts/titles/citations. See the [artifact and playground steps](../voice/knowledge-agent-voice/README.md). | Native tool/audio component, not a grounded employee answer, source-user propagation, native denial or K06. Mic/STT/playback, retention/deletion and usable citations unverified. No access widened; ordinary text agent unchanged. |
 

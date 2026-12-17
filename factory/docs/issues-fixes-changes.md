@@ -5,6 +5,37 @@ Past targets, commands, and statements of pending work describe their original
 scope. They are not current instructions, authorization, or gate results.
 See the [master checklist](master-checklist.md#current-work) for current work.
 
+## 2026-12-17 - Knowledge Agent guarded recovery and question-path telemetry
+
+Independently inspected final567 employee evidence: one Finance turn failed
+unavailable/no Answer; the already-submitted HR turn matched eight approved
+source claims in369characters, with one marker/zero rendered supported links.
+Native citation binding is unverified; restricted HR was not submitted after
+abort. A nearby owner-reported SDK timeout is temporal metadata only, not
+request-correlated root cause or HTTP status.
+
+One explicitly authorized rollback202 restored authenticated uncited a77fb50.
+Independent owner-receipt inspection confirms latestready/Healthy/one/all
+traffic/health204, flags000 and no optionalKB/expectedtitles/telemetrydestination.
+Fresh actual recovery Finance390/one amount-free question passed original-source
+functional comparison: all six relationships/previous balance/explicit bank
+reconciliation, two markers/zero rendered supported links/native binding
+unverified. Unavailable absent on this turn is not root-cause evidence.
+No HR/nonce repeated; historical a77 passes are not inherited. Employee
+windows released for user rehearsal; UI/deployments frozen, older diagnostics off, full cited demo
+not ready. Runtime image source remains separate from the public PR head.
+
+Integrated Sourcebed21af's default-off native SDK conversation/response
+instrumentation and real SDK/MockTransport/exporter privacy tests. Fixed-name
+closed metadata spans are separate from probe freshness; no payloads/native
+conversation or response IDs/URLs/model/tokens/events/baggage. Each SDK call
+is its own root, without HTTP status, server-IQ correlation or per-question
+trace-ID log. Isolated candidate136 tests/Ruff41/format/strictmypy20/lock79,
+standalone wheel and packaged disabled-telemetry import passed. An initial
+offline wheel attempt lacked cached pinned hatchling; the configured feed
+built it without a version or source change.
+This PR-only code is not deployed or stored-runtime/K09 acceptance.
+
 ## 2026-12-17 - Knowledge Agent SDK-only rollout evidence
 
 Independently inspected the authorized owner rollout/readback of worker

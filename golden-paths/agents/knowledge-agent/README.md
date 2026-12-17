@@ -44,10 +44,12 @@ memory and Toolbox are Phase 2. See the [approved delivery plan](docs/delivery-p
 - Pinned native evaluation check/submit/collect harness and metadata-only
   metrics instructions. No native score, guardrail intervention, trace export,
   Teams or voice acceptance is inferred from these tools.
-- Default-off [native SDK readback telemetry](src/knowledge_agent/telemetry.py)
+- Default-off [native SDK telemetry](src/knowledge_agent/telemetry.py)
   with pinned exporter/tracer dependencies and a closed metadata projection.
-  It covers only the SDK agent-version GET, not model, conversation, server-side
-  Foundry or cross-channel tracing. Offline privacy tests are not K09 acceptance.
+  It exports the SDK agent-version GET probe and, separately named, the SDK's
+  native conversation/response spans for the question path. It does not trace
+  server-side Foundry, tool, web or cross-channel work. Offline privacy tests
+  are not K09 acceptance.
 
 ## Standalone development
 
@@ -116,17 +118,28 @@ The authenticated fixed-target read probe additionally requires
 Its private receipt separates delegated SDK status from MI export/flush status
 and never returns native IDs or agent metadata to the browser.
 
-The native Azure Core tracer and Azure Monitor exporter retain trace/span IDs,
-timing and only fixed operation/status metadata for `AgentsOperations.get_version`.
-The exporter drops every other span; it removes unapproved values, URLs, identities,
-events, links, trace state, status descriptions and host-derived resources.
-GenAI/content capture, propagation, statsbeat, SDK statistics, resource metrics,
-control-plane collection and offline storage are disabled. No Distro or
-incoming HTTP/log/metric auto-instrumentation is installed.
+The native Azure Core tracer, the SDK's own conversation/response instrumentation
+and the Azure Monitor exporter retain trace/span IDs, timing and status for two
+separately named groups. The agent-version GET probe is exported as
+`native.agent.get_version`. The question path is exported only as
+`native.conversation.create` and `native.response.create`, with a fixed
+operation name and, on failure, an OpenAI SDK exception class name from a closed
+list. A probe is never labelled as question-path tracing, and question spans
+never update the probe's trace/result fields. The exporter drops every other
+span; it removes unapproved values (including prompts, answers, conversation and
+response IDs, model, host and token counts), URLs, identities, events, links,
+trace state, status descriptions and host-derived resources.
+SDK content capture, trace-context and baggage propagation, statsbeat, SDK
+statistics, resource metrics, control-plane collection and offline storage are
+disabled. The SDK's experimental GenAI tracing gate is enabled only so its native
+spans exist. No Distro or incoming HTTP/log/metric auto-instrumentation is
+installed. A denied or failed SDK call still exports a failure span with no
+provider text; there is no HTTP status attribute on these spans.
 
 An accepted export must still be correlated with the actual stored operation
 and privacy-query evidence. Successful initialization, mocked transmission,
 an HTTP ingestion response or a force-flush result alone is insufficient.
 The [native privacy protocol](verification/native-acceptance.md#verify-privacy-before-enabling-trace-export)
-continues to govern verification. This narrow compatibility component does
-not establish agent-server tracing, web/Teams/voice coverage or K09 acceptance.
+continues to govern verification. These spans cover only the SDK client calls.
+They do not establish agent-server, tool, source-authorization, web, Teams or
+voice tracing, or K09 acceptance, and offline tests are not stored telemetry.

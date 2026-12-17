@@ -8,6 +8,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from threading import Lock
 
+from azure.ai.projects.telemetry import AIProjectInstrumentor
 from azure.core.credentials import TokenCredential
 from azure.core.settings import settings as azure_settings
 from azure.monitor.opentelemetry.exporter import AzureMonitorTraceExporter
@@ -21,7 +22,7 @@ from opentelemetry.sdk.trace.export import (
     SpanExporter,
     SpanExportResult,
 )
-from opentelemetry.trace import SpanContext, Status
+from opentelemetry.trace import SpanContext, SpanKind, Status
 from opentelemetry.util.types import AttributeValue
 
 _LOG = logging.getLogger(__name__)
@@ -35,7 +36,33 @@ _RESOURCE = Resource(
     }
 )
 _METHODS = frozenset({"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"})
-_OPERATIONS = frozenset({"chat", "create_response", "get_agent", "create_conversation"})
+_OPERATIONS = frozenset(
+    {"chat", "create_response", "get_agent", "create_conversation", "responses"}
+)
+_PROVIDER = "microsoft.foundry"
+# Native question-path spans emitted by AIProjectInstrumentor; exported under fixed names.
+_QUESTION_SPANS = {
+    "create_conversation": "native.conversation.create",
+    "responses": "native.response.create",
+}
+# SDK-owned exception class names only; messages and stack traces are never exported.
+_ERROR_TYPES = frozenset(
+    {
+        f"openai.{name}"
+        for name in (
+            "APIConnectionError",
+            "APITimeoutError",
+            "AuthenticationError",
+            "BadRequestError",
+            "ConflictError",
+            "InternalServerError",
+            "NotFoundError",
+            "PermissionDeniedError",
+            "RateLimitError",
+            "UnprocessableEntityError",
+        )
+    }
+)
 _EXPORT_LOGGERS = (
     "azure.monitor.opentelemetry.exporter.export._base",
     "azure.monitor.opentelemetry.exporter.export.trace._exporter",
@@ -54,7 +81,19 @@ def _context(value: SpanContext | None) -> SpanContext | None:
     return SpanContext(value.trace_id, value.span_id, value.is_remote, value.trace_flags)
 
 
-def _metadata_span(span: ReadableSpan) -> ReadableSpan:
+def _question_name(span: ReadableSpan) -> str | None:
+    original = span.attributes or {}
+    operation = original.get("gen_ai.operation.name")
+    if (
+        span.kind is not SpanKind.CLIENT
+        or original.get("gen_ai.provider.name") != _PROVIDER
+        or not isinstance(operation, str)
+    ):
+        return None
+    return _QUESTION_SPANS.get(operation)
+
+
+def _metadata_span(span: ReadableSpan, question_name: str | None = None) -> ReadableSpan:
     original = span.attributes or {}
     attributes: dict[str, AttributeValue] = {}
     method = original.get("http.request.method", original.get("http.method"))
@@ -64,12 +103,18 @@ def _metadata_span(span: ReadableSpan) -> ReadableSpan:
         name = f"native.http.{method}"
     elif span.name == "AgentsOperations.get_version":
         name = "native.agent.get_version"
+    if question_name is not None:
+        name = question_name
     status = original.get("http.response.status_code", original.get("http.status_code"))
     if type(status) is int and 100 <= status <= 599:
         attributes["http.response.status_code"] = status
     operation = original.get("gen_ai.operation.name")
     if isinstance(operation, str) and operation in _OPERATIONS:
         attributes["gen_ai.operation.name"] = operation
+    error_type = original.get("error.type")
+    if question_name is not None and isinstance(error_type, str) and error_type in _ERROR_TYPES:
+        # The exporter omits the semantic-convention error.type key, so use a fixed custom key.
+        attributes["native.error.type"] = error_type
     return ReadableSpan(
         name=name,
         context=_context(span.context),
@@ -86,7 +131,12 @@ def _metadata_span(span: ReadableSpan) -> ReadableSpan:
 
 
 class MetadataOnlyExporter(SpanExporter):
-    """Keep native span correlation/timing, with a closed metadata allowlist."""
+    """Keep native span correlation/timing, with a closed metadata allowlist.
+
+    Probe fields describe only ``AgentsOperations.get_version`` exports. Question-path
+    fields describe only native conversation/response spans, so one never stands in for
+    the other.
+    """
 
     def __init__(self, delegate: SpanExporter) -> None:
         self.delegate = delegate
@@ -94,21 +144,34 @@ class MetadataOnlyExporter(SpanExporter):
         self.last_trace_id: str | None = None
         self.last_http_status: int | None = None
         self.last_span_count = 0
+        self.question_span_count = 0
+        self.last_question_result: SpanExportResult | None = None
+        self.probe_export = False
 
     def export(self, spans: Sequence[ReadableSpan]) -> SpanExportResult:
-        # This component proves the selected SDK readback, not general web/model tracing.
-        safe = [
+        probe = [
             _metadata_span(span) for span in spans if span.name == "AgentsOperations.get_version"
         ]
-        if not safe:
-            return SpanExportResult.SUCCESS
-        self.last_span_count = len(safe)
-        if safe and safe[0].context:
-            self.last_trace_id = format(safe[0].context.trace_id, "032x")
-        self.last_result = self.delegate.export(safe)
-        if self.last_result is not SpanExportResult.SUCCESS:
+        question = [_metadata_span(span, name) for span in spans if (name := _question_name(span))]
+        outcome = SpanExportResult.SUCCESS
+        if probe:
+            self.last_span_count = len(probe)
+            if probe[0].context:
+                self.last_trace_id = format(probe[0].context.trace_id, "032x")
+            self.probe_export = True
+            try:
+                self.last_result = self.delegate.export(probe)
+            finally:
+                self.probe_export = False
+            outcome = self.last_result
+        if question:
+            self.last_question_result = self.delegate.export(question)
+            self.question_span_count += len(question)
+            if outcome is SpanExportResult.SUCCESS:
+                outcome = self.last_question_result
+        if outcome is not SpanExportResult.SUCCESS:
             _LOG.error("Native telemetry export failed; no content or provider error is logged.")
-        return self.last_result
+        return outcome
 
     def shutdown(self) -> None:
         self.delegate.shutdown()
@@ -125,6 +188,7 @@ class TelemetryHandle:
 
     def shutdown(self) -> None:
         self.provider.shutdown()
+        AIProjectInstrumentor().uninstrument()
 
 
 def configure_native_tracing(
@@ -136,7 +200,9 @@ def configure_native_tracing(
     """Initialize once per worker with a managed-identity exporter credential.
 
     The web owner supplies configuration; never pass a delegated user credential.
-    No incoming HTTP, log, metric or model-content instrumentation is installed.
+    No incoming HTTP, log or metric instrumentation is installed. Only the SDK's own
+    conversation/response instrumentation is enabled, with content, trace-context and
+    baggage disabled; the exporter then keeps a closed set of fixed fields.
     """
     global _HANDLE
     if not enabled:
@@ -155,10 +221,14 @@ def configure_native_tracing(
             "APPLICATIONINSIGHTS_CONTROLPLANE_DISABLED",
         ):
             os.environ[key] = "true"
+        # The SDK requires this experimental gate for its native conversation/response spans.
+        # Content, trace-context and baggage stay off; the exporter also drops all but fixed fields.
+        os.environ["AZURE_EXPERIMENTAL_ENABLE_GENAI_TRACING"] = "true"
         for key in (
-            "AZURE_EXPERIMENTAL_ENABLE_GENAI_TRACING",
             "AZURE_TRACING_GEN_AI_CONTENT_RECORDING_ENABLED",
             "OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT",
+            "AZURE_TRACING_GEN_AI_ENABLE_TRACE_CONTEXT_PROPAGATION",
+            "AZURE_TRACING_GEN_AI_TRACE_CONTEXT_PROPAGATION_INCLUDE_BAGGAGE",
         ):
             os.environ[key] = "false"
         detail_filter = _SuppressExporterDetails()
@@ -169,7 +239,7 @@ def configure_native_tracing(
         def response_status(response: object) -> None:
             http_response = getattr(response, "http_response", None)
             code = getattr(http_response, "status_code", None)
-            if exporter is not None:
+            if exporter is not None and exporter.probe_export:
                 exporter.last_http_status = (
                     code if type(code) is int and 100 <= code <= 599 else None
                 )
@@ -195,5 +265,14 @@ def configure_native_tracing(
         trace.set_tracer_provider(provider)
         azure_settings.tracing_implementation = "opentelemetry"
         set_global_textmap(CompositePropagator(()))
+        instrumentor = AIProjectInstrumentor()
+        instrumentor.instrument(
+            enable_content_recording=False,
+            enable_trace_context_propagation=False,
+            enable_baggage_propagation=False,
+        )
+        if not instrumentor.is_instrumented():
+            provider.shutdown()
+            raise RuntimeError("Native SDK instrumentation did not initialize.")
         _HANDLE = TelemetryHandle(provider, exporter)
         return _HANDLE

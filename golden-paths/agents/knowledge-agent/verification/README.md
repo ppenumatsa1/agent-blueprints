@@ -19,14 +19,30 @@ acceptance, a guardrail decision or telemetry-export evidence.
 
 ## Demo integration checkpoint
 
-Current operational selection is corrected SDK-only workstream `567e66c`,
-not the public PR head/full project tree. Independent rollout/readback
-inspection verifies Healthy/latest=ready, one/all traffic, health204,
-diagnostic/export/probe off, expected-title settings removed and exact
-selected KB endpoint match. Current three-flow/native citation/ACL
-acceptance is pending. No further rollout is selected during these checks.
-Earlier authenticated uncited `a77fb50` remains the explicit rollback;
-keep that older helper's diagnostics disabled.
+Current operational selection is the explicitly authorized authenticated
+**uncited** `a77fb50` recovery, not the public PR head or the `567e66c` candidate.
+Independent owner-receipt inspection verifies the one rollback returned202,
+then latest=ready/Healthy/one/all traffic/health204 with diagnostic/export/probe
+off and optional KB/expected-title/telemetry-destination settings absent.
+Fresh actual recovery Finance verification passed the functional comparison:
+one amount-free question,390characters, all six amounts/relationships,
+previous balance and explicit reconciliation matched original raster pages.
+Two source-shaped markers/zero rendered supported links were observed;
+native binding remains unverified. The unavailable symptom was absent for
+this turn, not diagnosed. No HR/nonce cases were repeated on recovery.
+Rollouts and further employee submissions are frozen;
+keep this older helper's diagnostics disabled. Health is not a business pass.
+
+Final bounded `567e66c` employee results were independently inspected:
+one Finance question failed unavailable with no Answer; the already-submitted
+HR question returned369characters matching eight approved source claims, one
+source-shaped marker and zero rendered supported links. Native citation
+binding remains unverified. The restricted HR question was not submitted
+under the abort instruction. A temporally adjacent owner-reported SDK timeout
+is not request-correlated and does not establish root cause or HTTP status.
+No complete three-flow, citation or ACL acceptance is claimed. Both employee
+windows were released for the user's rehearsal; the old candidate HR view
+is not fresh recovery acceptance.
 
 On that earlier stable fallback, independent receipt inspection confirms a
 fresh actual Finance employee
@@ -50,7 +66,7 @@ KB references are labeled as not original-file links. Strict malformed/
 error handling and empty-result suppression remain. Clean combined
 131 tests, Ruff41/format, strict mypy20, lock79, wheel and packaged helpers
 outside checkout passed. Its runtime paths match the separately built and
-now deployed worker artifact; additional integrated IQ modules/dev/docs/infra
+previously deployed worker artifact; additional integrated IQ modules/dev/docs/infra
 mean complete trees/images are not claimed equal. Earlier receipts
 did not retain SDK annotations, so their presence/absence is unrecoverable.
 Published `9cf58b8` separately passed26/26 hosted checks; later heads
@@ -169,14 +185,22 @@ approval gate is selected.
 
 The opt-in client-SDK tracing component pins only the native exporter,
 Azure Core OpenTelemetry extension and OpenTelemetry SDK directly.
-It initializes nothing when disabled, accepts only the native
-`AgentsOperations.get_version` span and exports fixed metadata/timing/opaque
-IDs through the managed identity. Other spans, arbitrary values, identities,
+It initializes nothing when disabled. It exports the native
+`AgentsOperations.get_version` probe separately from the SDK's conversation
+and response client spans, as `native.conversation.create` and
+`native.response.create`, through the managed identity. Each SDK question-path
+call is its own root trace: no server-side IQ correlation, HTTP status or
+per-question trace-ID log is established. Other spans, arbitrary values, identities,
 URLs, events, links, trace state, status descriptions and host resources
-are removed. Experimental GenAI/content recording, propagation, statsbeat,
+are removed. The SDK's experimental GenAI tracing gate enables native spans
+only; content recording, propagation, statsbeat,
 SDK/resource metrics, control-plane collection and offline storage are
 disabled. No distribution or incoming-HTTP/log/metric instrumentation.
-This is not Foundry server/GenAI/user-turn or cross-channel tracing.
+The closed projection retains only timing, opaque trace/span IDs, fixed
+operation/status metadata and known SDK error class names, not conversation
+or response IDs, model or token counts. Real SDK/MockTransport/exporter tests
+are offline evidence, not stored-runtime acceptance. This is not Foundry
+server, tool, complete user-turn or cross-channel tracing.
 The WSGI lifecycle initializes once and closes the exporter before its managed
 identity credential. The separately authenticated, default-off read probe uses
 the user's delegated credential and fixed server target, with no model call.
