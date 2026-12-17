@@ -40,6 +40,14 @@ Sourcebde4a7d's dynamic employee-token path and conflicting first-party
 omitted-token semantics are documented without asserting an observed header
 or authorizing new captures.
 
+Follow-up read-only administrative evidence extends HR Benefits inspection:
+the fixture hash matches the manifest; all521 embedded-text words and50 page
+windows match in page order. The 629-word indexed body also contains one extra
+108-word block between page3 and page4, of unclassified origin; image text was
+not compared. The expected SharePoint item URI was present. Handbook windows
+remain limited to pages3/6/11. Neither bounded comparison establishes complete
+document equality or employee ACL enforcement.
+
 ## 2026-12-17 - Knowledge Agent guarded recovery and question-path telemetry
 
 Independently inspected final567 employee evidence: one Finance turn failed

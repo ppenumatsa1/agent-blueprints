@@ -250,16 +250,19 @@ Actual Foundry IQ source-user filtering remains unverified.
 | Evidence | HR | Finance | Operations |
 | --- | --- | --- | --- |
 | Index/projection | Direct SharePoint index, two documents. | Native CU child index, four chunks/two parents. | Native CU child index with figure descriptions, sixteen chunks/two parents. |
-| Administrative body proof | Handbook only: 15,673 characters and 76 sampled source windows matched. The original PDF hash separately matched the corpus manifest; this is not a plaintext-body hash. Benefits is indexed but its body was not compared. | Both raster PDFs have inspected chunks, original item URIs and valid page spans; fixture hashes were checked separately. | Both DOCX parents have chunks and inspected diagram labels; procedure paragraph order was corroborated. Diagram-edge fidelity remains unverified. Zero DOCX page spans are not page citations; Office item URIs were not exactly compared with Graph. |
+| Administrative body proof | Handbook: 15,673 indexed characters and 76 sampled source windows matched from pages 3, 6 and 11 only; the original PDF hash separately matched the corpus manifest, not a plaintext-body hash. Benefits: fixture hash matched the manifest; all 521 embedded-text words matched the indexed body in page order and all 50 sampled page windows matched. The 629-word indexed body contains an additional 108-word block between page-3 and page-4 text, of unclassified origin; image text was not compared. Item URI matched the expected SharePoint host/library/file. Neither comparison proves complete indexed-document equality. | Both raster PDFs have inspected chunks, original item URIs and valid page spans; fixture hashes were checked separately. | Both DOCX parents have chunks and inspected diagram labels; procedure paragraph order was corroborated. Diagram-edge fidelity remains unverified. Zero DOCX page spans are not page citations; Office item URIs were not exactly compared with Graph. |
 | Read-only ACL aggregate, owner receipt independently inspected | Permission filtering enabled; `UserIds`/`GroupIds` filterable, both populated on two of two documents. | Same settings; both collections populated on four of four chunks. | Same settings; both collections populated on sixteen of sixteen chunks. |
 | No user context | Direct-index query returned zero results; native KB read returned zero references. | Direct-index query returned zero; elevated text-vector query returned results. | Direct-index query returned zero; elevated text-vector query returned results. |
 | Direct SharePoint denial | Employee B's exact handbook-item request was denied. | Not exercised. | Not exercised. |
 | Bounded employee answer | Historical Employee A HR369 matched eight source claims/one shaped marker/zero rendered links; Employee B's separate historical neutral answer was not a native deny result. Neither is fresh recovery HR acceptance. | Fresh recovery Employee B Finance390 matched original-source facts/two shaped markers/zero rendered links. Native binding remains unverified. | Not exercised. |
 | Foundry IQ employee-context filtering | Unverified. | Unverified. | Unverified. |
 
-Handbook windows covered pages3/6/11 only, not the other eight PDF pages.
-The indexed normalized-text hash was not compared with a source-text hash;
-neither fixture integrity nor the sampled windows establish whole-body equality.
+Handbook windows covered pages3/6/11 only, not the other eight PDF pages. Its
+indexed normalized-text hash was not compared with a source-text hash. For
+Benefits, source embedded text was present in page order with one extra
+108-word indexed block between pages3 and4; the block's origin and image text
+were not established. These bounded comparisons and fixture hashes do not
+establish whole-body equality.
 Populated ACL collections do not establish that the expected employees or
 groups are in them; non-retrievable values were not read. A neutral answer and
 direct source denial are not an observed native403 or empty filtered MCP
