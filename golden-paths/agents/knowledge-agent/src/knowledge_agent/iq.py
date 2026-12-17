@@ -129,3 +129,171 @@ def knowledge_base(
         "retrievalReasoningEffort": {"kind": "low"},
         "outputMode": "extractiveData",
     }
+
+
+def _chunk_embedding(embedding: Model) -> dict[str, str]:
+    parameters = embedding.parameters()
+    if embedding.name != "text-embedding-3-small":
+        raise ValueError("This chunk schema requires text-embedding-3-small with 1536 dimensions.")
+    return parameters
+
+
+def secured_chunk_index(*, name: str, embedding: Model) -> dict[str, object]:
+    """Define native CU chunks for Entra user/group ACLs, without site-group resolution."""
+    parameters = _chunk_embedding(embedding)
+    return {
+        "name": _name(name),
+        "permissionFilterOption": "enabled",
+        "fields": [
+            {"name": "chunk_id", "type": "Edm.String", "key": True, "analyzer": "keyword"},
+            {"name": "parent_id", "type": "Edm.String", "filterable": True, "searchable": False},
+            {"name": "title", "type": "Edm.String", "searchable": True, "retrievable": True},
+            {"name": "chunk", "type": "Edm.String", "searchable": True, "retrievable": True},
+            {"name": "item_url", "type": "Edm.String", "searchable": False, "retrievable": True},
+            {
+                "name": "metadata_spo_item_path",
+                "type": "Edm.String",
+                "searchable": False,
+                "retrievable": False,
+            },
+            *(
+                {
+                    "name": field,
+                    "type": "Collection(Edm.String)",
+                    "permissionFilter": permission,
+                    "filterable": True,
+                    "retrievable": False,
+                }
+                for field, permission in (("UserIds", "userIds"), ("GroupIds", "groupIds"))
+            ),
+            {"name": "page_from", "type": "Edm.Int32", "filterable": True, "retrievable": True},
+            {"name": "page_to", "type": "Edm.Int32", "filterable": True, "retrievable": True},
+            {
+                "name": "text_vector",
+                "type": "Collection(Edm.Single)",
+                "searchable": True,
+                "retrievable": False,
+                "stored": False,
+                "dimensions": 1536,
+                "vectorSearchProfile": "profile",
+            },
+        ],
+        "semantic": {
+            "defaultConfiguration": "document-body",
+            "configurations": [
+                {
+                    "name": "document-body",
+                    "prioritizedFields": {
+                        "titleField": {"fieldName": "title"},
+                        "prioritizedContentFields": [{"fieldName": "chunk"}],
+                    },
+                }
+            ],
+        },
+        "vectorSearch": {
+            "algorithms": [{"name": "hnsw", "kind": "hnsw"}],
+            "profiles": [
+                {"name": "profile", "algorithm": "hnsw", "vectorizer": "query-vectorizer"}
+            ],
+            "vectorizers": [
+                {
+                    "name": "query-vectorizer",
+                    "kind": "azureOpenAI",
+                    "azureOpenAIParameters": parameters,
+                }
+            ],
+        },
+    }
+
+
+def content_understanding_skillset(
+    *, name: str, chunk_index_name: str, embedding: Model, image_description: Model | None = None
+) -> dict[str, object]:
+    """Define keyless native extraction, embeddings, and ACL-preserving projections."""
+    _name(chunk_index_name)
+    parameters = _chunk_embedding(embedding)
+    extraction: dict[str, object] = {
+        "@odata.type": "#Microsoft.Skills.Util.ContentUnderstandingSkill",
+        "name": "extract",
+        "context": "/document",
+        "chunkingProperties": {"method": "semantic", "unit": "tokens", "maximumLength": 500},
+        "extractionOptions": ["locationMetadata"],
+        "inputs": [{"name": "file_data", "source": "/document/file_data"}],
+        "outputs": [{"name": "text_sections", "targetName": "text_sections"}],
+    }
+    if image_description is not None:
+        description = image_description.parameters()
+        if description["resourceUri"] != parameters["resourceUri"]:
+            raise ValueError("Image descriptions must use the attached Foundry resource.")
+        extraction.update(
+            modelName=description["modelName"],
+            modelDeployment=description["deploymentId"],
+            extractionOptions=["images", "locationMetadata"],
+        )
+    return {
+        "name": _name(name),
+        "skills": [
+            extraction,
+            {
+                "@odata.type": "#Microsoft.Skills.Text.AzureOpenAIEmbeddingSkill",
+                "name": "embed",
+                "context": "/document/text_sections/*",
+                **parameters,
+                "dimensions": 1536,
+                "inputs": [{"name": "text", "source": "/document/text_sections/*/content"}],
+                "outputs": [{"name": "embedding", "targetName": "text_vector"}],
+            },
+        ],
+        "cognitiveServices": {
+            "@odata.type": "#Microsoft.Azure.Search.AIServicesByIdentity",
+            "subdomainUrl": parameters["resourceUri"],
+            "identity": None,
+        },
+        "indexProjections": {
+            "selectors": [
+                {
+                    "targetIndexName": chunk_index_name,
+                    "parentKeyFieldName": "parent_id",
+                    "sourceContext": "/document/text_sections/*",
+                    "mappings": [
+                        {"name": field, "source": source}
+                        for field, source in (
+                            ("title", "/document/metadata_spo_item_name"),
+                            ("chunk", "/document/text_sections/*/content"),
+                            ("item_url", "/document/metadata_spo_item_weburi"),
+                            ("metadata_spo_item_path", "/document/metadata_spo_item_path"),
+                            ("UserIds", "/document/metadata_user_ids"),
+                            ("GroupIds", "/document/metadata_group_ids"),
+                            (
+                                "page_from",
+                                "/document/text_sections/*/locationMetadata/pageNumberFrom",
+                            ),
+                            ("page_to", "/document/text_sections/*/locationMetadata/pageNumberTo"),
+                            ("text_vector", "/document/text_sections/*/text_vector"),
+                        )
+                    ],
+                }
+            ],
+            "parameters": {"projectionMode": "includeIndexingParentDocuments"},
+        },
+    }
+
+
+def chunk_index_source(
+    *, name: str, chunk_index_name: str, include_page_spans: bool = True
+) -> dict[str, object]:
+    """Expose body/source fields, but not permission metadata, to native retrieval."""
+    return {
+        "name": _name(name),
+        "kind": "searchIndex",
+        "searchIndexParameters": {
+            "searchIndexName": _name(chunk_index_name),
+            "semanticConfigurationName": "document-body",
+            "searchFields": [{"name": field} for field in ("chunk", "title", "text_vector")],
+            "sourceDataFields": [
+                {"name": field}
+                for field in ("chunk_id", "title", "chunk", "item_url", "page_from", "page_to")
+                if include_page_spans or field not in ("page_from", "page_to")
+            ],
+        },
+    }

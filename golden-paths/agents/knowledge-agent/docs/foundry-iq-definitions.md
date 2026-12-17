@@ -16,6 +16,58 @@ The knowledge base requests low-effort model-planned extractive retrieval.
 Search owns generated indexers, skillsets, projections and indexes; do not edit
 them as an alternative to configuring the knowledge source.
 
+## Customer-owned native extraction objects
+
+For an explicitly selected, customer-owned SharePoint indexer, the same module
+also provides `secured_chunk_index`, `content_understanding_skillset` and
+`chunk_index_source`. These are offline request-body builders, not a second
+runtime retriever or an automatic deployment path. They target Search
+`2026-10-01` or later and use a separate child index, preserving the existing
+parent index and indexer's source connection and field mappings.
+
+The Content Understanding skill reads `/document/file_data`, performs semantic
+chunking, retains page spans, and feeds only chunk content into the native
+embedding skill. Configure `allowSkillsetToReadFileData: true` and default
+parsing on the existing indexer. Both embedding and query vectorization use the
+explicit `text-embedding-3-small` deployment with 1,536 dimensions and managed
+identity. The attached Foundry resource uses `AIServicesByIdentity`. Image
+descriptions are off by default. Pass an explicit `image_description` model
+from that same resource to configure the native skill's paired `modelName` /
+`modelDeployment` settings and image extraction. Verify that model's actual
+CU support and resulting figure descriptions; enabling the settings alone
+does not establish diagram fidelity. Image serving remains unconfigured.
+
+Every projected chunk inherits user IDs, group IDs, the source path and the
+actual `metadata_spo_item_weburi`; permission fields remain nonretrievable.
+The source exposes body, title, page spans and the original item URI, never
+permission metadata. The parent path is not a verified item URL. These
+definitions cover Entra user/group ACLs only: do not use them for SharePoint
+site-group grants without the documented site context and group-resolution
+configuration. Do not copy these definitions over knowledge-source-generated
+objects.
+
+Before any authorized source cutover, inspect actual chunks and source/page
+associations and verify native permissions. A terminal indexer success, schema
+readback, or administrative elevated query is not employee authorization
+evidence. Index statistics can lag query visibility; inspect actual results
+instead of treating a transient zero statistic as missing content. Test the
+end-user Search, KB, MCP and application routes separately, including denied,
+missing, expired and cross-user identities. Native backing-index citation
+links are not necessarily original SharePoint URLs.
+DOCX native item URIs can be Office `Doc.aspx` routes rather than direct
+library/file paths. Preserve the actual URI; do not reconstruct one. Observed
+DOCX location spans of zero are not page numbers and must not be presented
+as page citations. Use `chunk_index_source(..., include_page_spans=False)`
+when page spans are unavailable, retaining the native item URI and body.
+
+The bounded `iq_diagnostics` helper can observe an exact MCP TextContent
+block's JSON types and counts for fixed configured source fields, without
+admitting it as a grounding contract. It can also report bounded protocol
+key paths containing ASCII identifier field names, types and array lengths,
+not scalar values. Unknown wrappers, truncated observations and unavailable
+source joins remain unknown. None of these descriptors proves that a
+model's citation marker joins a native source record, passage and item URI.
+
 ## Operator workflow
 
 The operator must first establish a supported target, explicit authorization,
@@ -56,8 +108,10 @@ provide an unsupported-target bypass.
 | Documentation | Microsoft excludes CA-enabled tenants from the SharePoint indexer and ACL ingestion. | A service-side request failure in this tenant. |
 | Tenant preflight | Enabled CA policies were read; an actual `--stage hr --apply` run stopped locally before Search submission. | An application-credential or native indexer test. |
 | Independent foundation | Account/project, embedding, Search, telemetry, scoped RBAC and native IQ MI connection deployed; a live embedding returned 1,536 finite values. | Ingestion, CU extraction, KB synchronization or user ACL enforcement. |
-| Native prompt agent | A native version was created and read back. The requested chat deployment was ARM-rejected with `ServiceModelDeprecating`; the current Responses envelope then returned deployment-missing HTTP 404. | A working model response, grounding, citations, guardrails or channel compatibility. |
-| Live indexed SharePoint | No qualified application-credential source/indexer submission has been made. Dedicated ingestion consent/federation and target compatibility remain unresolved. | Do not label this an observed CA runtime rejection or successful app-only ingestion. |
+| Native prompt agent | Native prompt versions and an available chat deployment were created and read back; browser requests have returned answers. | Answers alone do not prove source-user propagation, grounding, citations, guardrails or channel compatibility. |
+| HR diagnostic ingestion | A native application-credential indexer run processed two documents without item errors. Administrative reads and independent source-window comparisons verified actual handbook and benefits bodies plus original item URIs. The source now selects body fields. | This does not establish a supported CA-enabled deployment or successful employee allow/deny and native citation behavior. |
+| Finance native Content Understanding | The existing Finance indexer ran with native CU and embedding skills, preserving ACL mappings. Administrative queries returned four nonempty chunks across two raster PDFs, correct original item URIs and page spans. A native text-vector query returned results; a no-user direct index query returned none. | These are component observations, not an employee ACL pass, corpus-completeness certification, KB/MCP grounding or citation proof. |
+| Operations native Content Understanding | A changed native CU run with image descriptions processed two DOCX documents without item errors. Administrative queries returned 16 nonempty chunks across two distinct parents, all four previously absent diagram labels, and native Office item URIs. Native permission projections remained enabled; a no-user direct index query returned none and a text-vector query returned results. | Label presence does not establish diagram-edge fidelity. DOCX page spans were zero, and exact Graph item-URL comparison was unavailable. The source was created, but the first KB append was rejected; attachment and employee grounding remain unverified. |
 
 For the supported target, keep an external JSON object with `tenant_id`,
 `subscription_id`, `resource_group`, `foundry_account`, `search_service`,
