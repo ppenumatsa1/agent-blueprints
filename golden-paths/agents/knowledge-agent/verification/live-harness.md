@@ -27,6 +27,27 @@ connections. It does not retrieve connection credentials. Attachment is not
 an observed intervention, and connection status is not telemetry evidence.
 An unrecognized provider failure is not inferred to be an access denial.
 
+## Metadata-only operational fallback
+
+While native trace export is disconnected, use [Azure Monitor project
+metrics](https://learn.microsoft.com/azure/azure-monitor/reference/supported-metrics/microsoft-cognitiveservices-accounts-projects-metrics)
+for aggregate diagnostics. Scope the query to the dedicated project's ARM
+ID, exact agent name and version, and a bounded UTC interval. `AgentResponses`
+counts status events, not distinct requests; split by `ResponseStatus` to
+distinguish `started`, `failed`, and other observed outcomes.
+
+```powershell
+az monitor metrics list --subscription $subscription --resource $projectId `
+  --metric AgentResponses --aggregation Total --interval PT5M `
+  --start-time $startUtc --end-time $endUtc `
+  --filter "AgentName eq '$agentName' and AgentVersion eq '$agentVersion' and ResponseStatus eq '*'"
+```
+
+Use the approved name and version from the pinned receipt. Keep only the
+aggregate status/count evidence and avoid per-thread dimensions. This reads
+existing platform metrics without connecting Application Insights. It does
+not demonstrate per-invocation correlation, no-leak checks, or K09 acceptance.
+
 ## Collect evidence and grade
 
 | Cases | Actual live observation |
