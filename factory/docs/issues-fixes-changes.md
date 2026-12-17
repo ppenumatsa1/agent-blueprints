@@ -533,6 +533,41 @@ Two live model evaluations passed with synthetic tool projections; the same
 model generated and judged the outputs, and neither test exercised live
 protected reads.
 
+The API managed identity was subsequently granted Monitoring Metrics Publisher
+on the isolated Application Insights resource only, for Entra-authenticated
+ingestion. The API telemetry credential selection was corrected in the draft
+source to prefer its existing managed identity without changing global SDK
+identity selection. No exporter configuration or API release was changed;
+export, correlation and privacy remain unverified.
+
+The protected-summary candidate remains disabled in the live deployment. An
+independent source review identified legacy-tool authorization,
+failure-reconciliation and no-summary regressions when its opt-in flags are
+enabled. Subsequent local analysis confirmed that paired flags expose a
+workload-bound legacy payment read without the delegated Business scope check
+and can break seeded no-summary requests in assigned-reviewer mode. The
+delegated failure-reconciliation issue was also reproduced locally. Follow-up
+`75c1f1d` separates native summary activation from the legacy routes and
+grants, and reconciles the actual delegated request without replay. Independent
+follow-up review found no significant issues. These source corrections were
+not yet deployed or verified live; no live exploit or affected enabled
+deployment was observed.
+
+Alice's signed-in Studio later showed submission-policy and history timeouts,
+including after one policy retry. Anonymous web and proxied API requests
+returned promptly with their expected status codes. Source and deployed CSP
+inspection identified an incompatibility between MSAL's default iframe fallback
+and the existing framing restrictions; it is a plausible cause, not a proven
+explanation of this particular timeout. The draft source uses access/refresh
+token cache lookup and offers explicit same-account sign-in when interaction
+is required, without weakening CSP or replaying workflow mutations. Web-only
+revision `lgors261215-web--0000001`, built from `ce7f3e7`, was deployed with
+the API unchanged. After a reload, Alice's signed-in history and submission
+policy loaded. This confirms the observed recovery, not the precise cause of
+the earlier timeout. A fresh workflow submission was not dispatched because
+browser interaction was interrupted; the previous cross-account outcomes
+above remain separate evidence.
+
 ### ORS-005 continuation recovery
 
 A process interruption after the review claim could leave the original
