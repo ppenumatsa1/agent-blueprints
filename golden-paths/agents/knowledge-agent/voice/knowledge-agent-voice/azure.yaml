@@ -1,0 +1,25 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/Azure/azure-dev/main/schemas/v1.0/azure.yaml.json
+
+infra:
+    provider: microsoft.foundry
+name: knowledge-agent-voice
+services:
+    knowledge-agent:
+        endpoint: ${FOUNDRY_PROJECT_ENDPOINT}
+        host: azure.ai.project
+    knowledge-agent-voice:
+        description: Synthetic voice transport check; no knowledge source connected
+        host: azure.ai.agent
+        kind: voice
+        instructions: >-
+            You are a voice transport test agent. Respond briefly to greetings.
+            No knowledge source is connected. Do not claim to answer
+            document-grounded questions or invent source citations.
+        model:
+            id: gpt-realtime
+        modelType: managed
+        name: knowledge-agent-voice
+        project: src/knowledge-agent-voice
+        store: false
+        uses:
+            - knowledge-agent
