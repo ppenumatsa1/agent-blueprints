@@ -19,6 +19,55 @@ acceptance, a guardrail decision or telemetry-export evidence.
 
 ## Demo integration checkpoint
 
+The latest ready web batch integrates `9893421`, `b01c952` and `a8a2454` as
+`5269954`, `cfdc10b` and `227f26e`. Explicit errored or noncompleted native
+MCP calls discard final text even if the overall response is completed.
+The default-off diagnostic emits only opaque correlation, typed native
+stage/status and fixed allowlisted provider action, not exception bodies.
+Retrieval output remains unparsed with null counts. A clean combined
+outside-checkout candidate passed **78 offline tests**, Ruff lint/format
+(33 files) and strict mypy (16 source files). Dependencies and IaC did not
+change. All 26 hosted checks passed on preceding published `5b1a986`;
+later heads require their own checks.
+
+The separately deployed `a8a2454` revision has owner-reported health and a
+sanitized latest=ready/Succeeded/all-traffic readback. After normal SSO,
+Employee B still saw four authorized source links but no answer/citations.
+The actual correlated native diagnostic was `conversations_create`, HTTP 403,
+reported action `Microsoft.CognitiveServices/accounts/AIServices/agents/write`.
+This followed minimum project-only Foundry Agent Consumer assignment and a
+failed post-change retry. Consumer is not a proved setup for this SDK project
+conversations route; the diagnostic is not permission to grant employees
+authoring access. Supported consumer-route recovery is separate and unverified.
+
+Later metadata-only source/KB wiring and an operator agent HTTP 200 supersede
+the earlier zero-source/tool-error snapshots below. The operator SDK MCP
+output was structurally one LF character, not parsed JSON, an error message
+or a result count. A correctly parameterized direct MCP request without
+source-user context separately returned JSON `[]`. Neither is employee
+allow/deny, native missing-user enforcement or grounded-answer acceptance.
+
+The coordinator's direct Content Understanding component processed the exact
+hash-matched Finance invoice and statement with GA `2025-11-01`
+`prebuilt-layout`: 202 then Succeeded, respectively one/two pages and three
+tables each. Independent GET-only verification confirmed valid table/cell
+structure, expected markers and amount/label associations in the same rows.
+No new analysis was submitted by the independent verifier. No defaults,
+models, roles or infrastructure changed and no extracted content was retained
+locally. This is direct OCR/layout evidence, not indexed CU, K02, a Finance
+answer/citation, image/diagram coverage or persona authorization.
+
+A separate corrected harmless synthetic direct-model injection probe returned
+HTTP 400 `content_filter`, parameter `prompt`, under DefaultV2. It establishes
+native model INPUT filtering only, not a custom agent policy, tool-response
+guardrail or K08. Independent anonymous web checks observed GET 200, no-CSRF
+POST 403 and matching-CSRF/no-user-session POST 401. Without traces, those
+HTTP boundaries do not prove absence of downstream calls or native IQ denial.
+All nine live acceptance cases remain unverified.
+
+The following paragraphs retain earlier chronological observations and their
+limits; they do not override the newer bounded component results above.
+
 On December 17, the ordered web/evaluation handoffs were integrated through
 `0033d67`. The outside-checkout committed source passed **68 offline tests**,
 Ruff lint/format (32 files), strict mypy (15 source files), lock consistency,

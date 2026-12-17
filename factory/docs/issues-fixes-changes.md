@@ -7,6 +7,37 @@ See the [master checklist](master-checklist.md#current-work) for current work.
 
 ## 2026-12-17 - Knowledge Agent demo integration and review
 
+Integrated native MCP failure handling and default-off operation diagnostics
+from `9893421`, `b01c952` and `a8a2454` as `5269954`, `cfdc10b` and `227f26e`.
+Explicit errored/noncompleted MCP calls discard final model text. Diagnostics
+retain only opaque correlation, typed stage/status and fixed allowlisted
+provider actions; retrieval remains unparsed with null counts. The clean
+combined candidate passed 78 offline tests, Ruff lint/format on 33 files and
+strict mypy on 16 source files. Earlier published `5b1a986` passed all 26
+hosted checks, not a result for a later head.
+
+The separately deployed diagnostic revision is attributed to `a8a2454`;
+readback confirms latest=ready, Succeeded and all traffic, with owner-reported
+health. Normal Employee B SSO and four source links were observed after restart.
+The correlated native failure is conversations creation HTTP 403, reported
+action `Microsoft.CognitiveServices/accounts/AIServices/agents/write`, after
+minimum project-only Consumer assignment and a failed post-change retry.
+There is no answer/citation or Consumer-sufficient project-route claim, and
+no recommendation to grant employees authoring rights. An operator's later
+metadata-only agent HTTP 200/MCP LF output and separate direct-MCP no-user
+JSON `[]` are routing observations, not retrieval/authorization acceptance.
+
+Direct GA Content Understanding `prebuilt-layout` processed exact hash-matched
+Finance invoice and statement fixtures: 202 then Succeeded, one/two pages and
+three tables each. An independent GET-only verifier confirmed structure,
+expected markers and amount/label associations in the same table rows.
+No independent analysis resubmission, defaults/model/role/infrastructure
+changes or local extracted-content retention. This does not establish indexed
+CU, K02, diagrams/Office extraction or a grounded persona answer. Separately,
+a corrected direct-model input-filter probe returned content_filter/prompt;
+that and supplied-context evaluator scores remain component evidence, not
+agent/tool-response guardrail or K01-K09 acceptance.
+
 Integrated the ready secretless single-replica web runtime, current native
 `agent_reference` envelope and independent listing/error behavior. Integrated
 the pinned native evaluation harness and metadata-only project metrics
