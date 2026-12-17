@@ -127,6 +127,15 @@ explicitly and does not become an empty/denied result. Fixed operational
 grounding receipts retain only call/record/link counts and allowlisted URI
 field-path counts, never IDs, source URLs, titles, passages, or model text.
 
+Live integration has observed native supporting records but no allowed source
+URI at the checked direct/configured metadata locations. This candidate
+therefore rejects those positive answers with `NativeSourceUriUnavailable`;
+its offline tests do not establish live citation acceptance or prove that
+the adapter cannot expose the URI elsewhere. The operational fallback uses
+the previous authenticated native client for uncited answers, not this
+candidate's source-binding path. Do not present that fallback as verified
+native citations, and keep its temporary diagnostics disabled.
+
 Opt-in tracing starts once in the WSGI worker using
 `KNOWLEDGE_TELEMETRY_CONNECTION_STRING` and the existing managed identity.
 The exporter credential is separate from the SDK read's delegated user
