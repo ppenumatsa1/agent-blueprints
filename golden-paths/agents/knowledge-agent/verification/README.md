@@ -37,6 +37,13 @@ Model selections remain external parameters. The 07:56 CST Search readback
 still had zero knowledge sources, KBs, indexers, indexes and data sources;
 the diagnostic site grant remains unverified.
 
+At 08:01 CST the evaluation owner invoked the existing agent using the current
+root `agent_reference` envelope. It returned HTTP 400 `tool_user_error`, not a
+missing-model error. This is an observed tool-path failure, not a proven
+specific indexer, authorization or CA cause. The direct model pass does not
+repair or establish the agent/IQ path. No web regression is inferred: the
+current web source already uses that envelope.
+
 The web owner reported actual administrator consent and six-file delegated
 listing on separately deployed source `dc1ec4a`, with a fresh healthy
 single-replica readback. Integration independently observed its `/healthz`
@@ -46,8 +53,22 @@ establish employee/primary access, usable native citations or grounded Q&A.
 An interrupted web POST remains uncertain until its owner reconciles state.
 
 The evaluation owner reported pinned-agent/eight-evaluator control reads and
-version-filtered aggregate started/failed project metric observations, not live
-scores, a guardrail intervention, trace export or K09. The separately authorized
+version-filtered aggregate started/failed project metric observations, not
+trace export or K09. Separate later component tests scored one actual direct
+synthetic model observation, with explicitly supplied synthetic context:
+four native quality scores 5/5 and four safety severities 0/7. The original
+quality run failed validation with `MissingRequiredDataMapping`; the revised
+run completed after explicitly mapping response into retrieval. The original
+failure remains recorded. These are native evaluator compatibility results,
+not actual IQ retrieval, a guardrail intervention, persona/source acceptance
+or any K01-K09 pass. Exact evaluator versions/run IDs remain private.
+
+The mapping fix was reviewed and integrated as `f83da83` from `541520d`.
+Its outside-checkout combined source again passed 68 offline tests, Ruff
+lint/format and strict mypy. All 26 hosted checks passed on the preceding
+`e7dc64f` head; later code/docs have their own check state.
+
+The separately authorized
 app-only ingestion diagnostic has identity/federation preparation, but no
 verified site grant or submitted indexer at this checkpoint. Normal CA checks
 remain in place; authorization is not proof of service support.
@@ -57,6 +78,14 @@ working partial capabilities, trust/deployment flows and remaining scenarios.
 Exact deployed revision/digest, private URL and account mapping remain outside
 Git. This source integration is not a new deployment or independent live
 Phase 1 acceptance.
+
+The [channel procedure](../docs/channels.md) was integrated as `fdc4621`
+from workstream `12783e5`. Its GET-only observation is a Responses-only
+Entra endpoint, `@latest` selector, `not_published` and no separate Voice
+agent. No publish/package POST, install or voice session was performed.
+Direct native publishing's documented citation limitation remains; Voice
+Live/voice-to-IQ user delegation and citations remain unverified. These
+are procedure/configuration observations, not K06 acceptance.
 
 ## Earlier Foundry service checkpoint
 

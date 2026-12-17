@@ -2,7 +2,7 @@
 
 ## Readiness boundary
 
-Checkpoint: December 17, 2026, 07:58 CST. This is a **partial-capability demo,
+Checkpoint: December 17, 2026, 08:07 CST. This is a **partial-capability demo,
 not verified end-to-end grounded Q&A or Phase 1 acceptance**. The intended
 review is at 13:00 CST, with a 09:45 CST readiness checkpoint. Refresh the
 workstream receipts before rehearsal; do not convert this timestamp into a
@@ -20,9 +20,9 @@ into this document, the PR, screenshots for publication or console logs.
 | Source material | Administrator readback confirmed six filenames and three scoped library ACLs. Six local fixture hashes and inspected source facts are recorded separately. | Filename/ACL metadata does not prove uploaded bytes, item-level ACL inheritance, native indexing or a cited answer. |
 | Native embedding | Foundry owner observed 1,536 finite values from the dedicated embedding deployment. | An embedding probe is not an agent answer, image extraction or document retrieval. |
 | Native model | The original requested model was rejected. A separately user-authorized trial deployed `knowledge-answer` using `gpt-6-luna` version `2026-09-22`. A direct synthetic Responses call completed with nonempty exact-match output at 07:58 CST. | This bypassed the agent/IQ path: no grounded answer, user source authority, guardrail intervention or live evaluation is established. Earlier invocation HTTP 404 predates recovery. |
-| Agent/retrieval | No working grounded result verified. Search has no native sources/KB/indexers in the latest readback. | Do not present placeholders or expected facts as live output. An ambiguous web POST must be reconciled before another submission. |
-| Evaluation/metrics | Pinned-agent/evaluator reads and aggregate started/failed project metric observations were reported by the evaluation owner. The integrated harness preserves native failure verdicts. | No native quality score, guardrail intervention, trace export or K09 acceptance. Metrics count status events, not distinct requests. |
-| Teams and voice | Channel-specific eligibility work is separate. | No successful published Teams/voice conversation or equivalent persona/citation behavior is established by this checkpoint. |
+| Agent/retrieval | A correctly rooted `agent_reference` call returned HTTP 400 `tool_user_error` at 08:01 CST, not the old missing-model error. Search still has no native sources/KB/indexers. | No working grounded result. Do not infer the specific tool failure cause beyond the observed error. An ambiguous web POST must be reconciled before another submission. |
+| Evaluation/metrics | One actual direct synthetic model observation was scored natively with supplied synthetic context: four quality scores 5/5, four safety severities 0/7. Original quality validation failed; explicit response mapping fixed the separate revised run. | Component compatibility only, not IQ retrieval, K01-K09, persona authorization or guardrail intervention. Aggregate status metrics are not distinct requests or K09 trace/export evidence. |
+| Teams and voice | A GET-only channel check observed a Responses-only Entra endpoint, `@latest` serving selector and `not_published`; no separate Voice agent. | No publish/package POST or voice session. Direct native publishing documents no citations; voice/IQ per-user delegation and citations remain unverified. |
 
 ## Bounded demonstration sequence
 
@@ -114,6 +114,12 @@ resources alone cannot establish privacy-safe export.
 
 ## Functional review scenarios
 
+The versioned [native channel procedure](channels.md) distinguishes limited
+Teams launch from full citation acceptance, and existing-text-agent Voice Live
+from creating a separate Voice agent. It contains steps, not authorization or
+proof that publishing, installation, microphone use or a spoken turn occurred.
+Coordinate actual version pinning before any shared endpoint change.
+
 Use the exact questions, facts, citations and persona mappings in
 [`verification/cases.json`](../verification/cases.json), not remembered or
 invented expected answers.
@@ -134,6 +140,12 @@ invented expected answers.
   workstream `6869978`, `8668b4a`, `dc1ec4a`.
 - Integrated evaluation source: `a8b4329`, `e5e01a9`, `d1f4bf6`, corresponding
   to workstream `167e8a2`, `84a339a`, `5929c9b`.
+- Channel procedure `fdc4621` integrates docs-only workstream `12783e5`,
+  baseline `8ddcf09`. GET configuration eligibility is not runtime acceptance.
+- Native inline retrieval mapping fix `f83da83` integrates workstream
+  `541520d`. That outside-checkout combined source again passed 68 offline
+  tests, lint/format and strict types. Separate original failed and corrected
+  native component-run receipts are preserved, not relabeled as case passes.
 - Combined source `0033d67` passed 68 offline tests, Ruff lint/format, strict
   mypy, lock consistency, wheel build, packaged startup import and both Bicep
   compilations outside the dirty checkout. The connection retains BCP081.
@@ -146,4 +158,5 @@ invented expected answers.
   readback and 07:58 CST receipt; it is not attributed to the old foundation
   source or represented as a new agent version.
 - PR #71 stays draft and unmerged. Read checks on the exact current head;
-  earlier green checks are not a result for a newer candidate.
+  all 26 checks passed on `e7dc64f`, before the later channel/mapping changes.
+  Earlier green checks are not a result for a newer candidate.

@@ -33,6 +33,28 @@ missing-deployment state. It bypassed agent/IQ retrieval; model success is not
 grounding, source authorization, native evaluation or guardrail acceptance.
 The deployment/readback are separate private workstream evidence, not a cloud
 write by integration or an implicit IaC model default.
+The correctly rooted existing-agent invocation at 08:01 CST subsequently
+returned HTTP 400 `tool_user_error`: this is a tool-path failure, not the old
+model-missing error, a web-envelope regression, or evidence of its specific
+downstream cause. Grounded demo acceptance remains unavailable.
+
+The evaluation owner's separate one-observation native component runs returned
+four quality scores of 5/5 and four safety severities of 0/7, using actual direct
+synthetic model output and explicitly supplied synthetic context. Original
+quality validation failed `MissingRequiredDataMapping`; the reviewed response
+mapping fix `541520d` was integrated as `f83da83` and the separate revised
+native run completed. The original failure is preserved. Combined source again
+passed 68 offline tests, lint/format and strict types. Component scores are
+not IQ retrieval, persona authorization, native guardrail intervention or
+K01-K09 acceptance. All 26 checks passed on earlier `e7dc64f`; do not infer
+that result for later heads.
+
+The docs-only native channel procedure was reviewed and integrated as
+`fdc4621` from `12783e5`. It records point-in-time GET eligibility and
+supported launch steps, not a publication, package mutation, Teams install or
+voice session. Documented direct-publishing citation limits and unverified
+voice/IQ caller delegation remain unaccepted; no speculative infrastructure
+or new evaluation suite was added.
 
 Existing MAF/LangGraph environments and original architecture HTML are
 preserved. Paused provisioning WIP remains excluded; its overlapping Docker
