@@ -97,8 +97,22 @@ A separate four-call continuity observation on the earlier frozen candidate
 (Employee A seed and marker-free same-conversation recall; Employee B default
 conversation and Employee A post-reset conversation both did not return it)
 supports bounded functional continuity and visible fresh/reset negatives only.
-It is not same-ID cross-user, revocation or runtime-ID evidence, so K07 stays
-partial and unverified.
+It is not same-ID cross-user, revocation or runtime-ID evidence, so that
+observation alone leaves K07 partial and unverified.
+
+A separate private, outside-Git delegated-user verifier then ran once against
+the same named-agent native conversation store and client call shape the web
+application uses, with no model call. Both approved employee accounts
+authenticated silently (tenant, subject and distinct verified principal checks
+passed). Employee A created one disposable conversation and read it back;
+Employee B created and read back its own control conversation with both native
+read operations, and then retrieved and listed items on Employee A's exact
+conversation ID and received 404 on both, with no marker leak. Both disposable
+conversations were deleted by their owners. This is a bounded, controlled
+same-ID other-user native read denial: one direction only, a 404 rather than a
+403, via a first-party public client rather than the web application's session
+path, and it does not cover revocation, reset or new-login independence, so K07
+stays partial and the full case is not accepted.
 
 The local combined head passed 157 synthetic tests, Ruff/format 42 files,
 strict mypy for 20 source files and a locked restore from an isolated export.
