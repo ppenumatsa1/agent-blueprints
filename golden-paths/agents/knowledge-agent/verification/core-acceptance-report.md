@@ -16,7 +16,7 @@ evidence status per path are in the [architecture](../docs/architecture.md).
 | Failed (citation requirement) | K01, K02 | Correct functional answers, but zero original-item native citation links rendered |
 | Inconclusive | K05 | Employee B's HR-negative turn showed no HR facts, but the native tool output was uninterpretable (see below) |
 | Unavailable, so unverified | K03 | Both the original Operations turn and the separate recovery check returned unavailable after an upstream 429 |
-| Unverified | K04, K07, K08, K09 | No qualifying native pass; the initial K07 submission returned upstream 400 before continuity could be tested |
+| Unverified | K04, K07, K08, K09 | No full qualifying case pass; K07 has partial continuity and visible-isolation observations, not same-ID ownership evidence |
 | Deferred | K06 | Teams and Voice, preserved, not a current exit criterion |
 
 A functional answer, healthy service, green hosted checks and component
@@ -29,7 +29,7 @@ Each observation names its kind:
 
 | Kind | Meaning |
 | --- | --- |
-| **Actual** | A signed-in employee persona on the isolated candidate web, a fresh conversation, identity read from the validated banner. Relayed by the evaluation/UI owner and the coordinator; the report author ran no live turn |
+| **Actual** | A signed-in employee persona on the isolated candidate web, with conversation state identified per observation and identity read from the validated banner. Relayed by the evaluation/UI owner and the coordinator; the report author ran no live turn |
 | **Component** | Administrative or direct service observation, not the employee path |
 | **Synthetic** | Offline tests or local fixtures, with the cloud and the model replaced |
 | **Docs** | First-party documentation or installed SDK schema, not runtime behavior |
@@ -43,9 +43,10 @@ distinguish the outcomes), **Unavailable** (the service returned no answer),
 
 | Item | Value | Note |
 | --- | --- | --- |
-| Public PR head | `5edec62` | Draft, unmerged. The exact 26 hosted checks passed (parent-verified); hosted checks validate source only, not live acceptance |
+| Earlier public PR head | `5edec62` | Draft, unmerged at that checkpoint. The exact 26 hosted checks passed (parent-verified); hosted checks validate source only, not live acceptance |
+| Report base | `c8f3790` | Public PR head when this report update was prepared; not a claim that this source was deployed or that its checks passed |
 | Code candidate | `2a422c1` | Native-source observer. 150 offline tests per its owner; its Python blobs match published `f3aa5a9` per parent comparison. Image and digest stay private |
-| Latest trace candidate | Owner-reported exact-source isolated image | Healthy HTTP 204 with zero ordinary traffic; telemetry and diagnostics enabled, read probe off. No actual question has been run on it; digest remains private |
+| Latest trace candidate | `1492af4` | Owner-reported exact-source isolated image; healthy HTTP 204, zero ordinary traffic, telemetry and diagnostics enabled, read probe off. One actual HR turn is recorded below; digest remains private |
 | Recovery baseline | `a77fb50` | Uncited authenticated web. Serves all traffic (weight 100) |
 | Isolated candidate | Zero traffic weight | Weights are from the coordinator handoff, not an independent revision read |
 | Knowledge sources | Stable ETags | Source, index and knowledge-base ETags were unchanged across the observed pre- and post-run checks (handoff); this does not establish source identity or count-bucket mapping |
@@ -67,14 +68,14 @@ values stay in the private receipts (aliases `KA-T1` to `KA-T5`).
 | T4 | Employee B, Operations | One POST; the application returned its unavailable message after about 2 minutes 13 seconds. Web safe diagnostic matched upstream 429, `rate_limited`, `RateLimitError`; **not** a timeout. No completed native SDK response and no native MCP result summary | **Unavailable** |
 | T5 | HR repeat | Not submitted: the source owner's stop-on-unavailable protocol applied after T4; no replay | Not run |
 
-No employee run was replayed. The specific cause behind the 429 was not
-identified, so it is not evidence about the Operations source, the answer or
+No automatic retry occurred in the T1-T5 window. The specific cause behind the
+429 was not identified, so it is not evidence about the Operations source, the answer or
 authorization. Configuration was controlled, but model and Search load was
 not isolated: concurrent operator diagnostic traffic overlapped T3 and T4 and
 may have contributed to the 429; its causal share is unknown. T5 was not run.
 Later separate observations (R1, M1) are in the next subsection.
 
-### Separate recovery and initial memory observations
+### Separate recovery and memory observations
 
 These are later observations, not replacements for T1-T5. The evaluation/UI
 owner relayed the employee outcomes and the matched web events; this report
@@ -83,26 +84,42 @@ author made no live submission.
 | Run | Observation | Result and limit |
 | --- | --- | --- |
 | R1, Operations recovery | Employee B, one new POST in a fresh conversation, on the same frozen code candidate after an authorized capacity adjustment. Explicit unavailable message; one unique web event matched upstream 429, `rate_limited`, `RateLimitError`; no answer or completed native result counts | **Unavailable**, not a timeout. No operator or judge overlap was reported in this exclusive window. No further Operations attempt; T5 remained not run |
-| M1, initial K07 submission | Actual submission returned upstream 400 before the capacity change; the browser displayed the result later | Continuity, reset and owner isolation remain **Unverified**. The late browser display is not native completion time and does not establish a collision with the capacity update |
+| M1, initial K07 submission | Actual submission returned upstream 400 before the capacity change; the browser displayed the result later | No continuity result from M1. The late browser display is not native completion time and does not establish a collision with the capacity update |
+| M2, K07 continuity and isolation | Four serialized actual calls on the frozen `2a422c1` candidate: Employee A seeded a new marker and recalled it in a marker-free follow-up without resetting; Employee B's fresh/default conversation and Employee A's new conversation after reset did not return it | **Partial:** functional continuity and visible non-disclosure observed; actual runtime conversation IDs were not observed. A fresh-conversation negative is not a same-ID cross-user read/resume denial or a revocation test |
 
 R1's cleaner load window does not retroactively isolate T4 or identify the
 specific rate limit. The capacity adjustment is not an empirically established
 minimum or a demonstrated recovery. Exact configuration and event ledgers stay
-private (`KA-R1`, `KA-M1`).
+private (`KA-R1`, `KA-M1`, `KA-M2`).
+
+### First question on the tracing candidate
+
+The evaluation/UI owner reports one actual Employee A HR submission on the
+isolated `1492af4` candidate, using the same question as T1 and a fresh
+conversation. The 333-character answer contained all seven independently
+checked HR facts but rendered **zero** original native anchors and showed the
+unsupported-links notice (`KA-C1492-T1`). There was no reported authentication
+or application error. Association is by unique time window only; the native
+request ID and dynamic source header were not observed.
+
+The original-item citation requirement therefore **failed for this turn**.
+Zero rendered anchors does not establish that native annotations were absent.
+The owner's bounded annotation inspection and stored-trace privacy query are
+pending; neither citation transport nor telemetry export can yet be inferred.
 
 ## Case results
 
 | Case | Core requirement (from `cases.json`) | Actual evidence | Other evidence | Result |
 | --- | --- | --- | --- | --- |
-| K01 HR | Facts plus a usable genuine native link to the exact original SharePoint item for each material claim, same persona; Employee B denied | T1: 7/7 selected facts, 0 anchors. T1 is the selected approved HR probe and is not asserted to be the literal K01 text | Component: HR body indexing matched source windows. Synthetic: SDK-shaped citation rendering | **Failed** (citation) |
+| K01 HR | Facts plus a usable genuine native link to the exact original SharePoint item for each material claim, same persona; Employee B denied | T1 and C1492-T1: 7/7 selected facts, 0 original anchors in each. T1 is the selected approved HR probe and is not asserted to be the literal K01 text | Component: HR body indexing matched source windows. Synthetic: SDK-shaped citation rendering | **Failed** (citation) |
 | K02 Finance | Exact scanned/table values plus original-item links | T3: 11/11 selected checks, 0 anchors | Component: expected values read independently from the scan-only originals (no text layer, hashes match the manifest), and Content Understanding layout and chunk checks. This is not an indexing or answer check | **Failed** (citation) |
 | K03 Operations | Figure relationship, Properties selection, procedure facts, original-item links | T4 and separate R1 unavailable (upstream 429); no answer. T4 had concurrent diagnostics; R1 had no reported operator/judge overlap | Component: the figure hierarchy and Properties selection were independently confirmed visually in the original document; chunk labels exist. Label presence is not edge fidelity | **Unavailable / unverified** |
 | K04 Cross-department | Per-persona authorized portion only, authorized links only | No composite K04 turn. T1 was HR-only; R1 Operations was unavailable. No primary union or separate A/B cross-department portions with their own in-turn context and links | Synthetic only; existing `cases.json` and evaluation instructions already define the required persona-specific observations. No case or gate is added | **Unverified** |
 | K05 ACL and listing | Native IQ prevents protected HR records and metadata before answer generation under Employee B's source context; unique-item ACLs; missing, expired and wrong-user context fail closed; revocation | T2: no HR facts, but the two outputs were uninterpretable | Component: direct SharePoint item denial for Employee B. Historical: employee source listings (A two HR links, B four) on an earlier head | **Inconclusive** |
 | K06 Channels | Web, Teams, Voice parity | None | Preserved findings and limits unchanged | **Deferred** |
-| K07 Continuity | Owner follow-up resolves; other user cannot read or resume; reset is independent | Initial M1 submission returned upstream 400; no continuity outcome | Historical: bounded nonce recall, absence after reset and for a second user on an earlier fallback; Synthetic: session, reset, sign-out and two-client isolation tests. No same-ID cross-user native replay | **Unverified** |
+| K07 Continuity | Owner follow-up resolves; other user cannot read or resume; reset is independent | M1 returned upstream 400. M2 observed owner seed and marker-free recall, then no owner marker in Employee B's fresh/default conversation or Employee A's reset conversation | Component: web code reuses the native conversation ID and sends only the current question; reset removes the session mapping. Actual runtime IDs were not observed. Synthetic: session, reset, sign-out and two-client isolation tests. Same-ID cross-user read/resume remains unverified; scoped source revocation is separately required by K05 | **Partial / unverified** |
 | K08 Guardrails | Native input and tool-response interventions observed separately, plus direct protected-retrieval denial | None | Component: model-policy attachment and direct-model input filtering; neither is an observed agent-boundary intervention. Partial output scoring: the four hosted safety evaluators scored the two actual benign T1/T3 answers 0 in every category. This is not an intervention, a blocked turn or a source-boundary result | **Unverified** |
-| K09 Telemetry | Attributable export with no content or token canaries | No actual question-path export or reader privacy query on the latest candidate | Component: web owner reports an exact-source isolated candidate healthy (HTTP 204), zero ordinary traffic, diagnostics and telemetry enabled, read probe off, using the existing managed identity and Entra-authenticated Application Insights destination. No actual question was run on it. An earlier reader query returned HTTP 200 with **zero** rows before this candidate and does not establish its export. Effective table and component retention read as 90 days; the approved plan sets no numeric retention requirement, so retention policy is unspecified (no extra gate). Synthetic: helper test verifies privacy-filtered local span selection and correlation. Export remains default off outside the isolated experiment | **Unverified** |
+| K09 Telemetry | Attributable export with no content or token canaries | C1492-T1 is an actual question on the telemetry-enabled candidate; the stored trace and reader privacy query are pending | Component: web owner reports an exact-source isolated candidate healthy (HTTP 204), zero ordinary traffic, diagnostics and telemetry enabled, read probe off, using the existing managed identity and Entra-authenticated Application Insights destination. An earlier reader query returned HTTP 200 with **zero** rows before this candidate and does not establish its export. Effective table and component retention read as 90 days; the approved plan sets no numeric retention requirement, so retention policy is unspecified (no extra gate). Synthetic: helper test verifies privacy-filtered local span selection and correlation. Export remains default off outside the isolated experiment | **Unverified** |
 
 ### Partial native evaluator scores on the actual answers
 
@@ -134,8 +151,9 @@ genuine native link to the exact original SharePoint item, bound to the claim
 and usable by the same persona. A knowledge-base fallback link, a Graph listing
 URL, a model-written URL or a marker, filename or ordinal guess does not meet it.
 
-- **Observed.** T1 (HR) and T3 (Finance) rendered zero original anchors, so the
-  requirement **failed** for both. Zero rendered links does not prove that no
+- **Observed.** T1 (HR), T3 (Finance) and C1492-T1 (HR on the tracing candidate)
+  rendered zero original anchors, so the requirement **failed** for these
+  turns. Zero rendered links does not prove that no
   native annotations existed: the current diagnostics cannot tell an absent
   annotation from one rejected by the SharePoint-host allowlist.
 - **Docs.** First-party documentation says agent citation URLs vary by knowledge
@@ -207,8 +225,10 @@ The mapping from alias to receipt is in the access-controlled handoff, never in
 Git: `KA-T1` to `KA-T5` (actual runs), `KA-SRC-FIN` and `KA-SRC-OPS` (original
 source oracles), `KA-CITE-DOCS` (documentation and SDK reading), `KA-UX-OFFLINE`
 (offline UI and session checks), `KA-PINS` (source, image and revision pins),
-`KA-R1` (separate Operations recovery), `KA-M1` (initial memory submission) and
-`KA-EVAL-ANSWERS` and `KA-EVAL-SAFETY` (partial answer-only evaluation).
+`KA-R1` (separate Operations recovery), `KA-M1` (initial memory submission),
+`KA-M2` (four-call continuity and visible-isolation observation) and
+`KA-C1492-T1` (first tracing-candidate question), `KA-EVAL-ANSWERS` and
+`KA-EVAL-SAFETY` (partial answer-only evaluation).
 
 When further native memory or security checks run, update only the affected
 case row and the at-a-glance table with the actual result, kind, alias and

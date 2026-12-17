@@ -45,7 +45,7 @@ flowchart LR
     PMI["Project managed identity<br/>authenticates the Search hop only"]
     SrcAuth["Employee source authorization<br/>documented dynamic source header<br/>NOT observed in this deployment"]
     Cite["Original-item native citation links<br/>NOT PASSED: 0 rendered in candidate"]
-    Tel["Application Insights and Log Analytics<br/>SDK trace export default off<br/>isolated candidate experiment enabled<br/>no question export observed"]
+    Tel["Application Insights and Log Analytics<br/>SDK trace export default off<br/>isolated candidate experiment enabled<br/>stored question export unverified"]
 
     subgraph Deferred["Preserved, deferred (K06)"]
         Teams["Native Teams<br/>unpublished"]
@@ -177,7 +177,7 @@ establishes none of the cases.
 | Agent to Search through IQ | Project managed identity on the IQ connection | Search service access | This is not the employee's document access |
 | Employee source authority | Documented dynamic source-authorization header | Native permission-projected indexes should filter by the caller | Not observed here; K05 native denial is inconclusive |
 | Ingestion | Dedicated app with Search managed-identity federation | Application read grants to build the indexes: `Files.Read.All` plus `Sites.Selected` with an explicit site grant. `Sites.Selected` does not narrow the separately granted tenant-wide `Files.Read.All` | Separate from retrieval; general Conditional Access support is not established |
-| Telemetry export | Web managed identity; default off outside the isolated candidate experiment | Fixed metadata projection only | Owner-reported candidate is healthy with telemetry enabled and zero ordinary traffic; no actual question export or candidate privacy query (K09) |
+| Telemetry export | Web managed identity; default off outside the isolated candidate experiment | Fixed metadata projection only | Owner-reported candidate is healthy with telemetry enabled and zero ordinary traffic; one actual question ran, but stored export and candidate privacy query are unverified (K09) |
 
 ## Evidence status by path
 
@@ -189,9 +189,9 @@ tests), **docs** (first-party contracts), **historical** (earlier head).
 | --- | --- | --- |
 | Entra sign-in and delegated listing | Actual administrator and both employee personas | Observed; this is not retrieval acceptance |
 | Delegated agent call and answer | Actual: Employee A HR (7/7) and Employee B Finance (11/11) answers contained all selected facts on the isolated candidate; both the original Operations turn and a separate recovery check returned unavailable after upstream 429. The recovery window had no reported operator/judge overlap; the original window did | Functional only; Operations unverified; rate-limit cause unknown |
-| Original-item native citation links | Actual: zero rendered anchors in candidate runs; docs describe a search-index fallback to the knowledge-base endpoint | **Not passed**; platform limitation not established |
+| Original-item native citation links | Actual: zero rendered anchors in candidate runs, including the first tracing-candidate HR question; docs describe a search-index fallback to the knowledge-base endpoint | **Not passed**; platform limitation not established |
 | Per-employee native ACL | Component: direct SharePoint item denial for Employee B; actual HR-negative turn returned empty-shaped tool output | **Inconclusive** |
-| Conversation continuity, reset, owner isolation | Synthetic tests; historical nonce on an earlier head; the initial candidate memory submission returned upstream 400 before the capacity change | Unverified for the candidate; no collision inferred from late browser display |
+| Conversation continuity, reset, owner isolation | Actual on the frozen earlier candidate: owner seed and marker-free follow-up recalled the marker; a different user's fresh/default conversation and the owner's reset conversation did not return it. The initial prior attempt returned upstream 400 | Partial: functional continuity and visible non-disclosure observed; runtime IDs and same-ID cross-user read/resume remain unverified. No collision inferred from the prior late browser display |
 | Guardrails | Model policy attachment only | Unverified |
-| Trace export | Synthetic helper tests; component: owner-reported exact-source isolated candidate healthy (204), telemetry on, read probe off, existing managed identity and Entra-authenticated destination; no actual question or stored privacy query on this candidate | Unverified (no stored-trace pass) |
+| Trace export | Synthetic helper tests; component: owner-reported exact-source isolated candidate healthy (204), telemetry on, read probe off, existing managed identity and Entra-authenticated destination. One actual question ran; stored trace and privacy query are pending | Unverified (no stored-trace pass) |
 | Teams and Voice | Preserved findings; operator-only Voice turns with empty retrieval | Deferred, not accepted |
