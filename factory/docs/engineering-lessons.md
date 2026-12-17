@@ -12,6 +12,20 @@ authorize work, instruct agents, add gates, or supersede the
 [contributor workflow](../../AGENTS.md), selected maturity policy, or applicable
 contracts.
 
+## 2026-12-17 — Separate configuration, inspector and runtime evidence
+
+**Source:** LangGraph Order Resolution [operational evidence](issues-fixes-changes.md#december-17-langgraph-operational-evidence).
+
+- **Problem:** A successful inspector connection and secure server settings
+  could be mistaken for proof of the hosted runtime's actual TLS session.
+- **Resolution:** Record the identity mapping, effective grants, inspector
+  transport and runtime-session observation separately. Reconcile business
+  effects with read-only authoritative records rather than replaying decisions.
+- **Validation:** The inspector used verified TLS and confirmed scoped grants
+  and prior effects; no runtime connection appeared during bounded sampling.
+- **Promotion candidate:** Deployment documentation — distinguish configured
+  transport from an observed runtime session without adding a new gate.
+
 ## 2026-12-16 — Separate deployment prerequisites from live E2E evidence
 
 **Source:** LangGraph Order Resolution [draft #70](https://github.com/ppenumatsa1/agent-blueprints/pull/70);

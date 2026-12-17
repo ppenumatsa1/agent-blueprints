@@ -503,6 +503,36 @@ independent journal/ledger counts and this run's runtime principal/TLS were
 not verified. The eight isolated rule checks are separate. Protected summaries
 remain disabled; live crash recovery and exported trace evidence are unchanged.
 
+### December 17 LangGraph operational evidence
+
+An existing read-only inspector authenticated with an explicitly selected
+subscription and independently reconciled the two prior cross-account cases.
+The approval has one decision, one action, one ledger entry and one USD 18.50
+refund effect; the rejection has one decision and zero actions, ledger entries
+or effects. Each has one terminal event. These observations supersede the
+earlier inspector-access limitation; they do not prove general exactly-once
+behavior or constitute a new execution.
+
+The deployed Foundry AgentIdentity matches the PostgreSQL runtime role mapping.
+Catalog inspection confirmed the expected checkpoint grants, no runtime DDL
+or deletion privileges, and no application-database access. The inspector
+connected using `verify-full` and TLS 1.3. The server requires TLS 1.2 or
+later, and the hosted connector is configured for `verify-full`, but a bounded
+sample observed no runtime connection. Actual runtime-session TLS remains
+unverified.
+
+The deployed post-claim, pre-continuation recovery window was not induced:
+existing disabled fault controls do not intercept that native claim boundary,
+and terminating shared processes could affect other cases. The earlier local
+hard-kill fixture remains local evidence, not proof of deployed recovery.
+
+A read-only workspace query found Foundry request records despite the earlier
+App Insights 403. The API remains configured for local telemetry; the records
+do not establish cross-boundary trace correlation or exported-data privacy.
+Two live model evaluations passed with synthetic tool projections; the same
+model generated and judged the outputs, and neither test exercised live
+protected reads.
+
 ### ORS-005 continuation recovery
 
 A process interruption after the review claim could leave the original
