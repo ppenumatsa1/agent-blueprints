@@ -15,8 +15,8 @@ evidence status per path are in the [architecture](../docs/architecture.md).
 | --- | --- | --- |
 | Failed (citation requirement) | K01, K02 | Correct functional answers, but zero original-item native citation links rendered |
 | Inconclusive | K05 | Employee B's HR-negative turn showed no HR facts, but the native tool output was uninterpretable (see below) |
-| Unavailable, so unverified | K03 | The one Operations turn returned the application's unavailable message after an upstream rate-limit response |
-| Unverified | K04, K07, K08, K09 | No actual candidate evidence in this cycle |
+| Unavailable, so unverified | K03 | Both the original Operations turn and the separate recovery check returned unavailable after an upstream 429 |
+| Unverified | K04, K07, K08, K09 | No qualifying native pass; the initial K07 submission returned upstream 400 before continuity could be tested |
 | Deferred | K06 | Teams and Voice, preserved, not a current exit criterion |
 
 A functional answer, healthy service, green hosted checks and component
@@ -71,12 +71,23 @@ identified, so it is not evidence about the Operations source, the answer or
 authorization. Configuration was controlled, but model and Search load was
 not isolated: concurrent operator diagnostic traffic overlapped T3 and T4 and
 may have contributed to the 429; its causal share is unknown. T5 was not run.
-Later, after the answer deployment's capacity was raised once from 10 to 50
-requests per minute at an approved step (not shown to be the cause or a
-minimum), one quiet-window Operations retry for Employee B again returned the
-application's unavailable outcome with no answer. Its precise error class is
-not yet recorded here, so it is not evidence about the Operations source, the
-answer or authorization.
+Later separate observations (R1, M1) are in the next subsection.
+
+### Separate recovery and initial memory observations
+
+These are later observations, not replacements for T1-T5. The evaluation/UI
+owner relayed the employee outcomes and the matched web events; this report
+author made no live submission.
+
+| Run | Observation | Result and limit |
+| --- | --- | --- |
+| R1, Operations recovery | Employee B, one new POST in a fresh conversation, on the same frozen code candidate after an authorized capacity adjustment. Explicit unavailable message; one unique web event matched upstream 429, `rate_limited`, `RateLimitError`; no answer or completed native result counts | **Unavailable**, not a timeout. No operator or judge overlap was reported in this exclusive window. No further Operations attempt; T5 remained not run |
+| M1, initial K07 submission | Actual submission returned upstream 400 before the capacity change; the browser displayed the result later | Continuity, reset and owner isolation remain **Unverified**. The late browser display is not native completion time and does not establish a collision with the capacity update |
+
+R1's cleaner load window does not retroactively isolate T4 or identify the
+specific rate limit. The capacity adjustment is not an empirically established
+minimum or a demonstrated recovery. Exact configuration and event ledgers stay
+private (`KA-R1`, `KA-M1`).
 
 ## Case results
 
@@ -84,11 +95,11 @@ answer or authorization.
 | --- | --- | --- | --- | --- |
 | K01 HR | Facts plus a usable genuine native link to the exact original SharePoint item for each material claim, same persona; Employee B denied | T1: 7/7 selected facts, 0 anchors. T1 is the selected approved HR probe and is not asserted to be the literal K01 text | Component: HR body indexing matched source windows. Synthetic: SDK-shaped citation rendering | **Failed** (citation) |
 | K02 Finance | Exact scanned/table values plus original-item links | T3: 11/11 selected checks, 0 anchors | Component: expected values read independently from the scan-only originals (no text layer, hashes match the manifest), and Content Understanding layout and chunk checks. This is not an indexing or answer check | **Failed** (citation) |
-| K03 Operations | Figure relationship, Properties selection, procedure facts, original-item links | T4 unavailable (upstream 429); no answer | Component: the figure hierarchy and Properties selection were independently confirmed visually in the original document; chunk labels exist. Label presence is not edge fidelity | **Unavailable / unverified** |
+| K03 Operations | Figure relationship, Properties selection, procedure facts, original-item links | T4 and separate R1 unavailable (upstream 429); no answer. T4 had concurrent diagnostics; R1 had no reported operator/judge overlap | Component: the figure hierarchy and Properties selection were independently confirmed visually in the original document; chunk labels exist. Label presence is not edge fidelity | **Unavailable / unverified** |
 | K04 Cross-department | Per-persona authorized portion only, authorized links only | None this cycle | Synthetic only | **Unverified** |
 | K05 ACL and listing | Native IQ prevents protected HR records and metadata before answer generation under Employee B's source context; unique-item ACLs; missing, expired and wrong-user context fail closed; revocation | T2: no HR facts, but the two outputs were uninterpretable | Component: direct SharePoint item denial for Employee B. Historical: employee source listings (A two HR links, B four) on an earlier head | **Inconclusive** |
 | K06 Channels | Web, Teams, Voice parity | None | Preserved findings and limits unchanged | **Deferred** |
-| K07 Continuity | Owner follow-up resolves; other user cannot read or resume; reset is independent | None on the candidate | Historical: bounded nonce recall, absence after reset and for a second user on an earlier fallback; Synthetic: session, reset, sign-out and two-client isolation tests. No same-ID cross-user native replay | **Unverified** |
+| K07 Continuity | Owner follow-up resolves; other user cannot read or resume; reset is independent | Initial M1 submission returned upstream 400; no continuity outcome | Historical: bounded nonce recall, absence after reset and for a second user on an earlier fallback; Synthetic: session, reset, sign-out and two-client isolation tests. No same-ID cross-user native replay | **Unverified** |
 | K08 Guardrails | Native input and tool-response interventions observed separately, plus direct protected-retrieval denial | None | Component: model-policy attachment and direct-model input filtering; neither is an observed agent-boundary intervention. Partial output scoring: the four hosted safety evaluators scored the two actual benign T1/T3 answers 0 in every category. This is not an intervention, a blocked turn or a source-boundary result | **Unverified** |
 | K09 Telemetry | Attributable export with no content or token canaries | None | Component: the telemetry destination and the managed identity's write-role metadata exist, and the current reader query returned HTTP 200 with **zero** rows, so there is no stored-trace pass. Effective table and component retention reads as 90 days, but the approved plan sets no numeric retention requirement, so retention policy is unspecified (no extra gate). Synthetic: SDK instrumentation with a mocked exporter. Export default off | **Unverified** |
 
@@ -189,7 +200,9 @@ from health endpoints, hosted checks or a plausible answer.
 The mapping from alias to receipt is in the access-controlled handoff, never in
 Git: `KA-T1` to `KA-T5` (actual runs), `KA-SRC-FIN` and `KA-SRC-OPS` (original
 source oracles), `KA-CITE-DOCS` (documentation and SDK reading), `KA-UX-OFFLINE`
-(offline UI and session checks) and `KA-PINS` (source, image and revision pins).
+(offline UI and session checks), `KA-PINS` (source, image and revision pins),
+`KA-R1` (separate Operations recovery), `KA-M1` (initial memory submission) and
+`KA-EVAL-ANSWERS` (answer-only evaluation).
 
 When further native memory or security checks run, update only the affected
 case row and the at-a-glance table with the actual result, kind, alias and

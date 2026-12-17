@@ -188,10 +188,10 @@ tests), **docs** (first-party contracts), **historical** (earlier head).
 | Path | Best evidence | Status |
 | --- | --- | --- |
 | Entra sign-in and delegated listing | Actual administrator and both employee personas | Observed; this is not retrieval acceptance |
-| Delegated agent call and answer | Actual: Employee A HR (7/7) and Employee B Finance (11/11) answers contained all selected facts on the isolated candidate; the Employee B Operations turn returned the application's unavailable message after an upstream rate-limit response | Functional only; Operations unverified |
+| Delegated agent call and answer | Actual: Employee A HR (7/7) and Employee B Finance (11/11) answers contained all selected facts on the isolated candidate; both the original Operations turn and a separate recovery check returned unavailable after upstream 429. The recovery window had no reported operator/judge overlap; the original window did | Functional only; Operations unverified; rate-limit cause unknown |
 | Original-item native citation links | Actual: zero rendered anchors in candidate runs; docs describe a search-index fallback to the knowledge-base endpoint | **Not passed**; platform limitation not established |
 | Per-employee native ACL | Component: direct SharePoint item denial for Employee B; actual HR-negative turn returned empty-shaped tool output | **Inconclusive** |
-| Conversation continuity, reset, owner isolation | Synthetic tests; historical nonce on an earlier head | Unverified for the candidate |
+| Conversation continuity, reset, owner isolation | Synthetic tests; historical nonce on an earlier head; the initial candidate memory submission returned upstream 400 before the capacity change | Unverified for the candidate; no collision inferred from late browser display |
 | Guardrails | Model policy attachment only | Unverified |
 | Trace export | Synthetic tests with a mocked exporter; component: destination and write-role metadata present, current reader query returned zero rows | Unverified (no stored-trace pass) |
 | Teams and Voice | Preserved findings; operator-only Voice turns with empty retrieval | Deferred, not accepted |
