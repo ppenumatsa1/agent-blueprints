@@ -5,6 +5,27 @@ Past targets, commands, and statements of pending work describe their original
 scope. They are not current instructions, authorization, or gate results.
 See the [master checklist](master-checklist.md#current-work) for current work.
 
+## 2026-12-16 - Knowledge Agent manual-source checkpoint
+
+Completed the six-file local corpus with two immutable, licensed Operations
+DOCX samples, source/image digests, entity-safe XML checks and focused fixture
+boundary tests. The EPM sample contains seven inspected screenshots including
+a demo hierarchy; the Wi-Fi procedure contains no images. Neither is presented
+as evidence of native Content Understanding extraction.
+
+Following the owner's direct-administrator pivot, native SharePoint readback
+confirmed the dedicated site, three isolated library ACLs and all six expected
+uploaded filenames. A subsequent read-only primary-identity Check Permissions
+lookup returns the existing sharing-policy rejection rather than an effective
+permission result. No policy change or alternate identity was selected.
+Administrative metadata is not authenticated persona acceptance or uploaded
+byte verification. Earlier preparation records below describe their prior state.
+
+The paused runner rewrite is excluded from this source checkpoint. Native
+Foundry, web/API and evaluations/observability continue under separate ownership;
+existing MAF/LangGraph environments are preserved. See the project
+[evidence and remaining work](../../golden-paths/agents/knowledge-agent/verification/README.md).
+
 ## 2026-12-16 - Advisory delivery practices
 
 Recorded the owner's nine [delivery practices](../standards/engineering-standards.md#delivery-practices):

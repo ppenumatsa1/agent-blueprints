@@ -23,6 +23,26 @@ refactoring is selected. Phase 2 exclusions do not defer any Phase 1 requirement
 
 ## Compatibility checkpoint
 
+### Current execution selection
+
+The owner selected direct setup by the existing SharePoint administrator for
+the one-time POC source prerequisite. The dedicated site, three isolated
+library ACLs and six expected uploaded filenames have administrative readback.
+Do not recreate the site, replay uploads or resume the provisioning runner.
+Earlier bootstrap-client/runner preparation is historical and unselected,
+not instructions to execute it.
+
+Work continues in parallel with separate owners for native Foundry/IQ/Search/
+Content Understanding, frontend/API, and evaluations/observability; integration
+owns the combined candidate, evidence and unmerged PR. Foundry-specific cloud
+operations remain limited to the approved dedicated resources and applicable
+authorization. Coordinate shared dependencies before conflicting writes.
+The primary identity's sharing-policy rejection remains unresolved; no
+policy weakening or alternate identity is selected. Actual persona retrieval,
+item-level ACLs and native channel acceptance remain separate observations.
+Continue independent authorized work rather than treating this issue as a
+stop for every workstream.
+
 Official documentation was consulted on December 16, 2026. Documentation support
 is not deployment evidence. See [source references](#source-references).
 
@@ -37,7 +57,10 @@ is not deployment evidence. See [source references](#source-references).
 | Native voice + IQ delegation | S8 documents a managed voice runtime and native conversations; S3 describes end-user delegation. | **Unverified combination.** Establish supported per-user IQ tool authorization for the exact voice subtype before implementation/provisioning. Do not replace it with a service-identity token or a separately privileged voice index. |
 | Privacy-safe native tracing | S9/S10 distinguish tracing configuration from captured content. | Disable content recording, verify exported fields, protect access and retention; configuration flags alone are not a pass. |
 
-The read-only target inventory contained no Azure resources at this checkpoint.
+An earlier empty CLI inventory was invalidated by tenant-validated ARM reads
+that found existing workload resources. The owner explicitly allowed target
+co-location while requiring dedicated, collision-checked Knowledge Agent
+resources and preservation of the existing environments.
 All three confirmed personas have successful SharePoint and Teams plans under
 their assigned Microsoft 365 entitlement. A Teams policy read returned an
 explicit missing-scope `403`; publication permissions are **unverified**, not
@@ -98,7 +121,7 @@ assertions are separate checks; neither substitutes for the other.
 | KA-08 Privacy-safe observability | Native Foundry tracing + Application Insights + Log Analytics | K09: all surfaces correlate operational results; exported telemetry contains no canary content, user prompts, answers, tokens or private source bodies | Query actual exported spans/logs for per-run canaries and sensitive fields after ingestion delay; retention/access configuration plus observed export |
 | KA-09 Compact native evaluation | At most nine scenarios K01-K09 with predeclared expected answers, citations, allowed personas and thresholds | Native business, retrieval and safety evaluators run on the served version; all security assertions pass; required case evidence present | Dataset version/hash, evaluator names/versions, configuration/rubrics/thresholds, native run IDs/results and distinct live assertions |
 | KA-10 Reproducible engineering | Standalone project, lockfiles, IaC, credential-free CI, independent verifier | Isolated copy builds/tests; lint/types/security checks and IaC compile pass; reviewer verifies exact source and independently exercises every live case | Exact-head CI, standalone-copy results, dependency/license/secret analysis, source revision, agent version, deployment digest where applicable, independent signed-in live results and independence limits |
-| KA-11 Isolated deployment | Private target config, explicit subscription parameters, no global auth/default mutation | Tenant AND subscription differ from both preserved deployments; only approved new resources change | Compare relevant existing private config/read-only state, before/after target inventory and deployment preview |
+| KA-11 Isolated deployment | Private target config, explicit subscription parameters, no global auth/default mutation | Owner-approved target co-location uses only dedicated, collision-checked resources; existing deployments and identities remain unchanged | Compare relevant existing private config/read-only state, before/after target inventory and deployment preview |
 
 ### Nine native evaluation scenarios
 

@@ -1,10 +1,7 @@
 {
-  "status": "partial",
+  "status": "source-ready-not-live-ingestion",
   "required_document_count": 6,
-  "missing": [
-    "Operations synthetic Office manual with a substantive image",
-    "Operations synthetic Office procedure guide with a substantive diagram"
-  ],
+  "missing": [],
   "documents": [
     {
       "name": "hr-employee-handbook.pdf",
@@ -55,6 +52,42 @@
       "license_url": "https://raw.githubusercontent.com/Azure-Samples/azure-ai-content-understanding-assets/a95f72af368895292263f4981a4a0cf81c519a01/LICENSE.md",
       "features": ["scan-only-pdf", "financial-tables", "multi-page-table"],
       "synthetic_evidence": "Source page 3 explicitly says all data is fictitious and for design/testing. Only statement pages are retained; the unrelated loan application is excluded."
+    },
+    {
+      "name": "operations-epm-manual.docx",
+      "department": "Operations",
+      "source": "https://raw.githubusercontent.com/microsoft/sql-server-samples/f0c567a6bd948c94685f3b7fbe6fedbebfe1c883/samples/features/epm-framework/5.0/EPM%20Configuration%20Documentation%20v5.docx",
+      "source_sha256": "b5895e40fb0e8316843b123f76e22afa6a32de9412b3bad78fcc40e61b604152",
+      "transform": "unchanged",
+      "output_sha256": "b5895e40fb0e8316843b123f76e22afa6a32de9412b3bad78fcc40e61b604152",
+      "license": "MIT",
+      "license_url": "https://raw.githubusercontent.com/microsoft/sql-server-samples/f0c567a6bd948c94685f3b7fbe6fedbebfe1c883/license.txt",
+      "features": ["office-docx", "illustrated-operations-manual", "demo-server-hierarchy-diagram", "ordered-procedure"],
+      "synthetic_evidence": "First-party sample's illustrated Registered Servers tree uses WIN2008 demo instances, not customer business records. The seven embedded screenshots were inspected; image1.png shows the Development/Production/SOX hierarchy and image4.png illustrates selecting data-source Properties. This is a hierarchical diagram, not an architecture or flow diagram. This historical SQL sample is test content, not current operational guidance.",
+      "office_verification": {
+        "images": 7,
+        "text": ["Set up Central Management Server", "SQL Server management database to archive policy evaluation results"],
+        "image_sha256": {
+          "word/media/image1.png": "dd0f15eed4c0a7350b3fc01b1c792d846e7bf4aa3afe47f73fe068484e146aee"
+        }
+      }
+    },
+    {
+      "name": "operations-guest-wifi-procedure.docx",
+      "department": "Operations",
+      "source": "https://raw.githubusercontent.com/microsoft/agent-academy/848e4c6e6ee4b58db37260e7f384735a0556a3b7/docs/recruit-nextgen/04-build-a-custom-agent/assets/WordFile/Contoso_Guest_WiFi_Connection_Guide.docx",
+      "source_sha256": "a7048f7c56aa5d52f1720b2fd2cd4a15ba8a50ebd61ccf27f88efa8e5fdfaa20",
+      "transform": "unchanged",
+      "output_sha256": "a7048f7c56aa5d52f1720b2fd2cd4a15ba8a50ebd61ccf27f88efa8e5fdfaa20",
+      "license": "MIT",
+      "license_url": "https://raw.githubusercontent.com/microsoft/agent-academy/848e4c6e6ee4b58db37260e7f384735a0556a3b7/LICENSE",
+      "features": ["office-docx", "synthetic-company-procedure", "ordered-procedure"],
+      "synthetic_evidence": "Fictional Contoso guest network; credentials are placeholders provided by its IT team. The actual document contains sequential connection instructions and a four-hour session limit, with no embedded images. Operations visual coverage is provided by the separate EPM manual, not attributed to this guide. Original duplicated step numbering is preserved.",
+      "office_verification": {
+        "images": 0,
+        "text": ["Contoso Guest Wi-Fi Connection Guide", "Contact the Contoso IT team", "time limit of 4 hours per session"],
+        "image_sha256": {}
+      }
     }
   ]
 }

@@ -8,28 +8,50 @@ Neither establishes native retrieval, effective ACLs, channel authorization,
 evaluations, a deployed revision, or exported telemetry.
 
 The nine [acceptance intents](cases.json) trace the approved requirements.
-K01/K02 facts were inspected in actual immutable PDFs. K03 deliberately has
-no invented question/facts because its Operations source files are missing.
+K01/K02 facts were inspected in actual immutable PDFs. The six-file corpus now
+also includes the two licensed Operations DOCX samples, with inspected text
+and EPM hierarchy/procedure screenshots. The Wi-Fi sample has no images.
 This JSON is **not** a registered native evaluation suite. Evaluator catalog
 IDs, final numeric quality thresholds, dataset versions and run IDs are absent.
 No native evaluation score is claimed.
+
+## Latest manual-source checkpoint
+
+The existing authorized SharePoint administrator completed the dedicated site
+and three isolated libraries. Native readback confirms all six exact expected
+filenames, two per library, and the scoped library ACLs: Employee A has HR
+Read; Employee B has Finance and Operations Read; Owners retain Full Control.
+Copied broad Members/Visitors entries were removed. The HR benefits file's
+access pane also shows Employee A can view it.
+
+These are administrative source/configuration observations, not authenticated
+persona retrieval, six-file byte/inheritance verification, native ingestion or
+Phase 1 acceptance. The primary identity's grant picker and subsequent native
+Check Permissions lookup both reject it under the existing sharing policy.
+The lookup did not produce an effective-permissions result. No sharing policy
+was changed and no replacement primary identity was selected.
+
+The earlier empty-library and unavailable-admin-session observations below
+describe prior attempts, not the current manual source setup. The runner path
+is paused; do not infer a deployed agent or running job from earlier preparation.
+Native Foundry, web/API and evaluation/observability work continues separately.
 
 ## December 16, 2026 checkpoint
 
 | Area | Result and coverage | Remaining work |
 | --- | --- | --- |
-| Target/license preflight | **Passed observations:** explicit target inventory was empty; all three people have successful SharePoint/Teams service plans. | Existing-environment tenant/subscription comparison is still **unverified**. Private raw responses remain external. |
+| Target/license preflight | **Corrected inventory:** a direct tenant-validated ARM read found existing workload resources. Earlier empty CLI inventory is invalid evidence. Prior license observations recorded successful SharePoint/Teams service plans for all three people. | The owner subsequently authorized tenant/subscription co-location, superseding the original separate-target constraint. Use only collision-checked new Knowledge Agent groups/resources/identities; never alter or attach to existing MAF/LangGraph resources. Private identities/evidence remain external. |
 | Indexed SharePoint support | **Blocked technical combination:** enabled Conditional Access in target; official connector/ACL documentation excludes CA-enabled tenants. | Authoritative supported resolution or separately authorized compatible architecture/target. No policy change or fallback made. |
-| SharePoint preparation | **Live attempt failed:** one empty-library POST returned 403; authoritative list read found no matching library. No upload or permission change. | Current CLI cannot obtain the documented creation scope: AADSTS65002 preauthorization limitation. Dedicated approved client, actual sign-in/consent and site authority required. |
+| SharePoint preparation | **Manual source setup confirmed:** dedicated site, three libraries, six expected filenames and scoped unique library ACLs read back through the existing administrator UI. Earlier constrained-client consent is directory evidence only, not the mechanism used for these manual writes. | Actual per-persona allow/deny and item ACL observations remain unverified. Existing sharing policy rejects the primary identity; no policy relaxation or alternate identity is authorized. Native ingestion permissions remain a separate integration prerequisite. |
 | Local application | **Offline checks only:** delegated auth/session/listing boundaries, SDK definition and scoped preparation tests. | Live source tokens, consent, native context binding and usable citations need actual observations. |
-| Corpus | **Four PDFs reproduced and hash-checked:** two original HR documents and scan-only financial invoice/statement derivatives. Tables and actual rendered source pages inspected. | Two synthetic Operations Office manuals with substantive image/diagram; all six source uploads and native multimodal extraction. |
+| Corpus | **Six local fixtures reproduced and hash-checked:** two original HR PDFs, two scan-only Finance PDFs and two licensed Operations DOCX samples. EPM has seven inspected screenshots including a demo hierarchy; Wi-Fi has ordered text and no images. All six expected uploaded filenames are administratively confirmed. | Native multimodal extraction, chunk/figure relationships, cited answers and actual per-user retrieval remain unverified. Uploaded byte identity is not inferred from filename readback. |
 | Foundation IaC | **Local Bicep compile passed**, including native Search `2026-11-01` Serverless contract. | Region/quota/cost and ARM validation; identity/data-plane/guardrail/host/channel provisioning. No Azure resource created. |
 | Teams | Policy permission read is **unverified** due a specific missing-scope response. Native publishing docs state published agents do not support citations. | Resolve citation compatibility and actual policy/consent/delegation. No package published or installed. |
 | Voice | **Unverified** transport-to-user source delegation/citations. | Actual per-persona voice turns, audio/transcript evidence, expiry and replay tests. No voice agent deployed. |
 | Guardrails/evaluations/telemetry | **Unverified; not executed.** | Native assignment, at most nine native cases and actual export/content-leak checks. Resource definitions and logging defaults are not observed enforcement/export. |
 | Independent verification | **Offline review completed:** three defects found, fixed and independently rechecked; 19 focused tests, changed-file lint and strict types passed in that recheck. | Independent **live** acceptance of every Phase 1 case remains blocked/unverified. No human/live authority was simulated. |
 
-Final local candidate checks: **31 offline tests passed**, Ruff lint/format
+Earlier local candidate checks, not a current-worktree result: offline tests, Ruff lint/format
 passed on source/tests/tools, and strict mypy passed on 12 source files.
 The same checks and wheel/Bicep builds passed from an isolated copy outside
 the Factory. An installed wheel imported without the source checkout and
@@ -53,6 +75,23 @@ The handler now selects literal server-owned paths, with an HTTP allowlist
 regression covering rejected traversal and unexpected filenames. Current
 exact-head results must be read from the PR, not inferred from that earlier run.
 This final asset mapping is outside the earlier independent review's scope.
+
+The authorized registration, operator assignment and principal consent are
+live **directory configuration** evidence, not effective SharePoint access,
+source ACL acceptance, deployment or native retrieval evidence. Subsequent
+site-pinned Graph boundary tests cover cross-site/traversal rejection and
+encoded pagination; these later changes are outside that independent review.
+The exact site-create/grant scopes are absent from the current administrative
+credential. A site-path 404 and site-search 403 do not establish global absence.
+No site create or site grant was attempted under that credential.
+
+Confirmed product limitations (indexed SharePoint with Conditional Access;
+native published-agent citations) remain separate from this administrative
+boundary and from unfinished implementation. Teams SDK citation helpers are
+not evidence of an exception for direct native Foundry publishing. Voice
+source delegation/citations remain **unverified**, not a proven impossibility.
+Do not pass tokens via voice structured inputs: the pinned SDK serializes
+those inputs into the WebSocket query string.
 
 Browser visual/keyboard/contrast checks were **not run**: browser access
 required a profile selection that was not established. No browser, Teams,

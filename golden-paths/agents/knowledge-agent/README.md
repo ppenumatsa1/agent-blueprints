@@ -17,16 +17,19 @@ memory and Toolbox are Phase 2. See the [approved delivery plan](docs/delivery-p
 
 - Read-only, explicit-tenant licensing/isolation/CA/publishing preflight.
 - Actual pinned SDK `PromptAgentDefinition` with the native IQ MCP tool.
-- Certificate-authenticated MSAL authorization-code flow and server-side Django
+- MSAL authorization-code flow and server-side Django
   sessions; delegated-only agent invocation and Graph file listing. Browsers
   cannot choose actors or native conversation IDs. Missing/expired source
   authority has no app-identity fallback.
 - Operator-only SharePoint library/upload/ACL automation with durable intents,
   configuration binding and no replay after an uncertain write. This has
   **offline tests only**, not live permission acceptance.
-- Four immutable, feature-verified PDF fixtures with a reproducible builder,
-  digests and complete source licenses. The two Operations Office fixtures
-  are **missing**.
+- Six immutable first-party source fixtures with a reproducible builder,
+  digests and complete source licenses: four PDFs and two Operations DOCX
+  samples with actual demo hierarchy imagery and ordered instructions.
+  Manual source setup now has administrative readback of all six expected
+  uploaded filenames and three scoped library ACLs. Actual persona retrieval,
+  native ingestion and image-grounded answers remain unverified.
 - Foundation Bicep for Foundry/models, Search Serverless and telemetry resources.
   It does **not** finish the data plane, identity grants, web host, native
   guardrail/trace setup, Teams, voice, or live native evaluations.
