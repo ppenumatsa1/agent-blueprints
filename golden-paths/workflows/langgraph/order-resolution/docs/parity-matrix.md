@@ -20,7 +20,7 @@ records a LangGraph result.
 | ORS-008 invalid evidence | Acceptance ORS-008 | Digest, expiry and applicability variants fail without effect | Runtime |
 | ORS-009 denied reviewer | Acceptance ORS-009 | Denial at decision boundary, pending state retained, no effect | API + identity |
 | Policy thresholds and rounding | Current MAF business specification | Boundary values including USD 100.00, decimal half-up, delay applicability | Runtime |
-| Bound protected reads | Business REST/MCP scope, role and case rules | Local synthetic signed-token cohost and real PostgreSQL reads passed at `cd1da369` with MI/TLS substituted; deployed allowed/denied Toolbox calls and no disclosure remain unverified | Business + identity |
+| Bound protected reads | Business REST/MCP scope, role and case rules | Local signed-token cohost and PostgreSQL fixtures passed at `cd1da369` with MI/TLS substituted. Deployed Bob order and payment reads have actual Business success; Alice's allow/deny outcomes remain separately tracked below. | Business + identity |
 
 ## Interface, packaging and operational acceptance
 
@@ -49,9 +49,34 @@ records a LangGraph result.
 | Independent API-only Compose smoke | Passed locally | Standalone image build, migration, health `204`, protected anonymous `401`, Studio entry point `200`; no execution claim |
 | Native graph recovery and privacy | Passed locally with substitutions | At `a281bd0`, 18 hosted and 30 integration tests passed, including synthetic-canary SDK privacy and the PostgreSQL/FastAPI hard-kill recovery fixture. A follow-up fixture also verified API-projected v2 Studio milestone order and identifiers on approval, rejection and recovery; live boundaries remain unverified |
 | Signed-in Studio workflow | Same-user pilot and distinct-account no-summary review verified | [Alice-to-Bob live `ORS-002` and `ORS-003`](../../../../../factory/docs/issues-fixes-changes.md#december-16-langgraph-cross-account-review): the [independent readback](../../../../../factory/docs/issues-fixes-changes.md#december-17-langgraph-operational-evidence) confirmed one USD 18.50 refund effect for approval and none for rejection. Separate from isolated rule checks and independent human review. |
-| Security scans and exact-head CI | Passed on documentation source `a7a293a` | [Readiness](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/49952063820) and [security](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/49952063382); use draft PR checks for any newer head |
-| Model evaluations and telemetry export | Model-with-fixture quality passed; deployed tool and export evidence remain incomplete | [Updated evidence](../../../../../factory/docs/issues-fixes-changes.md#december-17-langgraph-operational-evidence): protected reads remain disabled and the API uses local telemetry. Foundry request records are accessible, but end-to-end correlation and exported-data privacy are unverified. |
-| Azure deployment and live identity | Foundry v5 and hosted API verified for the pilot; delegated Business review accepted | The [deployed release evidence](../deployment/applications.md#5-isolated-poc-release-evidence) records the serving artifacts. The Agent Identity's PostgreSQL mapping and least-privilege checkpoint grants were verified by inspection; actual runtime-session TLS and per-version identity isolation were not established. |
+| Security scans and exact-head CI | All 31 existing checks passed on `cf8cd4c` | [Readiness](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/50130607963) and [security](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/50130607928) include the offline scoped-provisioning fixture. Use [draft PR checks](https://github.com/ppenumatsa1/agent-blueprints/pull/70/checks) for any newer records-only head; an earlier pass is not its result. |
+| Model evaluations and telemetry export | Model-with-fixture quality passed; actual API, hosted and Business records give partial distributed correlation | [Exported observations](observability.md#december-17-authenticated-workflow-evidence) establish Bob's actual order/payment reads and real parent joins. Missing tool parents and executed graph/tool markers prevent a complete-chain claim; no effect span is expected from pending cases. Two stored GenAI-content records were aggregate-classified with no selected credential patterns. Configured destination/ingestion role match, but actual hosted export, table protection and full privacy remain unverified. Same-model generator/judge and fixture results remain separate. |
+| Azure deployment and live identity | Native-summary API and hosted v6 deployed; actual API writer and checkpoint AgentIdentity TLS 1.3 observed | [Current artifacts and runtime evidence](../deployment/applications.md#december-17-native-summary-candidate) supersede the pilot's serving versions, not its evidence. Native checkpoint writes coincide with the observed hosted session. Client `verify-full` is configured, not attested by server SSL statistics. Business-reader runtime TLS and per-version identity isolation are not established; effective default `TEMPORARY` is disclosed. |
+| Protected-summary live matrix | Four submissions specifically authorized; Bob order/payment passed at Business, Alice cases undispatched | [Live summary results](#protected-summary-acceptance-disposition) distinguish actual Business evidence from Pending and an unverified browser selection. No human decision or financial effect was authorized for these four checks. |
+
+## Protected-summary acceptance disposition
+
+These are live checks of the native-only API and hosted v6/Toolbox v2, not
+Studio rule checks or model evaluations with fixture projections.
+
+| Actor and intent | Expected | Observed | Remaining action |
+| --- | --- | --- | --- |
+| Alice order | Case-bound order read allowed | **Unverified; not submitted.** Signed in, history and policy loaded; browser use-case selection could not be verified. | Complete the already authorized fresh summary-only submission in a usable Alice browser session, then corroborate Business authorization and zero effects. |
+| Alice payment | Protected tool denies without disclosure or effect | **Unverified; not submitted.** No denial was exercised. | Complete her separate authorized negative case; distinguish actual tool denial from missing consent or transport failure. Do not broaden her grants. |
+| Bob order | Case-bound order read allowed | **Passed at Business.** Exported `business.read` reports `get_order_summary` succeeded after the typed protected result. Independent readback found acknowledged operations, six checkpoints including HITL, and zero decisions, continuations or effects. | Retain private case/trace evidence; do not submit or decide this case again. |
+| Bob payment | Case-bound payment read allowed | **Passed at Business.** Root-correlated `business.read` reports `get_payment_summary` succeeded after scope, supervisor and case checks. Independent DB readback confirms one request, acknowledged operations, native HITL checkpoints and zero decisions, continuations or effects. | Retain private case/trace evidence; do not submit or decide this case again. |
+
+The prior cross-account approval and rejection were independently reconciled:
+exactly one USD 18.50 refund for approval and zero effects for rejection,
+with one terminal event each. These are prior no-summary cases, not refunds
+from the new summary-only checks. Exact deployed post-decision/pre-continuation
+crash recovery remains unverified: the existing fault controls do not intercept
+that boundary, and a shared-process kill would be unsafe. Local native
+checkpoint recovery does not upgrade this live result. Owner acceptance and
+PR #70 remain pending; no POC exception is silently treated as a pass.
+The final read-only snapshot also distinguished the prior USD 7.90 automatic
+refund from approval-driven refunds; neither new summary case added any
+decision or financial effect. Historical unresolved reviews remain untouched.
 
 ## Source review: framework differences and open parity items
 
@@ -86,8 +111,11 @@ source review.
   lane. An optional order-only Toolbox source keeps Alice's consent scoped
   to `Orders.Read` while payment/review keep their existing source. See the
   [release prerequisites](../deployment/applications.md#enable-protected-summaries-without-broadening-persona-access).
-  Local regressions do not establish deployment, live delegation or tool
-  acceptance; the previously disabled path remains unverified until release.
+  The matching source and native-only opt-in are now deployed with Toolbox
+  v2. Local regressions and configured delegation still do not establish
+  actual tool acceptance. Bob's order and payment reads now supply actual
+  positive results; the disposition above preserves Alice's checks and
+  their limits.
 
 Live exact-window ORS-005 and sequential pre-completion ORS-004 were not
 established by the accepted MAF POC. Preserve that distinction: comparable

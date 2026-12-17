@@ -110,7 +110,7 @@ mapping back. Give both `CONNECT` and `USAGE` on the application database
 and schema. Review effective grants, including inherited/default `PUBLIC`
 grants, before enabling the app:
 
-- **API writer:** non-owner, no DDL. `SELECT` schema markers
+- **API writer:** non-owner, no persistent-schema DDL. `SELECT` schema markers
   (`alembic_version`, `order_resolution_event_schema`,
   `order_resolution_observation_schema`) and reference demo customer/order/payment
   tables. Grant `SELECT, INSERT` on `wf_decisions`, `wf_audit`,
@@ -456,3 +456,74 @@ to distinguish the live outcomes from remaining telemetry, database, recovery
 and evaluation evidence. Use the [manual acceptance cases](../verification/manual-testing.md#alice-and-bob-acceptance-in-the-isolated-app_users-deployment)
 for distinct-user acceptance. Keep the environment URL and private runtime
 identifiers in the operator handoff, not in this runbook.
+
+### December 17 native-summary candidate
+
+The separately authorized candidate is now deployed. The earlier pilot
+results above remain evidence for that pilot, not automatic passes for the
+new artifacts.
+
+| Component | Source | Immutable image digest | Observed release |
+| --- | --- | --- | --- |
+| API / Business | `570667c40fc02db26a75cf65c6dd55aa8785ea77` | `sha256:b88d9ec152a3fbeb4729d16226cad0e902287c201fc1d5d2c952a812a4ed1279` | Latest revision Running/Healthy, single-revision mode, 100%; health `204`, anonymous protected case `401`. |
+| Hosted runtime | `570667c40fc02db26a75cf65c6dd55aa8785ea77` | `sha256:07500fddb77f5b11189167a8c8a2634d688ff574afac4d413756e1f538289b44` | v6 active, stable route 100%, explicitly pinned Toolbox v2 and separate order label; endpoint authorization and instance identity unchanged. |
+| Studio | `774e4f9fd17e17d53ffd171c2c02a165087866f4` | `sha256:82a6f16759a8ec02a2290faf56b6bfc093efebb3b3bdaa9ed599e2a07d056a34` | Revision suffix `0000002` Running/Healthy at 100%; served JavaScript matches the image. Both profiles subsequently displayed signed-in history and enabled submission. |
+
+These are OCI index digests; Linux AMD64 child manifests and configuration
+digests were independently recorded, not conflated with the index. The API
+has `ORDER_RESOLUTION_NATIVE_SUMMARIES_ENABLED=true`, both legacy tool flags
+remain false, and `DEPLOYMENT_REVISION` identifies the archived API source.
+No migration or database privilege change accompanied this release. API
+identity, ingress, probes, resource sizing and 0–2 replica bounds were
+preserved.
+
+API telemetry now uses Azure Monitor and the existing API managed identity.
+Its connection string is held only as a Container App secret reference.
+A live anonymous probe was exported with its supplied W3C parent and without
+the probe's query, bogus bearer, custom header, baggage or tracestate canaries.
+This is bounded API export evidence, not by itself authenticated workflow or
+hosted graph/tool/effect correlation; see the later authenticated observations
+in the
+[telemetry evidence](../docs/observability.md#december-17-bounded-api-export-evidence).
+
+The four [protected-summary acceptance rows](../verification/manual-testing.md#alice-and-bob-acceptance-in-the-isolated-app_users-deployment)
+received specific user authorization, stopping before approval, rejection or
+any refund. Bob submitted each summary case once. His order read has an
+exported Business `get_order_summary` success after authorization and typed
+result validation; the case reached native HITL with no decision or effect.
+His payment case also exported an actual Business `get_payment_summary`
+success after scope, supervisor and case checks. Independent readback of
+both cases found acknowledged operations, native HITL checkpoints and zero
+decisions, continuations or business effects. Neither Alice case was
+submitted: her signed-in history and policy loaded, but native browser
+interaction did not produce a verified use-case selection. This is
+an interface-testing limitation, not a protected-tool denial or evidence of
+missing roles. Preserve the unused action authorizations and reconcile the
+existing Bob cases rather than resubmitting them.
+
+A 120-second sample overlapping Bob's order invocation observed the actual
+checkpoint AgentIdentity connected to the dedicated checkpoint database
+using TLS 1.3. Native checkpoint writes and the HITL interrupt fell inside
+that session. The new API writer's actual TLS 1.3 sessions were also observed.
+The host's CA-backed `verify-full` configuration and identity-to-role mapping
+were read back separately; server-side SSL statistics cannot attest to client
+hostname verification. The Business reader's runtime connection was not
+observed in the bounded sample.
+
+Effective catalog checks found the documented writer grants, the reader's
+eight application-table `SELECT` grants, migration-owned native checkpoint
+tables, and no cross-database access for those runtime roles. No persistent
+DDL, ownership or broad role membership was found. PostgreSQL's default
+`TEMPORARY` privilege was effective; this release did not change database
+ACLs or establish that temporary-table creation is forbidden. Live recovery
+at the exact committed-decision/pre-continuation fault window remains
+unverified; do not terminate shared processes or replay historical decisions
+to manufacture that evidence.
+
+The initial active-only revision list did not show a predecessor. A later
+all-revision read found the prior API revision inactive and stopped, not
+deleted. Any rollback requires separate authorization and verification of
+that revision's image and environment, or a new revision of the recorded prior
+configuration. Do not assume a stopped revision is serving or execute a
+rollback as a smoke test. Keep PR #70 draft and unmerged pending the
+remaining acceptance evidence and owner disposition.

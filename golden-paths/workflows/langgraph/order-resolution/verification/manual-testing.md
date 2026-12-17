@@ -66,21 +66,46 @@ the case ID privately, and open that same ID in the other profile when the
 case calls for a different reviewer. Check **Latest Output**, **Approval**
 and **Event Timeline**. A proposal is not an applied action.
 
-For the current deployment, run the two no-summary rows. Both protected
-summary paths are disabled; the remaining rows describe expected behavior
-only when the corresponding path and grants are available. The
+The December 17 candidate has the native summary flag enabled and pins the
+split-scope Toolbox version. The user specifically authorized the four
+summary submissions, stopping before any decision or refund. Bob's order
+and payment reads are verified at the actual Business boundary, each from
+one submission. Independent readback confirmed no decisions or effects in
+either case. Alice's two submissions remain undispatched because native
+browser interaction did not yield a
+verified use-case selection, despite signed-in history and a loaded policy.
+This is not a payment denial or proof of a permission error. The
 [protected-summary release](../deployment/applications.md#enable-protected-summaries-without-broadening-persona-access)
-adds the source support and opt-in configuration; it is not evidence that
-the deployed flags, Toolbox version or permissions have changed.
+and [serving artifact record](../deployment/applications.md#december-17-native-summary-candidate)
+separate prerequisites, publication and acceptance. The two no-summary rows
+retain their earlier live pilot evidence; they were not rerun on this
+candidate.
+
+For summary-only verification, submit a separate fresh `ORS-002` case for
+each row and stop before any approval or rejection. An allowed read should
+leave the workflow awaiting review with no effect. Obtain any required
+specific browser-action confirmation before submission; sign-in readiness
+does not supply it. Do not replay an old pending case or broaden Alice's
+consent to make the payment-denial row runnable.
 
 | Case | Action | Expected outcome |
 | --- | --- | --- |
 | ORS-002, high-risk refund | Alice submits with no summary; Bob opens the same case and approves once. | Pending before review with no applied action. Bob's approval is recorded on Alice's case; exactly one verified USD 18.50 synthetic refund. |
 | ORS-003, damaged item | Alice submits a fresh no-summary case; Bob opens it and rejects once. | Pending proposal for one replacement; terminal **Rejected** (scenario comparator: `escalated`), with no applied shipment or refund. |
-| Order summary | Alice submits a new `ORS-002` case with **Order summary**. | With the summary path enabled and the grant in place, Business authorizes the read of the bound synthetic order; no payment details or action before review. |
+| Order summary | Alice submits a new `ORS-002` case with **Order summary**. | Business authorizes the read of the bound synthetic order; no payment details or action before review. |
 | Order summary supervisor | Bob submits a different fresh `ORS-002` case with **Order summary**. | Business authorizes the same case-bound order projection under Bob's own delegated identity; no action before review. |
-| Payment summary allow | Bob submits a new `ORS-002` case with **Payment summary**. | With the summary path enabled and the grant in place, Business authorizes the read of the bound synthetic payment; no action before review. |
+| Payment summary allow | Bob submits a new `ORS-002` case with **Payment summary**. | Business authorizes the read of the bound synthetic payment; no action before review. |
 | Payment summary deny | Alice requests **Payment summary** on a different fresh `ORS-002` case. | A protected tool authorization denial, with no payment details or effect. A disabled path, missing consent, or transport failure is not proof of denial at the tool. |
+
+For both observed Bob cases, the exported Business successes are the read
+evidence; **Pending** alone is not. Independent database readback found one
+request per case, acknowledged operations, native checkpoints including
+the HITL interrupt, and zero decisions, continuations or business effects.
+Summary projections are deliberately validated and discarded, not rendered
+in Studio.
+Keep actual case identifiers and UTC windows in the private operator handoff.
+Do not approve or reject these summary-only cases, including after their
+review handles expire.
 
 If a start or review has an unknown outcome, check history or reopen the
 original case. Do not retry the operation or substitute a new submission for
@@ -89,7 +114,7 @@ behavior and ask the coordinator to corroborate tool authorization and
 authoritative effects. The hosted workflow does not render the protected
 summary projection or model-generated explanation in Studio. Treat the
 summary rows as not runnable when the selected path or grants are unavailable;
-see the [current caller-contract gap](../docs/parity-matrix.md#source-review-framework-differences-and-open-parity-items).
+see the [caller-contract and evidence limits](../docs/parity-matrix.md#source-review-framework-differences-and-open-parity-items).
 Two accounts used by one person show cross-account authorization, not
 independent human review. UI refresh or reopening a case is not worker
 interruption or exactly-once evidence.

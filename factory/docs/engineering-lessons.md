@@ -21,10 +21,31 @@ contracts.
 - **Resolution:** Record the identity mapping, effective grants, inspector
   transport and runtime-session observation separately. Reconcile business
   effects with read-only authoritative records rather than replaying decisions.
-- **Validation:** The inspector used verified TLS and confirmed scoped grants
-  and prior effects; no runtime connection appeared during bounded sampling.
+- **Validation:** The initial quiet sample observed no hosted connection.
+  A later sample overlapping an authorized summary invocation observed the
+  actual checkpoint AgentIdentity and new API writer using TLS 1.3, with
+  native writes inside the hosted session. Client `verify-full` remains a
+  separately read configuration, not a server-side attestation. Effective
+  default `TEMPORARY` was disclosed; no persistent-schema DDL is not a claim
+  that temporary-table creation is forbidden.
 - **Promotion candidate:** Deployment documentation — distinguish configured
   transport from an observed runtime session without adding a new gate.
+
+## 2026-12-17 — Distinguish application registration from persona enrollment
+
+**Source:** LangGraph [Alice/Bob provisioning cause](issues-fixes-changes.md#december-16-langgraph-alice-and-bob-provisioning).
+
+- **Problem:** A separately enrolled pilot worked while the two nominated
+  users had role definitions but no assignments or downstream consent.
+- **Resolution:** Reuse the explicit persona reconciler for each isolated
+  deployment. Preview the exact app-role assignments and principal-only
+  grants; never infer them from registration declarations or another app.
+- **Validation:** The authorized LangGraph apply and readback added only
+  four missing assignments and four missing grants. MAF was refused as a
+  target; unrelated Studio grants and persona boundaries were preserved.
+- **Promotion candidate:** Deployment examples — distinguish resource
+  provisioning, persona enrollment, fresh sign-in and live authorization
+  results without adding a separate orchestrator or tenant-wide consent.
 
 ## 2026-12-17 — Scope delegated connections by tool purpose
 
@@ -38,7 +59,9 @@ contracts.
   grants and workload lane; enable the native path without legacy tool
   routes or database privileges.
 - **Validation:** Connection, immutable Toolbox and Blueprint scope
-  readbacks passed; live protected-summary acceptance remains separate.
+  readbacks passed. Subsequently authorized Bob order and payment calls
+  have actual protected Business successes; Alice's outcomes remain
+  separately tracked rather than inferred from those positive cases.
 - **Promotion candidate:** Provisioning examples — keep app roles, principal
   consent, Blueprint inheritance, endpoint admission and tool authorization
   distinct rather than broadening one to compensate for another.
@@ -58,6 +81,52 @@ contracts.
   cause of each live timeout or authenticated remediation.
 - **Promotion candidate:** Troubleshooting guidance — compare cold and warm
   behavior before attributing a generic timeout to identity.
+
+## 2026-12-17 — Verify exported records, not exporter initialization
+
+**Source:** LangGraph [bounded API export](issues-fixes-changes.md#december-17-native-summary-release-and-bounded-export).
+
+- **Problem:** A configured exporter or successful health request does not
+  establish ingestion, correct parentage, or privacy across authenticated
+  workflow boundaries.
+- **Resolution:** Use one scoped synthetic trace and canaries, inspect the
+  actual retained fields and W3C parent, and keep logs and metrics as
+  separate privacy surfaces. Preserve managed-identity ingestion and secret
+  references rather than copying instrumentation credentials into records.
+- **Validation:** The anonymous request had its expected parent and no
+  probe-canary hits. Later authenticated records established partial real
+  parent joins and a Business order-read success, but not every immediate
+  parent or the executed graph/tool markers. No effect span was expected
+  from the pending cases. Bounded authenticated-record and console
+  scans had no credential patterns. Aggregate joins also classified the two
+  stored GenAI-content records: synthetic arguments were stored, other
+  inspected content fields were empty, and table protection remained
+  unverified on both queried API versions. Source and pinned-exporter
+  inspection did not establish the hosted process's export configuration;
+  platform request spans alone cannot attest to it. Neither a content
+  reference nor clean pattern counts proves that content is absent or
+  universally private. A stopped session's empty logstream also cannot
+  verify the application exporter, even when its configured destination
+  and ingestion role are correct.
+- **Promotion candidate:** Observability guidance — label the exact exercised
+  boundary and disclose SDK-added fields instead of claiming universal
+  export or redaction.
+
+## 2026-12-17 — Exercise the provisioning preview itself
+
+**Source:** LangGraph [scoped provisioning follow-up](issues-fixes-changes.md#december-17-native-summary-prerequisites-and-cold-start-correction).
+
+- **Problem:** PowerShell property-projection shorthand was suppressed by
+  inherited `-WhatIf`, making read-only identity discovery fail before a
+  useful preview.
+- **Resolution:** Use explicit script-block property reads and bind every
+  CLI call to the verified subscription without switching a shared default.
+  Keep the exact existing persona matrix and principal-only consent.
+- **Validation:** Mocked preview, WhatIf, apply, partial-grant, no-op and
+  wrong-target fixtures passed locally and in the existing Linux
+  infrastructure job on `cf8cd4c`; no cloud credentials or writes were used.
+- **Promotion candidate:** Provisioning tests — exercise preview and apply
+  separately, including preservation of unrelated principals.
 
 ## 2026-12-16 — Separate deployment prerequisites from live E2E evidence
 

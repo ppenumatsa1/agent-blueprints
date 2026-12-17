@@ -658,6 +658,125 @@ records split connections, immutable Toolbox versions and the two separate
 Blueprint permission collections. The existing infrastructure CI job runs
 the fixture without Azure access; this adds no deployment gate or consent.
 
+### December 17 native-summary release and bounded export
+
+The API-only release deployed the archived `570667c` API OCI index
+`sha256:b88d9ec152a3fbeb4729d16226cad0e902287c201fc1d5d2c952a812a4ed1279`
+as a new Running/Healthy revision at 100%. The native summary flag is true
+and both legacy flags remain false. Azure Monitor replaced local telemetry,
+using the existing API managed identity and a connection-string secret
+reference; `DEPLOYMENT_REVISION` now identifies the running archived source.
+Readback verified those four environment changes and the image, with
+non-selected configuration, identities, ingress and 0–2 replica bounds
+preserved. No database migration or grant change accompanied the release.
+The [release record](../../golden-paths/workflows/langgraph/order-resolution/deployment/applications.md#december-17-native-summary-candidate)
+also identifies hosted v6/Toolbox v2 and the independent Studio image.
+
+The operator journal acknowledged the one update. A subsequent verifier
+error was a local PowerShell case-insensitive variable collision; read-only
+verification after correcting the script reconciled the deployed state
+without repeating the write. The initial active-only revision listing
+omitted the old API revision; an all-revision read later found it inactive
+and stopped, not deleted. Rollback requires separate authorization and
+verification of that retained revision's configuration or a new revision
+of the prior image, not an assumed immediately available old route.
+
+A real anonymous `401` probe exported one correlated `AppRequests` row
+with the supplied parent. Query, bogus bearer, custom-header, baggage and
+tracestate canaries were absent from the queried telemetry and console
+logs. The
+[bounded export record](../../golden-paths/workflows/langgraph/order-resolution/docs/observability.md#december-17-bounded-api-export-evidence)
+lists actual retained fields and limits. API export is demonstrated;
+subsequent authenticated evidence below remains separately scoped.
+
+Both Alice and Bob subsequently displayed signed-in Studio history and
+enabled submission. Alice's earlier sign-in-completion state cleared
+without an additional auth change; no persistent auth bug was reproduced
+or speculatively patched. This is read-only interface evidence, not a
+protected-summary result or proof of every prior timeout's cause.
+
+After the initial unavailable confirmation, the user explicitly approved
+four individual fresh `ORS-002` summary submissions, each stopping before
+human review or any refund. Bob submitted order and payment once each.
+The order invocation exported an actual Business `get_order_summary`
+success after authorization and typed result validation. Independent
+readback found the order intent, all four operations acknowledged, six
+native checkpoints including HITL, and zero decisions, continuations,
+effects, actions or ledger entries. Pending alone was not counted as tool
+success. Bob's payment invocation also exported a root-correlated Business
+`get_payment_summary` success after scope, supervisor and case checks.
+Independent payment readback likewise found one request, four distinct
+acknowledged operations, six checkpoints including HITL, and zero decision
+intents, decisions, continuations, actions, ledger entries or effects.
+
+Alice's history and policy loaded after an explicit policy retry, but
+native dropdown interaction did not produce a verified use-case selection.
+Neither Alice submission was dispatched. Activating her browser window
+was requested; the user was unavailable. This is an automation/interface
+limitation, not a payment denial or a reproduced missing-role error. No
+tokens were extracted, alternate authenticated requests made, roles
+broadened or historical cases replayed. Her two action authorizations
+remain unused; no decision or financial action was authorized for these
+four checks.
+
+A 120-second, approximately 10.8-Hz PostgreSQL sample overlapping Bob's
+order request observed the actual checkpoint AgentIdentity on the separate
+checkpoint database using TLS 1.3 and the expected cipher. The connection
+lasted about four seconds, enclosing the native checkpoint timestamps.
+New-release API writer sessions also used TLS 1.3. The selected v6 identity
+matched the checkpoint role mapping on readback. Server-side SSL statistics
+do not establish the client's configured CA/hostname validation, and no
+Business-reader session was observed; a sufficiently brief connection
+could have fallen between samples.
+
+Effective grants matched the documented writer and eight-table Business
+reader lists; native tables were migration-owned and runtime roles had no
+cross-database access, persistent DDL, ownership or broad membership.
+PostgreSQL default `TEMPORARY` remained effective, so no claim of denied
+temporary-table DDL is made. No database ACL change accompanied this
+verification. Prior approval/rejection still reconcile to one USD 18.50
+refund and zero effects respectively, one terminal event each. The exact
+deployed crash window remains unverified for the previously recorded
+shared-process safety reason.
+The final snapshot separately identified the prior USD 7.90 automatic
+refund; it was not an approval refund or a new effect from the Bob cases.
+
+Exported parent joins prove part of the API/Foundry/hosted/MCP chain, with
+the actual Business success recorded separately. Missing immediate
+parents and absent graph/tool/effect markers prevent a full-chain claim.
+Bounded authenticated-record and console pattern scans found no
+credential or consent-URL matches. Each native tool-content reference was
+then joined to one stored `AppGenAIContent` record by content, trace and
+span IDs. Aggregate-only classification found synthetic tool arguments,
+empty other inspected content fields and no selected credential/email/JWT
+patterns. Their exact argument shape matched `ReadRequest` with only
+case/order/run identifiers under `request`. The table reports 90-day
+retention; protection status was absent from both queried ARM API versions
+and remains unverified. This bounded
+classification is not full content-privacy attestation. See the
+[authenticated telemetry evidence](../../golden-paths/workflows/langgraph/order-resolution/docs/observability.md#december-17-authenticated-workflow-evidence)
+and [summary disposition](../../golden-paths/workflows/langgraph/order-resolution/docs/parity-matrix.md#protected-summary-acceptance-disposition).
+Studio rule checks and model-with-fixture evaluations remain separate.
+Executed graph/tool spans exist in the source and are supported by the
+pinned exporter; absent exported markers are not evidence of an inherent
+native limitation. Effect spans are not expected from the undecided cases.
+The remaining technical boundary is actual hosted AgentServer export
+configuration/delivery, not whether the graph ran.
+The supported logstream read of the existing v6 session returned Stopped
+and EOF without application frames. The configured project-managed-identity
+Insights destination and exact-scope ingestion role matched; no missing
+grant or destination mismatch was evidenced. A stopped stream cannot
+attest runtime exporter configuration or error absence. The next bounded
+check needs an independently authorized active session; no restart,
+reserved-environment override or competing exporter was introduced.
+
+All 31 existing PR checks passed on source `cf8cd4c`, including the Linux
+PowerShell provisioning fixture:
+[readiness](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/50130607963)
+and [security](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/50130607928).
+Later records-only changes require their own exact-head readback. PR #70
+remains draft/unmerged; MAF source and environment were not changed.
+
 ### ORS-005 continuation recovery
 
 A process interruption after the review claim could leave the original
