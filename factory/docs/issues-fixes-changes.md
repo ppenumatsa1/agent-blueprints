@@ -56,6 +56,32 @@ voice session. Documented direct-publishing citation limits and unverified
 voice/IQ caller delegation remain unaccepted; no speculative infrastructure
 or new evaluation suite was added.
 
+Integrated signed-in name/account banner `87ad186` as `ddda432`. Labels come
+from the validated sign-in session, not browser profile names; missing labels
+fall back to the validated actor. Session-isolation, escaping, signed-out
+absence and fallback regressions passed in the clean combined 70-test suite,
+with lint/format and strict types. The owner later observed the deployed banner
+identify both windows as the same primary account, not the employee personas;
+the update acknowledgement is HTTP 202 and full revision health remains pending.
+All 26 hosted checks passed on pre-banner `af30829`, not the later candidate.
+Two profile-labeled web windows showed empty listings, not employee access.
+Direct source pages showed the same external guest and
+sharing-policy denial. The earlier employee-identity description is withdrawn;
+no positive persona access or specific application failure cause is inferred.
+
+Later private diagnostic receipts supersede the earlier zero-indexer snapshot:
+one separately authorized, unscheduled HR-only app-ingestion attempt created
+an index, SharePoint data source and indexer. The observed last result was
+`success`, zero errors and index document count 2; top-level status still read
+`running`, and processed/failed item counts were null. Folder propagation
+produced a warning. No retry or site grant was made/verified. Tenant-wide
+Files.Read.All was active; Sites.Selected did not constrain it. Configured
+permission fields do not prove populated ACL values, per-user filtering,
+revocation or site-group support. No extraction/CU quality, KB/knowledge source,
+native grounding or successful IQ tool invocation was established. Documented
+CA support limitations and the normal preflight remain unchanged; this is a
+bounded diagnostic observation, not supported end-to-end acceptance.
+
 Existing MAF/LangGraph environments and original architecture HTML are
 preserved. Paused provisioning WIP remains excluded; its overlapping Docker
 ignore intent is backed up privately and retained as an unstaged overlay.

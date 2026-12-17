@@ -54,6 +54,22 @@ not the probe's initial incorrect 200 expectation. These observations do not
 establish employee/primary access, usable native citations or grounded Q&A.
 An interrupted web POST remains uncertain until its owner reconciles state.
 
+Later two profile-labeled windows displayed empty configured-collection
+listings. Their browser names did not establish authenticated web identities:
+direct source pages showed the same external guest and sharing-policy denial.
+The earlier employee-identity description is withdrawn. The owner subsequently
+read the deployed validated banner in both windows: the same primary account,
+not either employee. No positive employee access, employee deny matrix or
+specific application cause is established.
+Banner source `87ad186` was integrated as `ddda432`; it displays validated
+session name/account, with validated actor fallback, not profile-supplied data.
+The clean combined source passed 70 offline tests, lint/format and strict
+types, including escaping, two-session isolation and signed-out absence.
+This deployed-banner observation is attributed to workstream source `87ad186`,
+not deployment of this combined head. Its private update acknowledgement is
+HTTP 202; full revision health readback remains pending, separately from
+the owner's reported ready state and actual browser label observation.
+
 The evaluation owner reported pinned-agent/eight-evaluator control reads and
 version-filtered aggregate started/failed project metric observations, not
 trace export or K09. Separate later component tests scored one actual direct
@@ -67,12 +83,23 @@ or any K01-K09 pass. Exact evaluator versions/run IDs remain private.
 
 The mapping fix was reviewed and integrated as `f83da83` from `541520d`.
 Its outside-checkout combined source again passed 68 offline tests, Ruff
-lint/format and strict mypy. All 26 hosted checks passed on the preceding
-`e7dc64f` head; later code/docs have their own check state.
+lint/format and strict mypy. All 26 hosted checks passed on pre-banner
+`af30829`; later code/docs have their own check state.
 
-The separately authorized app-only ingestion diagnostic has identity/federation
-preparation, but no verified site grant or submitted indexer at this checkpoint. Normal CA checks
-remain in place; authorization is not proof of service support.
+Later private diagnostic receipts supersede the 07:56 zero-indexer snapshot.
+One separately authorized, unscheduled HR-only app-ingestion attempt created
+an index, SharePoint data source and indexer. Last result `success`, zero
+errors and index document count 2 were observed. Top-level status still read
+`running`; processed/failed item counts were null. A folder-propagation
+warning was retained. No retry or site grant was made/verified; tenant-wide
+Files.Read.All was active, not narrowed by Sites.Selected.
+
+Non-retrievable ACL fields are configured, but their populated values,
+per-user filtering/revocation and site-group support were not observed.
+Neither extraction/CU quality, KB/knowledge source, native grounding nor a
+successful IQ tool invocation was established. These private service receipts
+are not a new public-source deployment. Normal CA checks remain; the
+documented unsupported-tenant limitation is not erased by diagnostic success.
 
 See the [demo and architecture review runbook](../docs/demo-runbook.md) for
 working partial capabilities, trust/deployment flows and remaining scenarios.

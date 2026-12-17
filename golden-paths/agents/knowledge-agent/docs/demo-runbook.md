@@ -2,7 +2,7 @@
 
 ## Readiness boundary
 
-Checkpoint: December 17, 2026, 08:07 CST. This is a **partial-capability demo,
+Checkpoint: December 17, 2026, banner source `ddda432`. This is a **partial-capability demo,
 not verified end-to-end grounded Q&A or Phase 1 acceptance**. The intended
 review is at 13:00 CST, with a 09:45 CST readiness checkpoint. Refresh the
 workstream receipts before rehearsal; do not convert this timestamp into a
@@ -15,12 +15,14 @@ into this document, the PR, screenshots for publication or console logs.
 
 | Capability | Verified observation | Demonstration limit |
 | --- | --- | --- |
-| Deployed web entry point | Integration independently read `/healthz`: HTTP 204 with no body, matching the implemented health contract. Web owner read a healthy single-replica deployment attributed to source `dc1ec4a`. | Health does not exercise sign-in, model, retrieval or telemetry dependencies. Source tags are attribution, not cryptographic source provenance. |
+| Deployed web entry point | Integration earlier read `/healthz`: HTTP 204 with no body. Web owner read a healthy single-replica deployment attributed to `dc1ec4a`; the later banner update is attributed to `87ad186`, with full revision health readback pending. | Earlier health does not establish a newer revision's state or exercise sign-in/model/retrieval/telemetry dependencies. Source tags are attribution, not cryptographic source provenance. |
 | Web sign-in and source listing | Web owner observed actual administrator consent, managed-identity client authentication and delegated listing of six files on that deployed revision. | Administrator-only observation, not Employee A/B or primary authorization. Rehearsal must use a currently authenticated authorized session; never impersonate a persona. |
+| Visible sign-in identity | Integrated banner reads validated session name/account, falling back to the validated actor; isolation, escaping and signed-out absence pass offline. Owner observed the deployed banner identify both windows as the same primary account. | Both had empty listings; browser names did not prove employee web identities. Direct source pages showed the same external guest and policy denial, not two verified employee sessions. HTTP 202 update acknowledgement and owner-ready observation are separate from pending full revision health. |
 | Source material | Administrator readback confirmed six filenames and three scoped library ACLs. Six local fixture hashes and inspected source facts are recorded separately. | Filename/ACL metadata does not prove uploaded bytes, item-level ACL inheritance, native indexing or a cited answer. |
 | Native embedding | Foundry owner observed 1,536 finite values from the dedicated embedding deployment. | An embedding probe is not an agent answer, image extraction or document retrieval. |
 | Native model | The original requested model was rejected. A separately user-authorized trial deployed `knowledge-answer` using `gpt-6-luna` version `2026-09-22`. A direct synthetic Responses call completed with nonempty exact-match output at 07:58 CST. | This bypassed the agent/IQ path: no grounded answer, user source authority, guardrail intervention or live evaluation is established. Earlier invocation HTTP 404 predates recovery. |
-| Agent/retrieval | A correctly rooted `agent_reference` call returned HTTP 400 `tool_user_error` at 08:01 CST, not the old missing-model error. Search still has no native sources/KB/indexers. | No working grounded result. Do not infer the specific tool failure cause beyond the observed error. An ambiguous web POST must be reconciled before another submission. |
+| Agent/retrieval | A correctly rooted `agent_reference` call returned HTTP 400 `tool_user_error` at 08:01 CST, not the old missing-model error. The earlier 07:56 Search readback had no native sources/KB/indexers; it does not establish later state. | No working grounded result. Do not infer the specific tool failure cause beyond the observed error. An ambiguous web POST must be reconciled before another submission. |
+| Native ingestion diagnostic | A later, single unscheduled HR-only attempt created an index/data source/indexer. Last result success, zero errors and index count 2; top-level status still running, processed/failed item counts null, folder-propagation warning. | Supersedes the zero-indexer snapshot, not normal supported ingestion. No verified site grant, extraction/CU quality, populated ACLs/filtering/revocation, site-group support, KB/source or grounded IQ invocation. Tenant-wide Files.Read.All was active; normal CA preflight stays. |
 | Evaluation/metrics | One actual direct synthetic model observation was scored natively with supplied synthetic context: four quality scores 5/5, four safety severities 0/7. Original quality validation failed; explicit response mapping fixed the separate revised run. | Component compatibility only, not IQ retrieval, K01-K09, persona authorization or guardrail intervention. Aggregate status metrics are not distinct requests or K09 trace/export evidence. |
 | Teams and voice | A GET-only channel check observed a Responses-only Entra endpoint, `@latest` serving selector and `not_published`; no separate Voice agent. | No publish/package POST or voice session. Direct native publishing documents no citations; voice/IQ per-user delegation and citations remain unverified. |
 
@@ -34,7 +36,9 @@ into this document, the PR, screenshots for publication or console logs.
    completes sign-in in the selected browser; no credential transfer.
 3. If the authorized signed-in session is available, show its delegated file
    listing. Label an administrator session as administrator. Do not describe
-   the six-file administrator view as the employee permission matrix.
+   the six-file administrator view as the employee permission matrix. Read
+   the validated signed-in banner before naming the persona; browser profile
+   names and a successful sign-in page transition are not identity evidence.
 4. Open an authorized original source only if that person's access permits it.
    Explain which facts and visuals the nine cases will check. Label this
    **static source inspection**, not an integrated retrieval answer.
@@ -82,11 +86,12 @@ Ingestion is a separate identity and operation. The newly authorized bounded
 diagnostic selects a dedicated app, Graph application `Files.Read.All` and
 `Sites.Selected`, explicit site read grant and Search managed-identity
 federation. `Sites.Selected` does not narrow the separately granted
-tenant-wide `Files.Read.All`. App/federation preparation is not evidence that
-the site grant or an indexer submission passed. The normal CA compatibility
-preflight remains; diagnostic authorization is not general support, a policy
-exception, or permission to replace delegated retrieval. Only its owner may
-make the single bounded observed attempt once prerequisites are proven.
+tenant-wide `Files.Read.All`. The separately observed one-attempt diagnostic
+above submitted without a verified site grant and indexed two HR documents;
+configured ACL fields are not proof that ACL values or filtering work.
+The normal CA compatibility preflight remains; diagnostic authorization and
+partial service success are not general support, a policy exception or
+permission to replace delegated retrieval. No retry is implied.
 
 ## Architecture review: deployment and state
 
@@ -138,6 +143,11 @@ invented expected answers.
 
 - Integrated web source: `4510325`, `4aa6844`, `0033d67`, corresponding to
   workstream `6869978`, `8668b4a`, `dc1ec4a`.
+- Signed-in identity banner `ddda432` integrates workstream `87ad186`.
+  The clean combined source passed 70 offline tests, lint/format and strict
+  types, including session-bound escaped labels and validated-actor fallback.
+  Owner's separate deployed-banner readback identifies the same primary account
+  in both windows, not live employee identity/access acceptance.
 - Integrated evaluation source: `a8b4329`, `e5e01a9`, `d1f4bf6`, corresponding
   to workstream `167e8a2`, `84a339a`, `5929c9b`.
 - Channel procedure `fdc4621` integrates docs-only workstream `12783e5`,
@@ -151,12 +161,12 @@ invented expected answers.
   compilations outside the dirty checkout. The connection retains BCP081.
   These checks do not deploy the combined source or independently verify
   live Phase 1.
-- Foundry service receipt is from `49af075`, foundation `071969c`; web service
-  source attribution is `dc1ec4a`. Exact revision/digest, timestamps, account
+- Foundry service receipt is from `49af075`, foundation `071969c`; earlier web
+  service attribution is `dc1ec4a`, newer banner `87ad186`. Exact revision/digest, timestamps, account
   identities and private receipt paths belong in the private handoff. The
   separately authorized later model deployment/direct smoke has its own
   readback and 07:58 CST receipt; it is not attributed to the old foundation
   source or represented as a new agent version.
 - PR #71 stays draft and unmerged. Read checks on the exact current head;
-  all 26 checks passed on `e7dc64f`, before the later channel/mapping changes.
+  all 26 checks passed on `af30829`, before the later banner changes.
   Earlier green checks are not a result for a newer candidate.
