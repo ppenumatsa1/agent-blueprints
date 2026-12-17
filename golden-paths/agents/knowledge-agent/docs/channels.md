@@ -166,8 +166,13 @@ model for this demo. The isolated managed Voice v2 component above connects
 one native IQ tool; its empty operator results do not establish native
 authorization denial, employee propagation or citations. No self-deployed
 voice model or telephony service is selected. Microsoft's native Voice
-**Channels > Preview web app** is an additional browser-sharing surface, not
-proof that a runtime-only account can open it. See the voice component's
+**Channels > Preview web app** is an additional browser-sharing surface.
+The coordinator reports an Active / Azure RBAC card and a copied link after
+an authorized administrator assignment. Independent receipt inspection
+records one open in the established Consumer-only employee profile reaching
+a portal build-role guard, without preview controls or an independently
+rendered portal principal. This is not a Voice runtime denial or access
+result; no employee access was broadened. See the voice component's
 [preview and runtime-access limits](../voice/knowledge-agent-voice/README.md#native-preview-web-app).
 Teams Phone extensibility is telephony, not proof of Teams-chat parity.
 

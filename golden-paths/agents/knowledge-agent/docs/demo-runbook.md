@@ -45,8 +45,11 @@ SharePoint URLs. A documented native search-index citation can use a KB/MCP
 fallback link; label that correctly rather than presenting it as an original
 document link. Genuine SDK annotations need evidence and narrowly scoped
 support. An arbitrary tool `record.url`, model URL or marker-to-document guess
-is not sufficient. Do not turn the candidate's stricter original-URI check
-into an additional acceptance requirement or a global native-capability claim.
+is not sufficient. The corrected candidate no longer requires original-file
+URIs: native document records establish count/empty handling only, while
+links require genuine completed-message SDK annotations and exact approved
+targets. Its optional exact KB MCP endpoint defaults empty. This is
+offline-verified, not deployed or live citation acceptance.
 
 Operations is a **separate optional, unverified K03 scenario**, not part of
 the main Finance question: ask which two instances appear under Production >
@@ -64,22 +67,28 @@ The later `54f2477` Finance failure was classified
 paths. It was not an upstream permission failure, proof that no URI exists
 elsewhere, or a blanket native-citation limitation. A second log event is
 unattributed, not evidence of a replay.
-The current `a77fb50` fallback needs its own fresh functional observations;
-earlier correct uncited answers are historical. **Do not enable diagnostics
-on this older helper.** No citation acceptance or full three-flow pass is
-claimed by restoring it.
+The current `a77fb50` fallback's fresh Finance result is independently
+verified: actual employee/fresh blank session/one amount-free question,
+411 characters with all six relationships, previous balance and explicit
+reconciliation matching original raster pages. Three markers and zero
+supported links were observed; source-to-marker binding remains unverified,
+not failed solely for absent original URLs. **Do not enable diagnostics
+on this older helper.** Native citations/full K02 and the full three-flow
+sequence remain unaccepted.
 
 For Voice, the planned interactive route is the native portal playground as an
 account with agent read access; operator turns are not employee acceptance.
 The [native preview web app](../voice/knowledge-agent-voice/README.md#native-preview-web-app)
-is an alternative documented browser surface. Runtime-only employee access
-to that link remains unobserved, not a reason to grant broader access.
+is an alternative documented browser surface.
 The channel owner observed project-portal access denied in the existing
 Consumer-only employee session; no employee Voice runtime call was made.
-An account with project access must copy the preview link. Its recipient's
-ability to open that separate link is still unobserved; no preview link has
-yet been retrieved. CLI operator access does not establish an available
-matching browser session or a completed microphone test.
+The coordinator subsequently reported copying its Active / Azure RBAC
+link after an authorized administrator assignment. An independently read
+employee-profile receipt records one exact-link open reaching a portal
+build-role guard, no rendered principal and no preview controls. This is
+not runtime denial or access proof; no employee access was broadened.
+CLI operator access does not establish an available matching browser
+session or a completed microphone test.
 Voice's observed tool execution/audio and empty result are not grounded,
 cited or employee-identity-propagated answers.
 
@@ -93,7 +102,7 @@ do not gate integration publication or waive acceptance.
 
 | Capability | Verified observation | Demonstration limit |
 | --- | --- | --- |
-| Deployed web entry point | Latest fallback readback attributed to `a77fb50`: Healthy, latest=ready, one replica, all traffic, diagnostics/telemetry/read-probe off, expected-title configuration removed and `/healthz` HTTP204. Same authenticated native route; uncited functional fallback, not the PR's stricter parser. | Fresh fallback business flows remain unverified; earlier positive answers are historical. No native citation/ACL acceptance inferred. Keep its older diagnostic helper off. Source tags are attribution, not cryptographic source provenance. |
+| Deployed web entry point | Latest fallback readback attributed to `a77fb50`: Healthy, latest=ready, one replica, all traffic, diagnostics/telemetry/read-probe off, expected-title configuration removed and `/healthz` HTTP204. Fresh actual Finance411-character answer independently matched all six relationships, previous balance and reconciliation to original pages. | Authenticated UNCITED native-client fallback, not the corrected SDK-only candidate. Three markers/zero supported links/source binding unverified; native citations/fullK02/ACL acceptance not established. Keep older diagnostics off. Source tags are attribution, not cryptographic provenance. |
 | Web sign-in and source listing | Web owner observed actual administrator consent, managed-identity client authentication and delegated listing of six files on that deployed revision. | Administrator-only observation, not Employee A/B or primary authorization. Rehearsal must use a currently authenticated authorized session; never impersonate a persona. |
 | Visible sign-in identity and employee access | The validated banner initially identified both empty-list windows as the primary account, correcting profile-based attribution. Later observations verified Employee B and two Finance/two Operations files with no HR names; a separate HR-list AccessDenied explicitly identified B. After an expired-session question returned sign-in required, standard sign-in restored Employee A's actual server banner and two HR links through the approved desktop interface. | Both source-list views were observed, not native Search/IQ enforcement. The earlier stale banner was not current authentication and that rejected question made no retrieval test. No credential/token access or persona substitution. |
 | Source material | Administrator readback confirmed six filenames and three scoped library ACLs. Six local fixture hashes and inspected source facts are recorded separately. | Filename/ACL metadata does not prove uploaded bytes, item-level ACL inheritance, native indexing or a cited answer. |

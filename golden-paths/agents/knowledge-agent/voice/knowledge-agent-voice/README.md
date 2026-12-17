@@ -78,8 +78,23 @@ Preview web app**, with **Open web app** and **Copy web app link**.
 The [native channels article][voice-channels] makes this available when the
 endpoint supports the Responses protocol and describes browser sharing with
 people who already have access. Possession of the link is not authorization.
-The role required to open it is not documented; whether a runtime-only
-employee can open this deployment's preview remains unobserved.
+The role required to open it is not documented. The coordinator reports
+that, after a user-authorized administrator Foundry User assignment, the
+card showed **Active / Azure RBAC** and the Share dialog said "People with
+Azure RBAC permissions for this agent can access it." Its link was copied;
+the resource-specific URL remains private. The same portal's model-area
+API/Operation error is not a Voice runtime result.
+
+Independent receipt inspection records one read-only open of that exact
+link in the established Consumer-only employee profile, with existing SSO.
+The portal showed "You don't have permission to build agents in this
+project" and requested Foundry User. The guard page did not render the
+principal: profile ownership and the previously validated web-app banner
+do not independently prove portal identity. No preview/start/microphone
+controls were reached, no permission/publish action occurred, and the
+temporary tab was closed without changing the existing app session.
+This is a portal-link build-role guard, not runtime denial or access proof.
+Do not duplicate the attempt or widen employee access to work around it.
 
 Use the existing authorized account and its own session. Record whether the
 page opens, a voice session starts, the knowledge tool runs, the answer
@@ -101,14 +116,11 @@ Separately, the channel owner observed the project portal's **No access**
 page in the existing Consumer-only employee session. No Voice runtime call
 was made as that employee. The playground and Channels tab were unavailable
 in that session; an account with project access must copy the preview link.
-Whether the employee can open that separate preview link is still unobserved.
-No preview link has yet been retrieved; CLI access does not establish a
-matching browser session or a completed interactive playground test.
-A separate existing administrator portal session also lacked project build
-access; its self-grant action was not used. Verify the signed-in account in
-the account menu, not the project/subscription label. A person already signed
-in with project access may copy the preview link or record the card's exact
-error, without grants, publishing or role changes.
+The separate preview-link observation above reached a build-role guard,
+not the Voice runtime. Earlier administrator portal denial preceded the
+coordinator-reported authorized assignment and link discovery. CLI access
+still does not establish a matching browser session or microphone test.
+Verify identity in the account menu, not the project/subscription label.
 Neither the permission evaluation, portal denial nor preview documentation
 establishes employee-to-IQ propagation, grounding or citations.
 

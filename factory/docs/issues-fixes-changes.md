@@ -5,6 +5,31 @@ Past targets, commands, and statements of pending work describe their original
 scope. They are not current instructions, authorization, or gate results.
 See the [master checklist](master-checklist.md#current-work) for current work.
 
+## 2026-12-17 - Knowledge Agent SDK-only citation correction and preview evidence
+
+Integrated web `20e7d7e`/`567e66c` as `ed642c1`/`7ff7f0a`: removed the
+original-file URI answer gate and native document URL/metadata/ID promotion.
+Strict native records establish count/empty handling; only genuine completed
+SDK message annotations supply links. Optional exact configured KB MCP
+endpoint defaults empty and is labeled not an original-file link. Empty
+retrieval still suppresses model text; malformed/error output fails explicitly.
+Clean combined131 tests/Ruff41/format/mypy20/lock79/wheel/packaged helpers
+passed outside checkout. Published9cf58b8 separately passed26/26 hosted
+checks; this later candidate needs its own result.
+
+Independent fresh fallback Finance receipt: actual employee/blank session/
+single amount-free turn,411characters/all six relationships/previous balance/
+explicit reconciliation matched original raster pages. Functional-only PASS;
+three markers/zero links/source join unverified, not a citation failure solely
+for absent original URLs. Current authenticated uncited a77-off is unchanged,
+older diagnostics remain off; corrected candidate is not deployed.
+
+Curated Channels `fea3f7d` preview documentation without older-file regressions:
+coordinator-reported link discovery after an authorized administrator
+assignment; independently read employee-profile portal build-role guard,
+no rendered principal/preview controls/runtime call or employee access change.
+No native citation, full K01-K09 acceptance, assessment or merge.
+
 ## 2026-12-17 - Knowledge Agent explicit uncited fallback and citation boundary
 
 The owner selected the earlier authenticated native-client `a77fb50` as the

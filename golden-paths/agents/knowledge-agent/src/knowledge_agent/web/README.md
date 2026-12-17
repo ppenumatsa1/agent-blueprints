@@ -145,12 +145,8 @@ is an explicitly uncited, previous native-client fallback. Keep its temporary
 diagnostics disabled and do not present it as verified native citations.
 
 Native source citations do not require direct SharePoint-original URLs.
-Documented search-index citations can use native KB/MCP fallback links;
-identify their kind honestly. The current candidate's stricter original-URI
-binding is an implementation limit, not a requirement or proof that native
-citations are unsupported. Any future support must use genuine observed
-SDK annotations and exact configured targets, never arbitrary record URLs,
-invented inline joins or custom REST retrieval.
+Missing rendered links alone do not disprove genuine native reference,
+source and passage binding; that binding still needs actual evidence.
 
 Opt-in tracing starts once in the WSGI worker using
 `KNOWLEDGE_TELEMETRY_CONNECTION_STRING` and the existing managed identity.

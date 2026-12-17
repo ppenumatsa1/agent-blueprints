@@ -20,22 +20,43 @@ acceptance, a guardrail decision or telemetry-export evidence.
 ## Demo integration checkpoint
 
 Current operational selection is the explicit authenticated **uncited**
-`a77fb50` native-client fallback, not the PR's stricter source-binding code.
+`a77fb50` native-client fallback, not the corrected SDK-only PR candidate.
 Independent readback inspection found Healthy/latest=ready, one replica/all
 traffic, health204 and diagnostic/export/probe flags off. Keep the older
 fallback helper's diagnostics disabled; later hardening is not in that image.
-Fresh functional fallback observations remain pending; earlier correct
-uncited answers do not establish this restored revision's current outcome.
+Independent receipt inspection confirms a fresh actual Finance employee
+turn: blank session/one amount-free question/no replay, 411 characters with
+all six relationships, previous balance and explicit bank reconciliation
+matching original raster pages. Three markers/zero supported links were
+observed; native source-to-marker binding remains unverified, not failed
+solely for absent original-document links. This is functional-only evidence.
 No native citation, ACL or full-case acceptance is claimed.
 
 The requirement is native source citations, not mandatory direct SharePoint
 URLs. Documented search-index citations may use native KB/MCP fallback links;
 those are not original-document URLs. Support genuine SDK annotations narrowly
 when observed; arbitrary record URLs or invented marker joins are not enough.
-The candidate's strict original-URI requirement is an implementation limit,
-not an extra acceptance gate or a global product-capability conclusion.
+The corrected `7ff7f0a` integration removes the original-URI answer gate
+and document URL/metadata/ID promotion. Native records establish counts and
+empty suppression only; links require actual completed-message SDK
+`url_citation` annotations, approved SharePoint targets or the optional
+exact server-configured KB MCP endpoint (including query, default empty).
+KB references are labeled as not original-file links. Strict malformed/
+error handling and empty-result suppression remain. Clean combined
+131 tests, Ruff41/format, strict mypy20, lock79, wheel and packaged helpers
+outside checkout passed. This candidate is not deployed; existing receipts
+did not retain SDK annotations, so their presence/absence is unrecoverable.
+Published `9cf58b8` separately passed26/26 hosted checks; later heads
+require their own results.
 
-The later native-document batch `b257b82` integrates observed named-agent
+Independent Voice-preview receipt inspection records one exact-link open
+under the established employee profile: portal build-role guard, no rendered
+principal or preview controls, no Voice/mic/permission action. This is not
+runtime denial or access proof. Link discovery/Active Azure RBAC state after
+an authorized administrator assignment is coordinator-reported, not an
+independently observed employee runtime result.
+
+The earlier native-document batch `b257b82` integrated observed named-agent
 `documents` records, strict same-record id/body/title/source-URI binding,
 approved SharePoint-host links and deduplicated document references.
 Only fixed native URI metadata keys may replace backing-index URLs;
