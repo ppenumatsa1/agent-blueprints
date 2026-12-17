@@ -7,6 +7,25 @@ See the [master checklist](master-checklist.md#current-work) for current work.
 
 ## 2026-12-17 - Knowledge Agent core-web scope and bounded hardening
 
+Integrated the separately authorized default-off native-output observer from
+workstream `2a422c1`. Before application answer filtering, the existing
+request-correlated diagnostic receipt can recognize named-agent `documents`,
+count native source indices in fixed 0-9/other buckets and count exact configured
+HR/Finance/Operations title groups. No source body, URL, title, native ID,
+token or header value is exported. Malformed, whitespace-only, failed,
+oversized and uninspected outputs remain distinct from a recognized empty
+native result. There is no custom authorization filter or citation join.
+Build/deployment receipts and employee verification remain separately owned;
+source integration does not prove a candidate rollout or native ACL/citation
+acceptance. The prior documentation head `d5f97d3` completed26/26 hosted checks;
+the observer integration requires its own exact-head results.
+
+The isolated combined observer source passed150 synthetic tests,
+Ruff/format42files, strictmypy20sourcefiles, locked dependency restore and
+standalone wheel build. The new composed failure-path check verifies the
+receipt is correlated before answer filtering without logging private values.
+These are offline results, not native authorization or deployment evidence.
+
 Current delivery and acceptance are core web, K01-K05/K07-K09. Preserve
 Teams/Voice implementation and findings; K06 is deferred until web acceptance
 and stabilization, not waived or counted as passed. Memory remains native

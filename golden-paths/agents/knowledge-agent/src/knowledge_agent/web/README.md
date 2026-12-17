@@ -81,10 +81,20 @@ Record counts are not distinct-document counts. Native-title matches and
 answer-text matches are separate observations.
 The same opt-in can compare completed answer text in memory against bounded,
 server-configured `KNOWLEDGE_MCP_DIAGNOSTIC_EXPECTATIONS` JSON filename lists
-under fixed `finance` and `hr` keys. Only match counts, answer length, native
+under fixed `finance`, `hr`, and `operations` keys. Only match counts, answer length, native
 `【message_idx:search_idx†source_name】` marker counts, and rendered safe URL
 citation counts are logged; no answer, filenames, citation text or URLs are
 exported. Missing expectations and oversized answer inspection remain unknown.
+The same opt-in recognizes the observed named-agent `documents` envelope before
+application answer filtering. Its per-call receipt includes a bounded
+`records_by_source_index` histogram (native integer indices 0 through 9 and
+`other`) and exact configured `finance`/`hr`/`operations` title-group counts
+plus `other`. Group counts require all three nonoverlapping filename groups;
+missing titles or configuration remain unknown. Indices are not mapped to
+departments, documents, markers or permissions. Empty `documents` is counted
+as zero; whitespace-only, malformed and uninspected output remains unknown,
+with a separate whitespace flag. Counts are attached to the existing visible
+request UUID in the diagnostic receipt, without logging native record values.
 These answer matches and citation-shaped markers do not establish native source
 attribution, retrieval authorization, or correct grounding. Keep the flag off
 between bounded experiments.

@@ -25,6 +25,26 @@ acceptance, a guardrail decision or telemetry-export evidence.
 
 ## Demo integration checkpoint
 
+The next separately authorized candidate integrates workstream `2a422c1`'s
+default-off native-output metadata observer. The existing per-turn diagnostic
+UUID binds pre-answer-filtering counts, a bounded native source-index histogram,
+exact configured HR/Finance/Operations title-group counts and a whitespace flag.
+The observer exports no native source values; missing/malformed/uninspected
+output remains unknown, not zero. Source indices are not department mappings,
+and zero configured-title matches alone cannot establish that protected
+content was withheld. Counts do not establish native source authority,
+claim binding or usable original-item citations.
+
+The isolated combined source passed150 synthetic tests, Ruff/format42files,
+strictmypy20sourcefiles, locked dependency restore and standalone wheel build.
+These checks use synthetic external-service exits, not real employee retrieval.
+
+The web owner separately owns the exact-source image and candidate rollout;
+the evaluator owns actual employee submissions. Keep build, deployed state and
+native outcomes distinct from this source integration. The serving recovery
+described below keeps diagnostics off; the scoped candidate experiment does
+not authorize changing its traffic or enabling telemetry/probes.
+
 Current operational selection is the explicitly authorized authenticated
 **uncited** `a77fb50` recovery, not the public PR head or the `567e66c` candidate.
 Independent owner-receipt inspection verifies the one rollback returned202,

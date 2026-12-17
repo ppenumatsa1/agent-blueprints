@@ -56,6 +56,25 @@ item-level ACLs and native channel acceptance remain separate observations.
 Continue independent authorized work rather than treating this issue as a
 stop for every workstream.
 
+The next separately authorized web candidate adds only a default-off,
+privacy-safe observer of native tool outputs before application answer filtering.
+It distinguishes recognized empty `documents` from malformed, whitespace-only,
+failed or uninspected output; exports bounded native source-index and exact
+configured title-group counts, not source values. It adds no authorization
+filter, citation join, retries or timeout change. Integration owns source checks
+and publication; the web owner separately owns the exact-source candidate build
+and rollout receipt, and the evaluation owner owns employee submissions.
+Keep the serving recovery's diagnostics off. Candidate diagnostics may be enabled
+only within the approved bounded experiment, with telemetry and probes off.
+An observer or healthy candidate does not establish original-item citations or
+native IQ denial; retain the exact source, image digest and live observations
+as separate evidence.
+
+Selected integration checks are the existing synthetic Django suite, Ruff and
+formatting, strict mypy, locked standalone build, staged private-content and
+relative-link checks, exact preservation of unrelated provisioning work, and
+exact-head CI. No additional release gate or live-operation authority is added.
+
 Official documentation was consulted on December 16, 2026. Documentation support
 is not deployment evidence. See [source references](#source-references).
 

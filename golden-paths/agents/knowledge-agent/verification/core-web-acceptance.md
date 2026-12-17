@@ -119,6 +119,16 @@ that every required persona or scenario was submitted.
 
 ## Recorded evidence is not the proposed run
 
+The separately authorized candidate observer from workstream `2a422c1` adds
+synthetic coverage for pre-answer-filtering metadata on the existing correlated
+diagnostic path: exact configured source-title groups, fixed native source-index
+buckets, no native-value export, and recognized empty output versus unknown
+or malformed output. These counts do not implement authorization or source
+joins. In particular, zero expected-title matches is not proof of no protected
+records, and an unknown result cannot pass a native-denial assertion.
+The candidate's source, image, rollout and actual employee receipts must be
+attributed independently before accepting K05 or original-item citations.
+
 The existing private historical receipts remain unchanged and separate from
 these synthetic tests. They contain bounded functional answer observations,
 conversation continuity/reset/non-disclosure observations, an unavailable

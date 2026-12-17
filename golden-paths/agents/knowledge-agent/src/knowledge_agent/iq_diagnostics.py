@@ -13,8 +13,8 @@ MAX_RECORDS = 128
 MAX_BLOCKS = 16
 MAX_STRUCTURE_ITEMS = 64
 _MISSING = object()
-Collection = Literal["finance", "hr"]
-_COLLECTIONS: tuple[Collection, Collection] = ("finance", "hr")
+Collection = Literal["finance", "hr", "operations"]
+_COLLECTIONS: tuple[Collection, ...] = ("finance", "hr", "operations")
 _SOURCE_FIELDS = (
     "ref_id",
     "title",
@@ -78,6 +78,7 @@ class McpCallSummary(TypedDict):
     arguments_schema: Literal["valid", "invalid", "unknown"]
     output_type: Literal["string", "other", "missing"]
     output_length: int | None
+    output_whitespace_only: bool | None
     output_shape: Literal[
         "empty_array",
         "grounding_example_array",
@@ -102,7 +103,9 @@ class McpCallSummary(TypedDict):
     output_structure: list[str]
     structure_truncated: bool
     payload_path: PayloadPath
-    parsed_contract: Literal["grounding_array", "retrieve_response", "unknown"]
+    parsed_contract: Literal[
+        "grounding_array", "retrieve_response", "named_agent_documents", "unknown"
+    ]
     embedded_error_present: bool | None
     error_category: Literal["explicit_error", "tool_error", "activity_error", "unknown"]
     content_block_count: int | None
@@ -112,6 +115,8 @@ class McpCallSummary(TypedDict):
     finance_title_matches: int | None
     hr_title_matches: int | None
     unmatched_title_records: int | None
+    records_by_source_index: dict[str, int] | None
+    records_by_title_group: dict[str, int] | None
     inspection_truncated: bool
 
 
@@ -401,7 +406,7 @@ def _title_matches(
     expected: Mapping[str, Sequence[str]] | None,
     summary: McpCallSummary,
 ) -> None:
-    if expected is None or len(expected) > 2 or not set(expected) <= {"finance", "hr"}:
+    if expected is None or len(expected) > 3 or not set(expected) <= set(_COLLECTIONS):
         return
     groups: dict[Collection, set[str]] = {}
     for collection in _COLLECTIONS:
@@ -415,7 +420,7 @@ def _title_matches(
         ):
             return
         groups[collection] = set(titles)
-    if groups.get("finance", set()) & groups.get("hr", set()):
+    if any(groups[left] & groups[right] for left in groups for right in groups if left != right):
         return
     actual: list[str] = []
     for record in records:
@@ -429,10 +434,56 @@ def _title_matches(
         summary["finance_title_matches"] = sum(title in groups["finance"] for title in actual)
     if "hr" in groups:
         summary["hr_title_matches"] = sum(title in groups["hr"] for title in actual)
-    if len(groups) == 2:
+    if "finance" in groups and "hr" in groups:
         summary["unmatched_title_records"] = sum(
-            title not in groups["finance"] | groups["hr"] for title in actual
+            title not in set().union(*groups.values()) for title in actual
         )
+    if set(groups) == set(_COLLECTIONS):
+        counts: dict[str, int] = {
+            category: sum(title in groups[category] for title in actual)
+            for category in _COLLECTIONS
+        }
+        counts["other"] = len(actual) - sum(counts.values())
+        summary["records_by_title_group"] = counts
+
+
+def _observe_documents(
+    payload: object,
+    expected: Mapping[str, Sequence[str]] | None,
+    summary: McpCallSummary,
+) -> bool:
+    if not isinstance(payload, dict) or "documents" not in payload:
+        return False
+    records = payload["documents"]
+    if not isinstance(records, list) or len(records) > MAX_RECORDS:
+        return False
+    titles: list[dict[str, str]] = []
+    indices = dict.fromkeys((*map(str, range(10)), "other"), 0)
+    for record in records:
+        if not isinstance(record, dict):
+            return False
+        if record.get("error") is not None or record.get("isError") is True:
+            summary["embedded_error_present"] = True
+            summary["error_category"] = "explicit_error"
+            return False
+        if any(
+            not isinstance(record.get(field), str) or not record[field].strip()
+            for field in ("id", "content")
+        ):
+            return False
+        index = record.get("knowledgeSourceIndex")
+        bucket = str(index) if type(index) is int and 0 <= index <= 9 else "other"
+        indices[bucket] += 1
+        title = record.get("title")
+        titles.append({"title": title if isinstance(title, str) else ""})
+    summary["parsed_contract"] = "named_agent_documents"
+    summary["grounding_record_count"] = len(records)
+    summary["embedded_error_present"] = False
+    summary["records_by_source_index"] = indices
+    # Missing titles cannot establish an exact configured source association.
+    if all(record["title"] for record in titles):
+        _title_matches(titles, expected, summary)
+    return True
 
 
 def _arguments(value: object) -> Literal["valid", "invalid", "unknown"]:
@@ -464,6 +515,7 @@ def _empty_summary(kind: Literal["mcp_call", "truncated"]) -> McpCallSummary:
         "arguments_schema": "unknown",
         "output_type": "missing",
         "output_length": None,
+        "output_whitespace_only": None,
         "output_shape": "unknown",
         "array_length": None,
         "root_type": "missing",
@@ -491,6 +543,8 @@ def _empty_summary(kind: Literal["mcp_call", "truncated"]) -> McpCallSummary:
         "finance_title_matches": None,
         "hr_title_matches": None,
         "unmatched_title_records": None,
+        "records_by_source_index": None,
+        "records_by_title_group": None,
         "inspection_truncated": kind == "truncated",
     }
 
@@ -532,6 +586,8 @@ def summarize_mcp_calls(
         if isinstance(output, str):
             summary["output_length"] = len(output)
             summary["inspection_truncated"] = len(output) > MAX_JSON_LENGTH
+            if not summary["inspection_truncated"]:
+                summary["output_whitespace_only"] = not output.strip()
             if (
                 summary["status"] == "completed"
                 and summary["server_matches"] is True
@@ -562,6 +618,14 @@ def summarize_mcp_calls(
                         summary["output_shape"] = "other_array"
                 elif parsed is not _MISSING:
                     summary["output_shape"] = "non_array"
+                if (
+                    not has_error
+                    and not summary["inspection_truncated"]
+                    and summary["arguments_schema"] == "valid"
+                    and _observe_documents(payload, expected_titles, summary)
+                ):
+                    summaries.append(summary)
+                    continue
                 records = payload
                 if not _is_grounding(records) and not has_error:
                     records = _retrieve_records(payload, summary)

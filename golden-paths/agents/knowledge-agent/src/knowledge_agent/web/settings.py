@@ -92,7 +92,7 @@ if MCP_DIAGNOSTIC_ENABLED:
         raise ImproperlyConfigured("Invalid diagnostic filename expectations.") from None
     if (
         not isinstance(_expectations, dict)
-        or set(_expectations) - {"finance", "hr"}
+        or set(_expectations) - {"finance", "hr", "operations"}
         or any(
             not isinstance(names, list)
             or len(names) > 8

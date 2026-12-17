@@ -30,6 +30,94 @@ def call(output: str = "[]", **overrides: object) -> SimpleNamespace:
 
 
 class McpDiagnosticsTests(unittest.TestCase):
+    def test_adapter_counts_are_exact_bounded_and_do_not_export_native_values(self) -> None:
+        expected = {
+            "hr": ["private-handbook.pdf"],
+            "finance": ["private-invoice.pdf"],
+            "operations": ["private-procedure.docx"],
+        }
+        records = [
+            {
+                "id": "private-record-id",
+                "content": "private body",
+                "title": title,
+                "url": "https://private.invalid/document",
+                "metadata": '{"private-key":"private-value"}',
+                "knowledgeSourceIndex": index,
+            }
+            for title, index in (
+                ("private-handbook.pdf", 0),
+                ("private-invoice.pdf", 1),
+                ("private-procedure.docx", 9),
+                ("private-invoice.pdf.extra", True),
+                ("PRIVATE-HANDBOOK.PDF", 10),
+                ("private-other.pdf", "private-index"),
+            )
+        ]
+        summary = summarize_mcp_calls(
+            [call(json.dumps({"documents": records}))], expected_titles=expected
+        )[0]
+        self.assertEqual(summary["parsed_contract"], "named_agent_documents")
+        self.assertEqual(summary["grounding_record_count"], 6)
+        self.assertEqual(
+            summary["records_by_source_index"],
+            {**dict.fromkeys(map(str, range(10)), 0), "0": 1, "1": 1, "9": 1, "other": 3},
+        )
+        self.assertEqual(
+            summary["records_by_title_group"],
+            {"finance": 1, "hr": 1, "operations": 1, "other": 3},
+        )
+        self.assertIs(summary["embedded_error_present"], False)
+        self.assertIs(summary["output_whitespace_only"], False)
+        self.assertIsNone(summary["reference_count"])
+        self.assertNotIn("private", json.dumps(summary).lower())
+
+    def test_adapter_empty_is_distinct_from_unknown_and_error_results(self) -> None:
+        empty = summarize_mcp_calls([call('{"documents":[]}')])[0]
+        self.assertEqual(empty["grounding_record_count"], 0)
+        self.assertEqual(sum(empty["records_by_source_index"].values()), 0)
+        for item in (
+            call("\n"),
+            call('{"documents":null}'),
+            call('{"documents":[{"id":"private","content":null}]}'),
+            call('{"documents":[{"id":"private","content":"body","error":"private"}]}'),
+            call('{"documents":[]} trailing'),
+            call('{"documents":[]}', status="failed"),
+            call('{"documents":[]}', arguments='{"wrong":"private"}'),
+            call('{"documents":[]}', name="private"),
+            call(json.dumps({"documents": [{"id": "x", "content": "x"}] * (MAX_RECORDS + 1)})),
+        ):
+            with self.subTest(item=item):
+                summary = summarize_mcp_calls([item])[0]
+                self.assertIsNone(summary["grounding_record_count"])
+                self.assertIsNone(summary["records_by_source_index"])
+                self.assertIsNone(summary["records_by_title_group"])
+        self.assertTrue(summarize_mcp_calls([call("\n")])[0]["output_whitespace_only"])
+        self.assertTrue(
+            summarize_mcp_calls([call('{"documents":[{"id":"x","content":"x","isError":true}]}')])[
+                0
+            ]["embedded_error_present"]
+        )
+
+    def test_adapter_groups_require_complete_unambiguous_configuration_and_titles(self) -> None:
+        record = {"id": "private", "content": "private", "title": "same.pdf"}
+        for expected in (
+            None,
+            {"hr": ["same.pdf"], "finance": ["other.pdf"]},
+            {"hr": ["same.pdf"], "finance": ["same.pdf"], "operations": ["third.docx"]},
+        ):
+            summary = summarize_mcp_calls(
+                [call(json.dumps({"documents": [record]}))], expected_titles=expected
+            )[0]
+            self.assertEqual(summary["grounding_record_count"], 1)
+            self.assertIsNone(summary["records_by_title_group"])
+        record.pop("title")
+        summary = summarize_mcp_calls(
+            [call(json.dumps({"documents": [record]}))],
+            expected_titles={"hr": ["a.pdf"], "finance": ["b.pdf"], "operations": ["c.docx"]},
+        )[0]
+        self.assertIsNone(summary["records_by_title_group"])
+
     def test_recognizes_examples_without_disclosing_values(self) -> None:
         output = json.dumps(
             [{"ref_id": "private", "title": "private", "terms": "", "content": "secret"}]

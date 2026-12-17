@@ -826,6 +826,68 @@ class WebBoundaryTests(TestCase):
                     self.assertEqual(record["answer"]["rendered_url_citation_count"], 0)
                 self.assertNotIn("private", message)
 
+    @override_settings(
+        MCP_DIAGNOSTIC_ENABLED=True,
+        MCP_DIAGNOSTIC_EXPECTATIONS={
+            "finance": ["private-finance.pdf"],
+            "hr": ["private-hr.pdf"],
+            "operations": ["private-operations.docx"],
+        },
+    )
+    @patch("knowledge_agent.web.views.documents", return_value=[])
+    @patch(
+        "knowledge_agent.web.services.native_grounding",
+        side_effect=ReadFailure(None, "InvalidNativeGrounding"),
+    )
+    @patch("knowledge_agent.web.services.AIProjectClient")
+    @patch("knowledge_agent.web.services.token")
+    def test_native_source_counts_are_correlated_before_answer_filtering(
+        self, token: Mock, project: Mock, grounding: Mock, documents: Mock
+    ) -> None:
+        runtime = project.return_value.__enter__.return_value.get_openai_client.return_value
+        runtime = runtime.__enter__.return_value
+        runtime.responses.create.return_value = SimpleNamespace(
+            status="completed",
+            output_text="private-answer-canary",
+            output=[
+                McpCall.model_validate(
+                    {
+                        "type": "mcp_call",
+                        "id": "private-call-id",
+                        "server_label": "knowledge",
+                        "name": "knowledge_base_retrieve",
+                        "arguments": '{"query_variants":["private-question"]}',
+                        "status": "completed",
+                        "output": json.dumps(
+                            {
+                                "documents": [
+                                    {
+                                        "id": "private-record-id",
+                                        "content": "private-body-canary",
+                                        "title": "private-hr.pdf",
+                                        "knowledgeSourceIndex": 2,
+                                    }
+                                ]
+                            }
+                        ),
+                    }
+                )
+            ],
+        )
+        with self.assertLogs("knowledge_agent.web.diagnostics", level="INFO") as logs:
+            response = self.client.post("/", {"question": "private-question-canary"})
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(len(logs.records), 1)
+        record = json.loads(logs.records[0].getMessage())
+        self.assertEqual(record["correlation"], response["X-Knowledge-Diagnostic"])
+        self.assertEqual(record["mcp_calls"][0]["records_by_source_index"]["2"], 1)
+        self.assertEqual(
+            record["mcp_calls"][0]["records_by_title_group"],
+            {"finance": 0, "hr": 1, "operations": 0, "other": 0},
+        )
+        self.assertIsNone(record["answer"])
+        self.assertNotIn("private", logs.records[0].getMessage())
+
     def test_answer_metadata_does_not_infer_sources_from_text_or_partial_filenames(self) -> None:
         expected = {"finance": ["invoice.pdf"], "hr": ["handbook.pdf"]}
         summary = summarize_answer("not-invoice.pdf invoice.pdf.extra \u3010bad\u3011", 0, expected)
@@ -884,12 +946,15 @@ class WebBoundaryTests(TestCase):
             "os.environ",
             {
                 **environment,
-                "KNOWLEDGE_MCP_DIAGNOSTIC_EXPECTATIONS": '{"finance":["synthetic.pdf"],"hr":[]}',
+                "KNOWLEDGE_MCP_DIAGNOSTIC_EXPECTATIONS": (
+                    '{"finance":["synthetic.pdf"],"hr":[],"operations":["synthetic.docx"]}'
+                ),
             },
         ):
             configured = run_module("knowledge_agent.web.settings")
         self.assertEqual(
-            configured["MCP_DIAGNOSTIC_EXPECTATIONS"], {"finance": ["synthetic.pdf"], "hr": []}
+            configured["MCP_DIAGNOSTIC_EXPECTATIONS"],
+            {"finance": ["synthetic.pdf"], "hr": [], "operations": ["synthetic.docx"]},
         )
         with patch.dict(
             "os.environ",
