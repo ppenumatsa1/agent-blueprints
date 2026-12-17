@@ -273,6 +273,45 @@ specific configuration defect, not proof that TLS caused the live
 `trust_env=False`, with no change to proxy or egress policy, authorization, or
 retry behavior. Confirm its effect with a fresh authorized case.
 
+### December 16 fresh LangGraph v5 pilot: rejection passed
+
+The operator verified active Foundry v5 and a 100% stable selector readback
+for source `21fd53aa7517f68606646449ba8ab375feb1f637` and image
+`sha256:86a4802ec48a470bb25e1989c831e788d2ce5e7a3b3cf10877fe860c843e896b`.
+Exact-source [readiness](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/49938380799)
+and [security](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/49938380955)
+passed. The Linux hosted suite verified the configured CA, certificate and
+hostname rejection, and fail-closed behavior with a missing configured bundle.
+
+A fresh no-summary `ORS-003` reached a pending proposal and returned HTTP
+200 on its single rejection. Correlated runtime logs showed successful
+delegated Toolbox initialization and authorization, native saver connection,
+lock, claim and continuation. Authoritative readback found one committed
+decision, one claim, an acknowledged hosted resume, terminal rejection and
+zero action, effect or ledger rows. The new build passed this rejection path;
+the v4 exception did not establish the exact TLS failure. No prior unknown
+review was replayed.
+
+### December 16 fresh LangGraph v5 pilot: approval binding missing
+
+The same hosted v5 artifact used API/Business image
+`sha256:2720bed7c90e5f0ac200c36da60ad08cf55de5b734a919e81c496f0ae99330cb`
+from source `4a8a57fedd5a1a0416bfa460e8d6684a03e32c0d`. A separate fresh
+no-summary `ORS-002` reached a pending proposal. Its single approval returned
+API HTTP 503 with an unknown outcome after first-hop OBO and the hosted token,
+MCP initialization and HTTP 200 Toolbox call. The Toolbox result denied the
+review before saver acquisition or claim; HTTP 200 did not imply authorization.
+
+The verifier's exact projection returned no row. Authoritative readback found
+the case payload's order and the matching same-tenant order and payment seed,
+but no durable case-to-order association. Actor and handle bindings and
+freshness at the attempt checked out. The configured pilot grant and roles
+were present, which does not prove token claims. Source showed that only the
+explicit summary path created the binding. At inspection the case had one
+approval intent and an unknown hosted resume, with no committed claim,
+decision, continuation, action, effect, or terminal state. The fresh approval
+did not pass; no earlier case was backfilled and no unknown review replayed.
+
 ### ORS-005 continuation recovery
 
 A process interruption after the review claim could leave the original
