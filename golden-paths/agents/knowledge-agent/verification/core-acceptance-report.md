@@ -45,7 +45,7 @@ distinguish the outcomes), **Unavailable** (the service returned no answer),
 | Item | Value | Note |
 | --- | --- | --- |
 | Earlier public PR head | `5edec62` | Draft, unmerged at that checkpoint. The exact 26 hosted checks passed (parent-verified); hosted checks validate source only, not live acceptance |
-| Report base | `c8f3790` | Public PR head when this report update was prepared; not a claim that this source was deployed or that its checks passed |
+| Report base | `27546b4` | Public PR head when this report update was prepared; not a claim that this source was deployed or that its checks passed |
 | Code candidate | `2a422c1` | Native-source observer. 150 offline tests per its owner; its Python blobs match published `f3aa5a9` per parent comparison. Image and digest stay private |
 | Latest trace candidate | `1492af4` | Owner-reported exact-source isolated image; healthy HTTP 204, zero ordinary traffic, telemetry and diagnostics enabled, read probe off. One actual HR turn is recorded below; digest remains private |
 | Recovery baseline | `a77fb50` | Uncited authenticated web. Serves all traffic (weight 100) |
@@ -104,13 +104,26 @@ or application error. Association is by unique time window only; the native
 request ID and dynamic source header were not observed.
 
 The original-item citation requirement therefore **failed for this turn**.
-Zero rendered anchors does not establish that native annotations were absent.
-The owner's bounded annotation inspection reports one native URL annotation
-whose host is the Search service, with a valid title and span, that the
-current approved-target policy rejected, and two document metadata values the
-bounded parser could not read. That is not an original-item link, and it does
-not show the original URI is absent, so original SharePoint binding remains
-unverified; no parser, URL or ordinal join is inferred.
+Zero rendered anchors was not a missing annotation or a span bug. The owner's
+bounded inspection of the raw response and the native tool output for this
+one turn found:
+
+| Observation | Result (kind: actual unless noted) |
+| --- | --- |
+| Raw SDK `url_citation` annotations | One present, with a title and a valid span that exactly covers the native marker text in the answer. Its URL is HTTPS on the Search service host, not SharePoint, and is not the configured knowledge-base endpoint. The approved-target policy accepted 0 of 1 |
+| Native MCP tool output | One valid, error-free output containing two documents. Each has a Search-host URL; the two IDs are distinct (0 duplicates); 0 document IDs equal the marker's ID; the annotation carries no SDK file ID |
+| Document metadata | Two values, neither parsed as a recognized JSON object. Their fields are **unchecked, not shown absent** |
+| Source definitions (component, definition-only readback) | All three sources already include their selected original-URI field in `sourceDataFields` (HR `metadata_spo_item_weburi`; Finance and Operations `item_url`, projected from it). ETags unchanged. Presence in the definition does not show the adapter forwards the value |
+| Server tool contract (component, initialize plus `tools/list`, HTTP 200, no retrieval or model call, 22:11:37Z) | One tool, `knowledge_base_retrieve`: `query_variants` is an array of exactly one string up to 400 characters and additional properties are false. No references, source-data or format argument; no output schema |
+
+The annotation is a native, non-original citation: policy correctly refused it
+as an original-item link. What is **unestablished** is whether and how the
+original item URL, which the source definitions select, reaches the annotation
+or the document metadata, and how the marker maps to a retrieved document.
+The documented SDK, REST and MCP examples are distinct from the server's actual
+advertised contract above; neither shows original-file links to be globally
+impossible. No parser, URL, ID or ordinal join is inferred, and the source
+definitions are unchanged.
 
 ### Stored trace for the same question
 
@@ -123,9 +136,11 @@ attribute keys, zero sensitive fields and zero unapproved role or instance
 values, with warning count 0 and no partial or truncated result. The privacy
 checks covered five classic tables only: content, URL, message, error-body,
 user, authenticated-user and session counts were zero. A count over the
-sensitive-content table returned HTTP 400 and could not be read in that query
-context, so the broader content-table coverage is **unverified**; this is not
-zero, absence or permission-denial proof. Coverage is the application to the
+sensitive-content table returned HTTP 400 (a semantic error) and could not be
+read in that query context: the workspace's table metadata lists that table as
+present, but the component query could not resolve it. Broader content-table
+coverage is therefore **unverified**; this is not zero, absence or
+permission-denial proof, and it is not a new mandatory table gate. Coverage is the application to the
 native SDK client only, with no Search or model-service traces. The candidate
 was intentionally kept active at ordinary weight 0 with telemetry on for
 ongoing acceptance, by a later decision superseding cleanup; production and the
@@ -136,7 +151,7 @@ cases or the full privacy matrix. Exact queries and results stay private.
 
 | Case | Core requirement (from `cases.json`) | Actual evidence | Other evidence | Result |
 | --- | --- | --- | --- | --- |
-| K01 HR | Facts plus a usable genuine native link to the exact original SharePoint item for each material claim, same persona; Employee B denied | T1 and C1492-T1: 7/7 selected facts, 0 original anchors in each. T1 is the selected approved HR probe and is not asserted to be the literal K01 text | Component: HR body indexing matched source windows. Synthetic: SDK-shaped citation rendering | **Failed** (citation) |
+| K01 HR | Facts plus a usable genuine native link to the exact original SharePoint item for each material claim, same persona; Employee B denied | T1 and C1492-T1: 7/7 selected facts, 0 original anchors in each. C1492-T1's raw response had one native Search-host annotation that policy rightly refused as an original-item link. T1 is the selected approved HR probe and is not asserted to be the literal K01 text | Component: HR body indexing matched source windows; the HR source definition selects an original-URI field. Synthetic: SDK-shaped citation rendering | **Failed** (citation) |
 | K02 Finance | Exact scanned/table values plus original-item links | T3: 11/11 selected checks, 0 anchors | Component: expected values read independently from the scan-only originals (no text layer, hashes match the manifest), and Content Understanding layout and chunk checks. This is not an indexing or answer check | **Failed** (citation) |
 | K03 Operations | Figure relationship, Properties selection, procedure facts, original-item links | T4 and separate R1 unavailable (upstream 429); no answer. T4 had concurrent diagnostics; R1 had no reported operator/judge overlap | Component: the figure hierarchy and Properties selection were independently confirmed visually in the original document; chunk labels exist. Label presence is not edge fidelity | **Unavailable / unverified** |
 | K04 Cross-department | Per-persona authorized portion only, authorized links only | No composite K04 turn. T1 was HR-only; R1 Operations was unavailable. No primary union or separate A/B cross-department portions with their own in-turn context and links | Synthetic only; existing `cases.json` and evaluation instructions already define the required persona-specific observations. No case or gate is added | **Unverified** |
@@ -178,39 +193,76 @@ URL, a model-written URL or a marker, filename or ordinal guess does not meet it
 
 - **Observed.** T1 (HR), T3 (Finance) and C1492-T1 (HR on the tracing candidate)
   rendered zero original anchors, so the requirement **failed** for these
-  turns. Zero rendered links does not prove that no
-  native annotations existed: the current diagnostics cannot tell an absent
-  annotation from one rejected by the SharePoint-host allowlist.
+  turns. For T1 and T3 the diagnostics could not tell an absent annotation from
+  one rejected by the SharePoint-host allowlist. For C1492-T1 the bounded raw
+  inspection could: one native annotation existed (valid title, exact marker
+  span, Search-host HTTPS URL, not the configured knowledge-base endpoint) and
+  the policy refused it, so zero anchors there was neither a missing
+  annotation nor a span bug.
 - **Docs.** First-party documentation says agent citation URLs vary by knowledge
   source: blob sources return the original document URL, and search-index
   sources fall back to the knowledge-base endpoint. The checked pages do not
   document how a marker maps to a retrieved document, nor original-URL carriage
   for search-index annotations, and they do not address indexed-SharePoint
   sources. The installed SDKs (azure-ai-projects 2.12.0, openai 3.66.0) expose no
-  request-side citation setting.
+  request-side citation setting. The server's actual `tools/list` contract
+  (component) is a separate observation: it advertises only `query_variants`
+  and no reference, source-data or format option, and no output schema.
 - **Unexplained.** HR is an indexed-SharePoint source and Finance a search-index
   source, yet both gave zero anchors, so the documented search-index fallback
-  does not predict the HR result.
+  does not predict the HR result. The one inspected HR annotation is a native
+  Search-host citation, not an original SharePoint link, and the HR
+  document metadata could not be parsed, so whether the source definition's
+  selected original-URI field reaches the response is unknown.
 - **Conclusion.** Failed against this requirement. A **platform limitation is not
   established**: that needs an authoritative contract and an actual
-  reproduction (for example the raw annotation structure of a native turn), not
-  an SDK or documentation reading or an observed zero. No local citation join,
-  guessed mapping or custom retrieval is a substitute. Relaxing the requirement,
-  or changing the agent instructions, is the requirement and agent owners'
-  decision and is not made here.
+  reproduction. The raw annotation structure of one native turn is now an actual
+  reproduction of what the annotation carries (a Search-host URL), but not of
+  whether an original-item URL can be carried; the SDK or documentation
+  reading and the advertised tool schema do not settle that either. No local
+  citation join, parser guess, guessed mapping or custom retrieval is a
+  substitute. Relaxing the requirement, or changing the agent instructions, is
+  the requirement and agent owners' decision and is not made here.
 
 ## Native authorization finding
 
 K05 needs observed prevention at native IQ retrieval for Employee B's HR probe:
 a supported native denial, or a completed retrieval with zero protected HR
 records and metadata. T2 returned a safe 57-character answer with no canary,
-but both native tool outputs were one whitespace character with an unknown
-contract and null counts. Empty-by-denial, empty-by-filtering and a malformed
-result cannot be told apart, and a model refusal or a direct SharePoint denial
-does not substitute. The result is **Inconclusive**, not a pass or a leak.
+but both native tool outputs were one whitespace character (the web receipt
+did not retain the code point) with an unknown contract and null counts.
+Empty-by-denial, empty-by-filtering and a malformed result cannot be told
+apart, and a model refusal or a direct SharePoint denial does not substitute.
+The result is **Inconclusive**, not a pass or a leak.
 Per-employee source authorization through IQ is documented but not observed in
 this deployment, and the project managed identity authenticating the Search hop
 is not that authorization.
+
+Separate operator calibration (component, a different identity from Employee
+B, not employee proof): on two separate occasions the operator's named-agent
+call returned exactly one line feed (U+000A), one character, completed and
+error-free; direct knowledge-base retrieves with no source header and with the
+operator's own user token as the header returned HTTP 200, zero references,
+zero counts from each source and a two-character non-whitespace text. That
+shows the adapter can emit a single line feed where a direct retrieve returns
+different text, which makes a hidden error somewhat less likely. It does not
+show T2's character was a line feed, is not a documented contract, and does
+not make T2 a recognized native-empty result. Microsoft's
+[retrieve documentation](https://learn.microsoft.com/azure/search/agentic-retrieval-how-to-retrieve#review-the-mcp-response)
+describes the MCP text as JSON grounding data with no whitespace-empty form,
+and [notes](https://learn.microsoft.com/azure/search/agentic-retrieval-how-to-retrieve#empty-responses)
+that matches can fail to survive final output (for example when content
+exceeds the token budget). One whitespace character carries no visible
+restricted content, but the reason it was returned is unknown: no recognized
+zero-record result and no ACL cause is claimed.
+
+What would make the outcome interpretable is already within K05's observed
+prevention requirement, not a new gate: the same exact HR native query as an
+authorized positive and a denied negative, a Finance control, and a repeat, with
+the negative returning a recognized native-empty or supported-empty result.
+The current whitespace output with null counts is neither, so the case stays
+inconclusive. No internal source-authorization header capture or HTTP 403 is
+required, and none is claimed.
 
 ## Run-integrity limits
 
@@ -252,7 +304,9 @@ source oracles), `KA-CITE-DOCS` (documentation and SDK reading), `KA-UX-OFFLINE`
 (offline UI and session checks), `KA-PINS` (source, image and revision pins),
 `KA-R1` (separate Operations recovery), `KA-M1` (initial memory submission),
 `KA-M2` (four-call continuity and visible-isolation observation) and
-`KA-C1492-T1` (first tracing-candidate question), `KA-EVAL-ANSWERS` and
+`KA-C1492-T1` (first tracing-candidate question, bounded annotation and native
+output inspection, stored-trace privacy read), `KA-IQ-CONTRACT` (definition-only
+source readback and the advertised tool schema), `KA-EVAL-ANSWERS` and
 `KA-EVAL-SAFETY` (partial answer-only evaluation).
 
 When further native memory or security checks run, update only the affected

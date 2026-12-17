@@ -107,8 +107,11 @@ sequenceDiagram
 
 Candidate observation: functional answers were returned for the allowed
 Employee A HR and Employee B Finance questions, but **zero original-item native
-anchors** were rendered. That fails this task's citation requirement; it does not by itself
-prove that the platform cannot produce them (see the
+anchors** were rendered. That fails this task's citation requirement. In the one
+HR turn whose raw response was inspected, a native `url_citation` existed on the
+Search host (not SharePoint), and the client policy refused it as an original-item
+link; whether the original item URL reaches the annotation is unestablished, so it
+does not by itself prove that the platform cannot produce one (see the
 [report](../verification/core-acceptance-report.md#citation-finding)).
 
 ## 3. Ingestion and source authority
@@ -189,8 +192,8 @@ tests), **docs** (first-party contracts), **historical** (earlier head).
 | --- | --- | --- |
 | Entra sign-in and delegated listing | Actual administrator and both employee personas | Observed; this is not retrieval acceptance |
 | Delegated agent call and answer | Actual: Employee A HR (7/7) and Employee B Finance (11/11) answers contained all selected facts on the isolated candidate; both the original Operations turn and a separate recovery check returned unavailable after upstream 429. The recovery window had no reported operator/judge overlap; the original window did | Functional only; Operations unverified; rate-limit cause unknown |
-| Original-item native citation links | Actual: zero rendered anchors in candidate runs, including the first tracing-candidate HR question; docs describe a search-index fallback to the knowledge-base endpoint | **Not passed**; platform limitation not established |
-| Per-employee native ACL | Component: direct SharePoint item denial for Employee B; actual HR-negative turn returned empty-shaped tool output | **Inconclusive** |
+| Original-item native citation links | Actual: zero rendered anchors in candidate runs. In the first tracing-candidate HR turn the raw response held one native Search-host `url_citation` (valid span, policy accepted 0) and two MCP documents with unparsed metadata. Component: all three source definitions select an original-URI field; the server's advertised tool schema has only `query_variants`. Docs: search-index sources fall back to the knowledge-base endpoint | **Not passed**; whether original-item URLs can be carried is unestablished, no platform limitation claimed |
+| Per-employee native ACL | Component: direct SharePoint item denial for Employee B; actual HR-negative turn returned empty-shaped (one whitespace character, code point not retained) tool output with null counts. Operator calibration (component, different identity) saw a single line feed from the adapter, which is not a documented empty form and not Employee B's result. Interpretation needs the same exact HR native query as authorized positive and denied negative, a Finance control and a repeat with a recognized native-empty result | **Inconclusive** (no recognized-zero or ACL-cause claim) |
 | Conversation continuity, reset, owner isolation | Actual on the frozen earlier candidate: owner seed and marker-free follow-up recalled the marker; a different user's fresh/default conversation and the owner's reset conversation did not return it. The initial prior attempt returned upstream 400 | Partial: functional continuity and visible non-disclosure observed; runtime IDs and same-ID cross-user read/resume remain unverified. No collision inferred from the prior late browser display |
 | Guardrails | Model policy attachment only | Unverified |
 | Trace export | Synthetic helper tests; component: owner-reported exact-source isolated candidate healthy (204), telemetry on, read probe off, existing managed identity and Entra-authenticated destination. One actual question stored a fixed application parent and two native SDK children (same trace, exact parent IDs) and passed five classic-table privacy counts; the sensitive-content-table count was unreadable (HTTP 400). Application to native SDK only; no Search or model-service traces | Partial, not accepted (content-table coverage unverified) |
