@@ -248,6 +248,31 @@ checks passed, and protected summary, model quality, and Insights export were
 not established. The next diagnostic is limited to sanitized MCP failure
 classification before the existing error normalization.
 
+### December 16 fresh LangGraph v4 pilot: connection failure before HTTP
+
+The operator verified tracing source `e009017a5a027b9fb21f452d12ca15fb1df2b054`
+and image `sha256:ee9662ddf6e8d7972f22181f465ca1cce6e5f50399e4c8bc154753ea9486c605`
+on active Foundry v4, selected at 100% by fixed-route readback without endpoint
+authorization changes. Exact-source readiness and security passed separately,
+including the native MCP 1.30.0 initialization failure regression.
+
+One fresh no-summary `ORS-003` reached a pending proposal. The single rejection
+returned API HTTP 503 with an unknown outcome. Correlated runtime logs showed
+first-hop OBO and managed-identity token acquisition succeeding; Toolbox MCP
+initialization reported `ConnectError` without an HTTP response. The compute
+egress configuration showed platform-enforced partial inspection and default
+allow, but no matching egress decision was available. Readback found a rejection
+intent and unknown resume, with no committed claim, decision, continuation,
+action, or effect at inspection. No unknown review was replayed.
+
+The source comparison confirmed a trust configuration mismatch: the hosted
+image sets `SSL_CERT_FILE` to the system CA bundle, but the direct Toolbox
+HTTPX client using `trust_env=False` did not consume it. This identifies a
+specific configuration defect, not proof that TLS caused the live
+`ConnectError`. Test an explicit verified CA context while retaining
+`trust_env=False`, with no change to proxy or egress policy, authorization, or
+retry behavior. Confirm its effect with a fresh authorized case.
+
 ### ORS-005 continuation recovery
 
 A process interruption after the review claim could leave the original

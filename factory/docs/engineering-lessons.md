@@ -111,8 +111,11 @@ LangGraph [isolated pilot review evidence](issues-fixes-changes.md#december-16-i
   LangGraph pilot, ingress HTTP 500 responses explained normalized 503s.
   A [fresh synthetic review](issues-fixes-changes.md#december-16-fresh-langgraph-pilot-toolbox-initialization-localized)
   then localized failure to MCP initialization after token acquisition, but
-  cancellation did not identify an HTTP or protocol cause. No unknown review
-  was replayed.
+  cancellation did not identify an HTTP or protocol cause. A
+  [follow-up trace](issues-fixes-changes.md#december-16-fresh-langgraph-v4-pilot-connection-failure-before-http)
+  distinguished a connection failure without an HTTP response. A verified
+  source configuration mismatch remained separate from proof of the live
+  cause. No unknown review was replayed.
 - **Promotion candidate:** Engineering standards — illustrative evidence for
   existing reconciliation guidance, not a new requirement.
 
