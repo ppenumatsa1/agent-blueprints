@@ -118,6 +118,15 @@ Set the following privately; there are no production identity defaults:
 | `KNOWLEDGE_SHAREPOINT_HOST`, `KNOWLEDGE_DRIVE_IDS` | Fixed SharePoint HTTPS host and the three private library drives |
 | `KNOWLEDGE_TRUSTED_TLS_PROXY` | Set to `1` only behind an ingress that strips/overwrites `X-Forwarded-Proto`; never trust arbitrary public headers |
 
+For an isolated candidate, the registered OAuth callback,
+`KNOWLEDGE_REDIRECT_URI`, `KNOWLEDGE_ALLOWED_HOSTS`, and each readiness/liveness
+HTTP probe's `Host` header must agree on the exact candidate hostname. A probe
+copied from production can retain its production `Host` and be rejected by
+Django before the candidate becomes ready. Correct the candidate probe headers;
+do not widen strict host validation, change baseline traffic or rebuild an
+unchanged image to mask this configuration mismatch. Probe readiness is not
+evidence of SDK or native source-authorization behavior.
+
 Register the exact callback, grant/preconsent the web application's delegated
 Foundry AI and Graph file-read permissions, and verify downstream source
 delegation using each actual user. The initial authorization request has one

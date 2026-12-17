@@ -26,6 +26,12 @@ standalone wheel build. The new composed failure-path check verifies the
 receipt is correlated before answer filtering without logging private values.
 These are offline results, not native authorization or deployment evidence.
 
+Candidate operations guidance now keeps the callback, strict allowed hostname
+and HTTP-probe `Host` aligned. A copied production probe header must be fixed
+on the candidate, not worked around by weakening host validation or altering
+the preserved serving baseline. This is a hosting-configuration invariant,
+not an SDK or native ACL conclusion.
+
 Current delivery and acceptance are core web, K01-K05/K07-K09. Preserve
 Teams/Voice implementation and findings; K06 is deferred until web acceptance
 and stabilization, not waived or counted as passed. Memory remains native
