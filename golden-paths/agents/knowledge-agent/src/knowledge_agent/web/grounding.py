@@ -61,7 +61,7 @@ def native_grounding(
         raw = call.get("output")
         if not isinstance(raw, str):
             raise ReadFailure(None, "InvalidNativeGrounding")
-        # The deployed named-agent adapter emits whitespace for no accessible results.
+        # A completed whitespace output contains no grounding text.
         if not raw.strip():
             continue
         payload = _json(raw)

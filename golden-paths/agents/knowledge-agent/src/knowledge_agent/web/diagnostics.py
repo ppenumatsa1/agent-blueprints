@@ -17,6 +17,7 @@ from knowledge_agent.iq_diagnostics import (
     MAX_RECORDS,
     McpCallSummary,
     diagnostic_json_object,
+    diagnostic_json_value,
 )
 
 logger = logging.getLogger(__name__)
@@ -31,6 +32,7 @@ _RATE_CODES = {
     "TooManyRequests",
     "rate_limit_exceeded",
 }
+_BAD_REQUEST_CODES = {"content_filter", "ResponsibleAIPolicyViolation", "invalid_request_error"}
 _ACTIONS = {
     "Microsoft.CognitiveServices/accounts/AIServices/agents/read",
     "Microsoft.CognitiveServices/accounts/AIServices/agents/write",
@@ -168,6 +170,95 @@ class SourceReferenceSummary(TypedDict):
     known_metadata_fields: dict[str, int] | None
     original_url_fields: dict[str, int] | None
     url_host_class_counts: dict[str, int] | None
+    metadata_shape: dict[str, int] | None
+
+
+def _metadata_shape(value: object, present: bool, counts: dict[str, int]) -> None:
+    if not present:
+        counts["missing"] += 1
+        return
+    if not isinstance(value, str):
+        counts["null" if value is None else "nonstring"] += 1
+        return
+    length = len(value)
+    if not length:
+        counts["empty"] += 1
+        counts["length_zero"] += 1
+    else:
+        counts["whitespace" if not value.strip() else "nonempty"] += 1
+        for maximum, bucket in (
+            (64, "length_1_64"),
+            (1024, "length_65_1024"),
+            (4096, "length_1025_4096"),
+            (MAX_JSON_LENGTH, "length_4097_65536"),
+        ):
+            if length <= maximum:
+                counts[bucket] += 1
+                break
+        else:
+            counts["length_over_limit"] += 1
+    valid, parsed = diagnostic_json_value(value)
+    if not valid:
+        counts["decode_rejected"] += 1
+        return
+    kind = (
+        "null"
+        if parsed is None
+        else "object"
+        if isinstance(parsed, dict)
+        else "array"
+        if isinstance(parsed, list)
+        else "string"
+        if isinstance(parsed, str)
+        else "other"
+    )
+    counts["root_" + kind] += 1
+    if isinstance(parsed, str):
+        second_valid, second = diagnostic_json_value(parsed)
+        second_kind = (
+            "rejected"
+            if not second_valid
+            else "null"
+            if second is None
+            else "object"
+            if isinstance(second, dict)
+            else "array"
+            if isinstance(second, list)
+            else "string"
+            if isinstance(second, str)
+            else "other"
+        )
+        counts["second_root_" + second_kind] += 1
+    pending = [(parsed, 0)]
+    seen = maximum_depth = 0
+    while pending:
+        node, depth = pending.pop()
+        seen += 1
+        maximum_depth = max(maximum_depth, depth)
+        if seen > MAX_RECORDS or depth > 8:
+            counts["depth_limit"] += 1
+            return
+        children = (
+            list(node.values())
+            if isinstance(node, dict)
+            else node
+            if isinstance(node, list)
+            else ()
+        )
+        if len(children) > MAX_RECORDS or len(pending) + len(children) > MAX_RECORDS:
+            counts["depth_limit"] += 1
+            return
+        pending.extend((child, depth + 1) for child in children)
+    bucket = (
+        "0"
+        if maximum_depth == 0
+        else "1"
+        if maximum_depth == 1
+        else "2_4"
+        if maximum_depth <= 4
+        else "5_8"
+    )
+    counts["depth_" + bucket] += 1
 
 
 def summarize_native_source_references(
@@ -182,6 +273,7 @@ def summarize_native_source_references(
         "known_metadata_fields": None,
         "original_url_fields": None,
         "url_host_class_counts": None,
+        "metadata_shape": None,
     }
     if len(output) > MAX_ITEMS:
         return unknown
@@ -240,12 +332,54 @@ def summarize_native_source_references(
             "ambiguous_original_url_records",
             "duplicate_document_ids",
             "duplicate_metadata_ref_ids",
+            "document_id_marker_left_exact",
+            "document_id_marker_right_exact",
+            "document_id_empty",
+            "document_id_ascii_decimal",
+            "document_id_decimal_pair",
+            "document_id_other",
         ),
         0,
     )
     fields = dict.fromkeys(("item_url", "metadata_spo_item_weburi", "citationUrl", "ref_id"), 0)
     urls = dict.fromkeys(("document_url", "item_url", "metadata_spo_item_weburi", "citationUrl"), 0)
     hosts = dict.fromkeys(_URL_HOST_CLASSES, 0)
+    shape = dict.fromkeys(
+        (
+            "missing",
+            "null",
+            "nonstring",
+            "empty",
+            "whitespace",
+            "nonempty",
+            "length_zero",
+            "length_1_64",
+            "length_65_1024",
+            "length_1025_4096",
+            "length_4097_65536",
+            "length_over_limit",
+            "decode_rejected",
+            "root_null",
+            "root_object",
+            "root_array",
+            "root_string",
+            "root_other",
+            "second_root_rejected",
+            "second_root_null",
+            "second_root_object",
+            "second_root_array",
+            "second_root_string",
+            "second_root_other",
+            "depth_0",
+            "depth_1",
+            "depth_2_4",
+            "depth_5_8",
+            "depth_limit",
+        ),
+        0,
+    )
+    left_ids = {reference.split(":", 1)[0] for reference in marker_ids}
+    right_ids = {reference.split(":", 1)[1] for reference in marker_ids}
     document_ids: set[str] = set()
     metadata_reference_ids: set[str] = set()
     for item in output:
@@ -269,6 +403,7 @@ def summarize_native_source_references(
             if not isinstance(record, Mapping) or not isinstance(record.get("id"), str):
                 return unknown
             counts["documents"] += 1
+            _metadata_shape(record.get("metadata"), "metadata" in record, shape)
             metadata = diagnostic_json_object(record.get("metadata"))
             if metadata is None:
                 counts["metadata_unparsed"] += 1
@@ -289,6 +424,18 @@ def summarize_native_source_references(
             originals = {value for value in allowed.values() if value is not None}
             counts["ambiguous_original_url_records"] += len(originals) > 1
             document_id, reference_id = record["id"], metadata.get("ref_id")
+            counts["document_id_marker_left_exact"] += document_id in left_ids
+            counts["document_id_marker_right_exact"] += document_id in right_ids
+            id_class = (
+                "empty"
+                if not document_id
+                else "ascii_decimal"
+                if re.fullmatch(r"[0-9]+", document_id)
+                else "decimal_pair"
+                if re.fullmatch(r"[0-9]+:[0-9]+", document_id)
+                else "other"
+            )
+            counts["document_id_" + id_class] += 1
             counts["duplicate_document_ids"] += document_id in document_ids
             document_ids.add(document_id)
             if isinstance(reference_id, str):
@@ -316,6 +463,7 @@ def summarize_native_source_references(
         "known_metadata_fields": fields,
         "original_url_fields": urls,
         "url_host_class_counts": hosts,
+        "metadata_shape": shape,
     }
 
 
@@ -356,6 +504,7 @@ class NativeDiagnostic:
     source_references: SourceReferenceSummary | None = None
     provider_error_code: str | None = None
     retry_after_seconds: float | None = None
+    query_matches: bool | None = None
 
     def capture(self, error: APIStatusError) -> None:
         status = error.status_code
@@ -363,19 +512,21 @@ class NativeDiagnostic:
         self.provider_error_code = None
         self.retry_after_seconds = None
         body = error.body
-        if status == 429:
+        if status in (400, 429):
             self.provider_error_code = "unknown"
-            retry = error.response.headers.get("retry-after", "")
-            if re.fullmatch(r"[0-9]{1,6}(?:\.[0-9]{1,3})?", retry) and float(retry) <= 86400:
-                self.retry_after_seconds = float(retry)
+            allowed = _RATE_CODES if status == 429 else _BAD_REQUEST_CODES
             if isinstance(body, dict):
                 nested_error = body.get("error")
                 codes = [body.get("code")]
                 if isinstance(nested_error, dict):
                     codes.append(nested_error.get("code"))
-                accepted = {code for code in codes if isinstance(code, str) and code in _RATE_CODES}
+                accepted = {code for code in codes if isinstance(code, str) and code in allowed}
                 if len(accepted) == 1:
                     self.provider_error_code = accepted.pop()
+        if status == 429:
+            retry = error.response.headers.get("retry-after", "")
+            if re.fullmatch(r"[0-9]{1,6}(?:\.[0-9]{1,3})?", retry) and float(retry) <= 86400:
+                self.retry_after_seconds = float(retry)
         if not isinstance(body, dict):
             return
         messages = [body.get("message")]
@@ -419,9 +570,11 @@ def record_unverified(correlation: str, diagnostic: NativeDiagnostic | None = No
         "answer": diagnostic.answer if diagnostic else None,
         "annotations": diagnostic.annotations if diagnostic else None,
         "source_references": diagnostic.source_references if diagnostic else None,
+        "query_matches": diagnostic.query_matches if diagnostic else None,
         "provider_error_code": (
             diagnostic.provider_error_code
-            if diagnostic and diagnostic.provider_error_code in _RATE_CODES | {"unknown"}
+            if diagnostic
+            and diagnostic.provider_error_code in _RATE_CODES | _BAD_REQUEST_CODES | {"unknown"}
             else None
         ),
         "retry_after_seconds": (

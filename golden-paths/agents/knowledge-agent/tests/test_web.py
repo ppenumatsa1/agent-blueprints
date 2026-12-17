@@ -11,10 +11,11 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ImproperlyConfigured
 from django.test import Client, TestCase
 from django.test.utils import override_settings
-from openai import PermissionDeniedError, RateLimitError
+from openai import BadRequestError, PermissionDeniedError, RateLimitError
 from openai.types.responses.response_output_item import McpCall
 from openai.types.responses.response_output_message import ResponseOutputMessage
 
+from knowledge_agent.iq_diagnostics import native_query_matches, summarize_mcp_calls
 from knowledge_agent.preflight import ReadFailure
 from knowledge_agent.web.diagnostics import (
     NativeDiagnostic,
@@ -224,6 +225,7 @@ class WebBoundaryTests(TestCase):
                 "answer": None,
                 "annotations": None,
                 "source_references": None,
+                "query_matches": None,
                 "provider_error_code": None,
                 "retry_after_seconds": None,
                 "native_stage": "not_started",
@@ -1116,12 +1118,14 @@ class WebBoundaryTests(TestCase):
     @patch("knowledge_agent.web.services.summarize_native_annotations")
     @patch("knowledge_agent.web.services.summarize_answer")
     @patch("knowledge_agent.web.services.summarize_mcp_calls")
+    @patch("knowledge_agent.web.services.native_query_matches")
     @patch("knowledge_agent.web.services.AIProjectClient")
     @patch("knowledge_agent.web.services.token")
     def test_native_response_is_not_inspected_without_diagnostic(
         self,
         token: Mock,
         project: Mock,
+        query_matches: Mock,
         summarize: Mock,
         summarize_text: Mock,
         summarize_annotations: Mock,
@@ -1136,6 +1140,7 @@ class WebBoundaryTests(TestCase):
         request.session = {"agent_conversation_id": "synthetic-conversation"}
         self.assertEqual(native_answer(request, "Question").text, "Synthetic response")
         summarize.assert_not_called()
+        query_matches.assert_not_called()
         summarize_text.assert_not_called()
         summarize_annotations.assert_not_called()
         summarize_references.assert_not_called()
@@ -1209,6 +1214,180 @@ class WebBoundaryTests(TestCase):
             )
             self.assertFalse(unknown["inspected"])
             self.assertIsNone(unknown["counts"])
+
+    def test_metadata_shape_and_marker_components_are_bounded_and_content_free(self) -> None:
+        values = [
+            "",
+            "  ",
+            '{"private":"secret"}',
+            "[]",
+            json.dumps('{"private":"secret"}'),
+            '"private"',
+            '{"duplicate":1,"duplicate":2}',
+            "[" * 1000,
+            None,
+        ]
+        records = [
+            {"id": identity, "metadata": value}
+            for identity, value in zip(
+                ("01", "2", "01:2", "1", "other", "x", "y", "z", "null"), values, strict=True
+            )
+        ]
+        records.append({"id": "missing"})
+        output = [
+            {
+                "type": "mcp_call",
+                "server_label": "knowledge",
+                "name": "knowledge_base_retrieve",
+                "status": "completed",
+                "error": None,
+                "output": json.dumps({"documents": records}),
+            },
+            {
+                "type": "message",
+                "status": "completed",
+                "content": [
+                    {
+                        "type": "output_text",
+                        "text": "\u301001:2\u2020private-title\u3011",
+                        "annotations": [],
+                    }
+                ],
+            },
+        ]
+        result = summarize_native_source_references(
+            output, original_url=source_url, classify_url=annotation_url_observation
+        )
+        shape = result["metadata_shape"]
+        counts = result["counts"]
+        self.assertIsNotNone(shape)
+        self.assertIsNotNone(counts)
+        assert shape is not None and counts is not None
+        self.assertEqual((shape["empty"], shape["whitespace"], shape["nonempty"]), (1, 1, 6))
+        self.assertEqual((shape["null"], shape["missing"]), (1, 1))
+        self.assertEqual(
+            (shape["root_object"], shape["root_array"], shape["root_string"]), (1, 1, 2)
+        )
+        self.assertEqual((shape["second_root_object"], shape["second_root_rejected"]), (1, 1))
+        self.assertEqual(
+            (
+                counts["document_id_marker_exact"],
+                counts["document_id_marker_left_exact"],
+                counts["document_id_marker_right_exact"],
+            ),
+            (1, 1, 1),
+        )
+        self.assertEqual(
+            (counts["document_id_ascii_decimal"], counts["document_id_decimal_pair"]), (3, 1)
+        )
+        self.assertNotIn("private", json.dumps(result))
+        self.assertNotIn("01:2", json.dumps(result))
+
+    def test_native_query_match_is_exact_and_unknown_for_uninspected_calls(self) -> None:
+        call = {
+            "type": "mcp_call",
+            "server_label": "knowledge",
+            "name": "knowledge_base_retrieve",
+            "status": "completed",
+            "error": None,
+            "arguments": json.dumps({"query_variants": ["private question"]}),
+        }
+        self.assertTrue(native_query_matches([call], "private question"))
+        self.assertFalse(native_query_matches([call], "private question "))
+        self.assertIsNone(native_query_matches([], "private question"))
+        self.assertIsNone(
+            native_query_matches(
+                [{**call, "arguments": '{"query_variants":["x"],"query_variants":["x"]}'}], "x"
+            )
+        )
+        self.assertIsNone(native_query_matches([{**call, "status": "failed"}], "private question"))
+        self.assertIsNone(native_query_matches([call] * 33, "private question"))
+
+    def test_metadata_depth_and_oversize_are_explicitly_bounded(self) -> None:
+        from knowledge_agent.web.diagnostics import _metadata_shape
+
+        counts = dict.fromkeys(
+            (
+                "nonempty",
+                "length_1_64",
+                "length_over_limit",
+                "decode_rejected",
+                "root_array",
+                "depth_limit",
+            ),
+            0,
+        )
+        _metadata_shape("[" * 10 + "0" + "]" * 10, True, counts)
+        _metadata_shape("x" * 65537, True, counts)
+        self.assertEqual(counts["depth_limit"], 1)
+        self.assertEqual(counts["length_over_limit"], 1)
+        self.assertEqual(counts["decode_rejected"], 1)
+
+    def test_retrieve_field_presence_only_for_recognized_contract(self) -> None:
+        payload = {
+            "response": [{"role": "assistant", "content": [{"type": "text", "text": "[]"}]}],
+            "references": [
+                {
+                    "type": "searchIndex",
+                    "id": "private",
+                    "activitySource": 1,
+                    "docKey": "private",
+                    "citationUrl": "https://private.invalid",
+                    "sourceData": {"item_url": "private", "metadata_spo_item_weburi": "private"},
+                }
+            ],
+        }
+        call = {
+            "type": "mcp_call",
+            "server_label": "knowledge",
+            "name": "knowledge_base_retrieve",
+            "status": "completed",
+            "error": None,
+            "arguments": '{"query_variants":["synthetic"]}',
+            "output": json.dumps(payload),
+        }
+        summary = summarize_mcp_calls([call])[0]
+        self.assertEqual(summary["parsed_contract"], "retrieve_response")
+        self.assertEqual(
+            summary["retrieve_url_field_presence"],
+            {
+                "citationUrl": 1,
+                "sourceData.item_url": 1,
+                "sourceData.metadata_spo_item_weburi": 1,
+            },
+        )
+        self.assertNotIn("private", json.dumps(summary))
+        invalid_arguments = {**call, "arguments": "{}"}
+        invalid_summary = summarize_mcp_calls([invalid_arguments])[0]
+        self.assertEqual(invalid_summary["parsed_contract"], "unknown")
+        self.assertIsNone(invalid_summary["retrieve_url_field_presence"])
+        payload["extra"] = "private"
+        call["output"] = json.dumps(payload)
+        self.assertIsNone(summarize_mcp_calls([call])[0]["retrieve_url_field_presence"])
+
+    def test_bad_request_code_is_closed_allowlist_only(self) -> None:
+        for code, expected in (
+            ("content_filter", "content_filter"),
+            ("ResponsibleAIPolicyViolation", "ResponsibleAIPolicyViolation"),
+            ("invalid_request_error", "invalid_request_error"),
+            ("private-provider-code", "unknown"),
+        ):
+            diagnostic = NativeDiagnostic(stage="responses_create")
+            diagnostic.capture(
+                BadRequestError(
+                    "private-error",
+                    body={"error": {"code": code, "message": "private-message"}},
+                    response=httpx2.Response(
+                        400, request=httpx2.Request("POST", "https://private.invalid")
+                    ),
+                )
+            )
+            with self.assertLogs("knowledge_agent.web.diagnostics", level="INFO") as logs:
+                record_unverified("synthetic-correlation", diagnostic)
+            self.assertEqual(
+                json.loads(logs.records[0].getMessage())["provider_error_code"], expected
+            )
+            self.assertNotIn("private", logs.records[0].getMessage())
 
     def test_rate_limit_metadata_is_allowlisted_numeric_and_excludes_untrusted_values(self) -> None:
         for code, retry, expected_code, seconds in (

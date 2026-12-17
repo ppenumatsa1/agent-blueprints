@@ -117,6 +117,7 @@ class McpCallSummary(TypedDict):
     unmatched_title_records: int | None
     records_by_source_index: dict[str, int] | None
     records_by_title_group: dict[str, int] | None
+    retrieve_url_field_presence: dict[str, int] | None
     inspection_truncated: bool
 
 
@@ -140,6 +141,13 @@ def diagnostic_json_object(value: object) -> dict[str, object] | None:
         return None
     parsed = _parse(value, MAX_JSON_LENGTH)
     return parsed if isinstance(parsed, dict) else None
+
+
+def diagnostic_json_value(value: object, limit: int = MAX_JSON_LENGTH) -> tuple[bool, object]:
+    if not isinstance(value, str):
+        return False, None
+    parsed = _parse(value, limit)
+    return (False, None) if parsed is _MISSING else (True, parsed)
 
 
 def _unique_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
@@ -404,6 +412,18 @@ def _retrieve_records(value: object, summary: McpCallSummary) -> object:
         ):
             return _MISSING
         summary["reference_count"] = len(references)
+        summary["retrieve_url_field_presence"] = {
+            "citationUrl": sum("citationUrl" in entry for entry in references),
+            "sourceData.item_url": sum(
+                isinstance(entry.get("sourceData"), dict) and "item_url" in entry["sourceData"]
+                for entry in references
+            ),
+            "sourceData.metadata_spo_item_weburi": sum(
+                isinstance(entry.get("sourceData"), dict)
+                and "metadata_spo_item_weburi" in entry["sourceData"]
+                for entry in references
+            ),
+        }
     summary["parsed_contract"] = "retrieve_response"
     return records
 
@@ -512,6 +532,33 @@ def _arguments(value: object) -> Literal["valid", "invalid", "unknown"]:
     return "valid"
 
 
+def native_query_matches(output_items: Sequence[object], question: str) -> bool | None:
+    if len(output_items) > MAX_ITEMS:
+        return None
+    matches: list[bool] = []
+    for item in output_items:
+        if _field(item, "type") != "mcp_call":
+            continue
+        if (
+            _field(item, "server_label") != "knowledge"
+            or _field(item, "name") != "knowledge_base_retrieve"
+            or _field(item, "status") != "completed"
+            or _field(item, "error") is not None
+        ):
+            return None
+        arguments = _field(item, "arguments")
+        if _arguments(arguments) != "valid" or not isinstance(arguments, str):
+            return None
+        parsed = _parse(arguments, MAX_ARGUMENTS_LENGTH)
+        if not isinstance(parsed, dict):
+            return None
+        variants = parsed.get("query_variants")
+        if not isinstance(variants, list) or len(variants) != 1:
+            return None
+        matches.append(variants[0] == question)
+    return all(matches) if matches else None
+
+
 def _empty_summary(kind: Literal["mcp_call", "truncated"]) -> McpCallSummary:
     return {
         "kind": kind,
@@ -552,6 +599,7 @@ def _empty_summary(kind: Literal["mcp_call", "truncated"]) -> McpCallSummary:
         "unmatched_title_records": None,
         "records_by_source_index": None,
         "records_by_title_group": None,
+        "retrieve_url_field_presence": None,
         "inspection_truncated": kind == "truncated",
     }
 
@@ -650,6 +698,7 @@ def summarize_mcp_calls(
                 else:
                     summary["parsed_contract"] = "unknown"
                     summary["reference_count"] = None
+                    summary["retrieve_url_field_presence"] = None
         summaries.append(summary)
     if len(output_items) > MAX_ITEMS:
         summaries.append(_empty_summary("truncated"))

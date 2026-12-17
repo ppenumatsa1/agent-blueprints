@@ -116,6 +116,14 @@ are counted separately. Positive equality counts alone do not establish a
 documented binding, cross-record uniqueness, retrieval authorization, or
 permission to render a source; this observation does not change rendering.
 Values, arbitrary metadata keys, IDs and URLs are never exported.
+The observer also reports fixed metadata length, emptiness, strict JSON root and
+bounded nesting categories. A second diagnostic-only decode is attempted only
+when the first root is a string; it never changes grounding or links. Exact
+left and right marker-component comparisons and ID lexical classes are counts,
+not source bindings. The in-memory native-query comparison emits only a
+boolean or unknown; an unknown JSON shape is not a transport failure or
+evidence of an authorization denial. Recognized Retrieve responses expose
+only fixed documented reference-field presence counts, never field values.
 These answer matches and citation-shaped markers do not establish native source
 attribution, retrieval authorization, or correct grounding. Keep the flag off
 between bounded experiments.
@@ -125,7 +133,8 @@ fixed error category. It never logs the exception message or response body.
 If a native error names exactly one recognized provider action, only that
 fixed allowlisted action is recorded; absent, ambiguous, or unsupported actions
 remain `unknown`. This identifies a reported action, not the role to grant.
-For HTTP 429 only, a fixed allowlist of provider codes and a numeric
+For HTTP 400, only fixed recognized error codes are recorded; unsupported
+codes remain unknown. For HTTP 429, a fixed allowlist of provider codes and a numeric
 `Retry-After` value bounded to one day can be retained; unsupported codes stay
 `unknown` and nonnumeric or out-of-range retry metadata stays null. No raw
 body/header, automatic retry or timeout change is introduced.

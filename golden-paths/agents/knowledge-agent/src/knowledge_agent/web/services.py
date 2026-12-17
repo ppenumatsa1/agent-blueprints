@@ -10,7 +10,11 @@ from django.conf import settings
 from django.http import HttpRequest
 from openai import APIStatusError
 
-from knowledge_agent.iq_diagnostics import native_mcp_error_present, summarize_mcp_calls
+from knowledge_agent.iq_diagnostics import (
+    native_mcp_error_present,
+    native_query_matches,
+    summarize_mcp_calls,
+)
 from knowledge_agent.preflight import AzureReader, ReadFailure, collect
 from knowledge_agent.telemetry import question_trace
 from knowledge_agent.web.diagnostics import (
@@ -211,6 +215,7 @@ def answer(
                 diagnostic.capture(error)
             raise
         if diagnostic:
+            diagnostic.query_matches = native_query_matches(response.output, question)
             diagnostic.mcp_calls = summarize_mcp_calls(
                 response.output, expected_titles=settings.MCP_DIAGNOSTIC_EXPECTATIONS
             )
