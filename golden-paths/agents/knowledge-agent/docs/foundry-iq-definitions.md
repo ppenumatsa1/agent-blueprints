@@ -185,6 +185,56 @@ interpretation for that pair. Its allow turn has only a unique length/time/
 revision match, not a direct DOM or native-ID association. It is retained as a
 historical observation only.
 
+#### Controlled comparison on one isolated revision (2026-12-17)
+
+A zero-traffic candidate with the bounded diagnostic on observed the actual
+employee turns. The knowledge base, the three source definitions, their indexes
+and document counts (2, 4, 16) had identical ETags and digests in read-only
+snapshots taken before the first and after the last turn. Each turn used a fresh
+conversation and the persona banner was checked before and after. The turn
+could be tied to its native diagnostic event only by a non-overlapping time
+window containing exactly one event; the page showed no request identifier.
+
+| Turn | Employee | Question | Native MCP call result | Rendered |
+|------|----------|----------|------------------------|----------|
+| T1 | A (HR-authorized) | HR security education | 1 completed call, 2 `documents` records | answer with 7 of 7 selected HR facts, no native links |
+| T2 | B (not HR-authorized) | identical question | 2 completed calls, each output exactly one whitespace character, valid arguments, no error | fixed "couldn't find accessible information" text, no HR marker |
+| T3 | B | Finance | 1 completed call, 4 `documents` records | answer with 11 of 11 selected Finance facts, no native links |
+| T4 | B | Operations | none: HTTP 429 `rate_limited` before any tool call | generic unavailable message |
+| T5 | B | identical HR question again | not run | not run |
+
+What this does and does not establish:
+
+- Observed at the native boundary: for the same question and unchanged
+  knowledge-base state, the HR source yielded records for A and none for B,
+  while B's token did reach Search for Finance. B's two empty outputs are one
+  whitespace character each, which the observer does not classify as a native
+  empty result (`parsed_contract` stays `unknown`).
+- That single whitespace character matches what a user context without
+  matching grants gets elsewhere. The operator's direct knowledge-base retrieve
+  for the same question returned HTTP 200, zero references, a count of 0 from
+  each of the three sources and no activity error, with a retrieve text of two
+  non-whitespace characters. The operator's call through the named agent
+  returned exactly one line feed per MCP call on two separate occasions. So
+  the adapter renders an empty result as one whitespace character. This
+  supports, but does not prove, that B's HR outcome is a native zero-record
+  result rather than a hidden error.
+- Not established: why the records were withheld (no Search-side log and no
+  observable header), a native 403, repetition of the denial (T5 not run), a
+  positive Operations control for B (T4 was throttled), or any native citation.
+- `knowledgeSourceIndex` was 0 for every record in T1 (HR) and T3 (Finance), and
+  title groups all fell into `other`, so neither classifies a source. HR
+  absence rests on the empty output, not on an index or title count.
+- The answer deployment `knowledge-answer` has capacity 10, which is 10
+  requests and 10,000 tokens per minute. One turn with retrieved records used
+  about 7,000 prompt tokens, so two turns, or a concurrent probe, within one
+  minute can be throttled. Account metrics for the run show 7 requests in the
+  minute after T3 with 114 prompt tokens, consistent with throttled retries.
+  A read-only operator call to the named agent overlapped the T4 window, so
+  the evidence run itself may have contributed to the throttling; the
+  contribution cannot be separated. Quota headroom for the model in the region
+  is 10 of 1,000.
+
 ## Operator workflow
 
 The operator must first establish a supported target, explicit authorization,
