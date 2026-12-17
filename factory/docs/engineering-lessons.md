@@ -66,6 +66,20 @@ contracts.
   consent, Blueprint inheritance, endpoint admission and tool authorization
   distinct rather than broadening one to compensate for another.
 
+## 2026-12-17 — Verify the Graph credential's tenant explicitly
+
+**Source:** LangGraph [tenant-bound persona provisioning](issues-fixes-changes.md#december-17-tenant-bound-persona-provisioning).
+
+- **Problem:** `az ad` rejects `--subscription`; a subscription flag on
+  `az rest` is not sufficient evidence of tenant binding for non-ARM Graph
+  requests.
+- **Resolution:** Obtain the Graph credential for the explicit subscription,
+  verify its subscription and tenant, and keep the Graph authorization header
+  in process memory. Do not switch the shared CLI default or follow redirects.
+- **Validation:** Read-only live probes established the CLI behavior, and the
+  existing offline fixture verified scoping and fail-closed mismatches.
+  Live preview and apply of the fix were not exercised.
+
 ## 2026-12-17 — Separate tool success from the enclosing workflow result
 
 **Source:** LangGraph [Alice protected-summary starts](issues-fixes-changes.md#december-17-alice-protected-summary-starts).

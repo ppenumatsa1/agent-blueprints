@@ -658,6 +658,21 @@ records split connections, immutable Toolbox versions and the two separate
 Blueprint permission collections. The existing infrastructure CI job runs
 the fixture without Azure access; this adds no deployment gate or consent.
 
+### December 17 tenant-bound persona provisioning
+
+Read-only live probes found that `az ad` rejects `--subscription` and that
+`az rest --subscription` on a non-ARM Microsoft Graph URL does not reliably
+bind the Graph credential to the selected subscription's tenant. The fix
+requests the Graph credential for the explicit subscription, verifies its
+subscription and tenant against the selected subscription, and sends the
+Graph authorization header only in process memory, with redirects disabled.
+It does not switch the shared CLI default.
+
+The existing offline provisioning fixture passed, covering preview,
+WhatIf, scoped changes, idempotency and fail-closed mismatches. The live
+probes were read-only; neither the updated live preview nor live apply was
+exercised. No new gate was added.
+
 ### December 17 Alice protected-summary starts
 
 One fresh `ORS-002` order-summary case and one separate payment-summary
