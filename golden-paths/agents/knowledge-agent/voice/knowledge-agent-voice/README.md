@@ -56,5 +56,52 @@ The [verification cases](../../verification/cases.json) require real signed-in
 personas, source ACLs, citations and native traces; a microphone transport
 smoke does not pass them.
 
+## Native knowledge integration: supported shape, not deployed
+
+Microsoft documents [IQ and MCP support for voice agents][voice-knowledge].
+IQ can use its existing knowledge-base MCP endpoint through a native `mcp`
+tool or a versioned toolbox. This capability is not an employee-authorization
+or citation pass. The current component deliberately remains unconnected.
+
+The smallest prospective change is one native MCP tool using the exact
+existing IQ connection and endpoint confirmed by the source owner. Do not copy
+the text agent's tool definition unchanged. The [Voice MCP contract][voice-mcp]
+has `project_connection_id`, `server_url`, `allowed_tools` and
+`response_scheduling`; restrict the tool to `knowledge_base_retrieve` and
+schedule its answer `when_idle`. Keep the existing managed model, agent kind
+and `store: false`; replace transport-only instructions with fail-closed
+retrieval instructions only as part of that reviewed change. This is a
+configuration recipe, not authorization to create a new agent version.
+
+The [IQ delegation contract][iq-delegation] says Agent Service obtains a
+separate delegated Search token from the incoming user's context and sets
+`x-ms-query-source-authorization`. The IQ connection normally remains
+project-managed-identity authenticated. A Foundry-audience incoming request
+does not require configuring that scope on the connection. An app token alone
+does not establish the user. However, the reviewed voice integration and MCP
+contracts do not establish that this deployed WebSocket path actually
+propagates the employee context, or guarantee native source citation
+annotations in its audio/text output. These are **unverified**, not a
+documented blanket prohibition on voice knowledge or citations.
+
+Before attaching protected knowledge, establish the supported incoming-user
+flow and fail-closed source boundary with the source owner. Then test the
+minimal new Voice version with actual separately authenticated allowed and
+denied users, plus missing/expired downstream user context. Require native
+`knowledge_base_retrieve` execution evidence, correct body-grounded facts for
+the allowed user, and no restricted fact/title/URL/excerpt for denied users.
+A model's refusal alone does not prove access enforcement. Inspect the
+supported response events for source annotations and open each cited source
+as the same user; a spoken title, URL string or MCP result is not sufficient.
+Keep citation parity unverified if usable native evidence is absent.
+
+No new knowledge connection, toolbox, app registration, scope grant or
+token-bearing structured input is selected by this recipe. Do not attach
+protected sources merely to discover whether caller propagation works.
+
 The ordinary Knowledge Agent's [native channel procedure](../../docs/channels.md)
 records Teams publication conditions and the unresolved citation limitation.
+
+[voice-knowledge]: https://learn.microsoft.com/azure/foundry/agents/how-to/migrate-from-voice-live#reconnect-tools-and-knowledge
+[voice-mcp]: https://learn.microsoft.com/javascript/api/@azure/ai-projects/voiceagentmcptool
+[iq-delegation]: https://learn.microsoft.com/azure/foundry/agents/how-to/configure-user-delegation#configure-delegated-access-for-foundry-iq
