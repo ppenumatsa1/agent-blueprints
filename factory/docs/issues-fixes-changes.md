@@ -5,6 +5,17 @@ Past targets, commands, and statements of pending work describe their original
 scope. They are not current instructions, authorization, or gate results.
 See the [master checklist](master-checklist.md#current-work) for current work.
 
+## 2026-12-17 - Knowledge Agent invocation and source-user authorization contract
+
+Curated corrected source documentation `4d75c69`, not the earlier categorical
+service-principal prohibition. Current delegated named-endpoint Consumer
+access is separate from document ACLs and portal authoring. Microsoft also
+documents workload invocation with an explicit employee Search/OBO token
+bound through native MCP structured-input headers. That alternative, preview
+AgentBlueprint, legacy application invocation and Teams remain distinct and
+unselected. No auth, consent, RBAC, runtime or image-source change; no new
+demo gate. Image provenance and final PR head remain separately identified.
+
 ## 2026-12-17 - Knowledge Agent SDK-only citation correction and preview evidence
 
 Integrated web `20e7d7e`/`567e66c` as `ed642c1`/`7ff7f0a`: removed the

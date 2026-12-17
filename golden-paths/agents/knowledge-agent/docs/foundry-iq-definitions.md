@@ -72,6 +72,37 @@ The web adapter separately binds observed `documents` records to their own
 body/title/native source URI, not to an invented inline citation marker.
 Structural counts and configured title matches are not source-to-claim proof.
 
+### Employee invocation surfaces and delegation
+
+Runtime invocation access and source-document access are separate. The
+current web app uses each employee's delegated Foundry token at the named
+agent endpoint; its Consumer requirement is a property of that selected
+design, not a universal platform requirement.
+
+| Surface | Runtime authorization | Employee source context and status |
+| --- | --- | --- |
+| Current named endpoint, AzureRbac/Entra | Employee Foundry token and endpoint interaction permission, available through Foundry Agent Consumer. | Documented automatic user-context propagation; actual full allow/deny acceptance remains unverified. Portal build/read permission is not required by this runtime route. |
+| Workload caller with explicit employee context | A supported workload principal may hold endpoint interaction permission independently of employees. | Learn documents a native structured input bound to the MCP `x-ms-query-source-authorization` header, carrying each employee's Search token. An OBO flow requests `https://search.azure.com/user_impersonation` and needs that delegated app permission/consent. This is an unselected alternative: no such input/header or OBO registration/consent was configured here. |
+| AgentBlueprint endpoint scheme (preview) | Blueprint-audience token and its validation rules, not the current Foundry RBAC scheme. | Separate delegated Search consent path; not configured or observed. |
+| Legacy published Agent Application | Application `applications/invoke/action`, not Consumer's endpoint interaction permission. | Separate application identity/publication path, not used here. |
+| Teams/Microsoft 365 channel | Channel-specific BotServiceRbac/BotServiceTenant publishing flow. | Source-user propagation unverified for this combination; native published-agent citation limitation remains documented. |
+
+Microsoft's [IQ per-request header guidance](https://learn.microsoft.com/en-us/azure/foundry/agents/how-to/foundry-iq-connect#optional-enforce-permissions-with-per-request-headers)
+explicitly supports both automatic user-context propagation and the workload/
+employee-token separation above. The latter is not app-only source authority:
+the source token must represent the employee being served, not the runtime
+application. Bind it through the documented native header mechanism, never
+model prompts, model-generated arguments or logs. Learn warns that without
+the source token, permission-enabled sources return unfiltered results.
+Endpoint access or a Consumer role never proves effective document ACLs.
+
+The portal's build-role guard is a developer-surface observation, not runtime
+denial or proof that all employees need authoring roles. Do not broaden
+employee roles to pass it. None of these documented alternatives selects an
+auth-scheme change, grants access, adds a demo prerequisite or authorizes a
+runtime call. The current delegated employee named-endpoint design remains
+unchanged.
+
 ## Operator workflow
 
 The operator must first establish a supported target, explicit authorization,
