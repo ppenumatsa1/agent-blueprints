@@ -40,6 +40,7 @@ any additional Azure operation. Preserve the accepted environment.
 
 | Work | Status and acceptance | Evidence and next action |
 | --- | --- | --- |
+| Advisory delivery practices | **Documented; no new gates.** Preserve the owner's nine outcome-led practices without initiating scheduling, refactoring, or additional operations. | [Delivery practices](../standards/engineering-standards.md#delivery-practices) and [change record](issues-fixes-changes.md#2026-12-16---advisory-delivery-practices). Apply within existing task scope and authorization; keep private checkpoints outside Git. |
 | Outcome-led POC automation | **Documented; advisory only.** Capture the Knowledge Agent one-time SharePoint setup lesson without creating a gate, authorizing refactoring, or claiming live acceptance. | [Lifecycle lesson](delivery-lifecycle.md#outcome-led-automation-knowledge-agent-poc-lesson) and [change record](issues-fixes-changes.md#2026-12-16---outcome-led-poc-automation-lesson), tracked with [PR #71](https://github.com/ppenumatsa1/agent-blueprints/pull/71). Consider manual prerequisites versus automation during future planning; select any implementation changes separately. |
 
 ## Engineering backlog

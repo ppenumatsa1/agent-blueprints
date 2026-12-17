@@ -5,6 +5,17 @@ Past targets, commands, and statements of pending work describe their original
 scope. They are not current instructions, authorization, or gate results.
 See the [master checklist](master-checklist.md#current-work) for current work.
 
+## 2026-12-16 - Advisory delivery practices
+
+Recorded the owner's nine [delivery practices](../standards/engineering-standards.md#delivery-practices):
+value-first execution, parallel execution, an early vertical slice, human
+dependency management, unattended execution, blocker isolation, adaptive
+troubleshooting, durable checkpoints, and evidence-based progress.
+They link the Knowledge Agent POC lesson without introducing approval gates
+or changing security, quality, authorization, or acceptance requirements.
+This documentation does not schedule work, initiate refactoring, or authorize
+new operations. Existing execution and evidence boundaries remain unchanged.
+
 ## 2026-12-16 - Outcome-led POC automation lesson
 
 Added an advisory [delivery lesson](delivery-lifecycle.md#outcome-led-automation-knowledge-agent-poc-lesson)
