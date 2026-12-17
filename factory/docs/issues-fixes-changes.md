@@ -374,6 +374,29 @@ remain separate from these results.
   rejection and approval readbacks above confirm the fixes on those paths;
   the original unknown outcomes were not replayed.
 
+### December 16 LangGraph acceptance evidence review
+
+- **Model evaluation:** Evaluation v1 `ORS-007` (payment) and `ORS-010`
+  (order) passed the existing real-model routing and quality checks using
+  approved synthetic tool results at `6bfbe58`: each selected one expected
+  tool, scored 5/5 for relevance and groundedness, and passed both binary
+  criteria. The generator and judge used the same model deployment. This
+  is not an independent judgment, a hosted-graph outcome, or a protected
+  read. Scenario v1 uses the same IDs for different cases.
+- **Telemetry:** The selected Foundry project has a managed-identity
+  Application Insights connection; the serving API revision ran with
+  `TELEMETRY_MODE=local` and no Application Insights or OTLP exporter
+  environment reference. The ACA console evidence covers selected API and
+  hosted review phases, not the complete exported parent chain. The
+  scoped App Insights query at 01:29 UTC on December 17 returned HTTP 403
+  `InsufficientAccessError`. It returned no data, not a zero count. Export,
+  exact end-to-end span correlation and exported-payload privacy for the
+  selected live cases remain unverified. Local privacy tests passed.
+- **Parity:** The [source review](../../golden-paths/workflows/langgraph/order-resolution/docs/parity-matrix.md#source-review-framework-differences-and-open-parity-items)
+  distinguishes native graph mechanics from observable tool-timeline and
+  model-role differences. A Studio panel, a trace span and a durable tool
+  observation are distinct evidence.
+
 ### ORS-005 continuation recovery
 
 A process interruption after the review claim could leave the original

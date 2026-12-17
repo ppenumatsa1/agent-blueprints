@@ -280,3 +280,21 @@ and approved evidence for effect/recovery and telemetry. Record failures or
 gaps separately. Offline template compilation does not establish a cloud
 what-if, live protection, first-publication isolation, end-to-end rollout,
 or a supported Foundry/Toolbox staging order.
+
+## 5. Isolated POC release evidence
+
+The pilot used the hosted Responses v5 image from `21fd53aa` at 100% and
+the API/Business release from `01fd6c73` at 100%. The image digests, exact
+source, routing readbacks and approval/rejection evidence are recorded in the
+[Factory issues log](../../../../../factory/docs/issues-fixes-changes.md#delegated-review-root-cause-summary).
+The Studio entry point returned HTTP 200, direct and proxied `/healthz`
+returned 204, and the proxied anonymous case route returned 401. These checks
+do not establish authenticated function by themselves.
+
+Fresh same-user delegated approval and rejection exercised the native
+checkpoint and review paths. The original unknown review outcomes were not
+replayed. Use the [parity evidence ledger](../docs/parity-matrix.md#evidence-ledger)
+to distinguish the live outcomes from remaining telemetry, database, recovery
+and evaluation evidence. Use the [manual acceptance cases](../verification/manual-testing.md#alice-and-bob-acceptance-in-the-isolated-app_users-deployment)
+for distinct-user acceptance. Keep the environment URL and private runtime
+identifiers in the operator handoff, not in this runbook.

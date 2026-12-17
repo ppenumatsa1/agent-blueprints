@@ -129,6 +129,27 @@ and [publication error](https://github.com/ppenumatsa1/agent-blueprints/blob/943
   creation path in existing acceptance scenarios and assert their persisted
   prerequisites and authoritative effects.
 
+## 2026-12-16 — Verify delivery where the evidence is consumed
+
+**Source:** LangGraph Order Resolution [draft #70](https://github.com/ppenumatsa1/agent-blueprints/pull/70);
+[acceptance evidence review](issues-fixes-changes.md#december-16-langgraph-acceptance-evidence-review).
+
+- **Problem:** Working local instrumentation and a provisioned monitoring
+  connection did not establish exported trace correlation or privacy.
+- **Root cause:** Connection configuration, application export, ingestion
+  and permission to query are separate boundaries.
+- **Resolution:** Distinguish console phases, exporter configuration and
+  results from the selected destination. A denied query cannot support a
+  claim about payload content or missing spans.
+- **Reusable principle:** Verify the specific invocation at its intended
+  destination, including actual parentage and privacy coverage. Apply the
+  same reasoning to a tool result, a durable observation and a rendered view.
+- **Validation:** Source privacy fixtures passed; the live API was confirmed
+  local-only and the selected Insights read returned 403. Export and live
+  privacy were not verified.
+- **Promotion candidate:** Verification documentation — illustrate how to
+  report partial observability without adding a deployment gate.
+
 ## 2026-12-15 — Reconcile ambiguous writes against authoritative state
 
 **Source:** MAF Order Resolution [#69](https://github.com/ppenumatsa1/agent-blueprints/pull/69);

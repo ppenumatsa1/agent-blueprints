@@ -43,3 +43,43 @@ This manual same-user lane is separate from
 distinct owner and reviewer identities and fills a reviewer object ID. Do not
 reuse, relax, or report that two-user Playwright test as the pilot result.
 Neither lane implies a pass until its own authorized live checks complete.
+
+## Alice and Bob acceptance in the isolated `app_users` deployment
+
+Use the LangGraph Studio URL provided in the handoff, not a MAF or production
+bookmark. Open separate signed-in Edge profiles for Alice and Bob. Verify the
+displayed account and loaded submission policy in each profile. This
+deployment must report `app_users` and must not require a reviewer ID. Stop
+the affected case if the app or persona is wrong; do not switch deployment
+mode or change roles to make a case pass.
+
+Use the authorized test accounts: Alice (`Workflow.User`, `Order.Support`)
+and Bob (`Workflow.User`, `Order.Supervisor`), with the applicable delegated
+grants. A role on the MAF app does not grant access to this app. The user
+completes any sign-in, MFA, or consent prompt in the trusted browser.
+
+For each row, load the named synthetic use case under **Start Workflow** and
+select the indicated **Information to request** option. Submit once, record
+the case ID privately, and open that same ID in the other profile when the
+case calls for a different reviewer. Check **Latest Output**, **Approval**
+and **Event Timeline**. A proposal is not an applied action.
+
+| Case | Action | Expected outcome |
+| --- | --- | --- |
+| ORS-002, high-risk refund | Alice submits with no summary; Bob opens the same case and approves once. | Pending before review with no applied action. Bob's approval is recorded on Alice's case; exactly one verified USD 18.50 synthetic refund. |
+| ORS-003, damaged item | Alice submits a fresh no-summary case; Bob opens it and rejects once. | Pending proposal for one replacement; terminal **Rejected** (scenario comparator: `escalated`), with no applied shipment or refund. |
+| Order summary | Alice submits a new `ORS-002` case with **Order summary**. | With the summary path enabled and the grant in place, Business authorizes the read of the bound synthetic order; no payment details or action before review. |
+| Payment summary allow | Bob submits a new `ORS-002` case with **Payment summary**. | With the summary path enabled and the grant in place, Business authorizes the read of the bound synthetic payment; no action before review. |
+| Payment summary deny | Alice requests **Payment summary** on a different fresh `ORS-002` case. | A protected tool authorization denial, with no payment details or effect. A disabled path, missing consent, or transport failure is not proof of denial at the tool. |
+
+If a start or review has an unknown outcome, check history or reopen the
+original case. Do not retry the operation or substitute a new submission for
+its reconciliation. Record the observed result separately from expected
+behavior and ask the coordinator to corroborate tool authorization and
+authoritative effects. The hosted workflow does not render the protected
+summary projection or model-generated explanation in Studio. Treat the
+summary rows as not runnable when the selected path or grants are unavailable;
+see the [current caller-contract gap](../docs/parity-matrix.md#source-review-framework-differences-and-open-parity-items).
+Two accounts used by one person show cross-account authorization, not
+independent human review. UI refresh or reopening a case is not worker
+interruption or exactly-once evidence.

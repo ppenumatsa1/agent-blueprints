@@ -2,8 +2,9 @@
 
 Baseline: accepted MAF Order Resolution source at `e1e0d5f` on `main`.
 Compare observable contracts, not copied implementation or framework internals.
-MAF acceptance applies only to its recorded isolated POC. Every LangGraph
-row below is **unverified** until its own revision-bound evidence is recorded.
+MAF acceptance applies only to its recorded isolated POC. The contract
+tables list the observations needed for parity; only the evidence ledger
+records a LangGraph result.
 
 ## Business and runtime acceptance
 
@@ -42,14 +43,48 @@ row below is **unverified** until its own revision-bound evidence is recorded.
 
 | Evidence class | Integration status | Required next action |
 | --- | --- | --- |
-| Documentation and source composition | In progress | Studio, FastAPI, Business, native runtime, Azure foundation and evidence sources integrated; exact-head CI remains pending |
-| Functional and protected-boundary tests | Unverified end to end | Local PostgreSQL FastAPI and synthetic signed-token mounted Business fixtures passed with MI/TLS substituted; deployed cohost, OBO and end-to-end acceptance remain unverified |
+| Documentation and source composition | Integrated and checked on draft [#70](https://github.com/ppenumatsa1/agent-blueprints/pull/70) | Independently packaged Studio, FastAPI, Business, native runtime, Azure foundation and evidence tools; do not inherit MAF results |
+| Functional and protected-boundary tests | Live no-summary delegated reviews verified | [ORS-002](../../../../../factory/docs/issues-fixes-changes.md#december-16-fresh-langgraph-approval-after-the-case-binding-fix) passed business and technical checks with one USD 18.50 effect; [ORS-003](../../../../../factory/docs/issues-fixes-changes.md#december-16-fresh-langgraph-v5-pilot-rejection-passed) passed technical checks with no effect, but prior exact proposal evidence was incomplete. Protected summary allow/deny and the rest of the scenario set are separate. |
 | Independent API-only Compose smoke | Passed locally | Standalone image build, migration, health `204`, protected anonymous `401`, Studio entry point `200`; no execution claim |
 | Native graph recovery and privacy | Passed locally with substitutions | At `a281bd0`, 18 hosted and 30 integration tests passed, including synthetic-canary SDK privacy and the PostgreSQL/FastAPI hard-kill recovery fixture. A follow-up fixture also verified API-projected v2 Studio milestone order and identifiers on approval, rejection and recovery; live boundaries remain unverified |
-| Signed-in Studio workflow | Unverified | Isolated browser fixtures do not exercise native runtime milestones or live identity |
-| Security scans and exact-head CI | Unverified | Evaluate the pushed integrated candidate; do not inherit MAF scan results |
-| Model evaluations and telemetry export | Unverified | Offline evidence tooling passed its local fixture suite; record actual model and exporter observations separately |
-| Azure deployment and live identity | Not executed by source integration | Obtain separate scoped authorization and run selected live checks |
+| Signed-in Studio workflow | Same-user `app_users` pilot verified | [Alice and Bob acceptance](../verification/manual-testing.md#alice-and-bob-acceptance-in-the-isolated-app_users-deployment) remains separate from the pilot |
+| Security scans and exact-head CI | Passed on the RCA source `04bc468` | [Readiness](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/49947156506) and [security](https://github.com/ppenumatsa1/agent-blueprints/actions/runs/49947156493); use draft PR checks for any newer head |
+| Model evaluations and telemetry export | Model-with-fixture quality passed; deployed tool and export evidence remain incomplete | [Evidence review](../../../../../factory/docs/issues-fixes-changes.md#december-16-langgraph-acceptance-evidence-review): real-model fixture scores are not protected reads. The serving API uses local telemetry; the selected Insights query was denied, not empty. |
+| Azure deployment and live identity | Foundry v5 and hosted API verified for the pilot; delegated Business review accepted | See the [deployed release evidence](../deployment/applications.md#5-isolated-poc-release-evidence); do not infer direct PostgreSQL principal/TLS or per-version identity isolation from a successful review |
+
+## Source review: framework differences and open parity items
+
+Reviewed LangGraph `04bc468` against the
+[Factory standards](../../../../../factory/standards/engineering-standards.md)
+and locked MAF `488bcde`, using only the isolated POC scope. The native
+runtime checks delegated review before checkpoint access, takes the per-case
+lock on the saver connection, claims the decision and resumes that thread.
+Separate durable decisions, claims, effects and a single terminal result are
+the evidence boundaries. No new gate or maturity policy follows from this
+source review.
+
+- **Intentional:** Native LangGraph checkpoints and `interrupt`/resume replace
+  MAF's runtime mechanics. The policy, case-bound review and authoritative
+  effect records remain the comparison points, not the internal state shape.
+- **Model role and protected context:** The hosted graph selects the summary
+  tool from the declared intent, validates the delegated read and does not
+  return the protected projection or a model explanation. The separate
+  [quality runner](../verification/evaluations/README.md) is not part of this
+  runtime. MAF's bound workload order-read stage used a model and a durable
+  observation sink; its separate direct Toolbox lane did not use that model
+  stage. Do not equate fixture model scores with live model-mediated behavior.
+- **Tool timeline:** The current hosted summary stage emits tool spans but
+  does not send its allow/deny outcome to the durable tool-observation
+  endpoint. Studio's ability to render a `tool.observed` event does not prove
+  that a hosted summary generates one. Verify the protected tool result and
+  exported telemetry independently of timeline parity.
+- **Order-summary caller contract:** The API uses a human OBO start only for
+  payment summaries; ordinary order-summary starts use workload identity.
+  The graph sends both summaries to delegated Toolbox and Business requires
+  a human scope and actor. Unlike MAF's bound workload order-read design, the
+  current order path does not establish a delegated user at API ingress.
+  This is a source contract mismatch; the disabled live path did not
+  demonstrate the resulting failure or success.
 
 Live exact-window ORS-005 and sequential pre-completion ORS-004 were not
 established by the accepted MAF POC. Preserve that distinction: comparable
