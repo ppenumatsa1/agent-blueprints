@@ -15,6 +15,32 @@ guardrail and tracing runbook](native-acceptance.md) defines evaluator mappings,
 thresholds and privacy/count checks. Nothing is registered or run by the local
 tools; no native score, guardrail decision or telemetry export is claimed.
 
+## Combined integration checkpoint
+
+Committed application source at `7a43c75` was copied outside the checkout.
+Its lock check and wheel build passed. A fresh locked environment passed
+**57 offline tests**, Ruff lint/format and strict mypy on 14 source files.
+The installed wheel imported with packaged web assets while outside every
+source checkout. All six local upload-ready files match the committed output
+digests; uploaded bytes are still unverified. The foundation and IQ
+connection Bicep modules compiled; the connection emitted BCP081 because local
+type metadata is unavailable. Neither compilation nor regional catalog entries
+establish ARM acceptance or supported deployment in the selected region.
+
+The Foundry operator retains a read-only Conditional Access compatibility
+check before any create. The Foundry workstream's target preflight stopped
+before writes after observing enabled policies. Web fixes bind the delegated
+account to the authenticated actor, permit same-origin CSRF checks and retain
+a completed answer if document listing fails. Its separate two-user Edge
+ask/follow-up/reset/sign-out observations used isolated synthetic fixtures,
+not actual tenant sign-ins or native IQ retrieval.
+
+Evaluation definitions, source-backed K03/K04 ground truths and count-only
+trace checks are prepared offline. Native export remains disconnected. These
+changes do not establish native ingestion, a serving agent version, live
+authorization/citations, guardrail interventions or native evaluations.
+They are outside the earlier independent review's scope.
+
 ## Latest manual-source checkpoint
 
 The existing authorized SharePoint administrator completed the dedicated site
@@ -45,7 +71,7 @@ Native Foundry, web/API and evaluation/observability work continues separately.
 | SharePoint preparation | **Manual source setup confirmed:** dedicated site, three libraries, six expected filenames and scoped unique library ACLs read back through the existing administrator UI. Earlier constrained-client consent is directory evidence only, not the mechanism used for these manual writes. | Actual per-persona allow/deny and item ACL observations remain unverified. Existing sharing policy rejects the primary identity; no policy relaxation or alternate identity is authorized. Native ingestion permissions remain a separate integration prerequisite. |
 | Local application | **Offline checks only:** delegated auth/session/listing boundaries, SDK definition and scoped preparation tests. | Live source tokens, consent, native context binding and usable citations need actual observations. |
 | Corpus | **Six local fixtures reproduced and hash-checked:** two original HR PDFs, two scan-only Finance PDFs and two licensed Operations DOCX samples. EPM has seven inspected screenshots including a demo hierarchy; Wi-Fi has ordered text and no images. All six expected uploaded filenames are administratively confirmed. | Native multimodal extraction, chunk/figure relationships, cited answers and actual per-user retrieval remain unverified. Uploaded byte identity is not inferred from filename readback. |
-| Foundation IaC | **Local Bicep compile passed**, including native Search `2026-11-01` Serverless contract. | Region/quota/cost and ARM validation; identity/data-plane/guardrail/host/channel provisioning. No Azure resource created. |
+| Foundation IaC | **Local Bicep compile passed**, including native Search `2026-11-01` Serverless contract and the separate IQ connection module. | Region/quota/cost and ARM validation; identity/data-plane/guardrail/host/channel provisioning. No native Foundry/Search foundation or agent was created. Earlier paused runner infrastructure is not a native runtime. |
 | Teams | Policy permission read is **unverified** due a specific missing-scope response. Native publishing docs state published agents do not support citations. | Resolve citation compatibility and actual policy/consent/delegation. No package published or installed. |
 | Voice | **Unverified** transport-to-user source delegation/citations. | Actual per-persona voice turns, audio/transcript evidence, expiry and replay tests. No voice agent deployed. |
 | Guardrails/evaluations/telemetry | **Unverified; not executed.** | Native assignment, at most nine native cases and actual export/content-leak checks. Resource definitions and logging defaults are not observed enforcement/export. |
@@ -93,9 +119,10 @@ source delegation/citations remain **unverified**, not a proven impossibility.
 Do not pass tokens via voice structured inputs: the pinned SDK serializes
 those inputs into the WebSocket query string.
 
-Browser visual/keyboard/contrast checks were **not run**: browser access
-required a profile selection that was not established. No browser, Teams,
-voice, native-evaluation or telemetry-export pass is inferred from HTML tests.
+The earlier browser visual/keyboard/contrast checks were **not run** because
+no application-test browser profile had been selected. The later isolated
+synthetic web flows above do not establish tenant persona acceptance, complete
+accessibility coverage, Teams, voice, native evaluations or telemetry export.
 
 Run current local commands from the [entry guide](../README.md); retain exact
 source revision, command, status and output privately. This checkpoint does not

@@ -51,6 +51,7 @@ jobs:
         run: |
           az bicep version || az bicep install --version v0.49.2
           az bicep build --file infra/foundation.bicep --stdout >/dev/null
+          az bicep build --file infra/iq-connection.bicep --stdout >/dev/null
           uv export --locked --no-dev --no-emit-project --format requirements-txt \
             --output-file "$RUNNER_TEMP/knowledge-runtime.txt" >/dev/null
           uv run --no-sync python -m pip_audit \

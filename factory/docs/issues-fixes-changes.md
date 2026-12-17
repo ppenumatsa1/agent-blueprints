@@ -5,6 +5,22 @@ Past targets, commands, and statements of pending work describe their original
 scope. They are not current instructions, authorization, or gate results.
 See the [master checklist](master-checklist.md#current-work) for current work.
 
+## 2026-12-16 - Knowledge Agent parallel integration checkpoint
+
+Integrated the native IQ create-only operator and separate connection module,
+web CSRF/session binding and answer-preservation fixes, and native evaluation/
+privacy-check preparation. Resolved K03/K04 against the six actual source
+fixtures, preserving persona-specific expected facts and citations. Updated
+CI to compile both Bicep modules. The owner-approved target co-location does
+not authorize changes to existing MAF/LangGraph environments.
+
+The isolated committed-source candidate passed 57 offline tests, lint/format,
+strict types, lock consistency and installed-wheel checks; both Bicep modules compiled
+with the connection's missing local type-metadata warning. These are not ARM,
+native runtime or independent live acceptance results. The CA compatibility
+stop and disconnected telemetry export remain in place. The paused runner
+rewrite is excluded; see [evidence and remaining work](../../golden-paths/agents/knowledge-agent/verification/README.md).
+
 ## 2026-12-16 - Knowledge Agent manual-source checkpoint
 
 Completed the six-file local corpus with two immutable, licensed Operations
