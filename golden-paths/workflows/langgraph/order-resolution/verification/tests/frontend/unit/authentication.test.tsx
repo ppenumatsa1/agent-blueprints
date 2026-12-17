@@ -1,4 +1,8 @@
-import { InteractionStatus } from "@azure/msal-browser";
+import {
+  CacheLookupPolicy,
+  InteractionRequiredAuthError,
+  InteractionStatus,
+} from "@azure/msal-browser";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
@@ -120,8 +124,62 @@ it("does not reload history when the same account's authentication status change
     expect(instance.acquireTokenSilent).toHaveBeenLastCalledWith({
       account: updatedAccount,
       scopes: ["read"],
+      cacheLookupPolicy: CacheLookupPolicy.AccessTokenAndRefreshToken,
     }),
   );
+});
+
+it("offers explicit renewal for the affected account without sending a workflow request", async () => {
+  const account = {
+    homeAccountId: "home",
+    tenantId: "tenant",
+    localAccountId: "user",
+    username: "synthetic@example.test",
+  };
+  const instance = {
+    getActiveAccount: vi.fn().mockReturnValue(account),
+    getAllAccounts: vi.fn().mockReturnValue([account]),
+    acquireTokenSilent: vi
+      .fn()
+      .mockRejectedValue(new InteractionRequiredAuthError("refresh_token_expired", "")),
+    acquireTokenRedirect: vi.fn().mockResolvedValue(undefined),
+  };
+  const config = {
+    tenantId: "10000000-0000-4000-8000-000000000001",
+    clientId: "20000000-0000-4000-8000-000000000002",
+    scopes: { read: "read", write: "write", approve: "approve" },
+  };
+  const fetcher = vi.fn();
+  vi.stubGlobal("fetch", fetcher);
+  useMsal.mockReturnValue({ instance, accounts: [account], inProgress: InteractionStatus.None });
+  const { rerender } = render(<AuthenticatedApplication config={config} />);
+
+  const renew = await screen.findByRole("button", { name: "Sign in again" });
+  expect(instance.acquireTokenSilent).toHaveBeenCalledWith({
+    account,
+    scopes: ["read"],
+    cacheLookupPolicy: CacheLookupPolicy.AccessTokenAndRefreshToken,
+  });
+  expect(instance.acquireTokenRedirect).not.toHaveBeenCalled();
+  expect(fetcher).not.toHaveBeenCalled();
+  await userEvent.click(renew);
+  expect(instance.acquireTokenRedirect).toHaveBeenCalledExactlyOnceWith({
+    account,
+    scopes: ["read", "write", "approve"],
+  });
+  expect(fetcher).not.toHaveBeenCalled();
+
+  const otherAccount = { ...account, homeAccountId: "other", localAccountId: "other" };
+  instance.getAllAccounts.mockReturnValue([otherAccount]);
+  instance.acquireTokenSilent.mockRejectedValue(new Error("Network unreachable"));
+  useMsal.mockReturnValue({
+    instance,
+    accounts: [otherAccount],
+    inProgress: InteractionStatus.None,
+  });
+  rerender(<AuthenticatedApplication config={config} />);
+  expect(await screen.findByText(/Unable to obtain a session token/)).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Sign in again" })).not.toBeInTheDocument();
 });
 
 it("clears record data and ignores stale active accounts when the signed-in user changes", async () => {
@@ -200,6 +258,7 @@ it("clears record data and ignores stale active accounts when the signed-in user
   expect(instance.acquireTokenSilent).toHaveBeenLastCalledWith({
     account: second,
     scopes: ["read"],
+    cacheLookupPolicy: CacheLookupPolicy.AccessTokenAndRefreshToken,
   });
   expect(await screen.findByRole("status", { name: "Case status: pending" })).toBeVisible();
 

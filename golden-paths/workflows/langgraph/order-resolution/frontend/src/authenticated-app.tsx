@@ -1,8 +1,13 @@
-import { InteractionStatus, type AccountInfo } from "@azure/msal-browser";
+import {
+  CacheLookupPolicy,
+  InteractionRequiredAuthError,
+  InteractionStatus,
+  type AccountInfo,
+} from "@azure/msal-browser";
 import { useMsal } from "@azure/msal-react";
 import { useMemo, useState } from "react";
 
-import { HttpWorkflowClient, type Scope } from "./api";
+import { HttpWorkflowClient, WorkflowClientError, type Scope } from "./api";
 import type { ClientConfig } from "./config";
 import { orderResolutionProfile } from "./order-resolution";
 import { WorkflowWorkspace } from "./workspace";
@@ -13,6 +18,9 @@ const accountKey = (account: AccountInfo) =>
 export function AuthenticatedApplication({ config }: { config: ClientConfig }) {
   const { instance, accounts, inProgress } = useMsal();
   const [selected, setSelected] = useState<AccountInfo | null>(null);
+  const [accountsNeedingSignIn, setAccountsNeedingSignIn] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
   const present = (account: AccountInfo | null) =>
     account ? (accounts.find((item) => accountKey(item) === accountKey(account)) ?? null) : null;
   const active =
@@ -28,11 +36,23 @@ export function AuthenticatedApplication({ config }: { config: ClientConfig }) {
           ? instance.getAllAccounts().find((item) => accountKey(item) === activeKey)
           : null;
         if (!account) throw new Error("An account must be selected.");
-        const result = await instance.acquireTokenSilent({
-          account,
-          scopes: [config.scopes[scope]],
-        });
-        return result.accessToken;
+        try {
+          const result = await instance.acquireTokenSilent({
+            account,
+            scopes: [config.scopes[scope]],
+            // Studio deliberately does not allow Entra or its callback to be framed.
+            cacheLookupPolicy: CacheLookupPolicy.AccessTokenAndRefreshToken,
+          });
+          return result.accessToken;
+        } catch (reason) {
+          if (reason instanceof InteractionRequiredAuthError) {
+            const key = accountKey(account);
+            setAccountsNeedingSignIn((pending) =>
+              pending.has(key) ? pending : new Set([...pending, key]),
+            );
+          }
+          throw reason;
+        }
       }),
     [instance, activeKey, config.scopes],
   );
@@ -66,6 +86,18 @@ export function AuthenticatedApplication({ config }: { config: ClientConfig }) {
       signIn={async () => {
         await instance.loginRedirect({ scopes });
       }}
+      signInAgain={
+        activeKey && accountsNeedingSignIn.has(activeKey)
+          ? async () => {
+              const account = instance
+                .getAllAccounts()
+                .find((item) => accountKey(item) === activeKey);
+              if (!account)
+                throw new WorkflowClientError("The selected account is no longer available.");
+              await instance.acquireTokenRedirect({ account, scopes });
+            }
+          : undefined
+      }
       signOut={async () => {
         await instance.logoutRedirect({ account: active });
       }}

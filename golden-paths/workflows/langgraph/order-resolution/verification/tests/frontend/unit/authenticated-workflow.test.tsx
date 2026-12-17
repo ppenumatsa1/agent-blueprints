@@ -1,4 +1,4 @@
-import { InteractionStatus } from "@azure/msal-browser";
+import { CacheLookupPolicy, InteractionStatus } from "@azure/msal-browser";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
@@ -265,7 +265,11 @@ it("runs a synthetic authenticated UI flow with server-gated decisions", async (
     })),
   );
   await waitFor(() =>
-    expect(instance.acquireTokenSilent).toHaveBeenCalledWith({ account, scopes: ["approve"] }),
+    expect(instance.acquireTokenSilent).toHaveBeenCalledWith({
+      account,
+      scopes: ["approve"],
+      cacheLookupPolicy: CacheLookupPolicy.AccessTokenAndRefreshToken,
+    }),
   );
 });
 

@@ -13,7 +13,9 @@ server proxies `/api` to `http://127.0.0.1:8000`; it does not start a backend.
 Build independently with `npm run build --workspace frontend`.
 
 1. Sign in. Studio loads the server's submission policy; if it is unavailable,
-   retry rather than assuming a reviewer mode.
+   retry rather than assuming a reviewer mode. If Studio shows **Sign in
+   again**, renew the session with the selected account. This does not retry
+   a previous submission or decision.
 2. Load a synthetic use case or edit the request JSON. Supply a reviewer ID
    when assigned-reviewer mode requires one. Optionally request order or
    payment summary context; access is enforced by the server.
