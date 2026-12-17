@@ -245,6 +245,18 @@ What this does and does not establish:
   headroom for the model in the region is 10 of 1,000. Raising capacity is the
   documented remedy for 429 but is not shown to be needed; rerunning T4 alone
   with no concurrent caller is the evidence-first step.
+- Capacity override, applied once at 2026-12-17T21:24:28Z under explicit
+  approval: the existing `knowledge-answer` deployment was updated in place from
+  capacity 10 to 50 (GlobalStandard, pay-per-token, no reserved commitment),
+  which changed its rate limits from 10 requests and 10,000 tokens per minute to
+  50 and 50,000. The readback was Succeeded with the model (`gpt-6-luna`
+  `2026-09-22`), SKU name, content filter policy (`Microsoft.DefaultV2`),
+  version upgrade option, capabilities and region unchanged, and the embedding
+  deployment untouched. It is not shown that 50 is the minimum needed, and it
+  does not establish that 429 is solved. To keep a redeployment from reverting
+  it, the `knowledge-answer` entry of the `modelDeployments` parameter of
+  `infra/foundation.bicep` must carry `capacity: 50`; that parameter payload is
+  owned by the provisioning path and was not edited here.
 
 ## Operator workflow
 
