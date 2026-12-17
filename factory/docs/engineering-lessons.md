@@ -32,9 +32,9 @@ and [application deployment guide](https://github.com/ppenumatsa1/agent-blueprin
   evidence that requires the resulting deployment after it.
 - **Validation:** Staged fail-closed behavior passed source fixtures. The
   operator observed control-plane publication and routing, hosted deployment,
-  and anonymous HTTP 401 responses. Pilot verification, live delegation and
-  final normal E2E remain **unverified**. The owner explicitly endorsed
-  retaining normal fail-closed authorization without adding gates.
+  and anonymous HTTP 401 responses. Later [fresh synthetic reviews](issues-fixes-changes.md#delegated-review-root-cause-summary)
+  also verified live delegation and the normal approval and rejection paths.
+  This does not establish full E2E acceptance.
 - **Promotion candidate:** Deployment plan — label preflight, in-stage
   discovery, and post-deployment acceptance separately.
 
@@ -56,8 +56,8 @@ and [application deployment guide](https://github.com/ppenumatsa1/agent-blueprin
 - **Validation:** The operator observed active v2 at 100% on the stable route,
   with routing protocols and authorization schemes unchanged. The owner
   endorsed normal fail-closed authorization and no extra gates for this POC.
-  Route behavior outside the stable selector, live delegation, and final normal
-  E2E remain **unverified**. No production rollout claim.
+  That v2 readback did not verify route behavior outside the stable selector,
+  live delegation, or final normal E2E. No production rollout claim.
 - **Promotion candidate:** Deployment plan — distinguish a scoped routing
   change and readback from separately authorized runtime acceptance.
 
@@ -80,17 +80,42 @@ and [publication error](https://github.com/ppenumatsa1/agent-blueprints/blob/943
   Keep independent authorized work moving and retain unresolved items as such.
 - **Validation:** Scoped foundation recovery and corrected publication were
   observed separately; the original foundation attempt remained failed. The
-  proposed provider error causes are **provisional**; live delegation and final
-  normal E2E remain **unverified**.
+  proposed provider error causes remain **provisional**. Later live review
+  evidence is recorded separately in the [issues log](issues-fixes-changes.md#delegated-review-root-cause-summary).
 - **Promotion candidate:** Skill — separate troubleshooting entries by
   operation and define a closure observation for each.
 
+## 2026-12-16 — Compare transport defaults, not just architecture
+
+**Source:** LangGraph Order Resolution [draft #70](https://github.com/ppenumatsa1/agent-blueprints/pull/70);
+[delegated review investigation](issues-fixes-changes.md#delegated-review-root-cause-summary).
+
+- **Problem:** Matching architecture and successful token acquisition did not
+  establish that a replacement client could reach the same downstream service.
+- **Root cause:** The replacement client's environment isolation also disabled
+  discovery of the runtime trust bundle. The precise historical connection
+  exception was not established.
+- **Resolution:** Provide the runtime trust bundle explicitly while preserving
+  certificate verification and proxy isolation.
+- **Reusable principle:** When swapping a wrapper for a direct SDK, compare
+  effective TLS trust, proxy and timeout settings using the pinned versions.
+  Use the last successful boundary and the first failing boundary to choose
+  the next check, not the top-level HTTP status.
+- **Validation:** Focused TLS regressions verified trust and rejection behavior.
+  A fresh deployed delegated review passed the previously failing boundary.
+- **Promotion candidate:** Troubleshooting skill or technical documentation —
+  add transport defaults and last-good boundary to the existing diagnosis flow,
+  not to deployment prerequisites.
+
 ## 2026-12-16 — Exercise prerequisite writes through the normal entry point
 
-[LangGraph approval evidence](issues-fixes-changes.md#december-16-fresh-langgraph-approval-after-the-case-binding-fix)
+**Source:** LangGraph Order Resolution [draft #70](https://github.com/ppenumatsa1/agent-blueprints/pull/70);
+[LangGraph approval evidence](issues-fixes-changes.md#december-16-fresh-langgraph-approval-after-the-case-binding-fix).
 
 - **Problem:** A normal case reached review, but the verifier could not see
   the order association the application was expected to create.
+- **Root cause:** The association was written only on an optional path. A
+  positive fixture that created it directly did not exercise the missing write.
 - **Resolution:** Create the same-tenant association with the new case in a
   single transaction. Seed the prerequisite order in the regression, not the
   association the application must write.
@@ -100,6 +125,9 @@ and [publication error](https://github.com/ppenumatsa1/agent-blueprints/blob/943
 - **Validation:** PostgreSQL tests covered the normal and cross-tenant paths.
   A fresh isolated live approval found one linked projection before review
   and exactly one synthetic effect afterward.
+- **Promotion candidate:** Verification documentation — use the normal
+  creation path in existing acceptance scenarios and assert their persisted
+  prerequisites and authoritative effects.
 
 ## 2026-12-15 — Reconcile ambiguous writes against authoritative state
 

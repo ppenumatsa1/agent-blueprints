@@ -350,6 +350,30 @@ Model quality is unverified for both. Protected-summary evaluation, live
 hard-kill recovery and the full telemetry export, identity and TLS evidence
 remain separate from these results.
 
+#### Delegated review root-cause summary
+
+- **Original incidents:** First-hop reviewer OBO succeeded; Foundry returned
+  HTTP 500 and FastAPI surfaced HTTP 503 with an unknown outcome. Those
+  statuses did not identify the failing component. Fresh v4 evidence located
+  a connection failure at Foundry-to-Toolbox MCP initialization, before any
+  HTTP response or checkpoint claim. The confirmed defect was that direct
+  HTTPX ignored the runtime CA bundle with `trust_env=False`, unlike the
+  working MAF Toolbox wrapper path. The historical certificate error itself
+  was not captured.
+- **Separate approval failure:** After the transport fix, the Toolbox call
+  reached Business but approval still failed closed: the ordinary case
+  creation path had not persisted the same-tenant order association required
+  by the payment projection. Rejection did not require that projection.
+  The summary-only binding condition was shared with MAF, not a difference
+  in identity or a LangGraph checkpoint defect.
+- **Resolution:** `21fd53aa` explicitly supplies the verified runtime CA
+  context in `hosted-agent/src/order_resolution_langgraph/toolbox.py`, keeping
+  ambient proxy settings disabled. `01fd6c73` reuses transactional binding in
+  `backend/app/order_resolution/{service,persistence}.py`. No identity,
+  permissions, or authorization changes resolved either failure. The fresh
+  rejection and approval readbacks above confirm the fixes on those paths;
+  the original unknown outcomes were not replayed.
+
 ### ORS-005 continuation recovery
 
 A process interruption after the review claim could leave the original
