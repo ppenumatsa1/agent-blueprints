@@ -7,6 +7,7 @@ import msal
 from django.contrib.auth import get_user_model
 from django.test import Client, TestCase
 from django.test.utils import override_settings
+from openai.types.responses.response_output_item import McpCall
 from openai.types.responses.response_output_message import ResponseOutputMessage
 
 from knowledge_agent.preflight import ReadFailure
@@ -462,6 +463,51 @@ class WebBoundaryTests(TestCase):
         response = self.client.post("/", {"question": "Question"})
         self.assertContains(response, "cannot complete yet", status_code=401)
         self.assertNotContains(response, "/auth/source-access", status_code=401)
+
+    @patch("knowledge_agent.web.services.AIProjectClient")
+    @patch("knowledge_agent.web.services.token")
+    def test_explicit_native_tool_failure_discards_completed_model_text(
+        self, token: Mock, project: Mock
+    ) -> None:
+        runtime = project.return_value.__enter__.return_value.get_openai_client.return_value
+        runtime = runtime.__enter__.return_value
+        successful = McpCall.model_validate(
+            {
+                "type": "mcp_call",
+                "id": "synthetic-call",
+                "server_label": "knowledge",
+                "name": "knowledge_base_retrieve",
+                "arguments": "{}",
+                "status": "completed",
+                "output": "\n",
+            }
+        )
+        variants = [
+            {"status": status}
+            for status in ("failed", "incomplete", "in_progress", "calling", None)
+        ] + [
+            {"error": error}
+            for error in (
+                {"type": "http_error", "code": 403, "message": "private-error-canary"},
+                {"type": "mcp_protocol_error", "code": -32603, "message": "private-canary"},
+                {"type": "mcp_tool_execution_error", "content": "private-content-canary"},
+            )
+        ]
+        request = Mock()
+        request.session = {"conversation_id": "synthetic-conversation"}
+        for variant in variants:
+            with self.subTest(variant=variant):
+                failed = McpCall.model_validate({**successful.model_dump(), **variant})
+                runtime.responses.create.return_value = SimpleNamespace(
+                    status="completed",
+                    output_text="must not be shown",
+                    output=[successful, failed],
+                )
+                with self.assertRaises(ReadFailure) as failure:
+                    native_answer(request, "Question")
+                self.assertEqual(failure.exception.code, "UnsuccessfulNativeToolCall")
+                self.assertNotIn("private", str(failure.exception))
+        runtime.conversations.create.assert_not_called()
 
     @override_settings(DRIVE_IDS=["permitted", "denied"])
     @patch("knowledge_agent.web.services.collect")

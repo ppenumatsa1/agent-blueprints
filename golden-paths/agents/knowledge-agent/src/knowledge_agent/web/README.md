@@ -50,6 +50,9 @@ not hide a successful delegated listing, and a listing failure does not discard
 a completed answer. Authentication failures still stop protected operations.
 Failure logs record the operation and exception class, not prompts, tokens,
 source metadata, partial answers, or upstream error bodies.
+Explicit native MCP errors and noncompleted tool calls discard final model text,
+even if the overall response says completed. Completed tool status alone does
+not validate retrieval output, prove grounding, or establish source permissions.
 
 The temporary `KNOWLEDGE_MCP_DIAGNOSTIC=1` opt-in emits a random per-turn
 correlation in the authenticated response and an allowlisted operational log

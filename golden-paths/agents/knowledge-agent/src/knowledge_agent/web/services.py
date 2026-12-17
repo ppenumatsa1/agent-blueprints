@@ -123,6 +123,12 @@ def answer(request: HttpRequest, question: str) -> Answer:
             item.model_dump().get("type") == "oauth_consent_request" for item in response.output
         ):
             raise DownstreamConsentRequired("Downstream consent required; no answer accepted.")
+        for item in response.output:
+            data = item.model_dump()
+            if data.get("type") == "mcp_call" and (
+                data.get("status") != "completed" or data.get("error") is not None
+            ):
+                raise ReadFailure(None, "UnsuccessfulNativeToolCall")
         if response.status != "completed" or not response.output_text:
             raise ReadFailure(None, "IncompleteAgentResponse")
         citations: list[Document] = []
