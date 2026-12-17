@@ -1,5 +1,8 @@
+import json
 import os
 from pathlib import Path
+
+from django.core.exceptions import ImproperlyConfigured
 
 SECRET_KEY = os.environ["KNOWLEDGE_SESSION_SECRET"]
 DEBUG = False
@@ -74,6 +77,32 @@ AI_SCOPES = ["https://ai.azure.com/.default"]
 GRAPH_SCOPES = ["https://graph.microsoft.com/Files.Read.All"]
 MCP_DIAGNOSTIC_ENABLED = os.environ.get("KNOWLEDGE_MCP_DIAGNOSTIC") == "1"
 MCP_DIAGNOSTIC_REVISION = os.environ.get("CONTAINER_APP_REVISION", "unknown")
+MCP_DIAGNOSTIC_EXPECTATIONS: dict[str, list[str]] = {}
+if MCP_DIAGNOSTIC_ENABLED:
+    _raw_expectations = os.environ.get("KNOWLEDGE_MCP_DIAGNOSTIC_EXPECTATIONS", "{}")
+    if len(_raw_expectations) > 16 * 1024:
+        raise ImproperlyConfigured("Invalid diagnostic filename expectations.")
+    try:
+        _expectations = json.loads(_raw_expectations)
+    except (ValueError, RecursionError):
+        raise ImproperlyConfigured("Invalid diagnostic filename expectations.") from None
+    if (
+        not isinstance(_expectations, dict)
+        or set(_expectations) - {"finance", "hr"}
+        or any(
+            not isinstance(names, list)
+            or len(names) > 8
+            or any(
+                not isinstance(name, str)
+                or not 1 <= len(name) <= 256
+                or any(ord(char) < 32 or char in "/\\" for char in name)
+                for name in names
+            )
+            for names in _expectations.values()
+        )
+    ):
+        raise ImproperlyConfigured("Invalid diagnostic filename expectations.")
+    MCP_DIAGNOSTIC_EXPECTATIONS = _expectations
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,

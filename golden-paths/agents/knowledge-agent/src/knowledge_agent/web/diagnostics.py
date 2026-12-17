@@ -3,8 +3,9 @@ from __future__ import annotations
 import json
 import logging
 import re
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Literal
+from typing import Literal, TypedDict
 from uuid import uuid4
 
 from django.conf import settings
@@ -25,12 +26,50 @@ _ACTIONS = {
 }
 
 
+class AnswerSummary(TypedDict):
+    inspected: bool
+    text_length: int
+    finance_filename_matches: int | None
+    hr_filename_matches: int | None
+    native_citation_marker_count: int | None
+    rendered_url_citation_count: int
+
+
+def summarize_answer(
+    text: str, rendered_citations: int, expected_titles: Mapping[str, Sequence[str]]
+) -> AnswerSummary:
+    inspected = len(text) <= 64 * 1024
+
+    def matches(category: str) -> int | None:
+        titles = expected_titles.get(category, ())
+        if not inspected or not titles:
+            return None
+        return sum(
+            bool(re.search(rf"(?<![\w.-]){re.escape(title)}(?![\w.-])", text, re.IGNORECASE))
+            for title in set(titles)
+        )
+
+    return {
+        "inspected": inspected,
+        "text_length": len(text),
+        "finance_filename_matches": matches("finance"),
+        "hr_filename_matches": matches("hr"),
+        "native_citation_marker_count": (
+            len(re.findall(r"\u3010[0-9]+:[0-9]+\u2020[^\u3011\r\n]{1,256}\u3011", text))
+            if inspected
+            else None
+        ),
+        "rendered_url_citation_count": rendered_citations,
+    }
+
+
 @dataclass
 class NativeDiagnostic:
     stage: NativeStage = "not_started"
     status: int | None = None
     required_action: str = "unknown"
     mcp_calls: list[McpCallSummary] | None = None
+    answer: AnswerSummary | None = None
 
     def capture(self, error: APIStatusError) -> None:
         status = error.status_code
@@ -76,6 +115,7 @@ def record_unverified(correlation: str, diagnostic: NativeDiagnostic | None = No
         "reference_count": None,
         "error_category": "not_inspected",
         "mcp_calls": diagnostic.mcp_calls if diagnostic else None,
+        "answer": diagnostic.answer if diagnostic else None,
         "native_stage": (
             diagnostic.stage if diagnostic and diagnostic.stage in _STAGES else "not_started"
         ),

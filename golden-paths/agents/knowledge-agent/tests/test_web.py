@@ -1,11 +1,13 @@
 import json
 import time
+from runpy import run_module
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 import httpx2
 import msal
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ImproperlyConfigured
 from django.test import Client, TestCase
 from django.test.utils import override_settings
 from openai import PermissionDeniedError
@@ -13,7 +15,7 @@ from openai.types.responses.response_output_item import McpCall
 from openai.types.responses.response_output_message import ResponseOutputMessage
 
 from knowledge_agent.preflight import ReadFailure
-from knowledge_agent.web.diagnostics import NativeDiagnostic, record_unverified
+from knowledge_agent.web.diagnostics import NativeDiagnostic, record_unverified, summarize_answer
 from knowledge_agent.web.identity import (
     DownstreamConsentRequired,
     SignInRequired,
@@ -135,6 +137,7 @@ class WebBoundaryTests(TestCase):
                 "reference_count": None,
                 "error_category": "not_inspected",
                 "mcp_calls": None,
+                "answer": None,
                 "native_stage": "not_started",
                 "upstream_status": None,
                 "required_action": "unknown",
@@ -533,7 +536,10 @@ class WebBoundaryTests(TestCase):
             self.assertEqual(call.kwargs["extra_headers"], {"x-agent-version-override": "1"})
             self.assertNotIn("extra_body", call.kwargs)
 
-    @override_settings(MCP_DIAGNOSTIC_ENABLED=True)
+    @override_settings(
+        MCP_DIAGNOSTIC_ENABLED=True,
+        MCP_DIAGNOSTIC_EXPECTATIONS={"finance": ["private-finance-canary.pdf"]},
+    )
     @patch("knowledge_agent.web.views.documents", return_value=[])
     @patch("knowledge_agent.web.services.AIProjectClient")
     @patch("knowledge_agent.web.services.token")
@@ -557,7 +563,11 @@ class WebBoundaryTests(TestCase):
         for output in ([], [malformed]):
             with self.subTest(call_count=len(output)):
                 runtime.responses.create.return_value = SimpleNamespace(
-                    status="completed", output_text="Synthetic response", output=output
+                    status="completed",
+                    output_text=(
+                        "private-finance-canary.pdf \u30100:1\u2020private-title-canary\u3011"
+                    ),
+                    output=output,
                 )
                 with self.assertLogs("knowledge_agent.web.diagnostics", level="INFO") as logs:
                     response = self.client.post("/", {"question": "private-question-canary"})
@@ -575,13 +585,94 @@ class WebBoundaryTests(TestCase):
                 self.assertFalse(record["parse_valid"])
                 self.assertIsNone(record["result_count"])
                 self.assertIsNone(record["reference_count"])
+                self.assertEqual(record["answer"]["finance_filename_matches"], 1)
+                self.assertIsNone(record["answer"]["hr_filename_matches"])
+                self.assertEqual(record["answer"]["native_citation_marker_count"], 1)
+                self.assertEqual(record["answer"]["rendered_url_citation_count"], 0)
                 self.assertNotIn("private", message)
 
+    def test_answer_metadata_does_not_infer_sources_from_text_or_partial_filenames(self) -> None:
+        expected = {"finance": ["invoice.pdf"], "hr": ["handbook.pdf"]}
+        summary = summarize_answer("not-invoice.pdf invoice.pdf.extra \u3010bad\u3011", 0, expected)
+        self.assertEqual(summary["finance_filename_matches"], 0)
+        self.assertEqual(summary["hr_filename_matches"], 0)
+        self.assertEqual(summary["native_citation_marker_count"], 0)
+        unknown = summarize_answer("invoice.pdf", 0, {})
+        self.assertIsNone(unknown["finance_filename_matches"])
+        oversized = summarize_answer("invoice.pdf" + " " * (64 * 1024), 0, expected)
+        self.assertFalse(oversized["inspected"])
+        self.assertIsNone(oversized["finance_filename_matches"])
+        self.assertIsNone(oversized["native_citation_marker_count"])
+
+    def test_diagnostic_filename_configuration_is_bounded_and_errors_do_not_echo_values(
+        self,
+    ) -> None:
+        environment = dict.fromkeys(
+            (
+                "KNOWLEDGE_SESSION_SECRET",
+                "KNOWLEDGE_ALLOWED_HOSTS",
+                "KNOWLEDGE_DATA_DIR",
+                "KNOWLEDGE_TENANT_ID",
+                "KNOWLEDGE_CLIENT_ID",
+                "KNOWLEDGE_MANAGED_IDENTITY_CLIENT_ID",
+                "KNOWLEDGE_REDIRECT_URI",
+                "KNOWLEDGE_SHAREPOINT_HOST",
+            ),
+            "synthetic",
+        )
+        environment["KNOWLEDGE_MCP_DIAGNOSTIC"] = "1"
+        invalid = (
+            "private-invalid-json",
+            "[]",
+            '{"private-key":[]}',
+            '{"finance":"private-value"}',
+            '{"finance":["private/path.pdf"]}',
+            json.dumps({"finance": ["private-" + "x" * 256]}),
+            json.dumps({"finance": ["private.pdf"] * 9}),
+            json.dumps({"finance": ["private\nname.pdf"]}),
+            "[" * 2000,
+            "[" * (16 * 1024 + 1),
+        )
+        for raw in invalid:
+            with (
+                self.subTest(raw_length=len(raw)),
+                patch.dict(
+                    "os.environ", {**environment, "KNOWLEDGE_MCP_DIAGNOSTIC_EXPECTATIONS": raw}
+                ),
+            ):
+                with self.assertRaisesMessage(
+                    ImproperlyConfigured, "Invalid diagnostic filename expectations."
+                ) as error:
+                    run_module("knowledge_agent.web.settings")
+                self.assertNotIn("private", str(error.exception))
+        with patch.dict(
+            "os.environ",
+            {
+                **environment,
+                "KNOWLEDGE_MCP_DIAGNOSTIC_EXPECTATIONS": '{"finance":["synthetic.pdf"],"hr":[]}',
+            },
+        ):
+            configured = run_module("knowledge_agent.web.settings")
+        self.assertEqual(
+            configured["MCP_DIAGNOSTIC_EXPECTATIONS"], {"finance": ["synthetic.pdf"], "hr": []}
+        )
+        with patch.dict(
+            "os.environ",
+            {
+                **environment,
+                "KNOWLEDGE_MCP_DIAGNOSTIC": "0",
+                "KNOWLEDGE_MCP_DIAGNOSTIC_EXPECTATIONS": "private-invalid-json",
+            },
+        ):
+            configured = run_module("knowledge_agent.web.settings")
+        self.assertEqual(configured["MCP_DIAGNOSTIC_EXPECTATIONS"], {})
+
+    @patch("knowledge_agent.web.services.summarize_answer")
     @patch("knowledge_agent.web.services.summarize_mcp_calls")
     @patch("knowledge_agent.web.services.AIProjectClient")
     @patch("knowledge_agent.web.services.token")
     def test_native_response_is_not_inspected_without_diagnostic(
-        self, token: Mock, project: Mock, summarize: Mock
+        self, token: Mock, project: Mock, summarize: Mock, summarize_text: Mock
     ) -> None:
         runtime = project.return_value.__enter__.return_value.get_openai_client.return_value
         runtime = runtime.__enter__.return_value
@@ -592,6 +683,7 @@ class WebBoundaryTests(TestCase):
         request.session = {"agent_conversation_id": "synthetic-conversation"}
         self.assertEqual(native_answer(request, "Question").text, "Synthetic response")
         summarize.assert_not_called()
+        summarize_text.assert_not_called()
 
     @patch("knowledge_agent.web.views.documents", return_value=[])
     def test_reset_discards_only_current_session_native_agent_conversation(

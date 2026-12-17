@@ -70,6 +70,15 @@ includes a bounded summary of native MCP call metadata. A null summary means
 the response was not inspected; an empty summary only means no call was
 observed. Neither proves retrieval denial. The diagnostic does not establish
 authoritative result or reference counts or prove source authorization.
+The same opt-in can compare completed answer text in memory against bounded,
+server-configured `KNOWLEDGE_MCP_DIAGNOSTIC_EXPECTATIONS` JSON filename lists
+under fixed `finance` and `hr` keys. Only match counts, answer length, native
+`【message_idx:search_idx†source_name】` marker counts, and rendered safe URL
+citation counts are logged; no answer, filenames, citation text or URLs are
+exported. Missing expectations and oversized answer inspection remain unknown.
+These answer matches and citation-shaped markers do not establish native source
+attribution, retrieval authorization, or correct grounding. Keep the flag off
+between bounded experiments.
 For runtime HTTP failures, it records only the last attempted native operation
 (`conversations_create` or `responses_create`), the typed upstream status, and a
 fixed error category. It never logs the exception message or response body.

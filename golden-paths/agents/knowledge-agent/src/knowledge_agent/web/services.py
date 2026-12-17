@@ -10,7 +10,7 @@ from openai import APIStatusError
 
 from knowledge_agent.iq_diagnostics import summarize_mcp_calls
 from knowledge_agent.preflight import AzureReader, ReadFailure, collect
-from knowledge_agent.web.diagnostics import NativeDiagnostic
+from knowledge_agent.web.diagnostics import NativeDiagnostic, summarize_answer
 from knowledge_agent.web.identity import DelegatedCredential, DownstreamConsentRequired, token
 
 
@@ -161,4 +161,8 @@ def answer(
                         citation = Document(title, url)
                         if citation not in citations:
                             citations.append(citation)
+        if diagnostic:
+            diagnostic.answer = summarize_answer(
+                response.output_text, len(citations), settings.MCP_DIAGNOSTIC_EXPECTATIONS
+            )
         return Answer(response.output_text, tuple(citations))
