@@ -27,6 +27,10 @@ prevent a separately authorized independent foundation deployment. A compile
 alone is not region availability, quota, cost approval, or runtime evidence.
 Parameter values and deployment output belong outside Git.
 `namePrefix` must be a lowercase alphanumeric/hyphen resource-name prefix.
+Supply `operatorPrincipalId` as the explicitly authorized operator's user object
+ID, not an application/client ID; the template creates `User` role assignments.
+These include Search service-management access as well as data access, scoped
+to the dedicated resources.
 
 ## Observed independent deployment
 

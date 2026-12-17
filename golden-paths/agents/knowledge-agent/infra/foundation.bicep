@@ -7,7 +7,7 @@ param location string
 @maxLength(18)
 param namePrefix string
 
-@description('Authenticated deployment operator object ID; scoped data-plane roles only.')
+@description('Authorized operator user object ID for Foundry/Search roles scoped to these dedicated resources.')
 param operatorPrincipalId string
 
 @description('Explicitly selected available model deployments. An unavailable requested model is reported separately, never replaced implicitly.')

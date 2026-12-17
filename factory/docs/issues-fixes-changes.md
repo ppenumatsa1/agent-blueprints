@@ -5,6 +5,26 @@ Past targets, commands, and statements of pending work describe their original
 scope. They are not current instructions, authorization, or gate results.
 See the [master checklist](master-checklist.md#current-work) for current work.
 
+## 2026-12-16 - Knowledge Agent deployed-slice integration
+
+Reviewed and integrated five Golden Path files from the Foundry chain ending
+`49af075` as `d084dce`: resource-scoped operator/service roles, explicit
+independent model selection, serialized project/model writes, and precise
+local CA preflight reporting. The mixed `.azure` provisioning preparation
+remains excluded. Parameter help now identifies user object IDs and Search
+service-management access rather than describing every operator role as
+data-only.
+
+The outside-checkout committed source passed 58 offline tests, lint/format,
+strict types, lock consistency and wheel build using the existing locked tool
+environment. Both Bicep modules compiled, retaining the connection's BCP081
+type-metadata warning; compiled v2 model sequencing was inspected. The first
+offline build lacked a cached pinned backend; its exact version was restored
+through the configured package feed. These are local results, not native
+ingestion, healthy answering or independent live acceptance. The earlier
+partial service observations and all remaining Phase 1 requirements are
+unchanged; no cloud writes or model substitutions were made.
+
 ## 2026-12-16 - Knowledge Agent partial Foundry deployment
 
 Reconciled the Foundry workstream's finalized private receipt, source `49af075`

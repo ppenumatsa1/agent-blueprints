@@ -46,6 +46,30 @@ resources alone are not export evidence. Resolve the requested-model failure
 within authorized scope and the ingestion compatibility issue, then exercise
 the required runtime and persona cases. Global acceptance remains incomplete.
 
+## Reviewed Foundry integration checkpoint
+
+The five Golden Path files from the Foundry chain ending `49af075` were reviewed
+and integrated as `d084dce`. The mixed `.azure` provisioning preparation remains
+excluded. The foundation now permits an explicitly selected available model
+without silently replacing an unavailable one, serializes model writes after
+project creation, and includes resource-scoped operator/service roles. The
+operator's actual CA exit is explicitly labeled a pre-submission stop.
+
+That committed application/IaC source was archived outside the checkout
+(tree `7c5d44ef5645`). Using the existing locked Python tool environment with
+an explicit candidate-import check, **58 offline tests**, Ruff lint/format,
+strict mypy, lock consistency and a standalone wheel build passed. An initial
+offline wheel attempt lacked cached `hatchling==1.29.0`; restoring that exact
+backend through the configured package feed completed the build.
+
+Both Bicep modules compiled. Inspection of the actual v2 compiled foundation
+confirmed serial model batches of one after the project dependency, with one
+or two explicit model selections. The connection retained the BCP081 local
+type-metadata warning. Final parameter help distinguishes scoped Search
+service-management access from data-only roles and requires a user object ID.
+No ARM validation, deployment, ingestion or live acceptance was performed by
+this integration; the separately sourced service checkpoint above is unchanged.
+
 ## Combined integration checkpoint
 
 This subsection records the earlier offline checkpoint, not the current
