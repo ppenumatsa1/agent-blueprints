@@ -230,15 +230,21 @@ What this does and does not establish:
 - `knowledgeSourceIndex` was 0 for every record in T1 (HR) and T3 (Finance), and
   title groups all fell into `other`, so neither classifies a source. HR
   absence rests on the empty output, not on an index or title count.
-- The answer deployment `knowledge-answer` has capacity 10, which is 10
-  requests and 10,000 tokens per minute. One turn with retrieved records used
-  about 7,000 prompt tokens, so two turns, or a concurrent probe, within one
-  minute can be throttled. Account metrics for the run show 7 requests in the
-  minute after T3 with 114 prompt tokens, consistent with throttled retries.
-  A read-only operator call to the named agent overlapped the T4 window, so
-  the evidence run itself may have contributed to the throttling; the
-  contribution cannot be separated. Quota headroom for the model in the region
-  is 10 of 1,000.
+- T4's HTTP 429 is not explained by the deployment limits. The answer
+  deployment `knowledge-answer` has capacity 10 (10 requests and 10,000 tokens
+  per minute), but account metrics for the run show at most 3 requests and
+  7,377 tokens in any minute for it, and 2 requests and about 1,200 tokens in
+  the minute of the 429, which recorded exactly one deployment-level 429, two
+  non-streaming and one streaming 408 timeouts in the neighbouring minutes, and
+  success rate 100 percent for the deployment's rate-limit key. The seven
+  requests seen in the minute after T3 were embedding requests that returned
+  200, not throttled retries. Short-window limits, a stuck request still
+  holding capacity, or a service-side limit cannot be excluded or shown. A
+  read-only operator call to the named agent overlapped the T4 window, so the
+  evidence run itself may have contributed; that cannot be separated. Quota
+  headroom for the model in the region is 10 of 1,000. Raising capacity is the
+  documented remedy for 429 but is not shown to be needed; rerunning T4 alone
+  with no concurrent caller is the evidence-first step.
 
 ## Operator workflow
 
