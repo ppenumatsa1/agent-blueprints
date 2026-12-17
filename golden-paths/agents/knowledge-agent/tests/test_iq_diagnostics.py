@@ -268,19 +268,34 @@ class McpDiagnosticsTests(unittest.TestCase):
         self.assertIsNone(summary["text_array_object_count"])
         self.assertEqual(summary["text_array_field_types"], {})
 
-    def test_unknown_structure_exposes_bounded_identifier_paths_not_values(self) -> None:
+    def test_structure_exposes_only_fixed_protocol_keys_not_dynamic_keys_or_values(self) -> None:
         payload = {
-            "transport": {
-                "entries": [{"body": "confidential value", "https://private.invalid": 7}]
-            },
+            "documents": [
+                {
+                    "content": "confidential value",
+                    "https://private.invalid": 7,
+                    "SyntheticSensitiveIdentifierCanary": {
+                        "nestedCanary_SyntheticPrivateName": "confidential identifier"
+                    },
+                }
+            ],
             "request_id": "confidential identifier",
         }
         summary = summarize_mcp_calls([call(json.dumps(payload))])[0]
-        self.assertIn("$.transport.entries:array[1]", summary["output_structure"])
-        self.assertIn("$.transport.entries[*].body:string", summary["output_structure"])
-        self.assertIn("$.transport.entries[*].redacted_key:other", summary["output_structure"])
-        self.assertNotIn("confidential", str(summary))
-        self.assertNotIn("private.invalid", str(summary))
+        self.assertIn("$.documents:array[1]", summary["output_structure"])
+        self.assertIn("$.documents[*].content:string", summary["output_structure"])
+        self.assertIn("$.documents[*].redacted_key:other", summary["output_structure"])
+        self.assertIn(
+            "$.documents[*].redacted_key.redacted_key:string", summary["output_structure"]
+        )
+        for canary in (
+            "confidential",
+            "private.invalid",
+            "SyntheticSensitiveIdentifierCanary",
+            "nestedCanary_SyntheticPrivateName",
+            "request_id",
+        ):
+            self.assertNotIn(canary, str(summary))
         self.assertEqual(summary["parsed_contract"], "unknown")
         broad = {f"level_{i}": {f"field_{j}": [] for j in range(16)} for i in range(16)}
         bounded = summarize_mcp_calls([call(json.dumps(broad))])[0]

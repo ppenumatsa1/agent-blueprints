@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import re
 from collections.abc import Mapping, Sequence
 from typing import Literal, TypedDict, TypeGuard
 
@@ -29,6 +28,34 @@ _SOURCE_FIELDS = (
     "item_url",
     "page_from",
     "page_to",
+)
+_STRUCTURE_FIELDS = frozenset(
+    (
+        *_SOURCE_FIELDS,
+        "result",
+        "type",
+        "text",
+        "annotations",
+        "_meta",
+        "structuredContent",
+        "response",
+        "activity",
+        "references",
+        "role",
+        "isError",
+        "error",
+        "code",
+        "message",
+        "activitySource",
+        "docKey",
+        "sourceData",
+        "citationUrl",
+        "knowledgeSourceName",
+        "documents",
+        "url",
+        "metadata",
+        "knowledgeSourceIndex",
+    )
 )
 JsonType = Literal["missing", "null", "object", "array", "string", "other"]
 PayloadPath = Literal[
@@ -209,7 +236,7 @@ def _observe_structure(value: object, summary: McpCallSummary) -> None:
                 if index >= MAX_BLOCKS:
                     summary["structure_truncated"] = True
                     break
-                label = key if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,63}", key) else "redacted_key"
+                label = key if key in _STRUCTURE_FIELDS else "redacted_key"
                 visit(child, f"{path}.{label}", depth + 1)
         elif isinstance(item, list):
             for child in item[:2]:
