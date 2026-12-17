@@ -1,14 +1,16 @@
 # Native channel launch and verification
 
-Procedure version: **1.0.0**, reviewed **2026-12-17**.
-This is an operator procedure, **not a published Teams package or working voice
-deployment**. Teams and voice are optional for the time-boxed demo fallback;
+Procedure version: **1.1.0**, reviewed **2026-12-17**.
+This is an operator procedure, **not a published Teams package or verified
+knowledge-voice deployment**. A separate transport-only Voice component is
+recorded below. Teams and voice are optional for the time-boxed demo fallback;
 the [Phase 1 requirements](delivery-plan.md#requirement-to-acceptance-traceability)
 remain unchanged. Do not mark KA-05 or citation/delegation parity accepted.
 
 ## Scope and current observations
 
-Scope is the existing ordinary prompt agent and native channel options only.
+Scope is the existing ordinary prompt agent, native channel options and the
+separately authorized isolated Voice technical component below.
 Do not convert it to Voice, Hosted, or a managed-harness agent; alter the shared
 model, knowledge connection, or web app; introduce credentials, infrastructure,
 organization-wide permissions, or a custom speech/Teams proxy. Coordinate any
@@ -31,6 +33,22 @@ outside Git. These observations are a point-in-time checkpoint, not a current
 release gate or an assertion about later work by other owners. Core model and
 retrieval results belong to their owners. Do not repeat their failing runtime
 calls merely to exercise another channel.
+
+Fresh later GET-only evidence retains the ordinary text endpoint's
+Responses/Entra/`@latest`/`not_published` configuration. The tenant policy
+GET returned 403 with a token lacking documented delegated
+`TeamworkAppSettings.Read.All`; no policy value or installation prohibition
+was established and no new consent was requested.
+
+### Isolated managed Prompt Voice technical component
+
+The separately authorized [Voice artifact](../voice/knowledge-agent-voice/README.md)
+uses the existing project, a parameterized endpoint and service-managed
+real-time model, not a new project model deployment or a text-agent conversion.
+One exact-operator synthetic typed turn completed with transcript and generated
+audio. The agent has no knowledge tools and `store: false`. This does not
+exercise microphone input, playback, employee authorization, IQ delegation,
+citations or K06. Preserve this distinction when demonstrating it.
 
 ## Teams: supported path and acceptance limit
 
@@ -138,7 +156,9 @@ They can connect IQ/MCP tools and can consult a prompt/hosted specialist
 [subagent][voice-migration], but those capabilities alone prove neither
 caller-token propagation nor preserved citation annotations. GPT-Live
 delegation is another distinct configuration, not a reason to provision a new
-model for this demo. No new Voice agent/model/telephony service is selected.
+model for this demo. The isolated managed Voice component above is selected
+only for technical transport; no self-deployed voice model or telephony
+service is selected.
 Teams Phone extensibility is telephony, not proof of Teams-chat parity.
 
 ### Delegation and citations must be demonstrated

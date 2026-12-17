@@ -2,11 +2,12 @@
 
 ## Readiness boundary
 
-Checkpoint: December 17, 2026, native consumer-route source `d70185e`
-(workstream `5a855f1`).
+Checkpoint: December 17, 2026, bounded native observer source `5da3542`
+(workstream `74a5509`), with separate Voice component `ebea87e`.
 This is a **partial-capability demo,
 not verified end-to-end grounded Q&A or Phase 1 acceptance**. The intended
-review is at 13:00 CST, with a 09:45 CST readiness checkpoint. Refresh the
+review is at 13:00 CST. The 09:45 CST first-cited-end-to-end target was missed.
+Refresh the
 workstream receipts before rehearsal; do not convert this timestamp into a
 claim that later operations passed.
 
@@ -17,19 +18,24 @@ into this document, the PR, screenshots for publication or console logs.
 
 | Capability | Verified observation | Demonstration limit |
 | --- | --- | --- |
-| Deployed web entry point | Integration earlier read `/healthz`: HTTP 204/empty. The latest consumer-route revision attributed to `5a855f1` is owner-reported healthy; sanitized readback confirms latest=ready, provisioning Succeeded, all traffic and diagnostic flag off. | Health does not exercise sign-in/model/retrieval/telemetry dependencies. Source tags are attribution, not cryptographic source provenance. |
+| Deployed web entry point | Latest recorded observer revision attributed to `74a5509`: readback reports Healthy, latest=ready, one replica, all traffic, diagnostic flag off and `/healthz` HTTP 204. | Health does not exercise sign-in/model/retrieval/telemetry dependencies. Source tags are attribution, not cryptographic source provenance. |
 | Web sign-in and source listing | Web owner observed actual administrator consent, managed-identity client authentication and delegated listing of six files on that deployed revision. | Administrator-only observation, not Employee A/B or primary authorization. Rehearsal must use a currently authenticated authorized session; never impersonate a persona. |
 | Visible sign-in identity and employee access | The validated banner initially identified both empty-list windows as the primary account, correcting profile-based attribution. Later owner observation verified Employee B and two Finance/two Operations files with no HR names; a separate HR-list AccessDenied explicitly identified B. User subsequently confirmed both employee banners. | Different-time observations, not contradictory identities. A owner readback pending. B's real source-list denial is not native Search/IQ or Q&A enforcement. No access request submitted; no repeated sign-in request while the owner inspects current windows. |
 | Source material | Administrator readback confirmed six filenames and three scoped library ACLs. Six local fixture hashes and inspected source facts are recorded separately. | Filename/ACL metadata does not prove uploaded bytes, item-level ACL inheritance, native indexing or a cited answer. |
 | Native embedding | Foundry owner observed 1,536 finite values from the dedicated embedding deployment. | An embedding probe is not an agent answer, image extraction or document retrieval. |
 | Native model | The original requested model was rejected. A separately user-authorized trial deployed `knowledge-answer` using `gpt-6-luna` version `2026-09-22`. A direct synthetic Responses call completed with nonempty exact-match output at 07:58 CST. | This bypassed the agent/IQ path: no grounded answer, user source authority, guardrail intervention or live evaluation is established. Earlier invocation HTTP 404 predates recovery. |
 | Agent/retrieval wiring | Later metadata-only source/KB wiring supersedes the zero-source snapshot. An operator agent call at 08:41 CST completed HTTP 200; its MCP output was structurally one LF character. A correctly parameterized direct MCP no-source-user call separately returned JSON `[]`. | Routing observations, not a parsed user retrieval, grounded answer or ACL pass. The LF is not JSON, an error message or a zero-result count. The earlier 08:01 tool error is historical. |
+| Native MCP observation | Owner verified Employee B's validated banner and exact DOM/log correlation for one approved Finance filename question: answer section, zero citation links, four source links and no alerts. One completed call matched the configured server/tool, with valid argument shape, no SDK error field and 2,956-character JSON non-array output. | Answer text was not read/exported in that observation. Grounding parse remains unverified; array/result/reference counts are null. A completed call or non-array payload is not successful retrieval, an error interpretation, a document count or an ACL pass. |
 | Employee native invocation | Earlier project conversation creation failed 403 with reported `Microsoft.CognitiveServices/accounts/AIServices/agents/write`, despite Consumer assignment. The authorized native named-agent endpoint recovered that transport path: owner observed Employee B's completed answer section with zero displayed citations; diagnostic reached `responses_create` without a captured upstream HTTP error. Final normal SSO/banner/four-link listing restored after diagnostics were disabled. | Latest observation supersedes 403 as the current transport result, not its diagnosis. No answer semantics, native MCP output/reference count, ACL or grounding pass. Same delegated user token; no employee authoring grant or source/role change for the route recovery. |
 | Native ingestion diagnostic | A single unscheduled HR-only attempt created an index/data source/indexer. Terminal 08:28 CST metadata confirms completed success, 2 processed/0 failed, index count 2; top-level running means available, not an active run. Folder warning retained. | Supersedes the zero-indexer and null-count snapshots, not normal supported ingestion. Site grant came later. Content remains non-retrievable; populated ACLs/filtering/revocation, site-group support and grounded IQ invocation remain unverified. A no-source-user zero-result probe is not end-to-end authorization acceptance. |
+| Finance metadata diagnostic | A separate one-shot Finance-only indexer completed 2 processed/0 failed. Filename-only semantic fields and permission filtering are configured; content and ACL fields are non-retrievable. Source creation 201/readback 200; conditional KB update 204 was reconciled by GET 200 with HR+Finance membership and unrelated settings preserved. | No content exposure. Configuration and successful indexing do not establish populated permissions, end-user allow/deny or grounded Finance answers. |
+| Changed HR metadata refresh | Separately authorized filename/semantic metadata change required one reset/run: 2 processed/0 failed, zero errors/one warning. Source update 204/readback 200; original content/ACL fields, indexer definition and KB definition unchanged. | Necessary changed-metadata ingestion, not an unchanged diagnostic replay or ACL-denial acceptance. Content remains non-retrievable. Do not repeat unchanged diagnostics. |
 | Content Understanding component | GA `2025-11-01` `prebuilt-layout` processed the exact hash-matched Finance invoice and statement: 202 then Succeeded, respectively one/two pages and three tables each. Independent GET-only verification confirmed expected amounts/labels in the same table rows and valid table structure. | Direct OCR/layout component only, not SharePoint/indexed CU, Operations images/diagrams, a Finance answer/citation, persona authorization or K02 acceptance. No defaults/models/roles/infrastructure changes or retained extracted content. |
+| Native visual component | One GA `prebuilt-documentSearch` request processed the exact hierarchy image embedded in the Operations DOCX, using request-local existing model mappings. Independent GET verified source hashes, Succeeded, five figures, source/span metadata and expected labels/hierarchy terms in generated descriptions, without warnings. | The image, not the Office document, was submitted. Figure kind was not a native field. No exact edge direction/parentage, Office ingestion, indexed IQ, persona or K03 acceptance. No global defaults/role/index changes; a failed GET recovered the same operation without duplicate analysis. |
 | Model input filtering | A corrected harmless synthetic direct-model injection probe returned HTTP 400 `content_filter`, parameter `prompt`, under the observed DefaultV2 deployment policy. | Native model INPUT intervention only, not a selected custom agent policy, tool-response guardrail, employee-path result or K08 pass. |
 | Evaluation/metrics | One actual direct synthetic model observation was scored natively with supplied synthetic context: four quality scores 5/5, four safety severities 0/7. Original quality validation failed; explicit response mapping fixed the separate revised run. | Component compatibility only, not IQ retrieval, K01-K09, persona authorization or guardrail intervention. Aggregate status metrics are not distinct requests or K09 trace/export evidence. |
-| Teams and voice | A GET-only channel check observed a Responses-only Entra endpoint, `@latest` serving selector and `not_published`; no separate Voice agent. | No publish/package POST or voice session. Direct native publishing documents no citations; voice/IQ per-user delegation and citations remain unverified. |
+| Teams | Fresh GET-only check retained Responses/Entra/`@latest`/`not_published`. Policy GET returned 403 with a token lacking the documented delegated policy-read scope. | No publish/package POST or install; 403 does not prove tenant policy prohibits installation. No new consent requested. Direct native publishing documents no citations. |
+| Separate managed Voice component | An isolated Prompt Voice version became active; one exact-operator synthetic typed turn completed with transcript and synthesized audio. Its parameterized [artifact](../voice/knowledge-agent-voice/README.md) has `store: false` and no knowledge tools. | Technical transport component, not microphone input/playback, knowledge retrieval, employee identity, delegation, citations or K06 parity. The ordinary text agent was not converted. |
 
 ## Bounded demonstration sequence
 
@@ -132,8 +138,11 @@ Health returns no dependency details. Access logging is disabled by default;
 failure logging records exception classes, not prompts, tokens or upstream
 bodies. The temporary, default-off native diagnostic adds opaque per-turn
 correlation, typed operation/status and fixed allowlisted provider actions,
-never raw errors. Its retrieval state remains explicitly unparsed with null
-counts. Explicit errored or noncompleted MCP calls now discard final model
+never raw errors. The opt-in observer additionally bounds call/argument/output
+shape inspection without retaining values or identifiers. Null means
+uninspected; an empty summary only means no call observed. Literal array
+length is not a document/reference count. Authoritative counts remain null.
+Explicit errored or noncompleted MCP calls now discard final model
 text, even when the response itself says completed. Neither guard establishes
 successful retrieval or authorization. Native trace export remains disconnected.
 Configuration and monitoring resources alone cannot establish privacy-safe export.
@@ -178,6 +187,13 @@ invented expected answers.
   passed 80 offline tests, Ruff lint/format and strict mypy, including fresh
   agent-endpoint conversation creation/reuse, legacy-ID separation and reset.
   Final workstream runtime attribution is `5a855f1`, diagnostic flag off.
+- Helper `123704f` integrates workstream `1ed253e` (source `17d3945`);
+  observer `5da3542` integrates `74a5509`. Separate Voice artifact `ebea87e`
+  integrates `73c31e2`. Exact combined source archived at `ebea87e` passed
+  85 offline tests, Ruff lint/format (35 files), strict mypy (17 source files),
+  lock consistency, standalone wheel and packaged helper/web-service imports
+  outside every source checkout. The parameterized Voice YAML passed a
+  structural check without cloud calls. No application dependencies changed.
 - Integrated evaluation source: `a8b4329`, `e5e01a9`, `d1f4bf6`, corresponding
   to workstream `167e8a2`, `84a339a`, `5929c9b`.
 - Channel procedure `fdc4621` integrates docs-only workstream `12783e5`,
@@ -198,5 +214,5 @@ invented expected answers.
   readback and 07:58 CST receipt; it is not attributed to the old foundation
   source or represented as a new agent version.
 - PR #71 stays draft and unmerged. Read checks on the exact current head;
-  all 26 checks passed on the preceding published checkpoint `5b1a986`.
+  all 26 checks passed on the preceding published checkpoint `3c25840`.
   Earlier green checks are not a result for a newer candidate.

@@ -19,6 +19,65 @@ acceptance, a guardrail decision or telemetry-export evidence.
 
 ## Demo integration checkpoint
 
+Bounded helper `123704f` integrates `1ed253e` (source `17d3945`); observer
+`5da3542` integrates `74a5509`. Its opt-in callsite distinguishes uninspected
+null, no observed calls, unknown output and literal array shapes without
+returning raw values or identifiers. Array length is not an authoritative
+document/reference count. The live receipt records one matching completed
+retrieval call, valid argument shape, no SDK error field, and a 2,956-character
+JSON non-array output. Owner separately verified Employee B's actual validated
+banner and exact DOM/log correlation for that one approved Finance filename
+question: answer section, zero citation links, four source links, no alerts;
+answer text was not read/exported. Grounding parse remains unverified and
+counts null;
+do not infer either retrieval success or a particular service error. Final
+recorded observer readback is Healthy/latest=ready, one replica, all traffic,
+diagnostics off and health HTTP 204.
+
+A separate Finance-only unscheduled diagnostic completed 2 processed/0 failed,
+with filename-only semantic fields, configured permission filtering and
+non-retrievable content/ACL fields. Source creation 201/readback 200 and
+conditional KB update 204 were reconciled by GET 200, with HR+Finance membership
+and unrelated model/reasoning/output settings preserved.
+Neither metadata configuration nor indexing establishes native user ACLs
+or content grounding.
+
+Separately, an explicitly authorized HR filename/semantic metadata change
+required one reset/run: 2 processed/0 failed, zero errors/one warning.
+Source update 204/readback 200, with original content/ACL fields, indexer and
+KB definitions unchanged. Content stays non-retrievable. This necessary
+changed-metadata refresh is not an unchanged diagnostic replay or native
+ACL-denial acceptance; do not repeat unchanged diagnostics. The 09:45 CST
+first-cited-end-to-end target was missed, not silently relabeled ready.
+
+The separate visual CU request processed only the exact image embedded in
+the Operations DOCX, not the Office document. Independent GET-only verification
+confirmed both hashes, native Succeeded, five figures, source/span metadata,
+nonempty generated descriptions and expected labels/hierarchy terms, with no
+warnings. Exact edge direction and parentage were not asserted. Figure kind
+was not a native field; an earlier `other` was an observer default. A transient
+GET failure recovered the same operation without another analyze submission.
+Request-local existing model mapping changed no global defaults, roles or
+indexes. No Office ingestion, indexed IQ, persona or K03 acceptance.
+
+Isolated managed Prompt Voice artifact `ebea87e` integrates `73c31e2`.
+One exact-operator synthetic typed turn completed with transcript and
+synthesized audio, with no knowledge tools and `store: false` configured.
+Microphone input, playback, retention/deletion or employee/IQ delegation
+was not verified. The ordinary text agent was not converted.
+Fresh Teams GET remained not_published; policy GET 403
+with missing documented token scope does not establish a prohibiting policy.
+See the [component boundary](../voice/knowledge-agent-voice/README.md).
+
+Exact combined source at `ebea87e`, archived outside the dirty checkout,
+passed **85 offline tests**, Ruff lint/format (35 files), strict mypy
+(17 source files), lock consistency, standalone wheel and packaged helper/web
+imports outside every source checkout. The initial offline build lacked the
+cached exact Hatchling backend; the approved package feed resolved it.
+Parameterized Voice YAML passed structural checks using an ephemeral parser,
+without application dependency or cloud changes. Preceding published
+`3c25840` passed all 26 hosted checks; later heads need their own results.
+
 The latest consumer-route `5a855f1` is integrated as `d70185e`. The pinned
 Projects SDK's `allow_preview=True`/`get_openai_client(agent_name=...)` uses
 the native agent endpoint and the same delegated credential; Responses pins

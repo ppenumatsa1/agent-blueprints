@@ -7,6 +7,41 @@ See the [master checklist](master-checklist.md#current-work) for current work.
 
 ## 2026-12-17 - Knowledge Agent demo integration and review
 
+Integrated bounded IQ helper `123704f` from `1ed253e` (source `17d3945`),
+web observer `5da3542` from `74a5509`, and isolated managed Voice artifact
+`ebea87e` from `73c31e2`. Exact archived combined source passed 85 offline
+tests, Ruff lint/format, strict types, lock consistency, wheel and packaged
+helper/web imports outside source checkouts. A missing cached pinned build
+backend was resolved through the approved feed; Voice YAML structural checks
+used an ephemeral parser, not a new application dependency. Earlier published
+`3c25840` passed all 26 checks; later heads need their own evidence.
+
+The live observer recorded one matching completed MCP retrieval call with
+valid argument shape, no SDK error field and 2,956-character JSON non-array
+output. Grounding remains unverified, counts null; neither a success nor a
+particular service error is inferred from that payload. Final observer
+readback is Healthy/latest=ready, one replica, all traffic, diagnostics off
+and health 204. A separate Finance-only metadata ingest completed 2/0;
+source 201/readback 200 and conditional KB update 204 were reconciled by
+GET 200 with HR+Finance membership and unrelated settings preserved.
+Content/ACL fields remain non-retrievable; no native ACL pass.
+
+A separately authorized HR filename/semantic metadata change required one
+reset/run, completed 2/0 with zero errors/one warning. Source update
+204/readback 200 preserved original content/ACL fields, indexer definition
+and KB definition. This is necessary changed-metadata ingestion, not an
+unchanged diagnostic replay. The 09:45 CST first-cited-end-to-end target
+was missed; Phase 1 remains unaccepted.
+
+Independent visual CU GET verified exact DOCX/embedded-image hashes, five
+figures, source/span metadata and expected generated-description labels.
+Only the image was analyzed; exact diagram edges/parentage and Office/indexed
+ingestion remain unverified. Native figure kind was absent, not `other`.
+The isolated managed Voice component completed one operator typed-turn
+transcript/audio smoke, with no knowledge tools or employee/IQ parity.
+Fresh Teams GET remains not_published; policy GET 403 with absent documented
+token scope is not a prohibiting policy or a request for broader consent.
+
 Integrated native named-agent consumer route `5a855f1` as `d70185e`: same
 delegated credential, pinned SDK preview client and Responses version header,
 fresh server-owned agent conversation state and reset, no project envelope

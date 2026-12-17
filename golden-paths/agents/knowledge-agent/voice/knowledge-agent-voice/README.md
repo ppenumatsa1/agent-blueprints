@@ -2,8 +2,9 @@
 
 This is a **separate managed Prompt Voice agent**, not a conversion or new
 version of the ordinary Knowledge Agent. It uses the service-managed
-`gpt-realtime` model, creates no project model deployment, stores no
-conversation, and has **no knowledge tools**. Its instructions prohibit
+`gpt-realtime` model, creates no project model deployment, configures
+`store: false`, and has **no knowledge tools**. The storage setting is not a
+retention/deletion test. Its instructions prohibit
 document-grounded claims. Do not present it as a working knowledge, employee
 delegation, citation, or microphone experience.
 
