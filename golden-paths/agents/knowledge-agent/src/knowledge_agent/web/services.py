@@ -92,6 +92,24 @@ def documents(request: HttpRequest) -> list[Document]:
     return result
 
 
+def read_agent(request: HttpRequest) -> None:
+    if not all((settings.PROJECT_ENDPOINT, settings.AGENT_NAME, settings.AGENT_VERSION)):
+        raise ReadFailure(None, "AgentNotConfigured")
+    token(request, settings.AI_SCOPES)
+    with AIProjectClient(
+        endpoint=settings.PROJECT_ENDPOINT,
+        credential=DelegatedCredential(request),
+        logging_enable=False,
+        allow_preview=True,
+        retry_total=0,
+        connection_timeout=10,
+        read_timeout=20,
+    ) as project:
+        project.agents.get_version(
+            agent_name=settings.AGENT_NAME, agent_version=settings.AGENT_VERSION
+        )
+
+
 def answer(
     request: HttpRequest, question: str, diagnostic: NativeDiagnostic | None = None
 ) -> Answer:

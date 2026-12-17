@@ -22,7 +22,7 @@ from knowledge_agent.web.identity import (
     persist_cache,
     principal,
 )
-from knowledge_agent.web.services import answer, documents
+from knowledge_agent.web.services import answer, documents, read_agent
 
 logger = logging.getLogger(__name__)
 
@@ -216,6 +216,25 @@ def home(request: HttpRequest) -> HttpResponse:
 @require_GET
 def health(request: HttpRequest) -> HttpResponse:
     return HttpResponse(status=204)
+
+
+@never_cache
+@require_GET
+def native_read_probe(request: HttpRequest) -> HttpResponse:
+    if not settings.NATIVE_READ_PROBE_ENABLED or not settings.TELEMETRY_ENABLED:
+        return HttpResponse(status=404)
+    if not request.user.is_authenticated:
+        return HttpResponse("Sign-in required.", status=401)
+    if request.GET:
+        return HttpResponse("Unexpected request fields.", status=400)
+    try:
+        read_agent(request)
+    except SignInRequired:
+        return HttpResponse("Sign-in required.", status=401)
+    except (ReadFailure, AzureError, OpenAIError) as error:
+        logger.warning("Native agent read unavailable (%s).", type(error).__name__)
+        return HttpResponse("Native agent read unavailable.", status=503)
+    return HttpResponse("Native agent read completed.", content_type="text/plain")
 
 
 @require_GET

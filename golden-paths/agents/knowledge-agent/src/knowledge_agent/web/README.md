@@ -98,3 +98,12 @@ remain `unknown`. This identifies a reported action, not the role to grant.
 Successful health, a sign-in redirect, and offline/browser fixtures do not prove
 live sign-in, source ACLs, native IQ delegation, model availability, citations,
 Teams, voice, or exported telemetry privacy. Verify those boundaries separately.
+
+The temporary `/diagnostics/agent-read` check is disabled unless both
+`KNOWLEDGE_NATIVE_READ_PROBE=1` and `KNOWLEDGE_TELEMETRY_ENABLED=1` are selected.
+It requires the validated signed-in user and rejects caller-supplied targets.
+It reads only the server-configured agent version through the pinned Projects
+SDK with that user's delegated credential, bounded timeouts, and no retry.
+It creates no conversation or model response and returns no agent metadata.
+A successful read is not proof of telemetry ingestion, retrieval, source
+authorization, or grounded answers. Turn the probe off after the bounded check.

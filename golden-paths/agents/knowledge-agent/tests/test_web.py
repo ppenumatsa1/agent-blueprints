@@ -23,7 +23,7 @@ from knowledge_agent.web.identity import (
     principal,
 )
 from knowledge_agent.web.identity import token as delegated_token
-from knowledge_agent.web.services import Answer, Document, source_url
+from knowledge_agent.web.services import Answer, Document, read_agent, source_url
 from knowledge_agent.web.services import answer as native_answer
 from knowledge_agent.web.services import documents as native_documents
 
@@ -87,6 +87,65 @@ class WebBoundaryTests(TestCase):
         response = Client().post("/", {"question": "Restricted invoice?"})
         self.assertEqual(response.status_code, 401)
         answer.assert_not_called()
+
+    @patch("knowledge_agent.web.views.read_agent")
+    def test_native_read_probe_is_disabled_by_default(self, read: Mock) -> None:
+        self.assertEqual(self.client.get("/diagnostics/agent-read").status_code, 404)
+        read.assert_not_called()
+
+    @override_settings(TELEMETRY_ENABLED=True, NATIVE_READ_PROBE_ENABLED=True)
+    @patch("knowledge_agent.web.views.read_agent")
+    def test_native_read_probe_requires_sign_in_and_rejects_caller_targets(
+        self, read: Mock
+    ) -> None:
+        self.assertEqual(Client().get("/diagnostics/agent-read").status_code, 401)
+        self.assertEqual(
+            self.client.get("/diagnostics/agent-read", {"agent_name": "other"}).status_code, 400
+        )
+        self.assertEqual(self.client.post("/diagnostics/agent-read").status_code, 405)
+        read.assert_not_called()
+        response = self.client.get("/diagnostics/agent-read")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.content, b"Native agent read completed.")
+        read.assert_called_once()
+
+    @override_settings(TELEMETRY_ENABLED=True, NATIVE_READ_PROBE_ENABLED=True)
+    @patch("knowledge_agent.web.views.read_agent")
+    def test_native_read_probe_reports_fixed_failures_without_service_metadata(
+        self, read: Mock
+    ) -> None:
+        read.side_effect = SignInRequired("private-account-canary")
+        self.assertEqual(self.client.get("/diagnostics/agent-read").status_code, 401)
+        read.side_effect = ReadFailure(403, "private-native-metadata-canary")
+        with self.assertLogs("knowledge_agent.web.views", level="WARNING") as logs:
+            response = self.client.get("/diagnostics/agent-read")
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.content, b"Native agent read unavailable.")
+        self.assertNotIn("private", logs.records[0].getMessage())
+
+    @patch("knowledge_agent.web.services.DelegatedCredential")
+    @patch("knowledge_agent.web.services.AIProjectClient")
+    @patch("knowledge_agent.web.services.token")
+    def test_native_read_uses_fixed_agent_and_same_user_without_model_execution(
+        self, token: Mock, project: Mock, credential: Mock
+    ) -> None:
+        request = Mock()
+        read_agent(request)
+        token.assert_called_once_with(request, ["https://ai.azure.com/.default"])
+        credential.assert_called_once_with(request)
+        project.assert_called_once_with(
+            endpoint="https://synthetic.services.ai.azure.com/api/projects/synthetic",
+            credential=credential.return_value,
+            logging_enable=False,
+            allow_preview=True,
+            retry_total=0,
+            connection_timeout=10,
+            read_timeout=20,
+        )
+        project.return_value.__enter__.return_value.agents.get_version.assert_called_once_with(
+            agent_name="synthetic-agent", agent_version="1"
+        )
+        project.return_value.__enter__.return_value.get_openai_client.assert_not_called()
 
     @patch("knowledge_agent.web.views.answer")
     def test_caller_cannot_select_conversation_or_actor(self, answer: Mock) -> None:

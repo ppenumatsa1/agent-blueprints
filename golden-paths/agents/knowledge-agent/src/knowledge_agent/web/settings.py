@@ -77,6 +77,9 @@ AI_SCOPES = ["https://ai.azure.com/.default"]
 GRAPH_SCOPES = ["https://graph.microsoft.com/Files.Read.All"]
 MCP_DIAGNOSTIC_ENABLED = os.environ.get("KNOWLEDGE_MCP_DIAGNOSTIC") == "1"
 MCP_DIAGNOSTIC_REVISION = os.environ.get("CONTAINER_APP_REVISION", "unknown")
+TELEMETRY_ENABLED = os.environ.get("KNOWLEDGE_TELEMETRY_ENABLED") == "1"
+TELEMETRY_CONNECTION_STRING = os.environ.get("KNOWLEDGE_TELEMETRY_CONNECTION_STRING", "")
+NATIVE_READ_PROBE_ENABLED = os.environ.get("KNOWLEDGE_NATIVE_READ_PROBE") == "1"
 MCP_DIAGNOSTIC_EXPECTATIONS: dict[str, list[str]] = {}
 if MCP_DIAGNOSTIC_ENABLED:
     _raw_expectations = os.environ.get("KNOWLEDGE_MCP_DIAGNOSTIC_EXPECTATIONS", "{}")

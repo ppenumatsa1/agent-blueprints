@@ -9,5 +9,6 @@ urlpatterns = [
     path("auth/callback", views.callback),
     path("auth/sign-out", views.sign_out),
     path("healthz", views.health),
+    path("diagnostics/agent-read", views.native_read_probe),
     path("assets/<str:name>", views.asset),
 ]
