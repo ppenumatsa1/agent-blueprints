@@ -232,6 +232,12 @@ claims do not work, stop; do not weaken the API verifier.
    and `ORDER_RESOLUTION_REVIEW_BLUEPRINT_SCOPE` and `OBO_ALLOWED_SCOPES` to
    include the exact `api://<blueprint-client-id>/access_agent`. The API
    uses a fresh human OBO token; it never sends its incoming API bearer to Foundry.
+   For the isolated `app_users` cross-account lane, include the authorized
+   supervisor's Entra user object ID in `allowed_principals` and retain the
+   existing approved reviewer IDs. A consent grant is not an allowlist
+   entry. Preserve the other schemes and the tenant, audience, API client
+   and scope restrictions. Do not copy the MAF shared environment's omission
+   of the principal filter into this isolated POC.
 2. Follow [custom MCP user delegation](https://learn.microsoft.com/en-us/azure/foundry/agents/how-to/configure-user-delegation).
    Create the project connection with `properties.category=RemoteTool`,
    `target` = exact Business MCP URL, `authType=AgentOnBehalfOfUser`,

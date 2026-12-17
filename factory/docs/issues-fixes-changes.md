@@ -472,6 +472,37 @@ LangGraph only. Existing Studio grants were unchanged. This is not live
 workflow acceptance, and the eight passing Studio rule checks did not submit
 workflows. The protected summary paths remain disabled.
 
+### December 16 LangGraph cross-account review
+
+After fresh sign-in, Alice submitted both no-summary cases to Pending. Bob
+could open each case, but approval and rejection both surfaced the API's
+`hosted_authentication_failed` response. The serving
+[`ResponsesClient`](../../golden-paths/workflows/langgraph/order-resolution/backend/app/order_resolution/responses/client.py)
+and [bridge](../../golden-paths/workflows/langgraph/order-resolution/backend/app/order_resolution/responses/bridge.py)
+map Foundry HTTP 401 to that error. This was separate from the earlier API
+admission 403 and from the pilot's historical HTTP 500/503 incidents.
+
+The serving endpoint's `AgentBlueprint` policy retained a one-principal
+pilot allowlist that excluded Bob, despite his exact API roles and delegated
+grants. The working [shared MAF reference](../../golden-paths/workflows/maf/order-resolution/docs/identity-flow.md#assigned-reviewer-and-isolated-poc)
+does not use its former single-user filter. The LangGraph fix was narrower:
+add Bob alone to the existing list. The full policy readback confirmed the
+prior principal, tenant, audience, allowed API client, `access_agent` scope
+and workload authorization scheme were preserved. No additional roles,
+scopes, runtime release or MAF changes were made.
+
+On the same hosted v5 and API release, Alice created two separate fresh cases
+and Bob reviewed each once. Both accounts read the persisted outcomes
+through Studio: `ORS-002` was approved and completed with one verified
+USD 18.50 synthetic refund; `ORS-003` was rejected with no verified applied
+action. The [Studio store](../../golden-paths/workflows/langgraph/order-resolution/backend/app/order_resolution/studio_store.py)
+only projects action records joined to verified effects for the current
+proposal. The two earlier attempts were not replayed; their cases still read
+Pending. The direct PostgreSQL inspector rejected the current caller, so
+independent journal/ledger counts and this run's runtime principal/TLS were
+not verified. The eight isolated rule checks are separate. Protected summaries
+remain disabled; live crash recovery and exported trace evidence are unchanged.
+
 ### ORS-005 continuation recovery
 
 A process interruption after the review claim could leave the original

@@ -189,6 +189,26 @@ LangGraph [isolated pilot review evidence](issues-fixes-changes.md#december-16-i
 - **Promotion candidate:** Engineering standards — illustrative evidence for
   existing reconciliation guidance, not a new requirement.
 
+## 2026-12-16 — Token consent is not endpoint admission
+
+**Source:** LangGraph Order Resolution [draft #70](https://github.com/ppenumatsa1/agent-blueprints/pull/70),
+[cross-account review evidence](issues-fixes-changes.md#december-16-langgraph-cross-account-review).
+
+- **Problem:** A second reviewer could open a pending case but could not
+  approve or reject it after their roles and delegated grants were provisioned.
+- **Root cause:** The service endpoint still restricted callers to the
+  earlier pilot. Directory grants did not alter that endpoint policy.
+- **Resolution:** Add only the intended reviewer to the existing endpoint
+  allowlist, preserve the other restrictions, and repeat the workflow on
+  fresh synthetic cases without replaying the rejected attempts.
+- **Reusable principle:** Treat client admission, token issuance, endpoint
+  admission and downstream action authorization as distinct. A working
+  pilot is evidence for its own identity, not for other users.
+- **Validation:** Exact endpoint policy readback and fresh cross-account
+  approval and rejection with persisted application receipts.
+- **Promotion candidate:** Deployment plan — name the expected principals
+  at each existing authorization step; no new gate.
+
 ## 2026-12-15 — Distinguish evidence coverage from a clean result
 
 **Source:** LangGraph Order Resolution [draft #70](https://github.com/ppenumatsa1/agent-blueprints/pull/70);

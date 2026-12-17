@@ -216,9 +216,19 @@ workflow-admission contract. Alice does not receive the downstream review
 scope, payment scope, or supervisor role. An approved review also requires
 Business to authorize the bound payment. Consent is not an app-role
 assignment or proof of a tool result. The script does not enable summary
-paths or change Blueprint inheritance, Toolbox scopes, or database grants.
-After readback, both users must start fresh browser sign-ins before running
-the [manual cases](../verification/manual-testing.md#alice-and-bob-acceptance-in-the-isolated-app_users-deployment).
+paths or change Blueprint inheritance, Foundry endpoint authorization,
+Toolbox scopes, or database grants.
+
+For cross-account review, reconcile Bob's **user object ID** in the existing
+[Foundry endpoint authorization procedure](../docs/hosted-publication.md#3-wire-blueprint-delegation-and-toolbox).
+An exact `access_agent` grant can issue a token even when the endpoint
+rejects its principal. Preserve the existing authorized reviewers and the
+workload scheme; add only Bob if the isolated LangGraph reviewer list is
+missing him. Do not remove the filter or add Alice to enable review; the
+disabled summary paths are outside this change.
+
+After role and consent readback, both users must start fresh browser sign-ins
+before running the [manual cases](../verification/manual-testing.md#alice-and-bob-acceptance-in-the-isolated-app_users-deployment).
 
 ## 3. Pin the hosted and application release
 
@@ -335,7 +345,9 @@ do not establish authenticated function by themselves.
 
 Fresh same-user delegated approval and rejection exercised the native
 checkpoint and review paths. The original unknown review outcomes were not
-replayed. The [acceptance evidence review](../../../../../factory/docs/issues-fixes-changes.md#december-16-langgraph-acceptance-evidence-review)
+replayed. Fresh distinct-account approval and rejection also passed the
+[no-summary Studio cases](../../../../../factory/docs/issues-fixes-changes.md#december-16-langgraph-cross-account-review).
+The [acceptance evidence review](../../../../../factory/docs/issues-fixes-changes.md#december-16-langgraph-acceptance-evidence-review)
 records the deployed checkpoint-role inspection and why the protected-summary
 flags remained off. A grant or a Toolbox allowlist entry alone is not a
 safe activation of the API path. Use the
