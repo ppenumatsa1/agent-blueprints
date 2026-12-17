@@ -176,6 +176,69 @@ class WebBoundaryTests(TestCase):
         self.assertNotIn("conversation_id", second.session)
         self.assertEqual(self.client.session["conversation_id"], "native-private-a")
 
+    @patch("knowledge_agent.web.views.documents", return_value=[])
+    @patch("knowledge_agent.web.views.client")
+    def test_signed_in_labels_are_session_bound_escaped_and_not_shown_signed_out(
+        self, client: Mock, documents: Mock
+    ) -> None:
+        tenant = "10000000-0000-4000-8000-000000000001"
+        app = client.return_value
+        app.token_cache.serialize.return_value = "{}"
+        clients = [Client(), Client()]
+        identities = [
+            ("40000000-0000-4000-8000-000000000004", "<script>Person A</script>", "a@example.test"),
+            ("50000000-0000-4000-8000-000000000005", "", "b@example.test"),
+        ]
+        for browser, (oid, name, username) in zip(clients, identities, strict=True):
+            session = browser.session
+            session["auth_flow"] = {"state": "synthetic"}
+            session["auth_purpose"] = "sign_in"
+            session.save()
+            app.acquire_token_by_auth_code_flow.return_value = {
+                "id_token_claims": {
+                    "tid": tenant,
+                    "oid": oid,
+                    "name": name,
+                    "preferred_username": username,
+                }
+            }
+            app.get_accounts.return_value = [
+                {"local_account_id": oid, "realm": tenant, "home_account_id": f"home-{oid}"}
+            ]
+            self.assertEqual(browser.get("/auth/callback").status_code, 302)
+        first = clients[0].get("/")
+        second = clients[1].get("/")
+        self.assertContains(first, "&lt;script&gt;Person A&lt;/script&gt;")
+        self.assertNotContains(first, "<script>Person A</script>")
+        self.assertContains(first, "a@example.test")
+        self.assertNotContains(first, "b@example.test")
+        self.assertContains(second, "Signed in as: b@example.test")
+        self.assertNotContains(second, "a@example.test")
+        self.assertNotContains(Client().get("/"), "Signed in as:")
+
+    @patch("knowledge_agent.web.views.documents", return_value=[])
+    @patch("knowledge_agent.web.views.client")
+    def test_missing_display_and_account_name_fall_back_to_validated_actor(
+        self, client: Mock, documents: Mock
+    ) -> None:
+        tenant = "10000000-0000-4000-8000-000000000001"
+        oid = "40000000-0000-4000-8000-000000000004"
+        browser = Client()
+        session = browser.session
+        session["auth_flow"] = {"state": "synthetic"}
+        session["auth_purpose"] = "sign_in"
+        session.save()
+        app = client.return_value
+        app.acquire_token_by_auth_code_flow.return_value = {
+            "id_token_claims": {"tid": tenant, "oid": oid}
+        }
+        app.get_accounts.return_value = [
+            {"local_account_id": oid, "realm": tenant, "home_account_id": "home-a"}
+        ]
+        app.token_cache.serialize.return_value = "{}"
+        self.assertEqual(browser.get("/auth/callback").status_code, 302)
+        self.assertContains(browser.get("/"), f"Signed in as: {tenant}:{oid}")
+
     def test_csrf_required_for_mutations(self) -> None:
         client = Client(enforce_csrf_checks=True)
         client.force_login(self.user)

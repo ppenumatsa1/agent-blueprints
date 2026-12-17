@@ -12,6 +12,9 @@ credential with audience `api://AzureADTokenExchange`. MSAL uses its assertion
 only to authenticate the confidential web client. Protected Graph and Foundry
 requests still use the signed-in user's delegated tokens, never the managed
 identity's resource access token.
+The authenticated page displays the name and account from the validated
+sign-in session; if unavailable, it displays the validated tenant/object
+identity rather than inventing an account name.
 
 Configure the exact HTTPS callback, allowed host, tenant and client IDs,
 SharePoint host, and fixed drive IDs privately. No drive IDs means an explicit

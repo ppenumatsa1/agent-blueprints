@@ -116,6 +116,16 @@ def callback(request: HttpRequest) -> HttpResponse:
         return HttpResponse("Application access denied.", status=403)
     login(request, user, backend="django.contrib.auth.backends.ModelBackend")
     request.session["home_account_id"] = account["home_account_id"]
+    account_label = claims.get("preferred_username")
+    if not isinstance(account_label, str) or not account_label.strip():
+        account_label = account.get("username")
+    if not isinstance(account_label, str) or not account_label.strip():
+        account_label = actor
+    display_name = claims.get("name")
+    request.session["identity_account"] = account_label.strip()
+    request.session["identity_name"] = (
+        display_name.strip() if isinstance(display_name, str) and display_name.strip() else ""
+    )
     persist_cache(request, app)
     return redirect("/")
 

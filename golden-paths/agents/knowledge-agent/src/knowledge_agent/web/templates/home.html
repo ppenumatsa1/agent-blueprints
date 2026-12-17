@@ -19,6 +19,7 @@
         <a class="button" href="/auth/sign-in">Sign in with Microsoft</a>
       </section>
     {% else %}
+      <p>Signed in as: {% if request.session.identity_name %}{{ request.session.identity_name }} — {% endif %}{{ request.session.identity_account|default:user.username }}</p>
       <nav aria-label="Session">
         <form action="/auth/sign-out" method="post">{% csrf_token %}<button>Sign out</button></form>
         <form method="post">{% csrf_token %}<input type="hidden" name="action" value="reset"><button>New conversation</button></form>
