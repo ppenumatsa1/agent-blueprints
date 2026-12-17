@@ -94,9 +94,10 @@ class WebBoundaryTests(TestCase):
         read.assert_not_called()
 
     @override_settings(TELEMETRY_ENABLED=True, NATIVE_READ_PROBE_ENABLED=True)
+    @patch("knowledge_agent.web.views.native_read_trace")
     @patch("knowledge_agent.web.views.read_agent")
     def test_native_read_probe_requires_sign_in_and_rejects_caller_targets(
-        self, read: Mock
+        self, read: Mock, tracing: Mock
     ) -> None:
         self.assertEqual(Client().get("/diagnostics/agent-read").status_code, 401)
         self.assertEqual(
@@ -110,9 +111,10 @@ class WebBoundaryTests(TestCase):
         read.assert_called_once()
 
     @override_settings(TELEMETRY_ENABLED=True, NATIVE_READ_PROBE_ENABLED=True)
+    @patch("knowledge_agent.web.views.native_read_trace")
     @patch("knowledge_agent.web.views.read_agent")
     def test_native_read_probe_reports_fixed_failures_without_service_metadata(
-        self, read: Mock
+        self, read: Mock, tracing: Mock
     ) -> None:
         read.side_effect = SignInRequired("private-account-canary")
         self.assertEqual(self.client.get("/diagnostics/agent-read").status_code, 401)
@@ -122,6 +124,16 @@ class WebBoundaryTests(TestCase):
         self.assertEqual(response.status_code, 503)
         self.assertEqual(response.content, b"Native agent read unavailable.")
         self.assertNotIn("private", logs.records[0].getMessage())
+
+    @override_settings(TELEMETRY_ENABLED=True, NATIVE_READ_PROBE_ENABLED=True)
+    @patch("knowledge_agent.web.tracing._handle", None)
+    @patch("knowledge_agent.web.views.read_agent")
+    def test_native_read_probe_fails_without_initialized_tracing(self, read: Mock) -> None:
+        with self.assertLogs("knowledge_agent.web.views", level="WARNING"):
+            response = self.client.get("/diagnostics/agent-read")
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.content, b"Native agent read unavailable.")
+        read.assert_not_called()
 
     @patch("knowledge_agent.web.services.DelegatedCredential")
     @patch("knowledge_agent.web.services.AIProjectClient")

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from urllib.parse import quote, urlsplit
 
@@ -92,7 +93,9 @@ def documents(request: HttpRequest) -> list[Document]:
     return result
 
 
-def read_agent(request: HttpRequest) -> None:
+def read_agent(
+    request: HttpRequest, *, response_hook: Callable[[object], None] | None = None
+) -> None:
     if not all((settings.PROJECT_ENDPOINT, settings.AGENT_NAME, settings.AGENT_VERSION)):
         raise ReadFailure(None, "AgentNotConfigured")
     token(request, settings.AI_SCOPES)
@@ -105,8 +108,9 @@ def read_agent(request: HttpRequest) -> None:
         connection_timeout=10,
         read_timeout=20,
     ) as project:
+        options = {"raw_response_hook": response_hook} if response_hook is not None else {}
         project.agents.get_version(
-            agent_name=settings.AGENT_NAME, agent_version=settings.AGENT_VERSION
+            agent_name=settings.AGENT_NAME, agent_version=settings.AGENT_VERSION, **options
         )
 
 

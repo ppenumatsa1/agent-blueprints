@@ -107,3 +107,22 @@ SDK with that user's delegated credential, bounded timeouts, and no retry.
 It creates no conversation or model response and returns no agent metadata.
 A successful read is not proof of telemetry ingestion, retrieval, source
 authorization, or grounded answers. Turn the probe off after the bounded check.
+
+Opt-in tracing starts once in the WSGI worker using
+`KNOWLEDGE_TELEMETRY_CONNECTION_STRING` and the existing managed identity.
+The exporter credential is separate from the SDK read's delegated user
+credential. Worker shutdown flushes/closes tracing before closing the exporter
+credential. Disabled tracing creates neither credential nor exporter.
+Only the selected native `AgentsOperations.get_version` span is exported;
+no web, model-content, Graph, or sign-in tracing is enabled. Outgoing trace
+and baggage propagation is disabled. See `knowledge_agent.telemetry` for the
+closed metadata allowlist.
+
+The authenticated probe serializes read checks and flushes prior spans before
+its SDK call. Its private fixed log separates the actual SDK HTTP status,
+read outcome, selected native trace ID, exporter HTTP status/result, and flush
+outcome. An unchanged prior trace cannot count as a fresh export. Native IDs
+never appear in the response. A failed SDK read can still export a native
+span; successful export/flush is not proof of stored telemetry. Verify ingestion
+independently against the private native trace ID. Missing tracing initialization
+fails the probe explicitly without invoking the SDK.

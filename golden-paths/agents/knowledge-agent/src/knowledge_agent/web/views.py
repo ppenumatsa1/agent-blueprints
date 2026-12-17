@@ -23,6 +23,7 @@ from knowledge_agent.web.identity import (
     principal,
 )
 from knowledge_agent.web.services import answer, documents, read_agent
+from knowledge_agent.web.tracing import native_read_trace
 
 logger = logging.getLogger(__name__)
 
@@ -228,7 +229,8 @@ def native_read_probe(request: HttpRequest) -> HttpResponse:
     if request.GET:
         return HttpResponse("Unexpected request fields.", status=400)
     try:
-        read_agent(request)
+        with native_read_trace() as observation:
+            read_agent(request, response_hook=observation.observe_response)
     except SignInRequired:
         return HttpResponse("Sign-in required.", status=401)
     except (ReadFailure, AzureError, OpenAIError) as error:
