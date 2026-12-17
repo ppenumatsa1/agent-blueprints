@@ -47,7 +47,7 @@ distinguish the outcomes), **Unavailable** (the service returned no answer),
 | Code candidate | `2a422c1` | Native-source observer. 150 offline tests per its owner; its Python blobs match published `f3aa5a9` per parent comparison. Image and digest stay private |
 | Recovery baseline | `a77fb50` | Uncited authenticated web. Serves all traffic (weight 100) |
 | Isolated candidate | Zero traffic weight | Weights are from the coordinator handoff, not an independent revision read |
-| Knowledge sources | Unchanged | The live source ETags read before the runs were unchanged, and no source or knowledge-base writes occurred during them (handoff) |
+| Knowledge sources | Stable ETags | Source, index and knowledge-base ETags were unchanged across the observed pre- and post-run checks (handoff); this does not establish source identity or count-bucket mapping |
 
 Do not conflate the PR head, the candidate source and the served revisions.
 Voice and Teams artifacts are untouched and MAF/LangGraph are not involved.
@@ -66,11 +66,12 @@ values stay in the private receipts (aliases `KA-T1` to `KA-T5`).
 | T4 | Employee B, Operations | One POST; the application returned its unavailable message after about 2 minutes 13 seconds. Web safe diagnostic matched upstream 429, `rate_limited`, `RateLimitError`; **not** a timeout. No completed native SDK response and no native MCP result summary | **Unavailable** |
 | T5 | HR repeat | Not submitted: the source owner's stop-on-unavailable protocol applied after T4; no replay | Not run |
 
-No run was replayed. The specific limit behind the 429 (tokens, requests or
-quota) was not identified, so it is not evidence about the Operations source,
-the answer or authorization. The next actual evidence is the core memory cases
-(K07-K09) on a stable candidate; the web candidate fix is separate work. No
-T5 or T4 replay is planned, and no such result exists yet.
+No employee run was replayed. The specific cause behind the 429 was not
+identified, so it is not evidence about the Operations source, the answer or
+authorization. Configuration was controlled, but model and Search load was
+not isolated: concurrent operator diagnostic traffic overlapped T3 and T4 and
+may have contributed to the 429; its causal share is unknown. No T5 or T4
+replay was performed, and no such result exists here.
 
 ## Case results
 
@@ -136,6 +137,11 @@ is not that authorization.
 - Each answer was associated with its turn by a unique time window only. The
   hidden accessible correlation field was absent, and the source owner accepted
   the time-window association. No cross-turn attribution beyond that is claimed.
+- The candidate route isolated web traffic, not shared backend load. A direct
+  knowledge-base Search diagnostic overlapped T3, and operator named-agent
+  calls and retries overlapped T4. The exact ledger is private. These runs
+  were not exclusive load experiments; a sole quota or platform cause for
+  the 429 is not established.
 - Counts of characters and facts describe the observed answer, not retrieval
   provenance.
 - The native source index observed in the tool output was 0 for both the HR

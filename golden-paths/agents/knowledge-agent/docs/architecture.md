@@ -160,7 +160,10 @@ flowchart LR
 ```
 
 The baseline serves users; the candidate is exercised only through its isolated
-route. Traffic weights come from the coordinator handoff, not from an
+route. This isolates the web route, not shared model or Search load: operator
+diagnostic traffic overlapped T3 and T4. Configuration was controlled, but the
+concurrent traffic may have contributed to T4's 429; its causal share is
+unknown. Traffic weights come from the coordinator handoff, not from an
 independent revision read here. Health, a green check or a plausible answer
 establishes none of the cases.
 
