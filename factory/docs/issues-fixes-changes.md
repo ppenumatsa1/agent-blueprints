@@ -658,6 +658,51 @@ records split connections, immutable Toolbox versions and the two separate
 Blueprint permission collections. The existing infrastructure CI job runs
 the fixture without Azure access; this adds no deployment gate or consent.
 
+### December 17 Alice protected-summary starts
+
+One fresh `ORS-002` order-summary case and one separate payment-summary
+case were submitted for Alice. Both POSTs returned HTTP 503 with unknown start
+outcomes; neither operation was replayed. The root-correlated order
+`get_order_summary` succeeded at Business, but independent database readback
+found start `UNKNOWN` and a native `tool_stage` error before policy, proposal
+or review, with zero effects. The same live trace included a platform
+`tools/list` HTTP 500 and JSON-RPC `-32006`. A local image fixture using
+pinned MCP 1.30.0 showed a successful `tools/call` followed by a failing
+`tools/list` 500 propagating an error. This is a consistent hypothesis, not a
+confirmed platform root cause or proof that the local image matches the
+deployed binary.
+
+The payment platform `get_payment_summary` call returned HTTP 500, category
+`unknown` and RPC `-32006`. Independent readback found one distinct case
+with the intended owner, order and `payment_summary` intent, status `created`,
+an incomplete execution, acknowledged conversation and start `UNKNOWN`.
+There were three native checkpoints, eight writes and three blobs; the
+`tool_stage` contained a generic delegated-business-read `RuntimeError`,
+before policy or HITL. Both Alice cases had zero decisions, continuations,
+actions, ledger entries or effects. In the reported 20:13:40–20:17:30
+root-and-case-matched exported telemetry set, there were zero Business read
+events and zero native payment-call spans. This does not establish that no
+physical Business call occurred; an actual payment denial remains unverified.
+Both Alice content references joined one-to-one to stored content records;
+the synthetic request keys matched the expected types, and selected
+credential, email and JWT patterns returned zero matches. No raw content
+was persisted by the evidence collection. These bounded checks do not prove
+complete privacy.
+
+A bounded payment stream contained 146 frames matching both the
+Azure Monitor exporter namespace and `Forbidden`, without explicit numeric
+401/403 or known authentication-exception classes. Frames need not be
+distinct events. Exporter auth mode, identity, status and root cause remain
+unverified; do not infer a missing grant or that the exporter caused the tool
+failure.
+
+Read-only inspection confirmed that the existing v6 Toolbox v2 labels, OBO
+connection bindings, scopes and endpoints match the intended split. This
+does not prove consent or exclude a platform failure. The generic RPC spans
+did not reveal nested errors. Use the existing private correlation evidence
+for platform/service-owner diagnosis, without publishing trace identifiers
+or replaying unknown operations.
+
 ### December 17 native-summary release and bounded export
 
 The API-only release deployed the archived `570667c` API OCI index
@@ -709,15 +754,10 @@ Independent payment readback likewise found one request, four distinct
 acknowledged operations, six checkpoints including HITL, and zero decision
 intents, decisions, continuations, actions, ledger entries or effects.
 
-Alice's history and policy loaded after an explicit policy retry, but
-native dropdown interaction did not produce a verified use-case selection.
-Neither Alice submission was dispatched. Activating her browser window
-was requested; the user was unavailable. This is an automation/interface
-limitation, not a payment denial or a reproduced missing-role error. No
-tokens were extracted, alternate authenticated requests made, roles
-broadened or historical cases replayed. Her two action authorizations
-remain unused; no decision or financial action was authorized for these
-four checks.
+Alice's initial browser selection could not be verified after policy retry.
+Each separately authorized summary was later submitted once; their
+[outcomes](#december-17-alice-protected-summary-starts) are recorded
+above. No decision or financial action was authorized for these checks.
 
 A 120-second, approximately 10.8-Hz PostgreSQL sample overlapping Bob's
 order request observed the actual checkpoint AgentIdentity on the separate

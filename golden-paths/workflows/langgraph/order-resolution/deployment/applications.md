@@ -494,12 +494,16 @@ result validation; the case reached native HITL with no decision or effect.
 His payment case also exported an actual Business `get_payment_summary`
 success after scope, supervisor and case checks. Independent readback of
 both cases found acknowledged operations, native HITL checkpoints and zero
-decisions, continuations or business effects. Neither Alice case was
-submitted: her signed-in history and policy loaded, but native browser
-interaction did not produce a verified use-case selection. This is
-an interface-testing limitation, not a protected-tool denial or evidence of
-missing roles. Preserve the unused action authorizations and reconcile the
-existing Bob cases rather than resubmitting them.
+decisions, continuations or business effects. Each of Alice's authorized
+summaries was later submitted once; both returned HTTP 503 with unknown start outcomes.
+Her order read succeeded at Business, but independent readback found a
+`tool_stage` error before policy, proposal or review and zero effects. The
+payment platform call failed; independent readback found an incomplete start
+and tool error before policy or HITL, with zero decisions or effects. An
+actual Business denial is not established. Do not replay either operation
+or broaden grants. See the
+[investigation](../../../../../factory/docs/issues-fixes-changes.md#december-17-alice-protected-summary-starts)
+for the platform evidence and its limits.
 
 A 120-second sample overlapping Bob's order invocation observed the actual
 checkpoint AgentIdentity connected to the dedicated checkpoint database

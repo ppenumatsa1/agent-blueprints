@@ -66,6 +66,25 @@ contracts.
   consent, Blueprint inheritance, endpoint admission and tool authorization
   distinct rather than broadening one to compensate for another.
 
+## 2026-12-17 — Separate tool success from the enclosing workflow result
+
+**Source:** LangGraph [Alice protected-summary starts](issues-fixes-changes.md#december-17-alice-protected-summary-starts).
+
+- **Problem:** A protected Business read succeeded, while its enclosing
+  workflow start returned an unknown outcome. A platform error on a separate
+  payment call did not establish a Business authorization denial.
+- **Resolution:** Correlate actual tool and platform observations with
+  authoritative workflow state. Preserve the original unknown operations;
+  investigate platform errors with their private correlation evidence rather
+  than replaying them or broadening access.
+- **Validation:** The order read succeeded but the workflow stopped at
+  `tool_stage`; a local pinned fixture demonstrated that a later failed
+  tool-list request can propagate after a successful call. The live cause and
+  deployed-image equivalence are unconfirmed. Payment readback found an
+  incomplete start and generic tool error, not a verified denial.
+- **Promotion candidate:** Troubleshooting guidance — report each boundary
+  independently without treating a reproducible hypothesis as root cause.
+
 ## 2026-12-17 — Bound cold starts without replaying requests
 
 **Source:** LangGraph [Studio deadline correction](issues-fixes-changes.md#december-17-native-summary-prerequisites-and-cold-start-correction).

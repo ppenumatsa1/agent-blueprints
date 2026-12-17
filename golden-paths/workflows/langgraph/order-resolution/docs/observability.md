@@ -102,6 +102,42 @@ synthetic-only policy. No raw fields or values are published here.
 
 ## December 17 authenticated workflow evidence
 
+Each of Alice's authorized summaries was later submitted once. The order
+start returned 503/unknown despite a root-correlated Business `get_order_summary` success;
+the platform trace also included a `tools/list` HTTP 500 and JSON-RPC
+`-32006`. Independent readback found a native `tool_stage` error before
+policy, proposal or review, and zero effects. A local pinned MCP 1.30.0
+fixture reproduced propagation of a later `tools/list` 500 after a successful
+`tools/call`. This is consistent with the live observations, not proof of
+the platform root cause or binary equivalence to the deployed image.
+
+Alice's payment start also returned 503/unknown. Its platform
+`get_payment_summary` call returned HTTP 500, error category `unknown` and
+RPC `-32006`. Independent database readback found one created, incomplete
+case, an acknowledged conversation, unknown start, and a generic
+`tool_stage` error before policy or HITL. Both Alice cases had zero decisions,
+continuations, actions, ledger entries and effects. The reported
+20:13:40–20:17:30 root-and-case-matched exported payment set contained zero
+Business read events and zero native payment-call spans; this does not prove that no
+physical Business call occurred. Payment denial remains unverified.
+
+Both Alice stored content references joined one-to-one to content records.
+The synthetic request keys matched expected types, and selected credential,
+email and JWT patterns returned zero matches; the evidence collection did
+not persist raw content. These bounded observations do not establish full
+privacy. In a bounded payment stream, 146 frames matched both the Azure
+Monitor exporter namespace and `Forbidden`; they are not necessarily
+distinct events. Explicit numeric 401/403 and known
+authentication-exception classes were not observed. Exporter auth mode,
+identity, status and root cause remain unverified; this diagnostic does not
+establish a missing grant or the payment failure's cause.
+
+Read-only inspection found the intended v6 Toolbox v2 labels, OBO connection
+bindings, scopes and endpoints, not evidence of a cross-wire or missing
+grant. Generic RPC errors do not reveal nested failures or prove consent.
+Use existing private correlation evidence for platform/service-owner
+diagnosis; do not replay unknown starts or publish raw trace identifiers.
+
 The signed-in Studio read window exported two
 `GET /studio/capabilities` and two `GET /studio/cases` requests, all `200`,
 with durations of 96–180 ms. Their deliberately private records do not

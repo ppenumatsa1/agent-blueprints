@@ -71,15 +71,18 @@ split-scope Toolbox version. The user specifically authorized the four
 summary submissions, stopping before any decision or refund. Bob's order
 and payment reads are verified at the actual Business boundary, each from
 one submission. Independent readback confirmed no decisions or effects in
-either case. Alice's two submissions remain undispatched because native
-browser interaction did not yield a
-verified use-case selection, despite signed-in history and a loaded policy.
-This is not a payment denial or proof of a permission error. The
+either case. Each of Alice's summary cases was later submitted once; both
+starts returned 503 with unknown outcomes. Her order read succeeded at Business,
+but the workflow stopped before policy or proposal. Her payment platform
+call failed without an established Business denial; independent readback
+found an incomplete start and tool error before policy or HITL. Both Alice
+cases had zero decisions, continuations or effects. Neither outcome proves a
+permission error. The
 [protected-summary release](../deployment/applications.md#enable-protected-summaries-without-broadening-persona-access)
 and [serving artifact record](../deployment/applications.md#december-17-native-summary-candidate)
 separate prerequisites, publication and acceptance. The two no-summary rows
 retain their earlier live pilot evidence; they were not rerun on this
-candidate.
+candidate. Do not resubmit either unknown Alice operation.
 
 For summary-only verification, submit a separate fresh `ORS-002` case for
 each row and stop before any approval or rejection. An allowed read should
