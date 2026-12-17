@@ -12,8 +12,10 @@ requirements. K01/K02 ground truths come from inspected, immutable PDFs.
 K03/K04 use inspected Operations DOCX text and EPM hierarchy/procedure
 screenshots; the Wi-Fi sample has no images. The [native evaluation,
 guardrail and tracing runbook](native-acceptance.md) defines evaluator mappings,
-thresholds and privacy/count checks. Nothing is registered or run by the local
-tools; no native score, guardrail decision or telemetry export is claimed.
+thresholds and privacy/count checks. Offline preparation does not register or
+run anything. The live harness requires explicit `--apply` for submission;
+the separately observed native component results below are not nine-case
+acceptance, a guardrail decision or telemetry-export evidence.
 
 ## Demo integration checkpoint
 
@@ -68,9 +70,8 @@ Its outside-checkout combined source again passed 68 offline tests, Ruff
 lint/format and strict mypy. All 26 hosted checks passed on the preceding
 `e7dc64f` head; later code/docs have their own check state.
 
-The separately authorized
-app-only ingestion diagnostic has identity/federation preparation, but no
-verified site grant or submitted indexer at this checkpoint. Normal CA checks
+The separately authorized app-only ingestion diagnostic has identity/federation
+preparation, but no verified site grant or submitted indexer at this checkpoint. Normal CA checks
 remain in place; authorization is not proof of service support.
 
 See the [demo and architecture review runbook](../docs/demo-runbook.md) for
@@ -100,7 +101,8 @@ observations. Ordinary prompt agent definition `knowledge-agent:1` was created
 and read back. A live embedding probe passed with 1,536 dimensions.
 
 The requested `gpt-4o-mini` version `2024-07-18` failed actual ARM validation
-with `ServiceModelDeprecating`. The `knowledge-answer` deployment was absent at that checkpoint;
+with `ServiceModelDeprecating`. The `knowledge-answer` deployment was absent
+at that checkpoint;
 an actual `agent_reference` invocation returned HTTP 404 for the missing model
 deployment. No model was substituted. A registered agent definition and
 provisioned connection are not a healthy answer or retrieval runtime.
