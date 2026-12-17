@@ -54,15 +54,27 @@ comparison counts, fixed rate-limit provider metadata) and the independently
 prepared default-off question-path trace parent with its authenticated-call
 scope are offline tested only (157 synthetic tests). The web owner has since
 deployed that final source chain as a separate zero-traffic candidate revision
-using the existing Entra-only component, with no question, probe or model call
-made; production and the earlier frozen candidate are unchanged. No
-stored-span, citation-fix or K09 claim exists until a later exclusive window
-produces real correlated spans and the count-only privacy query passes.
+using the existing Entra-only component. Its first actual question (the same
+Employee A HR question as T1) returned the 7/7 selected facts again with zero
+original native anchors, so citation still fails; the stored question-path
+trace and count-only privacy query were pending when this entry was written.
+Production and the earlier frozen candidate are unchanged. No stored-span,
+citation-fix or K09 claim exists until real correlated spans are stored and the
+count-only privacy query passes.
+
+A separate four-call continuity observation on the earlier frozen candidate
+(Employee A seed and marker-free same-conversation recall; Employee B default
+conversation and Employee A post-reset conversation both did not return it)
+supports bounded functional continuity and visible fresh/reset negatives only.
+It is not same-ID cross-user, revocation or runtime-ID evidence, so K07 stays
+partial and unverified.
 
 The local combined head passed 157 synthetic tests, Ruff/format 42 files,
 strict mypy for 20 source files and a locked restore from an isolated export.
-Exact-head hosted checks are separate. PR #71 remains draft and unmerged;
-provisioning WIP, MAF/LangGraph and the original architecture are untouched.
+Hosted checks for the preceding published head passed (26 listed checks);
+exact-head checks for each later head are separate. PR #71 remains draft and
+unmerged; provisioning WIP, MAF/LangGraph and the original architecture are
+untouched.
 
 ## 2026-12-17 - Knowledge Agent core-web scope and bounded hardening
 
