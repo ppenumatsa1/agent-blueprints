@@ -2,7 +2,13 @@ import json
 import unittest
 from types import SimpleNamespace
 
-from knowledge_agent.iq_diagnostics import MAX_ITEMS, MAX_JSON_LENGTH, summarize_mcp_calls
+from knowledge_agent.iq_diagnostics import (
+    MAX_ITEMS,
+    MAX_JSON_LENGTH,
+    MAX_RECORDS,
+    native_mcp_error_present,
+    summarize_mcp_calls,
+)
 
 
 def call(output: str = "[]", **overrides: object) -> SimpleNamespace:
@@ -60,6 +66,159 @@ class McpDiagnosticsTests(unittest.TestCase):
         items = [SimpleNamespace(type="message")] * MAX_ITEMS + [call()]
         self.assertEqual(summarize_mcp_calls(items)[0]["kind"], "truncated")
         self.assertEqual(summarize_mcp_calls([]), [])
+
+    def test_native_content_wrapper_matches_only_fixed_metadata_titles(self) -> None:
+        records = [
+            {"ref_id": "private", "metadata_spo_item_name": "finance.pdf"},
+            {"ref_id": "different", "metadata_spo_item_name": "finance.pdf"},
+            {"ref_id": "unknown", "metadata_spo_item_name": "other.pdf"},
+        ]
+        result = {"result": {"content": [{"type": "text", "text": json.dumps(records)}]}}
+        items = [call(json.dumps(result))]
+        summary = summarize_mcp_calls(
+            items, expected_titles={"finance": ["finance.pdf"], "hr": ["hr.pdf"]}
+        )[0]
+        self.assertEqual(summary["output_shape"], "non_array")
+        self.assertIsNone(summary["array_length"])
+        self.assertEqual(summary["payload_path"], "result_content_text")
+        self.assertEqual(summary["grounding_record_count"], 3)
+        self.assertEqual(summary["finance_title_matches"], 2)
+        self.assertEqual(summary["hr_title_matches"], 0)
+        self.assertEqual(summary["unmatched_title_records"], 1)
+        self.assertIsNone(summary["reference_count"])
+        self.assertIs(native_mcp_error_present(items), False)
+        for value in ("private", "finance.pdf", "other.pdf", "different", "unknown"):
+            if value != "unknown":
+                self.assertNotIn(value, str(summary))
+
+    def test_documented_retrieve_shape_inside_structured_content(self) -> None:
+        records = [{"ref_id": "private", "title": "finance.pdf"}]
+        payload = {
+            "response": [
+                {"role": "assistant", "content": [{"type": "text", "text": json.dumps(records)}]}
+            ],
+            "activity": [{"id": 7, "type": "searchIndex", "knowledgeSourceName": "private"}],
+            "references": [
+                {
+                    "id": "private",
+                    "type": "searchIndex",
+                    "activitySource": 7,
+                    "docKey": "private",
+                    "sourceData": None,
+                }
+            ],
+        }
+        wrapped = {
+            "structuredContent": payload,
+            "content": [{"type": "text", "text": json.dumps(payload)}],
+        }
+        summary = summarize_mcp_calls([call(json.dumps(wrapped))])[0]
+        self.assertEqual(summary["payload_path"], "structured_content")
+        self.assertEqual(summary["parsed_contract"], "retrieve_response")
+        self.assertEqual(summary["grounding_record_count"], 1)
+        self.assertEqual(summary["activity_count"], 1)
+        self.assertEqual(summary["reference_count"], 1)
+        self.assertIsNone(summary["finance_title_matches"])
+        self.assertNotIn("private", str(summary))
+
+    def test_embedded_errors_dominate_completed_outer_call(self) -> None:
+        for payload, category in (
+            (
+                {
+                    "result": {
+                        "isError": True,
+                        "content": [{"type": "text", "text": "private error"}],
+                    }
+                },
+                "tool_error",
+            ),
+            (
+                {"content": [{"type": "text", "text": '{"error":{"message":"private"}}'}]},
+                "explicit_error",
+            ),
+            (
+                {
+                    "structuredContent": {
+                        "response": [],
+                        "activity": [
+                            {"id": 0, "type": "searchIndex", "error": {"message": "private"}}
+                        ],
+                    }
+                },
+                "activity_error",
+            ),
+            ({"error": {"code": -32602, "message": "private"}}, "explicit_error"),
+            (
+                {
+                    "content": [
+                        {"type": "text", "text": "[]"},
+                        {"type": "text", "text": '{"isError":true}'},
+                    ]
+                },
+                "tool_error",
+            ),
+        ):
+            with self.subTest(category=category):
+                items = [call(json.dumps(payload))]
+                summary = summarize_mcp_calls(items)[0]
+                self.assertIs(native_mcp_error_present(items), True)
+                self.assertIs(summary["embedded_error_present"], True)
+                self.assertEqual(summary["error_category"], category)
+                self.assertEqual(summary["parsed_contract"], "unknown")
+                self.assertIsNone(summary["grounding_record_count"])
+                self.assertIsNone(summary["reference_count"])
+                self.assertNotIn("private", str(summary))
+
+    def test_ambiguous_malformed_or_unsupported_wrappers_stay_unknown(self) -> None:
+        for output in (
+            '{"result":{"content":[]},"content":[]}',
+            '{"content":[{"type":"text","text":"[]"}],"isError":"false"}',
+            '{"content":[{"type":"image","data":"private"}]}',
+            '{"structuredContent":{"response":[]},"content":[{"type":"text","text":"[]"}]}',
+            '{"result":{"content":[{"type":"text","text":"[]"}]},"error":null}',
+            '{"content":[{"type":"text","text":"[]"}],"isError":0}',
+            '{"data":[]}',
+            '{"error":null,"error":{"message":"private"}}',
+            "[NaN]",
+            json.dumps([{"ref_id": "x", "content": "x"}] * (MAX_RECORDS + 1)),
+        ):
+            with self.subTest(output=output):
+                items = [call(output)]
+                summary = summarize_mcp_calls(items)[0]
+                self.assertIsNone(native_mcp_error_present(items))
+                self.assertEqual(summary["parsed_contract"], "unknown")
+                self.assertIsNone(summary["grounding_record_count"])
+                self.assertIsNone(summary["reference_count"])
+
+    def test_origin_requires_exact_native_title_not_content_or_ref_id(self) -> None:
+        for records in (
+            [{"ref_id": "finance.pdf", "content": "finance.pdf"}],
+            [{"ref_id": "0", "title": "FINANCE.PDF"}],
+            [{"ref_id": "0", "title": "finance.pdf", "metadata_spo_item_name": "hr.pdf"}],
+        ):
+            summary = summarize_mcp_calls(
+                [call(json.dumps(records))],
+                expected_titles={"finance": ["finance.pdf"], "hr": ["hr.pdf"]},
+            )[0]
+            self.assertNotEqual(summary["finance_title_matches"], 1)
+        overlap = summarize_mcp_calls(
+            [call('[{"ref_id":"0","title":"same.pdf"}]')],
+            expected_titles={"finance": ["same.pdf"], "hr": ["same.pdf"]},
+        )[0]
+        self.assertIsNone(overlap["finance_title_matches"])
+        self.assertIsNone(overlap["hr_title_matches"])
+
+    def test_known_error_detection_preserves_unknown_and_inspection_bounds(self) -> None:
+        self.assertIsNone(native_mcp_error_present([call("\n")]))
+        self.assertIsNone(native_mcp_error_present([call(status="in_progress")]))
+        self.assertIs(native_mcp_error_present([call(error={"message": "private"})]), True)
+        self.assertIs(native_mcp_error_present([call(status="failed")]), True)
+        self.assertIs(
+            native_mcp_error_present([call(status="failed", server_label="other")]), False
+        )
+        self.assertIsNone(native_mcp_error_present([call()] * MAX_ITEMS + [call(status="failed")]))
+        self.assertIsNone(native_mcp_error_present([call("x" * (MAX_JSON_LENGTH + 1))]))
+        self.assertIs(native_mcp_error_present([]), False)
 
 
 if __name__ == "__main__":

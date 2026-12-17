@@ -4,12 +4,26 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping, Sequence
-from typing import Literal, TypedDict
+from typing import Literal, TypedDict, TypeGuard
 
 MAX_ITEMS = 32
 MAX_JSON_LENGTH = 65536
 MAX_ARGUMENTS_LENGTH = 4096
+MAX_RECORDS = 128
+MAX_BLOCKS = 16
 _MISSING = object()
+Collection = Literal["finance", "hr"]
+_COLLECTIONS: tuple[Collection, Collection] = ("finance", "hr")
+JsonType = Literal["missing", "null", "object", "array", "string", "other"]
+PayloadPath = Literal[
+    "direct",
+    "result",
+    "content_text",
+    "structured_content",
+    "result_content_text",
+    "result_structured_content",
+    "unknown",
+]
 
 
 class McpCallSummary(TypedDict):
@@ -22,9 +36,33 @@ class McpCallSummary(TypedDict):
     output_type: Literal["string", "other", "missing"]
     output_length: int | None
     output_shape: Literal[
-        "empty_array", "grounding_example_array", "other_array", "non_array", "unknown"
+        "empty_array",
+        "grounding_example_array",
+        "semantic_grounding_array",
+        "other_array",
+        "non_array",
+        "unknown",
     ]
     array_length: int | None
+    root_type: JsonType
+    result_type: JsonType
+    content_type: JsonType
+    structured_content_type: JsonType
+    response_type: JsonType
+    activity_type: JsonType
+    references_type: JsonType
+    payload_path: PayloadPath
+    parsed_contract: Literal["grounding_array", "retrieve_response", "unknown"]
+    embedded_error_present: bool | None
+    error_category: Literal["explicit_error", "tool_error", "activity_error", "unknown"]
+    content_block_count: int | None
+    grounding_record_count: int | None
+    reference_count: int | None
+    activity_count: int | None
+    finance_title_matches: int | None
+    hr_title_matches: int | None
+    unmatched_title_records: int | None
+    inspection_truncated: bool
 
 
 def _field(item: object, key: str) -> object:
@@ -37,9 +75,253 @@ def _parse(text: str, limit: int) -> object:
     if len(text) > limit:
         return _MISSING
     try:
-        return json.loads(text)
+        return json.loads(text, object_pairs_hook=_unique_keys, parse_constant=_invalid_constant)
     except (ValueError, RecursionError):
         return _MISSING
+
+
+def _unique_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    result: dict[str, object] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Duplicate JSON member")
+        result[key] = value
+    return result
+
+
+def _invalid_constant(value: str) -> object:
+    raise ValueError("Non-JSON constant")
+
+
+def _json_type(value: object) -> JsonType:
+    if value is _MISSING:
+        return "missing"
+    if value is None:
+        return "null"
+    if isinstance(value, dict):
+        return "object"
+    if isinstance(value, list):
+        return "array"
+    if isinstance(value, str):
+        return "string"
+    return "other"
+
+
+def _is_grounding(value: object) -> TypeGuard[list[dict[str, str]]]:
+    # Search emits ref_id plus the configured semantic/source fields, not always
+    # the title/terms/content field names used in its documentation example.
+    return (
+        isinstance(value, list)
+        and len(value) <= MAX_RECORDS
+        and all(
+            isinstance(record, dict)
+            and "ref_id" in record
+            and bool({"title", "content", "metadata_spo_item_name"} & set(record))
+            and set(record)
+            <= {"ref_id", "title", "terms", "content", "id", "metadata_spo_item_name"}
+            and all(isinstance(field, str) for field in record.values())
+            for record in value
+        )
+    )
+
+
+def _text_payload(content: object) -> object:
+    if (
+        not isinstance(content, list)
+        or len(content) != 1
+        or not isinstance(content[0], dict)
+        or content[0].get("type") != "text"
+        or not isinstance(content[0].get("text"), str)
+    ):
+        return _MISSING
+    return _parse(content[0]["text"], MAX_JSON_LENGTH)
+
+
+def _embedded_error(value: object, summary: McpCallSummary, depth: int = 0) -> bool:
+    if depth > 4 or not isinstance(value, dict):
+        return False
+    if value.get("error") is not None:
+        summary["error_category"] = "explicit_error"
+        return True
+    if value.get("isError") is True:
+        summary["error_category"] = "tool_error"
+        return True
+    activities = value.get("activity")
+    if isinstance(activities, list):
+        if len(activities) > MAX_RECORDS:
+            summary["inspection_truncated"] = True
+        for activity in activities[:MAX_RECORDS]:
+            if isinstance(activity, dict) and activity.get("error") is not None:
+                summary["error_category"] = "activity_error"
+                return True
+    for key in ("result", "structuredContent"):
+        if _embedded_error(value.get(key), summary, depth + 1):
+            return True
+    content = value.get("content")
+    if isinstance(content, list):
+        if len(content) > MAX_BLOCKS:
+            summary["inspection_truncated"] = True
+        for block in content[:MAX_BLOCKS]:
+            if (
+                isinstance(block, dict)
+                and block.get("type") == "text"
+                and isinstance(block.get("text"), str)
+                and _embedded_error(_parse(block["text"], MAX_JSON_LENGTH), summary, depth + 1)
+            ):
+                return True
+    response = value.get("response")
+    if isinstance(response, list):
+        if len(response) > MAX_BLOCKS:
+            summary["inspection_truncated"] = True
+        for message in response[:MAX_BLOCKS]:
+            if _embedded_error(message, summary, depth + 1):
+                return True
+    return False
+
+
+def _normalize(value: object, summary: McpCallSummary) -> object:
+    summary["root_type"] = _json_type(value)
+    summary["payload_path"] = "direct"
+    if not isinstance(value, dict):
+        if isinstance(value, list) and len(value) > MAX_RECORDS:
+            summary["inspection_truncated"] = True
+        return value
+    summary["result_type"] = _json_type(value.get("result", _MISSING))
+    wrapped = "result" in value
+    if wrapped:
+        if not isinstance(value["result"], dict) or set(value) - {
+            "result",
+            "jsonrpc",
+            "id",
+            "_meta",
+        }:
+            return _MISSING
+        value = value["result"]
+        summary["payload_path"] = "result"
+    if not isinstance(value, dict):
+        return _MISSING
+    summary["content_type"] = _json_type(value.get("content", _MISSING))
+    summary["structured_content_type"] = _json_type(value.get("structuredContent", _MISSING))
+    if "isError" in value and value["isError"] is not False:
+        return _MISSING
+    if "content" not in value and "structuredContent" not in value:
+        return value
+    if set(value) - {"content", "structuredContent", "isError", "_meta"}:
+        return _MISSING
+    content = value.get("content", _MISSING)
+    if isinstance(content, list):
+        summary["content_block_count"] = len(content)
+        if len(content) > MAX_BLOCKS:
+            summary["inspection_truncated"] = True
+            return _MISSING
+    text = _text_payload(content)
+    if "structuredContent" in value:
+        structured = value["structuredContent"]
+        if not isinstance(structured, dict):
+            return _MISSING
+        if content is not _MISSING:
+            try:
+                if text != structured:
+                    return _MISSING
+            except RecursionError:
+                return _MISSING
+        summary["payload_path"] = "result_structured_content" if wrapped else "structured_content"
+        return structured
+    summary["payload_path"] = "result_content_text" if wrapped else "content_text"
+    return text
+
+
+def _retrieve_records(value: object, summary: McpCallSummary) -> object:
+    if not isinstance(value, dict):
+        return _MISSING
+    summary["response_type"] = _json_type(value.get("response", _MISSING))
+    summary["activity_type"] = _json_type(value.get("activity", _MISSING))
+    summary["references_type"] = _json_type(value.get("references", _MISSING))
+    if set(value) - {"response", "activity", "references"}:
+        return _MISSING
+    response = value.get("response")
+    if not isinstance(response, list) or len(response) != 1:
+        return _MISSING
+    message = response[0]
+    if not isinstance(message, dict) or message.get("role") != "assistant":
+        return _MISSING
+    records = _text_payload(message.get("content"))
+    if not _is_grounding(records):
+        return _MISSING
+    activities = value.get("activity")
+    references = value.get("references")
+    if activities is not None:
+        if (
+            not isinstance(activities, list)
+            or len(activities) > MAX_RECORDS
+            or not all(
+                isinstance(entry, dict)
+                and type(entry.get("id")) is int
+                and isinstance(entry.get("type"), str)
+                and entry.get("error") is None
+                for entry in activities
+            )
+        ):
+            return _MISSING
+        summary["activity_count"] = len(activities)
+    if references is not None:
+        if (
+            not isinstance(references, list)
+            or len(references) > MAX_RECORDS
+            or not all(
+                isinstance(entry, dict)
+                and entry.get("type") == "searchIndex"
+                and isinstance(entry.get("id"), str)
+                and type(entry.get("activitySource")) is int
+                and isinstance(entry.get("docKey"), str)
+                and (entry.get("sourceData") is None or isinstance(entry["sourceData"], dict))
+                and entry.get("error") is None
+                for entry in references
+            )
+        ):
+            return _MISSING
+        summary["reference_count"] = len(references)
+    summary["parsed_contract"] = "retrieve_response"
+    return records
+
+
+def _title_matches(
+    records: list[dict[str, str]],
+    expected: Mapping[str, Sequence[str]] | None,
+    summary: McpCallSummary,
+) -> None:
+    if expected is None or len(expected) > 2 or not set(expected) <= {"finance", "hr"}:
+        return
+    groups: dict[Collection, set[str]] = {}
+    for collection in _COLLECTIONS:
+        titles = expected.get(collection)
+        if titles is None:
+            continue
+        if (
+            isinstance(titles, str)
+            or not 1 <= len(titles) <= MAX_ITEMS
+            or not all(isinstance(title, str) and 0 < len(title) <= 512 for title in titles)
+        ):
+            return
+        groups[collection] = set(titles)
+    if groups.get("finance", set()) & groups.get("hr", set()):
+        return
+    actual: list[str] = []
+    for record in records:
+        record_titles = {
+            record[field] for field in ("title", "metadata_spo_item_name") if record.get(field)
+        }
+        if len(record_titles) != 1:
+            return
+        actual.append(next(iter(record_titles)))
+    if "finance" in groups:
+        summary["finance_title_matches"] = sum(title in groups["finance"] for title in actual)
+    if "hr" in groups:
+        summary["hr_title_matches"] = sum(title in groups["hr"] for title in actual)
+    if len(groups) == 2:
+        summary["unmatched_title_records"] = sum(
+            title not in groups["finance"] | groups["hr"] for title in actual
+        )
 
 
 def _arguments(value: object) -> Literal["valid", "invalid", "unknown"]:
@@ -73,11 +355,38 @@ def _empty_summary(kind: Literal["mcp_call", "truncated"]) -> McpCallSummary:
         "output_length": None,
         "output_shape": "unknown",
         "array_length": None,
+        "root_type": "missing",
+        "result_type": "missing",
+        "content_type": "missing",
+        "structured_content_type": "missing",
+        "response_type": "missing",
+        "activity_type": "missing",
+        "references_type": "missing",
+        "payload_path": "unknown",
+        "parsed_contract": "unknown",
+        "embedded_error_present": None,
+        "error_category": "unknown",
+        "content_block_count": None,
+        "grounding_record_count": None,
+        "reference_count": None,
+        "activity_count": None,
+        "finance_title_matches": None,
+        "hr_title_matches": None,
+        "unmatched_title_records": None,
+        "inspection_truncated": kind == "truncated",
     }
 
 
-def summarize_mcp_calls(output_items: Sequence[object]) -> list[McpCallSummary]:
-    """Return bounded metadata; never return tool output, arguments, or identifiers."""
+def summarize_mcp_calls(
+    output_items: Sequence[object],
+    *,
+    expected_titles: Mapping[str, Sequence[str]] | None = None,
+) -> list[McpCallSummary]:
+    """Summarize documented native payloads, never model answers or arbitrary wrappers.
+
+    Counts are grounding records/references, not distinct documents or ACL proof.
+    Expected titles come from fixed, verified source configuration, never a question.
+    """
     summaries: list[McpCallSummary] = []
     for item in output_items[:MAX_ITEMS]:
         if _field(item, "type") != "mcp_call":
@@ -104,6 +413,7 @@ def summarize_mcp_calls(output_items: Sequence[object]) -> list[McpCallSummary]:
             summary["output_type"] = "string" if isinstance(output, str) else "other"
         if isinstance(output, str):
             summary["output_length"] = len(output)
+            summary["inspection_truncated"] = len(output) > MAX_JSON_LENGTH
             if (
                 summary["status"] == "completed"
                 and summary["server_matches"] is True
@@ -111,6 +421,10 @@ def summarize_mcp_calls(output_items: Sequence[object]) -> list[McpCallSummary]:
                 and summary["error_present"] is False
             ):
                 parsed = _parse(output, MAX_JSON_LENGTH)
+                payload = _normalize(parsed, summary)
+                has_error = _embedded_error(parsed, summary)
+                if has_error:
+                    summary["embedded_error_present"] = True
                 if isinstance(parsed, list):
                     summary["array_length"] = len(parsed)
                     if not parsed:
@@ -122,11 +436,51 @@ def summarize_mcp_calls(output_items: Sequence[object]) -> list[McpCallSummary]:
                         for record in parsed
                     ):
                         summary["output_shape"] = "grounding_example_array"
+                    elif _is_grounding(parsed):
+                        summary["output_shape"] = "semantic_grounding_array"
                     else:
                         summary["output_shape"] = "other_array"
                 elif parsed is not _MISSING:
                     summary["output_shape"] = "non_array"
+                records = payload
+                if not _is_grounding(records) and not has_error:
+                    records = _retrieve_records(payload, summary)
+                if (
+                    not has_error
+                    and not summary["inspection_truncated"]
+                    and summary["arguments_schema"] == "valid"
+                    and _is_grounding(records)
+                ):
+                    if summary["parsed_contract"] == "unknown":
+                        summary["parsed_contract"] = "grounding_array"
+                    summary["embedded_error_present"] = False
+                    summary["grounding_record_count"] = len(records)
+                    _title_matches(records, expected_titles, summary)
+                else:
+                    summary["parsed_contract"] = "unknown"
+                    summary["reference_count"] = None
         summaries.append(summary)
     if len(output_items) > MAX_ITEMS:
         summaries.append(_empty_summary("truncated"))
     return summaries
+
+
+def native_mcp_error_present(output_items: Sequence[object]) -> bool | None:
+    """True for known errors; None for uninspected/unsupported/truncated results.
+
+    False is not evidence of grounding, source authorization, or distinct documents.
+    """
+    unknown = False
+    for summary in summarize_mcp_calls(output_items):
+        if summary["server_matches"] is False or summary["tool_matches"] is False:
+            continue
+        if summary["server_matches"] is not True or summary["tool_matches"] is not True:
+            unknown = True
+            continue
+        if summary["error_present"] is True or summary["status"] == "failed":
+            return True
+        if summary["embedded_error_present"] is True:
+            return True
+        if summary["embedded_error_present"] is not False:
+            unknown = True
+    return None if unknown else False
