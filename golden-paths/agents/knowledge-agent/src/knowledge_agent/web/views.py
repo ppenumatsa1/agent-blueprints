@@ -177,7 +177,26 @@ def home(request: HttpRequest) -> HttpResponse:
                     context["answer"] = answer(request, question, diagnostic)
                 except (ReadFailure, AzureError, OpenAIError) as error:
                     # Record the failure class, never prompts, tokens or service error bodies.
-                    logger.warning("Native agent unavailable (%s).", type(error).__name__)
+                    code = error.code if isinstance(error, ReadFailure) else None
+                    category = (
+                        code
+                        if code
+                        in {
+                            "NativeGroundingTooLarge",
+                            "InvalidNativeGrounding",
+                            "NativeSourceUriUnavailable",
+                            "UnsupportedNativeGrounding",
+                            "ConflictingNativeSource",
+                            "UnsuccessfulNativeToolCall",
+                            "IncompleteAgentResponse",
+                        }
+                        else "unclassified"
+                    )
+                    logger.warning(
+                        "Native agent unavailable (%s; category=%s).",
+                        type(error).__name__,
+                        category,
+                    )
                     context["error"] = (
                         "The agent is unavailable. No fallback or automatic retry was used."
                     )

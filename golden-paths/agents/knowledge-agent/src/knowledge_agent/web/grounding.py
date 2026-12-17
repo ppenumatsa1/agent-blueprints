@@ -64,6 +64,32 @@ def _source(
                 if uri := allowed_url(fields.get(key)):
                     candidates[f"{prefix}_{key}"] = uri
     if len(set(candidates.values())) != 1:
+        logger.warning(
+            "%s",
+            json.dumps(
+                {
+                    "event": "native_source_binding_rejected",
+                    "candidate_count": len(set(candidates.values())),
+                    "direct_url_allowed": "document_url" in candidates,
+                    "metadata_object": isinstance(metadata, dict),
+                    "metadata_source_data_object": isinstance(
+                        metadata.get("sourceData") if isinstance(metadata, dict) else None,
+                        dict,
+                    ),
+                    "metadata_uri_string_count": sum(
+                        isinstance(metadata.get(key), str) for key in _URI_FIELDS
+                    )
+                    if isinstance(metadata, dict)
+                    else 0,
+                    "source_data_uri_string_count": sum(
+                        isinstance(source_data.get(key), str) for key in _URI_FIELDS
+                    )
+                    if isinstance(metadata, dict) and isinstance(source_data, dict)
+                    else 0,
+                },
+                separators=(",", ":"),
+            ),
+        )
         raise ReadFailure(None, "NativeSourceUriUnavailable")
     path = next(iter(candidates))
     title = record.get("title")

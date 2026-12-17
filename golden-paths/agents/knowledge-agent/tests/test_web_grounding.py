@@ -113,6 +113,33 @@ class NativeGroundingTests(SimpleTestCase):
             with self.subTest(payload_length=len(payload)), self.assertRaises(ReadFailure):
                 native_grounding([call(payload)], source_url)
 
+    def test_source_rejection_receipt_contains_only_fixed_fields_and_counts(self) -> None:
+        payload = json.dumps(
+            {
+                "documents": [
+                    record(
+                        url="https://private-url-canary.invalid/source",
+                        metadata=json.dumps(
+                            {
+                                "private_identifier_key_canary": "private-value-canary",
+                                "sourceData": {"private_nested_identifier_key_canary": "private"},
+                            }
+                        ),
+                    )
+                ]
+            }
+        )
+        with (
+            self.assertLogs("knowledge_agent.web.grounding", level="WARNING") as logs,
+            self.assertRaises(ReadFailure),
+        ):
+            native_grounding([call(payload)], source_url)
+        self.assertNotIn("private", logs.output[0])
+        receipt = json.loads(logs.records[0].getMessage())
+        self.assertEqual(receipt["candidate_count"], 0)
+        self.assertEqual(receipt["metadata_uri_string_count"], 0)
+        self.assertEqual(receipt["source_data_uri_string_count"], 0)
+
     def test_failed_or_nonstring_native_call_is_not_an_empty_retrieval(self) -> None:
         for change in (
             {"status": "failed"},
