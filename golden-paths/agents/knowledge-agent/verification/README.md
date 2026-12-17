@@ -79,6 +79,17 @@ the later parser batch requires its own exact-head results.
 Independent native memory K07, full actual-context evaluation and runtime
 export/privacy-query K09 remain unaccepted; no new publication gate.
 
+Later independent receipt inspection verifies bounded native-conversation
+UI behavior on the stable uncited fallback: four actual employee submissions,
+seed acknowledgement, exact nonce recall from a nonce-free follow-up,
+then nonce absence after reset and in a separate employee conversation.
+No raw nonce or answer bodies were persisted. The negative wording was
+shortened after unsubmitted input-driver drafts were cleared, so this is not
+an identical-prompt differential. Reset clears the application's mapping
+and creates a new native conversation; it does not delete the original.
+Native same-ID cross-user authorization, deletion/retention, long-term memory,
+full K07, native evaluator execution, citations and telemetry remain unverified.
+
 One actual Finance attempt on `65bf13e` displayed the generic unavailable
 message; HTTP status was not independently measured and its cause was not
 classified. This is not a missing-URI diagnosis or a successful answer.

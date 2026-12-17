@@ -5,6 +5,17 @@ Past targets, commands, and statements of pending work describe their original
 scope. They are not current instructions, authorization, or gate results.
 See the [master checklist](master-checklist.md#current-work) for current work.
 
+## 2026-12-17 - Knowledge Agent bounded conversation continuity observation
+
+Independently read the stable-fallback receipt for four actual employee UI
+questions: seed acknowledgement and nonce-free exact recall, then nonce
+absence after reset and in a separate employee conversation. No raw nonce
+or answer bodies persisted. Negative wording differed after unsubmitted
+driver drafts were cleared; no identical-prompt differential, same-ID native
+authorization, deletion/retention, long-term memory or full K07 claim.
+This functional observation does not establish citations, native evaluator
+execution or telemetry and does not change deployment/auth selection.
+
 ## 2026-12-17 - Knowledge Agent invocation and source-user authorization contract
 
 Curated corrected source documentation `4d75c69`, not the earlier categorical
