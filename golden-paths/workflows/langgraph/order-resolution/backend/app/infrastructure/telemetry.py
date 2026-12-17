@@ -578,7 +578,10 @@ class Telemetry:
                 )
 
                 credential_options = {}
-                if client_id := os.environ.get("AZURE_CLIENT_ID"):
+                if client_id := (
+                    os.environ.get("API_MANAGED_IDENTITY_CLIENT_ID")
+                    or os.environ.get("AZURE_CLIENT_ID")
+                ):
                     from azure.identity import ManagedIdentityCredential
 
                     credential_options["credential"] = ManagedIdentityCredential(
