@@ -33,7 +33,7 @@ class SecurityHeaders:
             "default-src 'none'; script-src 'self'; style-src 'self'; "
             "img-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
         )
-        response["Referrer-Policy"] = "no-referrer"
+        response["Referrer-Policy"] = "same-origin"
         response["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
         response["Cache-Control"] = "no-store"
         return response
@@ -145,7 +145,11 @@ def home(request: HttpRequest) -> HttpResponse:
                 if set(request.POST) - {"csrfmiddlewaretoken", "question"}:
                     return HttpResponse("Unexpected request fields.", status=400)
                 context["answer"] = answer(request, question)
-        context["documents"] = documents(request)
+        try:
+            context["documents"] = documents(request)
+        except (ReadFailure, AzureError, OpenAIError):
+            context["error"] = "Document listing is unavailable. No automatic retry was used."
+            return render(request, "home.html", context, status=503)
     except DownstreamConsentRequired:
         return render(
             request,

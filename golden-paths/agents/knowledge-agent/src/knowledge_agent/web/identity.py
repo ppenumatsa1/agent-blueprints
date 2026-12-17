@@ -52,9 +52,14 @@ def token(request: HttpRequest, scopes: list[str]) -> AccessToken:
     app = client(request)
     accounts = app.get_accounts()
     expected = request.session.get("home_account_id")
+    if not isinstance(expected, str) or not expected:
+        raise SignInRequired("No account bound to this session.")
     account = next((item for item in accounts if item.get("home_account_id") == expected), None)
     if account is None:
         raise SignInRequired("No account bound to this session.")
+    actor = principal({"tid": account.get("realm"), "oid": account.get("local_account_id")})
+    if actor != request.user.get_username():
+        raise SignInRequired("Delegated account does not match the signed-in user.")
     acquired_at = int(time.time())
     result = app.acquire_token_silent(scopes, account=account)
     persist_cache(request, app)

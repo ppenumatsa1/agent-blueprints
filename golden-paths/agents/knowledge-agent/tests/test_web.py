@@ -57,6 +57,19 @@ class WebBoundaryTests(TestCase):
         self.assertNotContains(response, "Restricted-source-canary", status_code=503)
         documents.assert_not_called()
 
+    @patch("knowledge_agent.web.views.documents", side_effect=ReadFailure(500, "private-error"))
+    @patch("knowledge_agent.web.views.answer")
+    def test_listing_error_preserves_completed_answer_without_retry(
+        self, answer: Mock, documents: Mock
+    ) -> None:
+        answer.return_value = Answer("Completed answer", ())
+        response = self.client.post("/", {"question": "hello"})
+        self.assertContains(response, "Completed answer", status_code=503)
+        self.assertContains(response, "Document listing is unavailable.", status_code=503)
+        self.assertNotContains(response, "private-error", status_code=503)
+        answer.assert_called_once()
+        documents.assert_called_once()
+
     @patch("knowledge_agent.web.views.documents", return_value=[])
     def test_reset_cannot_smuggle_another_conversation(self, documents: Mock) -> None:
         session = self.client.session
@@ -84,6 +97,7 @@ class WebBoundaryTests(TestCase):
         self.assertContains(response, "&lt;script&gt;source&lt;/script&gt;")
         self.assertContains(response, 'href="https://synthetic.sharepoint.com/source"')
         self.assertEqual(response["Cache-Control"], "no-store")
+        self.assertEqual(response["Referrer-Policy"], "same-origin")
         self.assertIn("frame-ancestors 'none'", response["Content-Security-Policy"])
 
     @patch("knowledge_agent.web.views.documents", return_value=[])
@@ -298,11 +312,19 @@ class WebBoundaryTests(TestCase):
     def test_msal_relative_expiry_is_used_without_an_expires_on_field(
         self, client: Mock, clock: Mock
     ) -> None:
+        oid = "40000000-0000-4000-8000-000000000004"
+        self.user.username = f"10000000-0000-4000-8000-000000000001:{oid}"
         request = Mock()
         request.user = self.user
         request.session = {"home_account_id": "synthetic-home"}
         app = client.return_value
-        app.get_accounts.return_value = [{"home_account_id": "synthetic-home"}]
+        app.get_accounts.return_value = [
+            {
+                "home_account_id": "synthetic-home",
+                "realm": "10000000-0000-4000-8000-000000000001",
+                "local_account_id": oid,
+            }
+        ]
         app.token_cache.serialize.return_value = "{}"
         scopes = ["https://graph.microsoft.com/Files.Read.All"]
         cache = msal.SerializableTokenCache()
@@ -335,6 +357,37 @@ class WebBoundaryTests(TestCase):
             app.acquire_token_silent.return_value["expires_in"] = invalid
             with self.subTest(lifetime=invalid), self.assertRaises(SignInRequired):
                 delegated_token(request, ["https://graph.microsoft.com/Files.Read.All"])
+
+    @patch("knowledge_agent.web.identity.client")
+    def test_delegated_token_requires_session_account_to_match_authenticated_user(
+        self, client: Mock
+    ) -> None:
+        request = Mock()
+        request.user = self.user
+        request.session = {"home_account_id": "home-a"}
+        app = client.return_value
+        account = {
+            "home_account_id": "home-a",
+            "realm": "10000000-0000-4000-8000-000000000001",
+            "local_account_id": "40000000-0000-4000-8000-000000000004",
+        }
+        app.get_accounts.return_value = [account]
+        for actor, changes in (
+            ("another-actor", {}),
+            (
+                "10000000-0000-4000-8000-000000000001:40000000-0000-4000-8000-000000000004",
+                {"realm": "30000000-0000-4000-8000-000000000003"},
+            ),
+            (
+                "10000000-0000-4000-8000-000000000001:40000000-0000-4000-8000-000000000004",
+                {"local_account_id": None},
+            ),
+        ):
+            self.user.username = actor
+            app.get_accounts.return_value = [{**account, **changes}]
+            with self.subTest(actor=actor, changes=changes), self.assertRaises(SignInRequired):
+                delegated_token(request, ["https://graph.microsoft.com/Files.Read.All"])
+            app.acquire_token_silent.assert_not_called()
 
     def test_cross_tenant_identity_and_non_source_urls_rejected(self) -> None:
         with self.assertRaises(SignInRequired):
