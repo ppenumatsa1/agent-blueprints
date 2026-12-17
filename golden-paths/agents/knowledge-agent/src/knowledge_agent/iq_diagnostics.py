@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Mapping, Sequence
 from typing import Literal, TypedDict, TypeGuard
 
@@ -11,6 +12,7 @@ MAX_JSON_LENGTH = 65536
 MAX_ARGUMENTS_LENGTH = 4096
 MAX_RECORDS = 128
 MAX_BLOCKS = 16
+MAX_STRUCTURE_ITEMS = 64
 _MISSING = object()
 Collection = Literal["finance", "hr"]
 _COLLECTIONS: tuple[Collection, Collection] = ("finance", "hr")
@@ -70,6 +72,8 @@ class McpCallSummary(TypedDict):
     text_array_length: int | None
     text_array_object_count: int | None
     text_array_field_types: dict[str, dict[str, int]]
+    output_structure: list[str]
+    structure_truncated: bool
     payload_path: PayloadPath
     parsed_contract: Literal["grounding_array", "retrieve_response", "unknown"]
     embedded_error_present: bool | None
@@ -186,6 +190,35 @@ def _observe_text_content(value: object, summary: McpCallSummary) -> None:
             kind = _json_type(record.get(field, _MISSING))
             counts[kind] = counts.get(kind, 0) + 1
         summary["text_array_field_types"][field] = counts
+
+
+def _observe_structure(value: object, summary: McpCallSummary) -> None:
+    def visit(item: object, path: str, depth: int) -> None:
+        if len(summary["output_structure"]) >= MAX_STRUCTURE_ITEMS:
+            summary["structure_truncated"] = True
+            return
+        kind = _json_type(item)
+        suffix = f"[{len(item)}]" if isinstance(item, list) else ""
+        summary["output_structure"].append(f"{path}:{kind}{suffix}")
+        if depth >= 4:
+            if isinstance(item, (dict, list)) and item:
+                summary["structure_truncated"] = True
+            return
+        if isinstance(item, dict):
+            for index, (key, child) in enumerate(item.items()):
+                if index >= MAX_BLOCKS:
+                    summary["structure_truncated"] = True
+                    break
+                label = key if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,63}", key) else "redacted_key"
+                visit(child, f"{path}.{label}", depth + 1)
+        elif isinstance(item, list):
+            for child in item[:2]:
+                visit(child, f"{path}[*]", depth + 1)
+            if len(item) > 2:
+                summary["structure_truncated"] = True
+
+    if value is not _MISSING:
+        visit(value, "$", 0)
 
 
 def _embedded_error(value: object, summary: McpCallSummary, depth: int = 0) -> bool:
@@ -418,6 +451,8 @@ def _empty_summary(kind: Literal["mcp_call", "truncated"]) -> McpCallSummary:
         "text_array_length": None,
         "text_array_object_count": None,
         "text_array_field_types": {},
+        "output_structure": [],
+        "structure_truncated": False,
         "payload_path": "unknown",
         "parsed_contract": "unknown",
         "embedded_error_present": None,
@@ -477,6 +512,7 @@ def summarize_mcp_calls(
                 and summary["error_present"] is False
             ):
                 parsed = _parse(output, MAX_JSON_LENGTH)
+                _observe_structure(parsed, summary)
                 _observe_text_content(parsed, summary)
                 payload = _normalize(parsed, summary)
                 has_error = _embedded_error(parsed, summary)

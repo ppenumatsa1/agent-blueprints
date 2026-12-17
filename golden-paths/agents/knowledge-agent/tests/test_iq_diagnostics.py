@@ -6,6 +6,7 @@ from knowledge_agent.iq_diagnostics import (
     MAX_ITEMS,
     MAX_JSON_LENGTH,
     MAX_RECORDS,
+    MAX_STRUCTURE_ITEMS,
     native_mcp_error_present,
     summarize_mcp_calls,
 )
@@ -266,6 +267,25 @@ class McpDiagnosticsTests(unittest.TestCase):
         self.assertEqual(summary["text_array_length"], MAX_RECORDS + 1)
         self.assertIsNone(summary["text_array_object_count"])
         self.assertEqual(summary["text_array_field_types"], {})
+
+    def test_unknown_structure_exposes_bounded_identifier_paths_not_values(self) -> None:
+        payload = {
+            "transport": {
+                "entries": [{"body": "confidential value", "https://private.invalid": 7}]
+            },
+            "request_id": "confidential identifier",
+        }
+        summary = summarize_mcp_calls([call(json.dumps(payload))])[0]
+        self.assertIn("$.transport.entries:array[1]", summary["output_structure"])
+        self.assertIn("$.transport.entries[*].body:string", summary["output_structure"])
+        self.assertIn("$.transport.entries[*].redacted_key:other", summary["output_structure"])
+        self.assertNotIn("confidential", str(summary))
+        self.assertNotIn("private.invalid", str(summary))
+        self.assertEqual(summary["parsed_contract"], "unknown")
+        broad = {f"level_{i}": {f"field_{j}": [] for j in range(16)} for i in range(16)}
+        bounded = summarize_mcp_calls([call(json.dumps(broad))])[0]
+        self.assertLessEqual(len(bounded["output_structure"]), MAX_STRUCTURE_ITEMS)
+        self.assertTrue(bounded["structure_truncated"])
 
 
 if __name__ == "__main__":
