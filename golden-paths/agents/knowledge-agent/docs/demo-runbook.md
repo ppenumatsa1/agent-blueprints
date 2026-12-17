@@ -2,7 +2,8 @@
 
 ## Readiness boundary
 
-Checkpoint: December 17, 2026, diagnostic source `227f26e` (workstream `a8a2454`).
+Checkpoint: December 17, 2026, native consumer-route source `d70185e`
+(workstream `5a855f1`).
 This is a **partial-capability demo,
 not verified end-to-end grounded Q&A or Phase 1 acceptance**. The intended
 review is at 13:00 CST, with a 09:45 CST readiness checkpoint. Refresh the
@@ -16,14 +17,14 @@ into this document, the PR, screenshots for publication or console logs.
 
 | Capability | Verified observation | Demonstration limit |
 | --- | --- | --- |
-| Deployed web entry point | Integration earlier read `/healthz`: HTTP 204/empty. The latest diagnostic revision attributed to `a8a2454` is owner-reported healthy; sanitized readback confirms latest=ready, provisioning Succeeded and all traffic. | Health does not exercise sign-in/model/retrieval/telemetry dependencies. Source tags are attribution, not cryptographic source provenance. |
+| Deployed web entry point | Integration earlier read `/healthz`: HTTP 204/empty. The latest consumer-route revision attributed to `5a855f1` is owner-reported healthy; sanitized readback confirms latest=ready, provisioning Succeeded, all traffic and diagnostic flag off. | Health does not exercise sign-in/model/retrieval/telemetry dependencies. Source tags are attribution, not cryptographic source provenance. |
 | Web sign-in and source listing | Web owner observed actual administrator consent, managed-identity client authentication and delegated listing of six files on that deployed revision. | Administrator-only observation, not Employee A/B or primary authorization. Rehearsal must use a currently authenticated authorized session; never impersonate a persona. |
 | Visible sign-in identity and employee access | The validated banner initially identified both empty-list windows as the primary account, correcting profile-based attribution. Later owner observation verified Employee B and two Finance/two Operations files with no HR names; a separate HR-list AccessDenied explicitly identified B. User subsequently confirmed both employee banners. | Different-time observations, not contradictory identities. A owner readback pending. B's real source-list denial is not native Search/IQ or Q&A enforcement. No access request submitted; no repeated sign-in request while the owner inspects current windows. |
 | Source material | Administrator readback confirmed six filenames and three scoped library ACLs. Six local fixture hashes and inspected source facts are recorded separately. | Filename/ACL metadata does not prove uploaded bytes, item-level ACL inheritance, native indexing or a cited answer. |
 | Native embedding | Foundry owner observed 1,536 finite values from the dedicated embedding deployment. | An embedding probe is not an agent answer, image extraction or document retrieval. |
 | Native model | The original requested model was rejected. A separately user-authorized trial deployed `knowledge-answer` using `gpt-6-luna` version `2026-09-22`. A direct synthetic Responses call completed with nonempty exact-match output at 07:58 CST. | This bypassed the agent/IQ path: no grounded answer, user source authority, guardrail intervention or live evaluation is established. Earlier invocation HTTP 404 predates recovery. |
 | Agent/retrieval wiring | Later metadata-only source/KB wiring supersedes the zero-source snapshot. An operator agent call at 08:41 CST completed HTTP 200; its MCP output was structurally one LF character. A correctly parameterized direct MCP no-source-user call separately returned JSON `[]`. | Routing observations, not a parsed user retrieval, grounded answer or ACL pass. The LF is not JSON, an error message or a zero-result count. The earlier 08:01 tool error is historical. |
-| Employee native invocation | After minimum project-only Consumer assignment, an authenticated Employee B retry still failed. The deployed opt-in diagnostic correlated the actual request to `conversations_create`, upstream 403 and fixed provider action `Microsoft.CognitiveServices/accounts/AIServices/agents/write`. Normal SSO and four source links were observed after restart. | App response 503; no answer/citations, parsed tool output or reference counts. Consumer is not proved sufficient for this project conversations route. This is not authorization to grant employees authoring access; supported consumer-route recovery remains separate. |
+| Employee native invocation | Earlier project conversation creation failed 403 with reported `Microsoft.CognitiveServices/accounts/AIServices/agents/write`, despite Consumer assignment. The authorized native named-agent endpoint recovered that transport path: owner observed Employee B's completed answer section with zero displayed citations; diagnostic reached `responses_create` without a captured upstream HTTP error. Final normal SSO/banner/four-link listing restored after diagnostics were disabled. | Latest observation supersedes 403 as the current transport result, not its diagnosis. No answer semantics, native MCP output/reference count, ACL or grounding pass. Same delegated user token; no employee authoring grant or source/role change for the route recovery. |
 | Native ingestion diagnostic | A single unscheduled HR-only attempt created an index/data source/indexer. Terminal 08:28 CST metadata confirms completed success, 2 processed/0 failed, index count 2; top-level running means available, not an active run. Folder warning retained. | Supersedes the zero-indexer and null-count snapshots, not normal supported ingestion. Site grant came later. Content remains non-retrievable; populated ACLs/filtering/revocation, site-group support and grounded IQ invocation remain unverified. A no-source-user zero-result probe is not end-to-end authorization acceptance. |
 | Content Understanding component | GA `2025-11-01` `prebuilt-layout` processed the exact hash-matched Finance invoice and statement: 202 then Succeeded, respectively one/two pages and three tables each. Independent GET-only verification confirmed expected amounts/labels in the same table rows and valid table structure. | Direct OCR/layout component only, not SharePoint/indexed CU, Operations images/diagrams, a Finance answer/citation, persona authorization or K02 acceptance. No defaults/models/roles/infrastructure changes or retained extracted content. |
 | Model input filtering | A corrected harmless synthetic direct-model injection probe returned HTTP 400 `content_filter`, parameter `prompt`, under the observed DefaultV2 deployment policy. | Native model INPUT intervention only, not a selected custom agent policy, tool-response guardrail, employee-path result or K08 pass. |
@@ -77,11 +78,16 @@ bindings come from authenticated identity. Graph file listing uses that
 user's delegated token and server-configured libraries; native Graph readback
 resolves opaque drive IDs. No browser-supplied actor or library scope selects
 access. Native Foundry calls likewise use the signed-in user's delegated token.
-The current Responses envelope names the exact `agent_reference` version.
+The canonical web caller uses the pinned Projects SDK's native named-agent
+endpoint (`allow_preview=True`, `get_openai_client(agent_name=...)`), with
+`x-agent-version-override` on Responses. It does not send the former project
+`agent_reference` envelope or an impersonation header. Native Entra endpoint
+isolation and invocation permissions remain service-enforced prerequisites.
 
 Foundry owns reasoning and native conversations. The web session owns the
-actor-to-conversation association and never accepts a native conversation ID
-from the browser. The IQ connection's project managed identity authenticates
+actor-to-conversation association under `agent_conversation_id`, separate from
+legacy project IDs; reset clears the current session's association. It never
+accepts a native conversation ID from the browser. The IQ connection's project managed identity authenticates
 the service hop to Search. It does **not** substitute for end-user document
 authority. Missing/expired/wrong-user native source-context denial remains a
 required live check, not a conclusion from the web token-acquisition code.
@@ -168,6 +174,10 @@ invented expected answers.
   combined candidate passed 78 offline tests, Ruff lint/format on 33 files and
   strict mypy on 16 source files. The separately deployed workstream revision
   is attributed to `a8a2454`, not deployment of this combined integration head.
+- Consumer-route `d70185e` integrates `5a855f1`. The clean combined candidate
+  passed 80 offline tests, Ruff lint/format and strict mypy, including fresh
+  agent-endpoint conversation creation/reuse, legacy-ID separation and reset.
+  Final workstream runtime attribution is `5a855f1`, diagnostic flag off.
 - Integrated evaluation source: `a8b4329`, `e5e01a9`, `d1f4bf6`, corresponding
   to workstream `167e8a2`, `84a339a`, `5929c9b`.
 - Channel procedure `fdc4621` integrates docs-only workstream `12783e5`,

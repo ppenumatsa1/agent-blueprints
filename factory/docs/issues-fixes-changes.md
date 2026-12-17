@@ -7,6 +7,19 @@ See the [master checklist](master-checklist.md#current-work) for current work.
 
 ## 2026-12-17 - Knowledge Agent demo integration and review
 
+Integrated native named-agent consumer route `5a855f1` as `d70185e`: same
+delegated credential, pinned SDK preview client and Responses version header,
+fresh server-owned agent conversation state and reset, no project envelope
+or impersonation header. The clean combined candidate passed 80 offline
+tests, lint/format and strict types. No dependency or infrastructure changes.
+The web owner observed Employee B's completed answer section with no displayed
+citations; correlated metadata reached Responses without a captured HTTP error.
+Final readback confirms latest=ready, Succeeded, all traffic and diagnostics off;
+owner reports health and restored normal SSO/banner/four links. This recovers
+the earlier project-conversation permission failure without employee authoring
+grants or source/role changes. It does not prove answer semantics, native MCP
+results/references, user ACLs, citations or grounded Phase 1 acceptance.
+
 Integrated native MCP failure handling and default-off operation diagnostics
 from `9893421`, `b01c952` and `a8a2454` as `5269954`, `cfdc10b` and `227f26e`.
 Explicit errored/noncompleted MCP calls discard final model text. Diagnostics

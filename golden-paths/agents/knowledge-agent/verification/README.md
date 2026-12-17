@@ -19,6 +19,26 @@ acceptance, a guardrail decision or telemetry-export evidence.
 
 ## Demo integration checkpoint
 
+The latest consumer-route `5a855f1` is integrated as `d70185e`. The pinned
+Projects SDK's `allow_preview=True`/`get_openai_client(agent_name=...)` uses
+the native agent endpoint and the same delegated credential; Responses pins
+`x-agent-version-override`, without project `agent_reference` or impersonation
+headers. Server-owned `agent_conversation_id` starts fresh instead of reusing
+legacy project IDs; reset clears only the current session's association.
+The clean combined candidate passed **80 offline tests**, Ruff lint/format
+and strict mypy. No dependency or infrastructure change.
+
+The web owner observed an actual Employee B completed answer section with no
+displayed citations, not a grounded-answer pass. The correlated diagnostic
+reached `responses_create` with no captured upstream HTTP error; native tool
+output remains unparsed and result/reference counts null. Final runtime
+readback attributes source to `5a855f1`, latest=ready, Succeeded, all traffic
+and diagnostic flag off. Owner reports healthy runtime and restored normal
+Employee B SSO/banner/four-link listing after the final restart. The
+supported route recovered the earlier project-conversation 403 without
+employee authoring grants or source/role changes; effective content authority,
+answer semantics, citations and native user ACL acceptance remain unverified.
+
 The latest ready web batch integrates `9893421`, `b01c952` and `a8a2454` as
 `5269954`, `cfdc10b` and `227f26e`. Explicit errored or noncompleted native
 MCP calls discard final text even if the overall response is completed.
@@ -38,7 +58,8 @@ reported action `Microsoft.CognitiveServices/accounts/AIServices/agents/write`.
 This followed minimum project-only Foundry Agent Consumer assignment and a
 failed post-change retry. Consumer is not a proved setup for this SDK project
 conversations route; the diagnostic is not permission to grant employees
-authoring access. Supported consumer-route recovery is separate and unverified.
+authoring access. The later consumer-route outcome above supersedes this
+failure as the latest employee transport observation, not ACL/grounding proof.
 
 Later metadata-only source/KB wiring and an operator agent HTTP 200 supersede
 the earlier zero-source/tool-error snapshots below. The operator SDK MCP
