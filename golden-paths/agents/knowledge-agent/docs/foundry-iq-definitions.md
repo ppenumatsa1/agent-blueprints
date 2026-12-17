@@ -16,14 +16,49 @@ The knowledge base requests low-effort model-planned extractive retrieval.
 Search owns generated indexers, skillsets, projections and indexes; do not edit
 them as an alternative to configuring the knowledge source.
 
-This is not a deployment interface. The cloud operator must first establish a
-supported target, explicit authorization, approved resource identities,
-site-scoped ingestion grants, compatible model deployments, service roles,
-supported regions and quotas. Review actual source and knowledge-base definitions
-before any authorized mutation, and reconcile uncertain writes before retrying.
+## Operator workflow
+
+The operator must first establish a supported target, explicit authorization,
+approved resource identities, site-scoped ingestion grants, compatible model
+deployments, service roles, supported regions and quotas.
 The documented SharePoint ACL indexer excludes Conditional Access-enabled
 tenants; the selected target was observed to have enabled policies. Neither
 these offline definitions nor application permissions resolve that incompatibility.
+
+For the supported target, keep an external JSON object with `tenant_id`,
+`subscription_id`, `resource_group`, `foundry_account`, `search_service`,
+`site_url`, `libraries` keyed by `hr`, `finance`, `operations`, `ingestion_app_id`,
+`search_system_identity_client_id`, and `embedding_model`,
+`image_description_model`, `retrieval_model` objects with `deployment` and
+`name`. Federate the Search identity to the ingestion app and verify its
+least-privilege site grants. The code doesn't provision or discover those
+credentials and doesn't provide a secret-based fallback.
+
+Run `python -m knowledge_agent.iq_operator --config <private-json> --stage <stage>`
+from the installed project for a read-only precheck. Stages are `hr`, `finance`,
+`operations`, and `knowledge-base`. Add `--apply` only for an explicitly
+authorized create on the verified dedicated, tagged, Entra-only foundation. It
+uses the native Search REST API with `If-None-Match: *`, no write retries, and
+redacted receipts. After each create, read back authoritative settings; a
+conflict or uncertain response requires reconciliation, not resubmission. The
+knowledge-base stage additionally requires successful source synchronization.
+Verify actual CU-generated chunks, tables, figure descriptions and permissions;
+a source status isn't proof of any of these.
+
+On the supported path only, compile and validate
+[`infra/iq-connection.bicep`](../infra/iq-connection.bicep) against the dedicated
+project and Search service before provisioning the connection. The module
+assigns the project's identity **Search Index Data Reader**, not elevated read
+or write access. It does not configure the Search identity's outbound grants for
+CU, embeddings, or query planning. The pinned project-connection API uses
+`RemoteTool` / `ProjectManagedIdentity`; Bicep may report BCP081 (missing local
+type metadata). A compile is not ARM validation.
+
+Once connection and invocation scope are independently verified, use
+`AIProjectClient.agents.create_version` with `knowledge_agent.agent.definition`,
+the exact deployed model, `knowledge-agent-kb`, and `knowledge-agent-iq`.
+Create only inside the isolated test project with a verified effective
+invocation boundary; do not expose the version through channels yet.
 
 The native agent's project connection authenticates the Search service call;
 it is not proof of end-user source authorization. Microsoft documents dynamic
