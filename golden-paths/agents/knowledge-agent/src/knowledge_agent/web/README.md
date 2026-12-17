@@ -108,6 +108,25 @@ It creates no conversation or model response and returns no agent metadata.
 A successful read is not proof of telemetry ingestion, retrieval, source
 authorization, or grounded answers. Turn the probe off after the bounded check.
 
+The observed named-agent IQ adapter returns `documents` containing each native
+record's `id`, supporting `content`, `title`, `url`, and serialized `metadata`.
+Source links bind these fields in the same record; repeated chunks of one URL
+produce one link. Only exact approved HTTPS SharePoint URLs are linked.
+When the provider URL is a backing-index/MCP URL, only the configured native
+`metadata_spo_item_weburi` or `item_url` metadata field, directly or under
+`sourceData`, can provide the original link. URLs are never reconstructed from
+filenames, model text, marker indices, or document bodies.
+The source list represents native retrieved documents, not a fabricated
+per-claim marker mapping. Native inline markers remain unchanged.
+
+Completed empty native output produces the fixed message "I couldn't find
+accessible information for that question" without protected document names.
+This is not a claim that the service returned an explicit authorization denial.
+Malformed, unsupported, conflicting, or unlinked nonempty grounding fails
+explicitly and does not become an empty/denied result. Fixed operational
+grounding receipts retain only call/record/link counts and allowlisted URI
+field-path counts, never IDs, source URLs, titles, passages, or model text.
+
 Opt-in tracing starts once in the WSGI worker using
 `KNOWLEDGE_TELEMETRY_CONNECTION_STRING` and the existing managed identity.
 The exporter credential is separate from the SDK read's delegated user

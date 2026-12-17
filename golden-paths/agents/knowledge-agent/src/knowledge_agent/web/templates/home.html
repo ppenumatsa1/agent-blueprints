@@ -40,8 +40,9 @@
           </form>
           {% if answer %}
             <h3>Answer</h3><div class="answer" tabindex="0" aria-label="Agent answer">{{ answer.text }}</div>
-            <h3>Sources</h3>
+            <h3>Source documents</h3>
             {% if answer.citations %}
+              <p>Links returned by native retrieval. Inline reference markers are preserved, not remapped.</p>
               <ul>{% for citation in answer.citations %}
                 <li><a href="{{ citation.url }}" target="_blank" rel="noopener noreferrer">{{ citation.name }}</a></li>
               {% endfor %}</ul>

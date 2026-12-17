@@ -12,6 +12,7 @@ from openai import APIStatusError
 from knowledge_agent.iq_diagnostics import native_mcp_error_present, summarize_mcp_calls
 from knowledge_agent.preflight import AzureReader, ReadFailure, collect
 from knowledge_agent.web.diagnostics import NativeDiagnostic, summarize_answer
+from knowledge_agent.web.grounding import native_grounding
 from knowledge_agent.web.identity import DelegatedCredential, DownstreamConsentRequired, token
 
 
@@ -168,9 +169,19 @@ def answer(
                 raise ReadFailure(None, "UnsuccessfulNativeToolCall")
         if native_mcp_error_present(response.output) is True:
             raise ReadFailure(None, "UnsuccessfulNativeToolCall")
-        if response.status != "completed" or not response.output_text:
+        if response.status != "completed":
             raise ReadFailure(None, "IncompleteAgentResponse")
-        citations: list[Document] = []
+        grounding = native_grounding([item.model_dump() for item in response.output], source_url)
+        if grounding is not None and grounding.record_count == 0:
+            result = Answer("I couldn't find accessible information for that question.", ())
+            if diagnostic:
+                diagnostic.answer = summarize_answer(
+                    result.text, 0, settings.MCP_DIAGNOSTIC_EXPECTATIONS
+                )
+            return result
+        if not response.output_text:
+            raise ReadFailure(None, "IncompleteAgentResponse")
+        citations = [Document(name, url) for name, url in grounding.sources] if grounding else []
         for item in response.output:
             data = item.model_dump()
             if data.get("type") != "message" or data.get("status") != "completed":

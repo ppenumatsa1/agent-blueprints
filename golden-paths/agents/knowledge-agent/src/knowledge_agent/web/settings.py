@@ -118,5 +118,6 @@ LOGGING = {
         "httpx": {"level": "WARNING"},
         "knowledge_agent.web.diagnostics": {"level": "INFO"},
         "knowledge_agent.web.tracing": {"level": "INFO"},
+        "knowledge_agent.web.grounding": {"level": "INFO"},
     },
 }

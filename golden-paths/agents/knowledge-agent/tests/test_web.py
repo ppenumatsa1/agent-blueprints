@@ -585,6 +585,56 @@ class WebBoundaryTests(TestCase):
             agent_name="synthetic-agent", timeout=60, max_retries=0
         )
 
+    @patch("knowledge_agent.web.views.documents", return_value=[])
+    @patch("knowledge_agent.web.services.AIProjectClient")
+    @patch("knowledge_agent.web.services.token")
+    def test_native_document_sources_escape_titles_and_empty_result_suppresses_model_text(
+        self, token: Mock, project: Mock, documents: Mock
+    ) -> None:
+        runtime = project.return_value.__enter__.return_value.get_openai_client.return_value
+        runtime = runtime.__enter__.return_value
+        runtime.conversations.create.return_value.id = "synthetic-conversation"
+        row = {
+            "id": "native-record",
+            "content": "Supporting body.",
+            "title": "<script>Source</script>",
+            "url": "https://synthetic.sharepoint.com/source.pdf",
+            "metadata": "{}",
+            "knowledgeSourceIndex": 0,
+        }
+        for raw in (json.dumps({"documents": [row]}), "\n"):
+            runtime.responses.create.return_value = SimpleNamespace(
+                status="completed",
+                output_text="private-model-canary \u30105:0\u2020source\u3011",
+                output=[
+                    McpCall.model_validate(
+                        {
+                            "type": "mcp_call",
+                            "id": "native-call",
+                            "server_label": "knowledge",
+                            "name": "knowledge_base_retrieve",
+                            "arguments": '{"query_variants":["Question"]}',
+                            "status": "completed",
+                            "output": raw,
+                        }
+                    )
+                ],
+            )
+            response = self.client.post("/", {"question": "Question"})
+            self.assertEqual(response.status_code, 200)
+            if raw.strip():
+                self.assertContains(response, "&lt;script&gt;Source&lt;/script&gt;")
+                self.assertNotContains(response, "<script>Source</script>")
+                self.assertContains(response, 'rel="noopener noreferrer"')
+                self.assertContains(response, "\u30105:0\u2020source\u3011")
+                self.assertContains(
+                    response, "Inline reference markers are preserved, not remapped."
+                )
+            else:
+                self.assertContains(response, "couldn&#x27;t find accessible information")
+                self.assertNotContains(response, "private-model-canary")
+                self.assertNotContains(response, "https://synthetic.sharepoint.com/source.pdf")
+
     @patch("knowledge_agent.web.services.AIProjectClient")
     @patch("knowledge_agent.web.services.token")
     def test_native_agent_conversation_is_fresh_then_reused_not_legacy_project_id(
@@ -665,7 +715,7 @@ class WebBoundaryTests(TestCase):
                 )
                 with self.assertLogs("knowledge_agent.web.diagnostics", level="INFO") as logs:
                     response = self.client.post("/", {"question": "private-question-canary"})
-                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.status_code, 503 if output else 200)
                 self.assertEqual(len(logs.records), 1)
                 message = logs.records[0].getMessage()
                 record = json.loads(message)
@@ -686,10 +736,13 @@ class WebBoundaryTests(TestCase):
                 self.assertFalse(record["parse_valid"])
                 self.assertIsNone(record["result_count"])
                 self.assertIsNone(record["reference_count"])
-                self.assertEqual(record["answer"]["finance_filename_matches"], 1)
-                self.assertIsNone(record["answer"]["hr_filename_matches"])
-                self.assertEqual(record["answer"]["native_citation_marker_count"], 1)
-                self.assertEqual(record["answer"]["rendered_url_citation_count"], 0)
+                if output:
+                    self.assertIsNone(record["answer"])
+                else:
+                    self.assertEqual(record["answer"]["finance_filename_matches"], 1)
+                    self.assertIsNone(record["answer"]["hr_filename_matches"])
+                    self.assertEqual(record["answer"]["native_citation_marker_count"], 1)
+                    self.assertEqual(record["answer"]["rendered_url_citation_count"], 0)
                 self.assertNotIn("private", message)
 
     def test_answer_metadata_does_not_infer_sources_from_text_or_partial_filenames(self) -> None:
