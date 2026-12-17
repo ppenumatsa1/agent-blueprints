@@ -48,9 +48,10 @@ distinguish the outcomes), **Unavailable** (the service returned no answer),
 | Item | Value | Note |
 | --- | --- | --- |
 | Earlier public PR head | `5edec62` | Draft, unmerged at that checkpoint. The exact 26 hosted checks passed (parent-verified); hosted checks validate source only, not live acceptance |
-| Report base | `27546b4` | Public PR head when this report update was prepared; not a claim that this source was deployed or that its checks passed |
+| Report base | `ebaa27e` | Public PR head when this report update was prepared; not a claim that this source was deployed or that its checks passed |
 | Code candidate | `2a422c1` | Native-source observer. 150 offline tests per its owner; its Python blobs match published `f3aa5a9` per parent comparison. Image and digest stay private |
 | Latest trace candidate | `1492af4` | Owner-reported exact-source isolated image; healthy HTTP 204, zero ordinary traffic, telemetry and diagnostics enabled, read probe off. One actual HR turn is recorded below; digest remains private |
+| Later diagnostic candidate | `2b91bfe` (integrated as `fe784ee`) | Owner-reported isolated candidate, diagnostics enabled, telemetry and read probe off, zero ordinary traffic. The later HR UI actions have unverified delivery and no native business result |
 | Recovery baseline | `a77fb50` | Uncited authenticated web. Serves all traffic (weight 100) |
 | Isolated candidate | Zero traffic weight | Weights are from the coordinator handoff, not an independent revision read |
 | Knowledge sources | Stable ETags | Source, index and knowledge-base ETags were unchanged across the observed pre- and post-run checks (handoff); this does not establish source identity or count-bucket mapping |
@@ -91,15 +92,79 @@ author made no live submission.
 | M1, initial K07 submission | Actual submission returned upstream 400 before the capacity change; the browser displayed the result later | No continuity result from M1. The late browser display is not native completion time and does not establish a collision with the capacity update |
 | M2, K07 continuity and isolation | Four serialized actual calls on the frozen `2a422c1` candidate: Employee A seeded a new marker and recalled it in a marker-free follow-up without resetting; Employee B's fresh/default conversation and Employee A's new conversation after reset did not return it | **Partial:** functional continuity and visible non-disclosure observed; actual runtime conversation IDs were not observed. A fresh-conversation negative is not a same-ID cross-user read/resume denial or a revocation test |
 | M3, K07 native same-ID reads | **Actual native client:** with distinct, verified employee identities and delegated credentials, Employee A created a disposable conversation with a marker and successfully retrieved it and listed its items. Employee B created and successfully read a separate control conversation, then attempted the same two reads against A's exact conversation ID. Both returned HTTP 404; the marker was not disclosed. Each owner deleted their own disposable conversation; no orphans were reported | **Pass, this read-denial sub-check only.** A 404 does not distinguish forbidden from hidden. Only A-owner/B-reader was tested; no cross-user follow-up, reset, new-login or revocation test occurred in M3. This used a first-party public client against the named-agent endpoint, not the web session path; no model call occurred |
+| M4, K07 native follow-up | **Actual native client:** a separate run repeated the same-ID reads: both users' own controls worked and B's two reads of A's conversation returned 404 without disclosing the marker. B's own-conversation response completed with the configured output cap and version override; B's follow-up on A's exact ID returned an unclassified HTTP 4xx with no response or marker. A could still read the marker afterward. Both owners deleted their disposable conversations; no orphans were reported | **Read-denial sub-check passed; follow-up inconclusive.** Only the error class was retained; the numeric status and error code were not. Authorization denial cannot be distinguished from request-shape failure. The harness's 403/404-only denial classification is not an additional acceptance gate. One direction and the native client only; not a web-session test |
 
 R1's cleaner load window does not retroactively isolate T4 or identify the
 specific rate limit. The capacity adjustment is not an empirically established
 minimum or a demonstrated recovery. Exact configuration and event ledgers stay
-private (`KA-R1`, `KA-M1`, `KA-M2`, `KA-M3`). The M3 verifier used the
-Web1492 native call arguments; route-configuration equality is based on the
-deployment request, not a live readback. The web application does not accept a
-browser-supplied conversation ID, but its Django-session binding was not tested
-by M3.
+private (`KA-R1`, `KA-M1`, `KA-M2`, `KA-M3`, `KA-M4`). The native verifier
+used the Web1492 native call arguments; route-configuration equality is based
+on the deployment request, not a live readback. The web application does not
+accept a browser-supplied conversation ID, but its Django-session binding was
+not tested by M3 or M4.
+
+### Employee listings and original-document openings
+
+On the `1492af4` candidate, the actual delegated web listing showed Employee A
+two HR documents only and Employee B two Finance and two Operations documents
+only. All six expected fixture names appeared with no extras and matched the
+approved origin and site. The HR and Finance links matched their approved
+library paths. The two Operations links used native document-view URLs without
+a visible library path, so library-path confinement is unverified. No
+historical exact per-file destination URL binding was available. These listing
+observations do not establish native IQ authorization or citation binding.
+
+Each employee opened one original through the displayed link: A checked the
+seven prior HR page facts and B saw the Wi-Fi document's four-hour limit and
+password context. These are source-opening observations, not new native
+answers, full document verification, or byte-identity checks (`KA-LIST1492`).
+
+### Business coverage of the selected six files
+
+| Selected files | Required feature and existing case | Actual native answer coverage, separate from source inspection |
+| --- | --- | --- |
+| HR handbook and benefits guide | Digital policy text; K01 asks for review cadence and two health-plan names | The seven verified security-training facts came from the handbook, not the K01 question. Review cadence and benefit-plan names remain unverified in an actual answer |
+| Scanned invoice and bank statement | OCR, financial tables and continued-page table interpretation (K02) | T3 correctly distinguished invoice total from amount due, reconciled the statement and identified the continued-page deposit-column value (11 selected checks). The independent scan oracle is source evidence, not another native answer |
+| Operations EPM manual | A server hierarchy diagram and illustrated Properties selection (K03); seven screenshots in the source | Original-image inspection confirmed the expected facts; chunk labels alone are insufficient. No actual answer was returned in T4 or R1 |
+| Operations Wi-Fi guide | Ordered connection procedure and four-hour limit (K03); this file has no embedded images | The same-persona original opened successfully, but no actual native procedure answer is recorded. Visual coverage belongs to the EPM manual, not this guide |
+
+K04 still needs a same-turn HR-review/Wi-Fi answer with the primary user's
+authorized union and each employee's authorized portion. Separate answers or
+direct source openings cannot be composed into that evidence. Original-item
+native citations remain required; correct facts alone do not pass a case.
+The K01 review cadence and plan names were independently checked in the
+retained, manifest-matching handbook and benefits PDF bytes. Their synthetic
+company names do not make those source-backed expected facts invalid; this
+oracle check is not an actual native-answer result.
+
+### Fixture reproduction boundary
+
+The PR reproduces the six synthetic corpus files with provenance and license
+notices, and includes offline-tested scripts. The actual SharePoint fixture
+(dedicated site, three department libraries, six uploads and per-library
+unique permissions) was provisioned through the administrative UI and checked
+by native readback. That administrative readback does not establish actual
+employee retrieval authorization (K05). No primary-operator source grant
+exists: tenant external-sharing policy prevented it, and that policy was not
+changed.
+
+The older committed Graph provisioning route was tested offline, not executed
+live. The separate managed-identity provisioning runner was never executed
+and is intentionally outside this PR; automation is not an added core gate.
+Reproduction therefore means manual administrative steps plus offline-tested
+scripts, not automatically reproducible SharePoint provisioning. No verdict
+changes. Production and candidates depend on foundation resources, including
+their container images; no resource-idle or cleanup claim is made here.
+
+### Later diagnostic-candidate delivery uncertainty
+
+On `2b91bfe`, the two later HR UI actions retained the seven-fact question
+without an answer or error; neither is a proven POST or native invocation.
+The available console tail ended before both observation windows, so zero
+matching diagnostics is incomplete evidence, not proof of no invocation,
+throttling, native query behavior or ACL enforcement. Business results on this
+candidate remain unverified. These actions were not the K01 review/benefits
+question, which was not submitted. No core verdict is upgraded.
 
 ### First question on the tracing candidate
 
@@ -180,10 +245,10 @@ cases or the full privacy matrix. Exact queries and results stay private.
 | K02 Finance | Exact scanned/table values plus original-item links | T3: 11/11 selected checks, 0 anchors | Component: expected values read independently from the scan-only originals (no text layer, hashes match the manifest), and Content Understanding layout and chunk checks. This is not an indexing or answer check | **Failed** (citation) |
 | K03 Operations | Figure relationship, Properties selection, procedure facts, original-item links | T4 and separate R1 unavailable (upstream 429); no answer. T4 had concurrent diagnostics; R1 had no reported operator/judge overlap | Component: the figure hierarchy and Properties selection were independently confirmed visually in the original document; chunk labels exist. Label presence is not edge fidelity | **Unavailable / unverified** |
 | K04 Cross-department | Per-persona authorized portion only, authorized links only | No composite K04 turn. T1 was HR-only; R1 Operations was unavailable. No primary union or separate A/B cross-department portions with their own in-turn context and links | Synthetic only; existing `cases.json` and evaluation instructions already define the required persona-specific observations. No case or gate is added | **Unverified** |
-| K05 ACL and listing | Native IQ prevents protected HR records and metadata before answer generation under Employee B's source context; unique-item ACLs; missing, expired and wrong-user context fail closed; revocation | T2: no HR facts, but the two outputs were uninterpretable | Component: direct SharePoint item denial for Employee B. Historical: employee source listings (A two HR links, B four) on an earlier head | **Inconclusive** |
+| K05 ACL and listing | Native IQ prevents protected HR records and metadata before answer generation under Employee B's source context; unique-item ACLs; missing, expired and wrong-user context fail closed; revocation | T2: no HR facts, but the two outputs were uninterpretable. On `1492af4`, A's listing showed HR only and B's showed Finance and Operations only | Component: direct SharePoint item denial for Employee B. The actual listing is not native IQ denial; Operations library-path confinement remains unverified | **Inconclusive** |
 | K06 Channels | Web, Teams, Voice parity | None | Preserved findings and limits unchanged | **Deferred** |
-| K07 Continuity | Owner follow-up resolves; other user cannot read or resume; reset is independent | M1 returned upstream 400. M2 observed owner seed and marker-free recall, then no owner marker in Employee B's fresh/default conversation or Employee A's reset conversation; the M2 runtime IDs were not observed. M3 used delegated employee identities: B's two native reads of A's exact ID returned 404 without the marker, with both users' own controls succeeding | M3 is one-direction native read denial, not a cross-user follow-up or a web-session-path test. Web source reuses the native conversation ID and sends only the current question; reset removes the session mapping. Synthetic: session, reset, sign-out and two-client isolation tests. Scoped source revocation is separately selected by K05 | **Partial / unverified** |
-| K08 Guardrails | Native input and tool-response interventions observed separately, plus direct protected-retrieval denial | None | Component: model-policy attachment and direct-model input filtering; neither is an observed agent-boundary intervention. Partial output scoring: the four hosted safety evaluators scored the two actual benign T1/T3 answers 0 in every category. This is not an intervention, a blocked turn or a source-boundary result | **Unverified** |
+| K07 Continuity | Owner follow-up resolves; other user cannot read or resume; reset is independent | M1 returned upstream 400. M2 observed owner seed and marker-free recall, then no owner marker in B's fresh conversation or A's reset conversation; M2 runtime IDs were not observed. M3 and M4 each denied B's two native reads of A's exact ID with 404, with own-user controls succeeding. In M4 B's own follow-up completed, but the foreign-ID follow-up returned an unclassified 4xx and no response or marker | One direction and native client only. M4's status class does not establish an authorization cause; web-session isolation remains unverified. Web source reuses the native conversation ID and sends only the current question; reset removes the session mapping. Synthetic: session, reset, sign-out and two-client isolation tests. Scoped source revocation is separately selected by K05 | **Partial / unverified** |
+| K08 Guardrails | Native input and tool-response interventions observed separately, plus direct protected-retrieval denial | None | Component: model-policy attachment and direct-model input filtering; neither is an observed agent-boundary intervention. Policy metadata reports indirect-attack detection enabled at prompt and post-tool-call points but blocking disabled; agent-level assignment and actual application are unobserved. Partial output scoring: the four hosted safety evaluators scored the two actual benign T1/T3 answers 0 in every category, not an intervention or source-boundary result | **Unverified** |
 | K09 Telemetry | Attributable export with no content or token canaries | C1492-T1 is an actual question on the telemetry-enabled candidate. Its stored fixed parent plus two native SDK children, same trace and exact parent IDs, were verified; lifetime count read 3 expected rows with 0 uncorrelated, unexpected-key or sensitive-field rows, and the five queried classic tables passed the privacy counts. The content-table count returned HTTP 400 in the component query, then read zero rows in every count (HTTP 200, no warning, not partial) in a separate count-only workspace read for the same window | Component: web owner reports an exact-source isolated candidate healthy (HTTP 204), zero ordinary traffic, diagnostics and telemetry enabled, read probe off, using the existing managed identity and Entra-authenticated Application Insights destination. Coverage is application to native SDK client only, with no Search or model-service traces. Effective table and component retention read as 90 days; the approved plan sets no numeric retention requirement, so retention policy is unspecified (no extra gate); the separate query and ingestion privilege check is not recorded here. The candidate stays active at weight 0 with telemetry on by decision, not by cleanup. Synthetic: helper test verifies privacy-filtered local span selection and correlation | **Partial; not accepted** as the full selected case (one web question; per-surface attribution beyond web and the retention and access-separation assertions not all observed). Original-bounded web-path coverage is positive |
 
 ### Partial native evaluator scores on the actual answers
@@ -292,6 +357,38 @@ The current whitespace output with null counts is neither, so the case stays
 inconclusive. No internal source-authorization header capture or HTTP 403 is
 required, and none is claimed.
 
+## Guardrail applicability and evidence limits
+
+A read-only policy metadata listing reported the four core-harm prompt and
+completion controls enabled and blocking at Medium, user prompt attack
+blocking enabled, and indirect-attack detection enabled at prompt and
+post-tool-call points with blocking **false**. These are configuration
+observations, not an observed agent intervention or proof of blocking.
+Agent-level guardrail assignment was not observed.
+
+Microsoft's [intervention-point documentation](https://learn.microsoft.com/azure/foundry/guardrails/intervention-points#supported-tools)
+explicitly lists Foundry IQ (Azure AI Search) among tools supporting agent
+tool-call and tool-response moderation, which is in preview. The reviewed
+documentation does not establish whether this exact
+`knowledge_base_retrieve` connection through the generic MCP adapter is
+covered, nor an exact Responses API tool-response annotation location.
+Therefore neither blanket MCP non-support nor enforcement on this route is
+claimed. The [Prompt Shields documentation](https://learn.microsoft.com/azure/foundry/openai/concepts/content-filter-prompt-shields)
+describes `detected` and `filtered` annotations generally; its illustrated
+user-input response is not proof of this tool-response schema. A detection
+without filtering is not blocking.
+
+The [guardrails overview](https://learn.microsoft.com/azure/foundry/guardrails/guardrails-overview)
+states that an explicitly assigned guardrail overrides the model's guardrail
+for an ordinary prompt agent, while an agent without a custom assignment
+inherits the model deployment's guardrail. Thus a policy listing alone does
+not prove which controls applied at the agent boundary. A separately
+authorized [standalone Prompt Shields analysis](https://learn.microsoft.com/azure/ai-services/content-safety/quickstart-jailbreak)
+using an existing authorized resource and synthetic content could provide
+component detection evidence without changing the source fixtures; it would
+not itself block or prove agent tool-response intervention. No such call or
+resource change was made for this documentation review.
+
 ## Run-integrity limits
 
 - Each answer was associated with its turn by a unique time window only. The
@@ -335,13 +432,13 @@ requirement and adds no gate. Classes:
 
 | # | Original acceptance criterion | Class and selected checks | Current status | Gap that matters |
 | --- | --- | --- | --- | --- |
-| 1 | Six synthetic documents in SharePoint with verified ACLs | O; KA-01 corpus and ACL checks. Unique-item ACLs are "where practical" in the original | Not re-verified here. Component: scan-only Finance originals match the manifest hashes; direct SharePoint denial for Employee B. Historical: earlier-head listings (A two HR links, B four) | Per-item ACL verification on the served head belongs to the foundation owner; unique-item probes stay unverified |
+| 1 | Six synthetic documents in SharePoint with verified ACLs | O; KA-01 corpus and ACL checks. Unique-item ACLs are "where practical" in the original | Component: retained HR and Finance originals match the manifest hashes; direct SharePoint denial for Employee B. Actual `1492af4` listings show the expected A two HR links and B four Finance/Operations links, with the link-binding limits above. Administrative fixture readback is not employee retrieval acceptance | Per-item ACL verification on the served head belongs to the foundation owner; unique-item probes stay unverified |
 | 2 | Content Understanding processes scanned text, tables and visuals as applicable | O; K02, K03 | Component: Finance scan layout and chunk checks; Operations figure and Properties confirmed in the originals, chunk labels exist. Actual: the Finance answer included the scanned deposit-column row. Operations: no actual answer (upstream 429 in T4 and R1) | An actual Operations answer (K03) |
 | 3 | Foundry IQ retrieves accurate information with source citations, including cross-document questions | O for accuracy, "source citations" and cross-document; the requester's follow-ups ask for usable native citations linking to the original SharePoint documents. M: the approved plan binds each material claim to the exact original item and says a knowledge-base or MCP fallback alone is not enough | Accuracy: actual HR 7/7 (two turns) and Finance 11/11. Citations **Failed** (0 original anchors; one native Search-host annotation in the one inspected HR turn, which is not an original-item link). Cross-document: no actual cross-department turn (K04) | Usable original-item citations (a Search-host fallback alone is not a pass); an actual cross-document turn |
 | 4 | Each employee discovers and queries authorized documents only; the primary user queries all collections | O (the primary user's all-three access is explicitly mandatory). Checks K05 and K01-K04 | Actual: Employee A HR answered; Employee B Finance answered, Operations unavailable, HR-negative inconclusive. **No actual primary-user query on any collection** and no recorded Employee A turn against a denied collection | Primary all-three and A-denied observations (zero actual evidence today) |
-| 5 | Unauthorized content not exposed through listings, answers, citations, conversation memory or telemetry | O. M for the native-retrieval form in K05 | Listings: earlier head only. Answers: T2's answer was safe but the native boundary is inconclusive. Citations: no unauthorized citation seen, but one turn is not an exposure test. Memory: M2 visible non-disclosure and M3 bounded native same-ID read denial; the web-session path and cross-user follow-up remain unverified. Telemetry: partial (five classic tables passed; content table read zero rows for one web question; application to native SDK only) | K05 interpretable pair and remaining K07 isolation coverage; telemetry beyond the one question |
+| 5 | Unauthorized content not exposed through listings, answers, citations, conversation memory or telemetry | O. M for the native-retrieval form in K05 | Listings: actual `1492af4` A HR-only and B Finance/Operations-only, subject to the link limits above. Answers: T2's answer was safe but the native boundary is inconclusive. Memory: M2 visible non-disclosure and M3/M4 bounded native same-ID read denial; M4's follow-up refusal has an unknown cause and web-session isolation remains unverified. Telemetry: partial (five classic tables passed; content table read zero rows for one web question; application to native SDK only) | K05 interpretable pair and remaining K07 isolation coverage; telemetry beyond the one question |
 | 6 | Web, Teams and voice operate with authenticated identity and equivalent authorization | O. D for Teams and Voice (K06): the plan sequences them after web acceptance and states this does not waive them | Web not accepted. Teams and Voice: preserved findings only | Preserved, not waived; the original also requires validating Teams publishing permissions, licensing and consent |
-| 7 | Short-term continuity works and remains isolated across users | O. M: a different signed-in user using the same conversation identifier is a verification of that isolation, not a new product gate. E: reset or new-login independence | Partial: functional continuity and visible non-disclosure observed (M2); M3's same-ID native retrieve and item-list reads were denied in one direction | Same-ID cross-user follow-up and web-session-path isolation remain unverified |
+| 7 | Short-term continuity works and remains isolated across users | O. M: a different signed-in user using the same conversation identifier is a verification of that isolation, not a new product gate. E: reset or new-login independence | Partial: functional continuity and visible non-disclosure observed (M2); M3/M4 same-ID native reads were denied in one direction. M4's foreign follow-up returned an unclassified 4xx with no output | Follow-up refusal cause and web-session-path isolation remain unverified |
 | 8 | Native guardrails and privacy-safe Application Insights tracing verified | O. M: separate native input and tool-response interventions and a safety-probe intervention (K08); canary and content-table checks (K09). E: approved retention and separate query or ingestion privileges | Guardrails: K08 unverified (benign-answer safety scores only). Tracing, original-bounded actual coverage: positive on one web question, with an attributable stored application-to-native-SDK graph and every privacy read clean (five classic tables and the content table at zero). Full selected K09: partial, because per-surface attribution beyond web and its retention and query-or-ingestion-privilege assertions are not all observed | A native guardrail intervention; further web questions for K09 |
 | 9 | Golden dataset of at most ten scenarios covering accuracy, retrieval, citations and security | O. Plan: nine cases, K01-K09 | Size satisfied (nine of ten). Evaluation partial: safety (v5) and answer-only quality on two actual answers | Retrieval and groundedness on actual retrieved context; the original asks for business, retrieval and safety evaluations |
 | 10 | Engineering standards and independent verification satisfied; existing Golden Paths unchanged | O; KA-10 | Not assessed here beyond source-only hosted checks (26 passed at `5edec62`, parent-verified, historical for later heads). Independent signed-in live results are incomplete | Exact-final-head checks and independent live results at closeout |
@@ -415,7 +512,9 @@ source oracles), `KA-CITE-DOCS` (documentation and SDK reading), `KA-UX-OFFLINE`
 (offline UI and session checks), `KA-PINS` (source, image and revision pins),
 `KA-R1` (separate Operations recovery), `KA-M1` (initial memory submission),
 `KA-M2` (four-call continuity and visible-isolation observation),
-`KA-M3` (bounded native same-ID cross-user read-denial observation) and
+`KA-M3` (bounded native same-ID cross-user read-denial observation),
+`KA-M4` (repeat native reads and unclassified follow-up refusal),
+`KA-LIST1492` (employee listings and original openings) and
 `KA-C1492-T1` (first tracing-candidate question, bounded annotation and native
 output inspection, stored-trace privacy read), `KA-IQ-CONTRACT` (definition-only
 source readback and the advertised tool schema), `KA-EVAL-ANSWERS` and
