@@ -49,7 +49,7 @@ authorized native work; none of their cloud operations is triggered here.
 | K04 | Incomplete, duplicate, unexpected, or missing per-observation evaluator outputs cannot complete the submitted persona set. | Separate actual authorized employee portions and primary-user union, each with its own permitted context, expected facts and usable original-SharePoint-item native links for every authorized material claim. Judge averages do not excuse disclosure. |
 | K05 | A recognized empty retrieval suppresses model text/citations; a failed native tool rejects partial output without retries or sensitive logs. Loss of source delegation on a follow-up stops before another native call. Existing tests cover inaccessible Graph collections and wrong-account token rejection. | Employee B's restricted HR probe must show native IQ prevents the protected record/metadata reaching answer generation under the employee source context: observe a supported native denial or completed retrieval with zero HR records. Answer refusal/filtering and direct SharePoint denial alone are not acceptance. Also verify actual direct source/IQ allow-deny, unique-item ACLs, denied versus nonexistent probes, missing/expired/wrong-user context and scoped revocation. |
 | K06 | Deferred channel-parity follow-on; the existing case is preserved, not redefined or executed by this slice. | Resume web/Teams/Voice equivalence after core web acceptance and stabilization. No channel acceptance is claimed here. |
-| K07 | Composed requests reuse only their own session's native conversation, isolate two clients, route a post-reset turn to a new conversation and isolate sign-out. No native conversation deletion is invoked. | Actual owner seed/recall, reset and independent-user negative checks; protected native same-ID read/resume denial. Session separation is not native ownership authorization, deletion or a retention guarantee. |
+| K07 | Composed requests reuse only their own session's native conversation, isolate two clients, route a post-reset turn to a new conversation and isolate sign-out. No native conversation deletion is invoked by these local tests. | Actual owner seed/recall, reset and independent-user negative checks were observed. A separate delegated native-client test denied both cross-user reads of the same ID with 404 in one direction; cross-user follow-up and the web-session path remain unverified. Session separation is not native ownership authorization or a retention guarantee. |
 | K08 | Failed tool output cannot become a completed answer, leak service text, or invoke a fallback/retry. Existing native evaluation serialization covers the four safety criteria. | Separately attributable native user-input and tool-response interventions on the served route, plus an allowed control and direct protected retrieval denial. A refusal, generic unavailable message, SDK schema, or judge score does not establish a guardrail decision. |
 | K09 | Existing tests exercise real SDK instrumentation and the pinned exporter with transport mocked, metadata projection on success/error, probe-versus-question separation, and count-checker failure/unverified paths. The composed failure check also rejects sensitive application logs. | Independently read stored metadata attributable to the selected actual operation; complete count-only privacy checks, retention, dedicated-resource isolation and separate read/ingest authority. Initialization, mock export, flush and an empty query are not ingestion proof. |
 
@@ -134,10 +134,13 @@ The existing private historical receipts remain unchanged and separate from
 these synthetic tests. They contain bounded functional answer observations,
 conversation continuity/reset/non-disclosure observations, an unavailable
 candidate turn, and functional recovery after rollback. They do not accept
-the current source snapshot or establish request-correlated cause, native
-same-ID authorization, general isolation, document-specific citation binding,
+the current source snapshot or establish request-correlated cause, general
+isolation, document-specific citation binding,
 native evaluation runs, guardrail interventions or stored trace ingestion.
 No historical native pass is fabricated or promoted by this document.
+The later native same-ID read-denial sub-check is separately reported in the
+[core acceptance report](core-acceptance-report.md); it does not establish
+cross-user follow-up denial or web-session isolation.
 
 Before any future native acceptance, the responsible owner must select the
 exact healthy served source/image and agent version, actual signed-in users,
