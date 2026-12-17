@@ -187,6 +187,7 @@ def summarize_native_source_references(
         return unknown
     marker_ids: set[str] = set()
     file_ids: set[str] = set()
+    marker_occurrences = 0
     blocks = annotations_seen = 0
     for item in output:
         if item.get("type") != "message" or item.get("status") != "completed":
@@ -203,9 +204,11 @@ def summarize_native_source_references(
             text, annotations = block.get("text"), block.get("annotations")
             if not isinstance(text, str) or len(text) > MAX_JSON_LENGTH:
                 return unknown
-            marker_ids.update(
+            references = [
                 match.group()[1:].split("\u2020", 1)[0] for match in _CITATION_MARKER.finditer(text)
-            )
+            ]
+            marker_occurrences += len(references)
+            marker_ids.update(references)
             if (
                 blocks > MAX_RECORDS
                 or not isinstance(annotations, list)
@@ -235,12 +238,16 @@ def summarize_native_source_references(
             "metadata_ref_id_marker_original_url",
             "document_id_sdk_file_original_url",
             "ambiguous_original_url_records",
+            "duplicate_document_ids",
+            "duplicate_metadata_ref_ids",
         ),
         0,
     )
     fields = dict.fromkeys(("item_url", "metadata_spo_item_weburi", "citationUrl", "ref_id"), 0)
     urls = dict.fromkeys(("document_url", "item_url", "metadata_spo_item_weburi", "citationUrl"), 0)
     hosts = dict.fromkeys(_URL_HOST_CLASSES, 0)
+    document_ids: set[str] = set()
+    metadata_reference_ids: set[str] = set()
     for item in output:
         if item.get("type") != "mcp_call":
             continue
@@ -282,6 +289,11 @@ def summarize_native_source_references(
             originals = {value for value in allowed.values() if value is not None}
             counts["ambiguous_original_url_records"] += len(originals) > 1
             document_id, reference_id = record["id"], metadata.get("ref_id")
+            counts["duplicate_document_ids"] += document_id in document_ids
+            document_ids.add(document_id)
+            if isinstance(reference_id, str):
+                counts["duplicate_metadata_ref_ids"] += reference_id in metadata_reference_ids
+                metadata_reference_ids.add(reference_id)
             equalities = {
                 "document_id_marker": document_id in marker_ids,
                 "metadata_ref_id_marker": isinstance(reference_id, str)
@@ -291,6 +303,13 @@ def summarize_native_source_references(
             for key, matched in equalities.items():
                 counts[key + "_exact"] += matched
                 counts[key + "_original_url"] += matched and len(originals) == 1
+    counts.update(
+        marker_reference_occurrences=marker_occurrences,
+        distinct_marker_references=len(marker_ids),
+        distinct_sdk_file_references=len(file_ids),
+        distinct_document_ids=len(document_ids),
+        distinct_metadata_ref_ids=len(metadata_reference_ids),
+    )
     return {
         "inspected": True,
         "counts": counts,

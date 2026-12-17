@@ -109,7 +109,9 @@ JSON string in memory. It counts only fixed known fields (`item_url`,
 `metadata_spo_item_weburi`, `citationUrl`, `ref_id`), original-host URL fields,
 and exact document-ID or native metadata-reference-ID equality against native
 marker references and SDK `file_citation.file_id`. No normalization, ordinal,
-filename or substring joins are used. Per-record conflicting original URLs
+filename or substring joins are used. Distinct reference/ID and repeated
+document-ID/metadata-reference-ID counts distinguish repeated matches from
+unique identities. Per-record conflicting original URLs
 are counted separately. Positive equality counts alone do not establish a
 documented binding, cross-record uniqueness, retrieval authorization, or
 permission to render a source; this observation does not change rendering.

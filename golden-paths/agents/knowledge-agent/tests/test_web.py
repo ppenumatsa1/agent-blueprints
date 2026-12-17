@@ -1186,10 +1186,22 @@ class WebBoundaryTests(TestCase):
         self.assertEqual(result["counts"]["metadata_ref_id_marker_original_url"], 1)
         self.assertEqual(result["counts"]["document_id_sdk_file_original_url"], 1)
         self.assertEqual(result["counts"]["ambiguous_original_url_records"], 1)
+        self.assertEqual(result["counts"]["distinct_document_ids"], 5)
+        self.assertEqual(result["counts"]["duplicate_document_ids"], 0)
+        self.assertEqual(result["counts"]["distinct_marker_references"], 1)
         self.assertEqual(result["original_url_fields"]["item_url"], 2)
         self.assertEqual(result["url_host_class_counts"]["sharepoint_allowlisted"], 5)
         self.assertNotIn("private", json.dumps(result))
         self.assertNotIn("https:", json.dumps(result))
+        records.append(records[0])
+        output[0]["output"] = json.dumps({"documents": records})
+        duplicate = summarize_native_source_references(
+            output, original_url=source_url, classify_url=annotation_url_observation
+        )
+        self.assertEqual(duplicate["counts"]["document_id_marker_exact"], 2)
+        self.assertEqual(duplicate["counts"]["distinct_document_ids"], 5)
+        self.assertEqual(duplicate["counts"]["duplicate_document_ids"], 1)
+        self.assertEqual(duplicate["counts"]["duplicate_metadata_ref_ids"], 1)
         for raw in ('{"documents":', "\n", '{"documents":[],"documents":[{}]}'):
             output[0]["output"] = raw
             unknown = summarize_native_source_references(
