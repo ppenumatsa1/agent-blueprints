@@ -80,6 +80,11 @@ Apply the lesson when choosing a delivery approach:
   Documented steps, administrator metadata, and a user-reported upload are not
   substitutes for the applicable live acceptance evidence.
 
+Apply the same outcome-led approach to delegation using the
+[delivery practices](../standards/engineering-standards.md#delivery-practices):
+assign end-to-end outcomes and keep independent, authorized work moving,
+rather than treating completed coding tasks as delivered capabilities.
+
 This lesson changes no maturity controls, consent or sharing policies, security
 requirements, or acceptance criteria. Any implementation or cloud changes
 remain separately scoped and authorized.

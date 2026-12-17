@@ -5,6 +5,20 @@ Past targets, commands, and statements of pending work describe their original
 scope. They are not current instructions, authorization, or gate results.
 See the [master checklist](master-checklist.md#current-work) for current work.
 
+## 2026-12-16 - Outcome-led workstream ownership
+
+Extended the existing advisory delivery practices rather than adding another
+policy: workers own outcomes through implementation, deployment, and
+verification; the coordinator continuously redistributes ready work. Workers
+remain productive while independent, authorized work is available, and a
+blocked dependency does not hold unaffected deployments. Escalation is for
+genuine human intervention; progress is measured in working, deployed and
+verified capabilities, not completed coding tasks.
+
+Linked this guidance from the existing POC automation lesson and updated its
+checklist entry. This documentation change adds no approval or maturity gate,
+authorizes no additional operation, and initiates no refactoring.
+
 ## 2026-12-16 - Knowledge Agent parallel integration checkpoint
 
 Integrated the native IQ create-only operator and separate connection module,
