@@ -443,6 +443,35 @@ remain separate from these results.
   model-role differences. A Studio panel, a trace span and a durable tool
   observation are distinct evidence.
 
+### December 16 LangGraph Alice and Bob provisioning
+
+The two signed-in test accounts could load Studio but received HTTP 403 on
+their first live submissions. The serving LangGraph API had enabled
+`Workflow.User`, `Order.Support`, and `Order.Supervisor` role definitions,
+but neither account had an assignment. The existing per-user Studio-to-API
+grants included all three workflow scopes; the two downstream grants were
+absent for both personas.
+
+The locked MAF API readback confirmed `Workflow.User` with `Order.Support`
+for Alice and with `Order.Supervisor` for Bob. Both had principal consent
+for API-to-Blueprint and for MAF's shared review/payment connection.
+Do not copy the latter scopes verbatim: LangGraph's selected policy gives
+Alice `Orders.Read` only at Business and Bob `Orders.Read`, `Payments.Read`,
+and `workflow.approve`. The shared Studio-to-API admission scope is separate.
+
+Azure application deployment uses existing registrations and does not
+reconcile human assignments. The designated pilot's separate identity setup
+did not include these two test personas, so a working pilot and defined app
+roles hid the omission. The [LangGraph access reconciler](../../golden-paths/workflows/langgraph/order-resolution/deployment/applications.md#provision-existing-alice-and-bob-accounts)
+now previews and applies only the selected per-user roles and consent against
+the exact isolated `app_users` deployment. It does not configure or use MAF.
+The LangGraph preview returned four missing role assignments and four missing
+principal grants; a preview against the locked MAF deployment refused the
+target. Apply and directory readback verified those eight changes on
+LangGraph only. Existing Studio grants were unchanged. This is not live
+workflow acceptance, and the eight passing Studio rule checks did not submit
+workflows. The protected summary paths remain disabled.
+
 ### ORS-005 continuation recovery
 
 A process interruption after the review claim could leave the original

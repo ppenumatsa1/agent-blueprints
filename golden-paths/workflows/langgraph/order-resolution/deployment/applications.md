@@ -178,6 +178,48 @@ hosted stage:
   through the verified Foundry boundary; never expose it as a generic HTTP
   endpoint.
 
+### Provision existing Alice and Bob accounts
+
+When distinct-user acceptance is selected for the hosted `app_users` POC,
+reconcile the two authorized test accounts explicitly. Role definitions,
+Studio consent, and a working pilot do not assign a role or consent to either
+persona. Run [configure-poc-access.ps1](configure-poc-access.ps1) from the
+project root with PowerShell 7 and an authenticated CLI in the selected
+tenant. Supply the verified Studio client ID and test account UPNs privately.
+
+```powershell
+$AccessTarget = @{
+    ResourceGroup = $ResourceGroup
+    NamePrefix = $NamePrefix
+    StudioClientId = $StudioClientId
+    AliceUpn = $AliceUpn
+    BobUpn = $BobUpn
+}
+.\deployment\configure-poc-access.ps1 @AccessTarget
+.\deployment\configure-poc-access.ps1 @AccessTarget -Apply
+```
+
+The first command is read-only. Apply only the reviewed changes. The script
+binds the target to the serving LangGraph configuration and the selected
+Studio redirect, refuses MAF or conflicting consent, and adds only missing
+assignments and exact `Principal` grants. It does not create users, grant
+tenant-wide consent, or remove permissions. Inspect again before retrying an
+unconfirmed write.
+
+| Account | API roles | Studio to API | API to Blueprint | Agent to Business |
+| --- | --- | --- | --- | --- |
+| Alice | `Workflow.User`, `Order.Support` | `workflow.read`, `workflow.write`, `workflow.approve` | `access_agent` | `Orders.Read` |
+| Bob | `Workflow.User`, `Order.Supervisor` | `workflow.read`, `workflow.write`, `workflow.approve` | `access_agent` | `Orders.Read`, `Payments.Read`, `workflow.approve` |
+
+`workflow.approve` on Studio-to-API is part of the existing shared
+workflow-admission contract. Alice does not receive the downstream review
+scope, payment scope, or supervisor role. An approved review also requires
+Business to authorize the bound payment. Consent is not an app-role
+assignment or proof of a tool result. The script does not enable summary
+paths or change Blueprint inheritance, Toolbox scopes, or database grants.
+After readback, both users must start fresh browser sign-ins before running
+the [manual cases](../verification/manual-testing.md#alice-and-bob-acceptance-in-the-isolated-app_users-deployment).
+
 ## 3. Pin the hosted and application release
 
 Follow the [native hosted publication contract](../docs/hosted-publication.md)

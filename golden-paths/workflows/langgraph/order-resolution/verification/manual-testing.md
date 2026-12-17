@@ -55,8 +55,10 @@ mode or change roles to make a case pass.
 
 Use the authorized test accounts: Alice (`Workflow.User`, `Order.Support`)
 and Bob (`Workflow.User`, `Order.Supervisor`), with the applicable delegated
-grants. A role on the MAF app does not grant access to this app. The user
-completes any sign-in, MFA, or consent prompt in the trusted browser.
+grants. Use the [LangGraph access reconciliation](../deployment/applications.md#provision-existing-alice-and-bob-accounts)
+for these two accounts, then sign in again in both profiles. A role on the
+MAF app does not grant access to this app. The user completes any sign-in,
+MFA, or consent prompt in the trusted browser.
 
 For each row, load the named synthetic use case under **Start Workflow** and
 select the indicated **Information to request** option. Submit once, record
