@@ -12,6 +12,7 @@ from openai import APIStatusError
 
 from knowledge_agent.iq_diagnostics import native_mcp_error_present, summarize_mcp_calls
 from knowledge_agent.preflight import AzureReader, ReadFailure, collect
+from knowledge_agent.telemetry import question_trace
 from knowledge_agent.web.diagnostics import (
     NativeDiagnostic,
     UrlHostClass,
@@ -179,6 +180,7 @@ def answer(
     token(request, settings.AI_SCOPES)
     token(request, settings.GRAPH_SCOPES)
     with (
+        question_trace(),
         AIProjectClient(
             endpoint=settings.PROJECT_ENDPOINT,
             credential=DelegatedCredential(request),

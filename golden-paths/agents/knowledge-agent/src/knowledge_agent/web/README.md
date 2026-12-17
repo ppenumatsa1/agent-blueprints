@@ -227,7 +227,11 @@ credential. Worker shutdown flushes/closes tracing before closing the exporter
 credential. Disabled tracing creates neither credential nor exporter.
 Only the selected native `AgentsOperations.get_version` probe span and the SDK's
 native conversation/response question-path spans are exported, under separate
-fixed names; no web, model-content, Graph, or sign-in tracing is enabled. Outgoing
+fixed names, together with a fixed `application.question` parent around the
+authenticated answer's provider-call scope. The parent records no arguments,
+identities, question or exception text; native SDK children retain their
+actual parent/trace relationship. No HTTP web autoinstrumentation, model-content,
+Graph, or sign-in tracing is enabled. Outgoing
 trace and baggage propagation is disabled. See `knowledge_agent.telemetry` for the
 closed metadata allowlist.
 
