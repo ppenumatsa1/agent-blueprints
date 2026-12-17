@@ -184,9 +184,7 @@ def home(request: HttpRequest) -> HttpResponse:
                         in {
                             "NativeGroundingTooLarge",
                             "InvalidNativeGrounding",
-                            "NativeSourceUriUnavailable",
                             "UnsupportedNativeGrounding",
-                            "ConflictingNativeSource",
                             "UnsuccessfulNativeToolCall",
                             "IncompleteAgentResponse",
                         }

@@ -6,6 +6,7 @@ from unittest.mock import Mock, patch
 
 import httpx2
 import msal
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ImproperlyConfigured
 from django.test import Client, TestCase
@@ -585,10 +586,13 @@ class WebBoundaryTests(TestCase):
             agent_name="synthetic-agent", timeout=60, max_retries=0
         )
 
+    @override_settings(
+        KB_MCP_ENDPOINT="https://synthetic.search.windows.net/knowledgebases/kb/mcp?api-version=preview"
+    )
     @patch("knowledge_agent.web.views.documents", return_value=[])
     @patch("knowledge_agent.web.services.AIProjectClient")
     @patch("knowledge_agent.web.services.token")
-    def test_native_document_sources_escape_titles_and_empty_result_suppresses_model_text(
+    def test_sdk_citations_escape_titles_and_empty_result_suppresses_model_text(
         self, token: Mock, project: Mock, documents: Mock
     ) -> None:
         runtime = project.return_value.__enter__.return_value.get_openai_client.return_value
@@ -602,7 +606,47 @@ class WebBoundaryTests(TestCase):
             "metadata": "{}",
             "knowledgeSourceIndex": 0,
         }
-        for raw in (json.dumps({"documents": [row]}), "\n"):
+        for raw, include_annotations in (
+            (json.dumps({"documents": [row]}), False),
+            (json.dumps({"documents": [row]}), True),
+            ("\n", True),
+        ):
+            sdk_messages = (
+                [
+                    ResponseOutputMessage.model_validate(
+                        {
+                            "id": "message",
+                            "role": "assistant",
+                            "type": "message",
+                            "status": "completed",
+                            "content": [
+                                {
+                                    "type": "output_text",
+                                    "text": "private-model-canary \u30105:0\u2020source\u3011",
+                                    "annotations": [
+                                        {
+                                            "type": "url_citation",
+                                            "title": "<script>Source</script>",
+                                            "url": "https://synthetic.sharepoint.com/source.pdf",
+                                            "start_index": 0,
+                                            "end_index": 1,
+                                        },
+                                        {
+                                            "type": "url_citation",
+                                            "title": "Knowledge base",
+                                            "url": settings.KB_MCP_ENDPOINT,
+                                            "start_index": 0,
+                                            "end_index": 1,
+                                        },
+                                    ],
+                                }
+                            ],
+                        }
+                    )
+                ]
+                if include_annotations
+                else []
+            )
             runtime.responses.create.return_value = SimpleNamespace(
                 status="completed",
                 output_text="private-model-canary \u30105:0\u2020source\u3011",
@@ -617,12 +661,13 @@ class WebBoundaryTests(TestCase):
                             "status": "completed",
                             "output": raw,
                         }
-                    )
+                    ),
+                    *sdk_messages,
                 ],
             )
             response = self.client.post("/", {"question": "Question"})
             self.assertEqual(response.status_code, 200)
-            if raw.strip():
+            if raw.strip() and include_annotations:
                 self.assertContains(response, "&lt;script&gt;Source&lt;/script&gt;")
                 self.assertNotContains(response, "<script>Source</script>")
                 self.assertContains(response, 'rel="noopener noreferrer"')
@@ -630,6 +675,13 @@ class WebBoundaryTests(TestCase):
                 self.assertContains(
                     response, "Inline reference markers are preserved, not remapped."
                 )
+                self.assertContains(
+                    response, "Knowledge-base-native citation (not an original-file link)"
+                )
+            elif raw.strip():
+                self.assertContains(response, "private-model-canary")
+                self.assertContains(response, "No supported source links")
+                self.assertNotContains(response, "https://synthetic.sharepoint.com/source.pdf")
             else:
                 self.assertContains(response, "couldn&#x27;t find accessible information")
                 self.assertNotContains(response, "private-model-canary")

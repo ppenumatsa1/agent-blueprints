@@ -45,6 +45,7 @@ LIST_IDS = []
 PROJECT_ENDPOINT = "https://synthetic.services.ai.azure.com/api/projects/synthetic"
 AGENT_NAME = "synthetic-agent"
 AGENT_VERSION = "1"
+KB_MCP_ENDPOINT = ""
 MCP_DIAGNOSTIC_ENABLED = False
 MCP_DIAGNOSTIC_REVISION = "synthetic-revision"
 MCP_DIAGNOSTIC_EXPECTATIONS = {}

@@ -108,33 +108,41 @@ It creates no conversation or model response and returns no agent metadata.
 A successful read is not proof of telemetry ingestion, retrieval, source
 authorization, or grounded answers. Turn the probe off after the bounded check.
 
-The observed named-agent IQ adapter returns `documents` containing each native
-record's `id`, supporting `content`, `title`, `url`, and serialized `metadata`.
-Source links bind these fields in the same record; repeated chunks of one URL
-produce one link. Only exact approved HTTPS SharePoint URLs are linked.
-When the provider URL is a backing-index/MCP URL, only the configured native
-`metadata_spo_item_weburi` or `item_url` metadata field, directly or under
-`sourceData`, can provide the original link. URLs are never reconstructed from
-filenames, model text, marker indices, or document bodies.
-The source list represents native retrieved documents, not a fabricated
-per-claim marker mapping. Native inline markers remain unchanged.
+The observed named-agent IQ adapter returns `documents` containing native
+record IDs and supporting content. This envelope distinguishes a valid
+nonempty retrieval from an empty result; original-file URLs are not an answer
+gate. Record URLs, serialized metadata, document IDs, model-written markers,
+filenames, and passages are never promoted to SDK citation annotations.
+
+Links require actual `url_citation` annotations on completed SDK response
+messages. The allowed targets are the configured SharePoint host or, when
+explicitly selected, the exact `KNOWLEDGE_KB_MCP_ENDPOINT` including its query.
+This optional setting defaults empty and must come from the approved existing
+agent tool configuration, never a question or native record. No arbitrary
+Search host, path prefix, Documents-Get URL, or REST lookup is enabled.
+HTTPS, no user information/explicit port/fragment, and no whitespace/control
+characters are required for KB-native links. Such links are explicitly labeled
+"Knowledge-base-native citation (not an original-file link)" because a Search
+index's native citation may point to its KB MCP endpoint rather than a file.
+No annotation means no supported link, not an unavailable answer. Native inline
+reference markers remain unchanged and are never guessed into links.
 
 Completed empty native output produces the fixed message "I couldn't find
 accessible information for that question" without protected document names.
 This is not a claim that the service returned an explicit authorization denial.
-Malformed, unsupported, conflicting, or unlinked nonempty grounding fails
-explicitly and does not become an empty/denied result. Fixed operational
-grounding receipts retain only call/record/link counts and allowlisted URI
-field-path counts, never IDs, source URLs, titles, passages, or model text.
+Malformed, unsupported, or errored native grounding fails explicitly and does
+not become an empty/denied result. Fixed operational grounding receipts retain
+only call/record counts, never IDs, source URLs, titles, passages, arbitrary
+metadata keys, or model text.
 
-Live integration has observed native supporting records but no allowed source
-URI at the checked direct/configured metadata locations. This candidate
-therefore rejects those positive answers with `NativeSourceUriUnavailable`;
-its offline tests do not establish live citation acceptance or prove that
-the adapter cannot expose the URI elsewhere. The operational fallback uses
-the previous authenticated native client for uncited answers, not this
-candidate's source-binding path. Do not present that fallback as verified
-native citations, and keep its temporary diagnostics disabled.
+Earlier live candidates wrongly required an original-file URI and returned
+`NativeSourceUriUnavailable` when no URI was found at their checked paths.
+That restriction is removed here. Existing receipts captured only rendered
+link counts after SharePoint filtering, not the SDK annotations themselves;
+they cannot prove native annotations present or absent. The corrected path
+is offline-tested, not live citation acceptance. The operational deployment
+is an explicitly uncited, previous native-client fallback. Keep its temporary
+diagnostics disabled and do not present it as verified native citations.
 
 Native source citations do not require direct SharePoint-original URLs.
 Documented search-index citations can use native KB/MCP fallback links;

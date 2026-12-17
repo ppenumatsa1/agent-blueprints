@@ -68,6 +68,7 @@ ENTRA_REDIRECT_URI = os.environ["KNOWLEDGE_REDIRECT_URI"]
 PROJECT_ENDPOINT = os.environ.get("KNOWLEDGE_PROJECT_ENDPOINT", "")
 AGENT_NAME = os.environ.get("KNOWLEDGE_AGENT_NAME", "")
 AGENT_VERSION = os.environ.get("KNOWLEDGE_AGENT_VERSION", "")
+KB_MCP_ENDPOINT = os.environ.get("KNOWLEDGE_KB_MCP_ENDPOINT", "")
 SHAREPOINT_HOST = os.environ["KNOWLEDGE_SHAREPOINT_HOST"]
 # Private drive IDs are deployment configuration, never client-supplied listing scopes.
 DRIVE_IDS = [drive for drive in os.environ.get("KNOWLEDGE_DRIVE_IDS", "").split(",") if drive]

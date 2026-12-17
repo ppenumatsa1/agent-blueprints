@@ -4,7 +4,7 @@ from django.test import SimpleTestCase
 
 from knowledge_agent.preflight import ReadFailure
 from knowledge_agent.web.grounding import native_grounding
-from knowledge_agent.web.services import source_url
+from knowledge_agent.web.services import citation_url
 
 
 def call(payload: str) -> dict[str, object]:
@@ -30,90 +30,59 @@ def record(**changes: object) -> dict[str, object]:
 
 
 class NativeGroundingTests(SimpleTestCase):
-    def test_native_record_binds_body_and_actual_uri_without_remapping_marker(self) -> None:
+    def test_native_records_do_not_require_original_file_uris(self) -> None:
         rows = [record(), record(id="native-1", content="Second chunk.")]
         with self.assertLogs("knowledge_agent.web.grounding", level="INFO") as logs:
-            result = native_grounding([call(json.dumps({"documents": rows}))], source_url)
+            result = native_grounding([call(json.dumps({"documents": rows}))])
         assert result is not None
         self.assertEqual(result.record_count, 2)
-        self.assertEqual(
-            result.sources,
-            (("<script>Native title</script>", "https://synthetic.sharepoint.com/source.pdf"),),
-        )
         self.assertNotIn("Synthetic", logs.output[0])
         self.assertNotIn("sharepoint", logs.output[0])
         self.assertNotIn("native-0", logs.output[0])
         self.assertNotIn("Native title", logs.output[0])
 
-    def test_only_exact_native_source_metadata_keys_can_replace_backing_index_url(self) -> None:
-        for metadata in (
-            {"metadata_spo_item_weburi": "https://synthetic.sharepoint.com/hr.pdf"},
-            {"item_url": "https://synthetic.sharepoint.com/hr.pdf"},
-            {"sourceData": {"item_url": "https://synthetic.sharepoint.com/hr.pdf"}},
+    def test_missing_or_untrusted_document_urls_are_not_an_answer_gate(self) -> None:
+        for row in (
+            {"id": "native", "content": "Supporting body."},
+            record(url="https://synthetic.search.windows.net/mcp", metadata="opaque"),
+            record(url="javascript:alert(1)", metadata='{"malformed":'),
         ):
-            with self.subTest(path=list(metadata)):
-                result = native_grounding(
-                    [
-                        call(
-                            json.dumps(
-                                {
-                                    "documents": [
-                                        record(
-                                            url="https://synthetic.search.windows.net/mcp",
-                                            metadata=json.dumps(metadata),
-                                        )
-                                    ]
-                                }
-                            )
-                        )
-                    ],
-                    source_url,
-                )
+            with self.subTest(fields=list(row)):
+                result = native_grounding([call(json.dumps({"documents": [row]}))])
                 assert result is not None
-                self.assertEqual(result.sources[0][1], "https://synthetic.sharepoint.com/hr.pdf")
+                self.assertEqual(result.record_count, 1)
 
     def test_empty_native_result_is_explicit_but_unknown_payload_is_not_empty(self) -> None:
         for payload in ("\n", " ", "[]", '{"documents":[]}'):
             with self.subTest(payload=repr(payload)):
-                result = native_grounding([call(payload)], source_url)
+                result = native_grounding([call(payload)])
                 assert result is not None
                 self.assertEqual(result.record_count, 0)
-                self.assertEqual(result.sources, ())
         for payload in ("{}", "private-unparseable-canary", '{"documents":null}', "[NaN]"):
             with self.subTest(payload=payload), self.assertRaises(ReadFailure):
-                native_grounding([call(payload)], source_url)
+                native_grounding([call(payload)])
 
-    def test_invalid_or_conflicting_sources_do_not_become_a_successful_empty_answer(self) -> None:
+    def test_invalid_native_records_do_not_become_a_successful_empty_answer(self) -> None:
         bad_rows = (
             record(content=""),
             record(id=""),
-            record(url="javascript:alert(1)"),
-            record(url="https://synthetic.sharepoint.com.attacker.invalid/a"),
-            record(url="https://synthetic.sharepoint.com:8443/a"),
-            record(url="https://user@synthetic.sharepoint.com/a"),
-            record(metadata='{"item_url":"https://synthetic.sharepoint.com/different.pdf"}'),
-            record(metadata='{"item_url":"https://synthetic.sharepoint.com/source.pdf",'),
-            record(metadata='{"item_url":null,"item_url":null}'),
-            record(
-                url="https://synthetic.search.windows.net/mcp",
-                metadata='{"content":"https://synthetic.sharepoint.com/fabricated.pdf"}',
-            ),
+            record(isError=True),
+            record(error={"message": "private-canary"}),
         )
         for row in bad_rows:
             with self.subTest(row=list(row)), self.assertRaises(ReadFailure):
-                native_grounding([call(json.dumps({"documents": [row]}))], source_url)
+                native_grounding([call(json.dumps({"documents": [row]}))])
 
-    def test_duplicate_json_members_and_conflicting_native_ids_are_rejected(self) -> None:
+    def test_duplicate_json_members_and_embedded_native_errors_are_rejected(self) -> None:
         for payload in (
             '{"documents":[],"documents":[]}',
-            json.dumps(
-                {"documents": [record(), record(content="Conflicting passage with same ID.")]}
-            ),
+            '{"documents":[],"error":{"message":"private-canary"}}',
+            '{"documents":[],"isError":true}',
         ):
             with self.subTest(payload_length=len(payload)), self.assertRaises(ReadFailure):
-                native_grounding([call(payload)], source_url)
+                native_grounding([call(payload)])
 
-    def test_source_rejection_receipt_contains_only_fixed_fields_and_counts(self) -> None:
+    def test_native_receipt_contains_only_fixed_fields_and_counts(self) -> None:
         payload = json.dumps(
             {
                 "documents": [
@@ -129,16 +98,14 @@ class NativeGroundingTests(SimpleTestCase):
                 ]
             }
         )
-        with (
-            self.assertLogs("knowledge_agent.web.grounding", level="WARNING") as logs,
-            self.assertRaises(ReadFailure),
-        ):
-            native_grounding([call(payload)], source_url)
+        with self.assertLogs("knowledge_agent.web.grounding", level="INFO") as logs:
+            native_grounding([call(payload)])
         self.assertNotIn("private", logs.output[0])
         receipt = json.loads(logs.records[0].getMessage())
-        self.assertEqual(receipt["candidate_count"], 0)
-        self.assertEqual(receipt["metadata_uri_string_count"], 0)
-        self.assertEqual(receipt["source_data_uri_string_count"], 0)
+        self.assertEqual(
+            receipt,
+            {"event": "native_grounding", "completed_calls": 1, "record_count": 1},
+        )
 
     def test_failed_or_nonstring_native_call_is_not_an_empty_retrieval(self) -> None:
         for change in (
@@ -147,4 +114,24 @@ class NativeGroundingTests(SimpleTestCase):
             {"output": []},
         ):
             with self.subTest(change=list(change)), self.assertRaises(ReadFailure):
-                native_grounding([call("[]") | change], source_url)
+                native_grounding([call("[]") | change])
+
+    def test_knowledge_base_citation_requires_exact_configured_endpoint(self) -> None:
+        endpoint = "https://synthetic.search.windows.net/knowledgebases/kb/mcp?api-version=preview"
+        with self.settings(KB_MCP_ENDPOINT=endpoint):
+            self.assertEqual(citation_url(endpoint), (endpoint, "knowledge_base"))
+            for value in (
+                endpoint + "&other=1",
+                endpoint.replace("/mcp?", "/mcp/other?"),
+                endpoint.replace("synthetic.search.windows.net", "attacker.invalid"),
+                endpoint.replace("https:", "http:"),
+                endpoint + "#fragment",
+                "https://synthetic.sharepoint.com/source\n.pdf",
+                "https://synthetic.sharepoint.com.attacker.invalid/source",
+                "https://user@synthetic.sharepoint.com/source",
+                "https://synthetic.sharepoint.com:8443/source",
+            ):
+                with self.subTest(value=value):
+                    self.assertIsNone(citation_url(value))
+        with self.settings(KB_MCP_ENDPOINT=""):
+            self.assertIsNone(citation_url(endpoint))

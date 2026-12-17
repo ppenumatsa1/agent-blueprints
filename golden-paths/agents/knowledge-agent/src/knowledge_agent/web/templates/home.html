@@ -40,11 +40,11 @@
           </form>
           {% if answer %}
             <h3>Answer</h3><div class="answer" tabindex="0" aria-label="Agent answer">{{ answer.text }}</div>
-            <h3>Source documents</h3>
+            <h3>Native source citations</h3>
             {% if answer.citations %}
-              <p>Links returned by native retrieval. Inline reference markers are preserved, not remapped.</p>
+              <p>Links supplied by native SDK citation annotations. Inline reference markers are preserved, not remapped.</p>
               <ul>{% for citation in answer.citations %}
-                <li><a href="{{ citation.url }}" target="_blank" rel="noopener noreferrer">{{ citation.name }}</a></li>
+                <li>{% if citation.kind == "knowledge_base" %}Knowledge-base-native citation (not an original-file link): {% endif %}<a href="{{ citation.url }}" target="_blank" rel="noopener noreferrer">{{ citation.name }}</a></li>
               {% endfor %}</ul>
             {% else %}
               <p>No supported source links were returned with this answer.</p>

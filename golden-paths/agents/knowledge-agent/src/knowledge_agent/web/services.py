@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Literal
 from urllib.parse import quote, urlsplit
 
 from azure.ai.projects import AIProjectClient
@@ -20,6 +21,7 @@ from knowledge_agent.web.identity import DelegatedCredential, DownstreamConsentR
 class Document:
     name: str
     url: str
+    kind: Literal["original_file", "knowledge_base"] = "original_file"
 
 
 @dataclass(frozen=True)
@@ -29,7 +31,9 @@ class Answer:
 
 
 def source_url(value: object) -> str | None:
-    if not isinstance(value, str):
+    if not isinstance(value, str) or any(
+        character.isspace() or ord(character) < 32 for character in value
+    ):
         return None
     try:
         url = urlsplit(value)
@@ -44,6 +48,30 @@ def source_url(value: object) -> str | None:
     ):
         return None
     return value
+
+
+def citation_url(value: object) -> tuple[str, Literal["original_file", "knowledge_base"]] | None:
+    if original := source_url(value):
+        return original, "original_file"
+    endpoint = settings.KB_MCP_ENDPOINT
+    if not isinstance(value, str) or not endpoint or value != endpoint:
+        return None
+    if any(character.isspace() or ord(character) < 32 for character in value):
+        return None
+    try:
+        parsed = urlsplit(value)
+        if (
+            parsed.scheme != "https"
+            or not parsed.hostname
+            or parsed.username
+            or parsed.password
+            or parsed.port is not None
+            or parsed.fragment
+        ):
+            return None
+    except ValueError:
+        return None
+    return value, "knowledge_base"
 
 
 def documents(request: HttpRequest) -> list[Document]:
@@ -171,7 +199,7 @@ def answer(
             raise ReadFailure(None, "UnsuccessfulNativeToolCall")
         if response.status != "completed":
             raise ReadFailure(None, "IncompleteAgentResponse")
-        grounding = native_grounding([item.model_dump() for item in response.output], source_url)
+        grounding = native_grounding([item.model_dump() for item in response.output])
         if grounding is not None and grounding.record_count == 0:
             result = Answer("I couldn't find accessible information for that question.", ())
             if diagnostic:
@@ -181,7 +209,7 @@ def answer(
             return result
         if not response.output_text:
             raise ReadFailure(None, "IncompleteAgentResponse")
-        citations = [Document(name, url) for name, url in grounding.sources] if grounding else []
+        citations: list[Document] = []
         for item in response.output:
             data = item.model_dump()
             if data.get("type") != "message" or data.get("status") != "completed":
@@ -192,10 +220,11 @@ def answer(
                 for annotation in content.get("annotations", []):
                     if annotation.get("type") != "url_citation":
                         continue
-                    url = source_url(annotation.get("url"))
+                    source = citation_url(annotation.get("url"))
                     title = annotation.get("title")
-                    if url and isinstance(title, str) and title.strip():
-                        citation = Document(title, url)
+                    if source and isinstance(title, str) and title.strip():
+                        url, kind = source
+                        citation = Document(title, url, kind)
                         if citation not in citations:
                             citations.append(citation)
         if diagnostic:
