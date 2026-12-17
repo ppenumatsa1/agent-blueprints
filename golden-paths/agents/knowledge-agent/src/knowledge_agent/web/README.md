@@ -136,6 +136,14 @@ the previous authenticated native client for uncited answers, not this
 candidate's source-binding path. Do not present that fallback as verified
 native citations, and keep its temporary diagnostics disabled.
 
+Native source citations do not require direct SharePoint-original URLs.
+Documented search-index citations can use native KB/MCP fallback links;
+identify their kind honestly. The current candidate's stricter original-URI
+binding is an implementation limit, not a requirement or proof that native
+citations are unsupported. Any future support must use genuine observed
+SDK annotations and exact configured targets, never arbitrary record URLs,
+invented inline joins or custom REST retrieval.
+
 Opt-in tracing starts once in the WSGI worker using
 `KNOWLEDGE_TELEMETRY_CONNECTION_STRING` and the existing managed identity.
 The exporter credential is separate from the SDK read's delegated user

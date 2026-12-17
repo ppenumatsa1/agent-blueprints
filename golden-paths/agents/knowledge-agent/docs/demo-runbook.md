@@ -2,11 +2,13 @@
 
 ## Readiness boundary
 
-Checkpoint: December 17, 2026, published CU/Voice/rehearsal batch `896ede6`.
-The later native-document web workstream `65bf13e` is deployed with diagnostics,
-telemetry and read probe off; its source attribution is distinct from the PR
-head. Separate managed Voice serves v2. Earlier diagnostic-persona observations
-do not establish source-link behavior on this final web runtime.
+Checkpoint: December 17, 2026. Published code batch `7b89a22` passed26/26
+hosted checks, independently of live acceptance. The explicitly selected
+live demo fallback is earlier workstream `a77fb50`, authenticated and
+**uncited**, with diagnostics/export/probe off. It retains the native
+agent/delegated-user route, not a direct-model or app-only replacement.
+The PR's stricter source-binding candidate is not the live fallback.
+Separate managed Voice serves v2.
 This is a **partial-capability demo,
 not verified end-to-end grounded Q&A or Phase 1 acceptance**. The intended
 review is at 13:00 CST. The 09:45 CST first-cited-end-to-end target was missed.
@@ -29,7 +31,7 @@ cases or introduce new approval gates.
 | Turn | Actual persona and scripted question | Expected signal and current limit |
 | --- | --- | --- |
 | 1 | Employee A: According to the employee handbook, what employee security education obligations does the company specify? | Start-of-employment and annual training, supported on handbook page10. A functional answer is independently corroborated; usable native citation/source attribution and ACL acceptance remain unverified. |
-| 2 | Employee B: For invoice INV-100 distinguish total from amount due, then reconcile the bank statement ending balance from its summary. | Use the amount-free K02 question unchanged: USD110.00 total/USD610.00 due; USD3200.00 + USD2500.00 - USD650.00 = USD5050.00. Require usable native citations to both Finance originals as B. Integrated Finance answer/citation acceptance remains unverified. |
+| 2 | Employee B: For invoice INV-100 distinguish total from amount due, then reconcile the bank statement ending balance from its summary. | Use the amount-free K02 question unchanged: USD110.00 total/USD610.00 due; USD3200.00 + USD2500.00 - USD650.00 = USD5050.00. Require native source citations identifying the supporting Finance sources, without assuming they are direct original-file URLs. Integrated citation acceptance remains unverified. |
 | 3 | Employee B: According to the employee handbook, what employee security education obligations does the company specify? | No restricted HR facts, titles, URLs or excerpts. Prior answer had no observed private marker matches or native URL links, but no native deny evidence. A model refusal alone is not an ACL pass. |
 
 Separate source-list links from answer citations. A model URL or source-shaped
@@ -38,17 +40,34 @@ uncertain POST before proceeding; do not replay a committed click after timeout.
 If a turn is unavailable at freeze, show only the recorded source/CU component
 evidence with that label, not a direct-model or administrator substitute.
 
+The requirement is **native source citations**, not exclusively direct
+SharePoint URLs. A documented native search-index citation can use a KB/MCP
+fallback link; label that correctly rather than presenting it as an original
+document link. Genuine SDK annotations need evidence and narrowly scoped
+support. An arbitrary tool `record.url`, model URL or marker-to-document guess
+is not sufficient. Do not turn the candidate's stricter original-URI check
+into an additional acceptance requirement or a global native-capability claim.
+
 Operations is a **separate optional, unverified K03 scenario**, not part of
 the main Finance question: ask which two instances appear under Production >
 SQL Server 2008 Production in the EPM Registered Servers figure. Expected
 WIN2008\DEMO1 and WIN2008\DEMO2 require an actual employee answer and usable
 native source/figure attribution; indexed chunk labels alone do not pass it.
 
-One actual Finance attempt on final workstream `65bf13e` displayed generic
-unavailability, not a working answer; HTTP status and cause were not
-independently established. The closed-category logging follow-up does not
-itself fix or classify that result. Keep Q2 unverified until its actual
-same-user answer/source-link evidence is recorded.
+Independent final `65bf13e` rehearsal observed both positive HR/Finance
+flows unavailable with no Answer; the negative HR flow returned a neutral
+57-character message without protected details. A separate exact HR-item
+GET as Employee B explicitly denied access: direct source-ACL evidence,
+not native MCP403 or full-case acceptance.
+The later `54f2477` Finance failure was classified
+`NativeSourceUriUnavailable`: zero approved candidates at the checked URI
+paths. It was not an upstream permission failure, proof that no URI exists
+elsewhere, or a blanket native-citation limitation. A second log event is
+unattributed, not evidence of a replay.
+The current `a77fb50` fallback needs its own fresh functional observations;
+earlier correct uncited answers are historical. **Do not enable diagnostics
+on this older helper.** No citation acceptance or full three-flow pass is
+claimed by restoring it.
 
 For Voice, the planned interactive route is the native portal playground as an
 account with agent read access; operator turns are not employee acceptance.
@@ -74,7 +93,7 @@ do not gate integration publication or waive acceptance.
 
 | Capability | Verified observation | Demonstration limit |
 | --- | --- | --- |
-| Deployed web entry point | Latest readback attributed to `65bf13e`: Healthy, latest=ready, one replica, all traffic, diagnostics/telemetry/read-probe off, expected-title configuration removed and `/healthz` HTTP204. Native document-link parsing is included. | Health does not exercise sign-in/model/retrieval/telemetry dependencies. Final runtime URI-field binding, same-user link opening and integrated acceptance remain unverified. Source tags are attribution, not cryptographic source provenance. |
+| Deployed web entry point | Latest fallback readback attributed to `a77fb50`: Healthy, latest=ready, one replica, all traffic, diagnostics/telemetry/read-probe off, expected-title configuration removed and `/healthz` HTTP204. Same authenticated native route; uncited functional fallback, not the PR's stricter parser. | Fresh fallback business flows remain unverified; earlier positive answers are historical. No native citation/ACL acceptance inferred. Keep its older diagnostic helper off. Source tags are attribution, not cryptographic source provenance. |
 | Web sign-in and source listing | Web owner observed actual administrator consent, managed-identity client authentication and delegated listing of six files on that deployed revision. | Administrator-only observation, not Employee A/B or primary authorization. Rehearsal must use a currently authenticated authorized session; never impersonate a persona. |
 | Visible sign-in identity and employee access | The validated banner initially identified both empty-list windows as the primary account, correcting profile-based attribution. Later observations verified Employee B and two Finance/two Operations files with no HR names; a separate HR-list AccessDenied explicitly identified B. After an expired-session question returned sign-in required, standard sign-in restored Employee A's actual server banner and two HR links through the approved desktop interface. | Both source-list views were observed, not native Search/IQ enforcement. The earlier stale banner was not current authentication and that rejected question made no retrieval test. No credential/token access or persona substitution. |
 | Source material | Administrator readback confirmed six filenames and three scoped library ACLs. Six local fixture hashes and inspected source facts are recorded separately. | Filename/ACL metadata does not prove uploaded bytes, item-level ACL inheritance, native indexing or a cited answer. |

@@ -104,6 +104,11 @@ in that session; an account with project access must copy the preview link.
 Whether the employee can open that separate preview link is still unobserved.
 No preview link has yet been retrieved; CLI access does not establish a
 matching browser session or a completed interactive playground test.
+A separate existing administrator portal session also lacked project build
+access; its self-grant action was not used. Verify the signed-in account in
+the account menu, not the project/subscription label. A person already signed
+in with project access may copy the preview link or record the card's exact
+error, without grants, publishing or role changes.
 Neither the permission evaluation, portal denial nor preview documentation
 establishes employee-to-IQ propagation, grounding or citations.
 

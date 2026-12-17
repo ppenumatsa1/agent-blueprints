@@ -5,6 +5,31 @@ Past targets, commands, and statements of pending work describe their original
 scope. They are not current instructions, authorization, or gate results.
 See the [master checklist](master-checklist.md#current-work) for current work.
 
+## 2026-12-17 - Knowledge Agent explicit uncited fallback and citation boundary
+
+The owner selected the earlier authenticated native-client `a77fb50` as the
+live uncited functional fallback after both positive final65bf flows failed.
+Independent readback inspection: Healthy/latest=ready/one/alltraffic/204,
+diagnostics/export/probe off. Keep the older helper's diagnostics off.
+Fresh fallback functional results remain pending; no full three-flow,
+native citation or ACL acceptance is inferred.
+
+Actual54 Finance rejection classified `NativeSourceUriUnavailable` with zero
+approved candidates at the checked paths, not an upstream permission error
+or proof that no native citation route exists. Normalized metadata's empty
+default is not parsed-object evidence; a second rejection is unattributed.
+Independent exact HR-item AccessDenied as the actual Finance employee is
+direct source-ACL evidence, not native MCP403 or fullK05/K09.
+
+Corrected the rehearsal's overly narrow citation criterion: requirements
+call for native source citations, not mandatory direct SharePoint-original
+URLs. Documented native KB/MCP fallback citations must be labeled as such;
+genuine SDK annotations need narrow support/evidence, not arbitrary tool URLs
+or invented marker joins. The PR candidate's strict original-URI binding
+remains an implementation gap, not an extra acceptance gate.
+Published7b89a22 passed26/26 hosted checks; later docs heads need their own
+results. No code rollback in Git, custom REST RAG, access grant or waiver.
+
 ## 2026-12-17 - Knowledge Agent native document links and closed-key observer
 
 Follow-up workstream `54f2477` integrates as `d7f2175`: closed operational

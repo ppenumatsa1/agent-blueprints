@@ -19,6 +19,22 @@ acceptance, a guardrail decision or telemetry-export evidence.
 
 ## Demo integration checkpoint
 
+Current operational selection is the explicit authenticated **uncited**
+`a77fb50` native-client fallback, not the PR's stricter source-binding code.
+Independent readback inspection found Healthy/latest=ready, one replica/all
+traffic, health204 and diagnostic/export/probe flags off. Keep the older
+fallback helper's diagnostics disabled; later hardening is not in that image.
+Fresh functional fallback observations remain pending; earlier correct
+uncited answers do not establish this restored revision's current outcome.
+No native citation, ACL or full-case acceptance is claimed.
+
+The requirement is native source citations, not mandatory direct SharePoint
+URLs. Documented search-index citations may use native KB/MCP fallback links;
+those are not original-document URLs. Support genuine SDK annotations narrowly
+when observed; arbitrary record URLs or invented marker joins are not enough.
+The candidate's strict original-URI requirement is an implementation limit,
+not an extra acceptance gate or a global product-capability conclusion.
+
 The later native-document batch `b257b82` integrates observed named-agent
 `documents` records, strict same-record id/body/title/source-URI binding,
 approved SharePoint-host links and deduplicated document references.
@@ -49,6 +65,20 @@ Follow-up `d7f2175` (workstream `54f2477`) adds only closed error categories
 and fixed source-binding booleans/counts, with no answer/link behavior change
 or raw values/dynamic keys. Clean combined130 tests/Ruff41/mypy20 passed.
 That code does not establish a diagnosed or recovered runtime result.
+
+Later independent `65bf13e` three-flow evidence records both allowed HR and
+Finance flows unavailable/no Answer; neutral HR57 non-disclosure passed only
+its observed subset. A single actual Employee B GET to the exact approved
+HR item, with validated identity and explicit item AccessDenied, establishes
+that direct source-ACL negative, not native MCP403 or full K05/K09.
+An actual `54f2477` Finance log subsequently classified
+`NativeSourceUriUnavailable`, with zero approved candidates, a disallowed
+direct URL and no strings at the fixed metadata root/sourceData URI fields.
+Normalized `metadata_object`
+true is not proof of parsed metadata: its default is an empty object.
+Only those checked paths are disproved; this is not an upstream permission
+failure or proof that no native citation path exists. A second rejection
+was unattributed and cannot be called a replay.
 
 The later HR body change enables the existing content field's retrieval,
 adds an item URI and body semantic configuration, and updates the existing
