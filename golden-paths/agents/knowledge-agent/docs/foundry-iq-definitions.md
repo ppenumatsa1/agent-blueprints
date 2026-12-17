@@ -211,14 +211,19 @@ What this does and does not establish:
   whitespace character each, which the observer does not classify as a native
   empty result (`parsed_contract` stays `unknown`).
 - That single whitespace character matches what a user context without
-  matching grants gets elsewhere. The operator's direct knowledge-base retrieve
-  for the same question returned HTTP 200, zero references, a count of 0 from
-  each of the three sources and no activity error, with a retrieve text of two
-  non-whitespace characters. The operator's call through the named agent
-  returned exactly one line feed per MCP call on two separate occasions. So
-  the adapter renders an empty result as one whitespace character. This
-  supports, but does not prove, that B's HR outcome is a native zero-record
-  result rather than a hidden error.
+  matching grants gets elsewhere, as an observational calibration only. The
+  operator's direct knowledge-base retrieve (GA `2026-10-01`, minimal effort,
+  three sources forced, with no source header or with the operator's own user
+  token as the source header) for the same question
+  returned HTTP 200, zero references, a count of 0 from each of the three
+  sources and no activity error, with a retrieve text of two non-whitespace
+  characters. The operator's call through the named agent returned exactly one
+  line feed per MCP call on two separate occasions. So the adapter output for a
+  no-record result differs in form from the retrieve text, and one whitespace
+  character is what the adapter produced for a no-grant operator. This is not
+  a documented contract, the operator is not employee B, and it does not
+  retroactively make B's output a recognized native empty result; it only
+  makes a hidden error less likely.
 - Not established: why the records were withheld (no Search-side log and no
   observable header), a native 403, repetition of the denial (T5 not run), a
   positive Operations control for B (T4 was throttled), or any native citation.
