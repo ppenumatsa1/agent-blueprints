@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Literal
-from urllib.parse import quote, urlsplit
+from urllib.parse import SplitResult, quote, urlsplit
 
 from azure.ai.projects import AIProjectClient
 from django.conf import settings
@@ -30,46 +30,46 @@ class Answer:
     citations: tuple[Document, ...]
 
 
-def source_url(value: object) -> str | None:
+def _safe_https_parts(value: object) -> SplitResult | None:
     if not isinstance(value, str) or any(
-        character.isspace() or ord(character) < 32 for character in value
+        character.isspace() or ord(character) < 32 or ord(character) == 127 for character in value
     ):
         return None
     try:
         url = urlsplit(value)
+        if (
+            url.scheme != "https"
+            or not url.hostname
+            or url.username
+            or url.password
+            or url.port is not None
+            or "#" in value
+        ):
+            return None
     except ValueError:
         return None
-    if (
-        url.scheme != "https"
-        or url.netloc != settings.SHAREPOINT_HOST
-        or url.username
-        or url.password
-        or url.fragment
-    ):
-        return None
-    return value
+    return url
+
+
+def source_url(value: object) -> str | None:
+    parts = _safe_https_parts(value)
+    return (
+        value
+        if isinstance(value, str) and parts and parts.netloc == settings.SHAREPOINT_HOST
+        else None
+    )
 
 
 def citation_url(value: object) -> tuple[str, Literal["original_file", "knowledge_base"]] | None:
     if original := source_url(value):
         return original, "original_file"
     endpoint = settings.KB_MCP_ENDPOINT
-    if not isinstance(value, str) or not endpoint or value != endpoint:
-        return None
-    if any(character.isspace() or ord(character) < 32 for character in value):
-        return None
-    try:
-        parsed = urlsplit(value)
-        if (
-            parsed.scheme != "https"
-            or not parsed.hostname
-            or parsed.username
-            or parsed.password
-            or parsed.port is not None
-            or parsed.fragment
-        ):
-            return None
-    except ValueError:
+    if (
+        not isinstance(value, str)
+        or not endpoint
+        or value != endpoint
+        or _safe_https_parts(value) is None
+    ):
         return None
     return value, "knowledge_base"
 

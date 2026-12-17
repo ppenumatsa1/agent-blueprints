@@ -125,6 +125,11 @@ class NativeGroundingTests(SimpleTestCase):
                 endpoint.replace("/mcp?", "/mcp/other?"),
                 endpoint.replace("synthetic.search.windows.net", "attacker.invalid"),
                 endpoint.replace("https:", "http:"),
+                endpoint.replace("https://", "https://user@"),
+                endpoint.replace(".net/", ".net:443/"),
+                endpoint.replace(
+                    "synthetic.search", "synthetic.search.windows.net.attacker.search"
+                ),
                 endpoint + "#fragment",
                 "https://synthetic.sharepoint.com/source\n.pdf",
                 "https://synthetic.sharepoint.com.attacker.invalid/source",
@@ -135,3 +140,11 @@ class NativeGroundingTests(SimpleTestCase):
                     self.assertIsNone(citation_url(value))
         with self.settings(KB_MCP_ENDPOINT=""):
             self.assertIsNone(citation_url(endpoint))
+        for configured in (
+            endpoint.replace("https://", "https://user@"),
+            endpoint.replace(".net/", ".net:443/"),
+            endpoint + "#",
+            endpoint + "\x7f",
+        ):
+            with self.settings(KB_MCP_ENDPOINT=configured):
+                self.assertIsNone(citation_url(configured))
