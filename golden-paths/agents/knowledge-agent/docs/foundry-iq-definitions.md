@@ -252,11 +252,30 @@ What this does and does not establish:
   50 and 50,000. The readback was Succeeded with the model (`gpt-6-luna`
   `2026-09-22`), SKU name, content filter policy (`Microsoft.DefaultV2`),
   version upgrade option, capabilities and region unchanged, and the embedding
-  deployment untouched. It is not shown that 50 is the minimum needed, and it
-  does not establish that 429 is solved. To keep a redeployment from reverting
+  deployment untouched. It is not shown that 50 is the minimum needed. A clean
+  Operations retake at capacity 50 returned HTTP 429 again, so the override did
+  not remove it. To keep a redeployment from reverting
   it, the `knowledge-answer` entry of the `modelDeployments` parameter of
   `infra/foundation.bicep` must carry `capacity: 50`; that parameter payload is
   owned by the provisioning path and was not edited here.
+- An existing evidence surface, with no new logging resource: a policy-set
+  diagnostic setting on the Foundry account (`setByPolicy-MCAPSGovernance`, all
+  logs) already sends `RequestResponse` and `AzureOpenAIRequestUsage` records to
+  a Log Analytics workspace that the operator can read. The Search service has
+  no diagnostic settings, so nothing records the knowledge-base retrieval or its
+  user filtering. The records carry status, duration, sizes and the calling
+  object identifier but no error text, so they classify a failure without
+  showing its cause. They show: both Operations turns (capacity 10 and 50)
+  ended in the same signature, a successful first model call and its retrieval
+  followed by a non-streaming response call of 6,706 bytes that returned HTTP
+  429 with a 216-byte body, while the Finance turn's second call (and the
+  operator's HR call) was a streaming call that returned 200. The 429 followed a
+  window of model calls lasting 27 to 122 seconds, including 408 timeouts, in
+  the first case and a first call of 1.4 seconds in the second, so slow-model
+  load does not explain both. The earlier
+  HTTP 400 turn was a different, 1.8-second failure with a 2,040-byte body at
+  21:23:17Z, before the capacity change. The cause of the Operations failure is
+  not established.
 
 ## Operator workflow
 
