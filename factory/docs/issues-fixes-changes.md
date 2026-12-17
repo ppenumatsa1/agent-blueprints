@@ -5,6 +5,59 @@ Past targets, commands, and statements of pending work describe their original
 scope. They are not current instructions, authorization, or gate results.
 See the [master checklist](master-checklist.md#current-work) for current work.
 
+## 2026-12-17 - Knowledge Agent HR body and minimal native tracing
+
+The existing HR index/source now expose native body and source-URI fields,
+with permission filtering, UserIds/GroupIds and indexer definitions preserved.
+Independent receipt comparison found only content retrievable false-to-true
+among existing fields. Index/source updates returned 204 with readbacks;
+separate authoritative GET reconciles the acknowledged run as success2/0,
+zero errors/one folder-ACL warning. The original 0/0 terminal was the reset,
+not run completion; no replay. The source PDF hash matched the immutable
+manifest; one 15,673-character handbook body matched all76 sampled source
+windows, with the approved URI.
+Administrative body inspection and a no-user KB read with no HR references
+are not employee IQ, native citations or ACL acceptance.
+
+Both actual employee source listings were observed. A's earlier expired-session
+question returned sign-in required; the stale rendered banner is not current
+authentication, and no retrieval test occurred. Standard sign-in subsequently
+restored A's actual banner/two HR links and a functional security-training
+answer with a source-shaped marker, but no supported source links. Independent
+source-claim comparison confirmed handbook page10 support, not native
+execution/source-to-marker attribution, usable citations or ACL enforcement.
+The web owner observed one
+B HR body question: 147 characters, no matches for two private body markers,
+zero native citation links, no alerts/four listing links. Native correlation
+and MCP execution were not observed; marker absence is not denial proof.
+The immediate target remains actual A/B HR body/ACL/citations, then
+Finance/Operations. No metadata-before-body approval gate.
+
+Integrated the minimal opt-in native Azure Core/OpenTelemetry exporter module
+and three direct pins. Only `AgentsOperations.get_version` spans may leave
+the process, with fixed metadata, timing and opaque IDs; other spans and
+content/identity/URL/host/event/link/state values are removed. Content and
+experimental GenAI recording, propagation, statsbeat/SDK/resource metrics,
+control-plane collection and offline storage are disabled. The disabled path
+initializes nothing. This is not server/GenAI/user-turn or cross-channel tracing;
+stored-span/export/privacy-query and K09 evidence are still absent.
+The WSGI lifecycle and authenticated fixed-target probe retain distinct
+delegated-read and MI-export identities. Private status receipts separate
+SDK/export/flush outcomes and cannot promote a stale trace or incomplete flush.
+
+Clean combined a2c3776 passed113 offline tests,
+Ruff lint/format, strict types, lock, standalone wheel and packaged imports.
+Packaged WSGI with explicit synthetic configuration returned health204 and
+disabled-probe404 without initializing a credential/exporter.
+An earlier stalled collection was stopped; a fresh bounded run passed and
+the stall's cause remains unknown. Ten locked packages were added without
+existing-version upgrades. Reviewed installed license metadata and audited43
+runtime dependency records with zero known vulnerabilities, not a complete
+security gate. Published f504bda passed all26 hosted checks, not a later head.
+Voice documentation adds an authenticated mic procedure and prospective native
+IQ/MCP recipe; no mic test, deployed knowledge integration, employee delegation
+or citation acceptance is claimed. All K01-K09 cases remain open.
+
 ## 2026-12-17 - Knowledge Agent demo integration and review
 
 Integrated native-envelope chain `8112bf3`/`b983dfd`/`635ff1e` from

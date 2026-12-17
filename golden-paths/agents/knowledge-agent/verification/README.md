@@ -19,6 +19,75 @@ acceptance, a guardrail decision or telemetry-export evidence.
 
 ## Demo integration checkpoint
 
+The later HR body change enables the existing content field's retrieval,
+adds an item URI and body semantic configuration, and updates the existing
+knowledge source to body/name search and id/name/content/URI return fields.
+Independent receipt comparison found no other existing-field change and
+preserved permission filtering, UserIds/GroupIds definitions and the indexer.
+Index/source updates returned 204 with readbacks. The separate authoritative
+GET reconciles the acknowledged run as success, 2 processed/0 failed,
+zero errors/one folder-ACL warning; the original update receipt's 0/0 terminal
+was the reset, not that run. No replay. Administrative inspection of one
+15,673-character handbook body matched all 76 sampled source windows on
+pages 3/6/11, with the expected HTTPS source URI; the source PDF's hash
+separately matched the immutable manifest.
+This is native body-indexing evidence, not employee IQ, citations or ACL
+acceptance. A later no-user native KB read returned no HR references, not
+employee/Teams/MCP authorization evidence.
+
+Both actual employee source-list views have been observed. An earlier
+Employee A question returned sign-in required after session expiry:
+the previously rendered banner was stale and no retrieval test occurred.
+After standard sign-in, the coordinator observed A's actual banner/two HR
+links and a functional security-training answer with a source-shaped marker,
+but no supported source links. Independent source-claim comparison confirmed
+semantic support on handbook page10. This corroborates the answer, not native
+tool execution, a source-to-marker join, usable citations or ACL enforcement.
+Employee B's one HR body question produced a 147-character answer, no matches
+for two private body markers and zero native citation links, with no alerts
+and four listing links. Correlation/native MCP execution was not observed;
+absence of those markers is not native denial proof. No question was retried
+as part of these observations. Actual allowed/denied body-grounded answers
+and native citations remain the immediate target; no metadata-before-body
+approval gate is selected.
+
+The opt-in client-SDK tracing component pins only the native exporter,
+Azure Core OpenTelemetry extension and OpenTelemetry SDK directly.
+It initializes nothing when disabled, accepts only the native
+`AgentsOperations.get_version` span and exports fixed metadata/timing/opaque
+IDs through the managed identity. Other spans, arbitrary values, identities,
+URLs, events, links, trace state, status descriptions and host resources
+are removed. Experimental GenAI/content recording, propagation, statsbeat,
+SDK/resource metrics, control-plane collection and offline storage are
+disabled. No distribution or incoming-HTTP/log/metric instrumentation.
+This is not Foundry server/GenAI/user-turn or cross-channel tracing.
+The WSGI lifecycle initializes once and closes the exporter before its managed
+identity credential. The separately authenticated, default-off read probe uses
+the user's delegated credential and fixed server target, with no model call.
+Its private receipt separates actual SDK status from fresh selected trace,
+export status and flush outcome; stale traces or timeout cannot become export
+success. No stored span or actual export/privacy query has yet been verified.
+
+A clean combined `a2c3776` archive passed
+**113 offline tests**, Ruff lint/format (39 files), strict mypy (19 source
+files), lock consistency, standalone wheel and packaged telemetry/web imports.
+Packaged WSGI startup with explicit synthetic configuration returned health204
+and disabled-probe404, with no exporter/credential initialization.
+An earlier collection stalled and was stopped; a fresh bounded full run
+passed, with the stall's cause unproven. The lock adds ten packages without
+upgrading the existing versions; 43 runtime dependency records had no known
+vulnerabilities in the selected audit, not a complete security-gate pass.
+The installed dependency license metadata was reviewed. Published `f504bda`
+passed all26 hosted checks; later heads require their own results.
+
+The authenticated Voice microphone procedure and prospective native IQ/MCP
+configuration recipe are documented, not deployed integration or a mic test.
+Exact-target readbacks still show the separate managed Voice component active,
+no tools and `store: false`. Generic IQ delegation documentation does not
+prove this Voice WebSocket employee path or usable native citation annotations;
+they remain unverified, not a blanket claim that Voice knowledge is unsupported.
+All K01-K09 acceptance cases remain open.
+
 Native-envelope chain `8112bf3`/`b983dfd`/`635ff1e` integrates
 `931c6d1`/`ec7ec08` (source `184e51c`)/`4efbd46`. Known embedded native
 tool/activity errors now discard model text even with diagnostics off.
@@ -75,7 +144,8 @@ or content grounding.
 Separately, an explicitly authorized HR filename/semantic metadata change
 required one reset/run: 2 processed/0 failed, zero errors/one warning.
 Source update 204/readback 200, with original content/ACL fields, indexer and
-KB definitions unchanged. Content stays non-retrievable. This necessary
+KB definitions unchanged. Content stayed non-retrievable at that checkpoint;
+the later body activation above supersedes this setting. This necessary
 changed-metadata refresh is not an unchanged diagnostic replay or native
 ACL-denial acceptance; do not repeat unchanged diagnostics. The 09:45 CST
 first-cited-end-to-end target was missed, not silently relabeled ready.

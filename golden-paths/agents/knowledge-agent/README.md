@@ -29,19 +29,25 @@ memory and Toolbox are Phase 2. See the [approved delivery plan](docs/delivery-p
   digests and complete source licenses: four PDFs and two Operations DOCX
   samples with actual demo hierarchy imagery and ordered instructions.
   Manual source setup now has administrative readback of all six expected
-  uploaded filenames and three scoped library ACLs. Actual persona retrieval,
-  native ingestion and image-grounded answers remain unverified.
+  uploaded filenames and three scoped library ACLs. A scoped native HR
+  body-indexing component has administrative source-matching evidence;
+  actual persona IQ retrieval and image-grounded answers remain unverified.
 - Foundation Bicep for dedicated Foundry/models, Search Serverless, telemetry
   and scoped operator/service roles. A separate connection uses project MI.
-  Embedding and definition creation have live observations, not healthy
-  grounded answering or native ingestion.
+  Embedding, definition creation and scoped HR indexing have live observations,
+  not healthy grounded per-user answering or general ingestion compatibility.
 - Passwordless single-replica container web runtime. Actual administrator
   sign-in and six-file delegated listing were observed on its separately
-  pinned deployment; employee authorization and end-to-end Q&A remain
-  unverified. See the [runtime contract](src/knowledge_agent/web/README.md).
+  pinned deployment. Actual employee source listings were subsequently observed;
+  native IQ authorization and end-to-end Q&A remain unverified.
+  See the [runtime contract](src/knowledge_agent/web/README.md).
 - Pinned native evaluation check/submit/collect harness and metadata-only
   metrics instructions. No native score, guardrail intervention, trace export,
   Teams or voice acceptance is inferred from these tools.
+- Default-off [native SDK readback telemetry](src/knowledge_agent/telemetry.py)
+  with pinned exporter/tracer dependencies and a closed metadata projection.
+  It covers only the SDK agent-version GET, not model, conversation, server-side
+  Foundry or cross-channel tracing. Offline privacy tests are not K09 acceptance.
 
 ## Standalone development
 
@@ -83,8 +89,10 @@ authorization to change policy.
 Source ACLs must be enforced by native Search using the actual end user's
 source authorization. A project managed identity authenticating the IQ
 connection is not that authorization. Some ACL-enabled source configurations
-can return unfiltered results if source context is absent: **do not deploy**
-until the exact delegated path has passed missing/expired/cross-user tests.
+can return unfiltered results if source context is absent: **do not release
+for user retrieval** until the exact delegated path has passed
+missing/expired/cross-user tests. Authorized synthetic acceptance probes must
+preserve native permission filtering and their scoped authorization.
 There is deliberately no token-in-structured-input workaround.
 
 The web UI is text-first, autoescapes model/source text, accepts source links
@@ -93,3 +101,32 @@ responses, and exposes no arbitrary tool endpoint. Model instructions are
 defense-in-depth, not the authorization mechanism. Native citation usability,
 accessibility, production hosting and privacy-safe telemetry export all
 require their own live observations.
+
+## Optional SDK readback telemetry
+
+`configure_native_tracing` is disabled unless explicitly selected by the
+runtime owner. It accepts the dedicated component's private connection string
+and the web managed-identity credential, never the signed-in user's delegated
+credential. It grants no permissions and connects no Foundry server-side
+stream. The exact component-scoped publisher role and separate verifier query
+access must be established through the approved operating procedure.
+The WSGI worker starts it only with `KNOWLEDGE_TELEMETRY_ENABLED=1`.
+The authenticated fixed-target read probe additionally requires
+`KNOWLEDGE_NATIVE_READ_PROBE=1`; turn it off after the bounded check.
+Its private receipt separates delegated SDK status from MI export/flush status
+and never returns native IDs or agent metadata to the browser.
+
+The native Azure Core tracer and Azure Monitor exporter retain trace/span IDs,
+timing and only fixed operation/status metadata for `AgentsOperations.get_version`.
+The exporter drops every other span; it removes unapproved values, URLs, identities,
+events, links, trace state, status descriptions and host-derived resources.
+GenAI/content capture, propagation, statsbeat, SDK statistics, resource metrics,
+control-plane collection and offline storage are disabled. No Distro or
+incoming HTTP/log/metric auto-instrumentation is installed.
+
+An accepted export must still be correlated with the actual stored operation
+and privacy-query evidence. Successful initialization, mocked transmission,
+an HTTP ingestion response or a force-flush result alone is insufficient.
+The [native privacy protocol](verification/native-acceptance.md#verify-privacy-before-enabling-trace-export)
+continues to govern verification. This narrow compatibility component does
+not establish agent-server tracing, web/Teams/voice coverage or K09 acceptance.
