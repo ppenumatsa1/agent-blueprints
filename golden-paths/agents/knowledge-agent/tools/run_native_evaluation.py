@@ -151,6 +151,7 @@ def _review(
                 "Native result includes an unexpected or duplicate observation label."
             )
         scores: dict[str, float] = {}
+        native_failed = item.status == "fail"
         for metric in item.results or []:
             score = metric.score
             if (
@@ -163,12 +164,13 @@ def _review(
             ):
                 break
             scores[metric.name] = score
-        result[label] = (
-            scores
-            if item.status in {"pass", "fail", "completed"}
-            and len(scores) == len(criteria) == len(item.results or [])
-            else "unverified"
-        )
+            native_failed |= metric.passed is False
+        if item.status not in {"pass", "fail", "completed"} or not (
+            len(scores) == len(criteria) == len(item.results or [])
+        ):
+            result[label] = "unverified"
+        else:
+            result[label] = "failed" if native_failed else scores
     for label in labels - result.keys():
         result[label] = "unverified"
     return result
@@ -312,7 +314,7 @@ def _run(args: argparse.Namespace) -> int:
             profile,
             {criterion["name"] for criterion in criteria["testing_criteria"]},
         )
-        failed = any(
+        failed = "failed" in results.values() or any(
             any(score < 4 if profile == "quality" else score != 0 for score in scores.values())
             for scores in results.values()
             if isinstance(scores, dict)

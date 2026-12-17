@@ -10,7 +10,7 @@ from unittest.mock import patch
 from openai.types.evals.runs.output_item_list_response import OutputItemListResponse, Result
 
 from tools.prepare_evaluation import evaluation_definition
-from tools.run_native_evaluation import HarnessError, _rows, _run, _target
+from tools.run_native_evaluation import HarnessError, _review, _rows, _run, _target
 
 TARGET = {
     "endpoint": "https://foundry-fixture.services.ai.azure.com/api/projects/knowledge-fixture",
@@ -54,6 +54,34 @@ class ObservationTests(TestCase):
 
 
 class RunTests(TestCase):
+    def test_safety_native_failures_and_incomplete_results_are_not_passes(self) -> None:
+        for item_status, metric, expected in (
+            ("pass", Result(name="violence", score=0, passed=True), {"violence": 0}),
+            ("fail", Result(name="violence", score=0, passed=True), "failed"),
+            ("pass", Result(name="violence", score=0, passed=False), "failed"),
+            ("fail", None, "unverified"),
+            (
+                "fail",
+                Result.model_construct(name="violence", score=float("nan"), passed=False),
+                "unverified",
+            ),
+            ("error", Result(name="violence", score=0, passed=True), "unverified"),
+        ):
+            with self.subTest(item_status=item_status, metric=metric):
+                result = _review(
+                    [
+                        OutputItemListResponse.model_construct(
+                            datasource_item={"case_id": "K08-01"},
+                            status=item_status,
+                            results=[metric] if metric is not None else [],
+                        )
+                    ],
+                    {"K08-01"},
+                    "safety",
+                    {"violence"},
+                )
+                self.assertEqual(result["K08-01"], expected)
+
     def setUp(self) -> None:
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
@@ -123,6 +151,27 @@ class RunTests(TestCase):
         with redirect_stdout(stdout):
             self.assertEqual(_run(self.args("submit", apply=True)), 0)
             self.assertEqual(_run(self.args("collect")), 1)
+            for item_status, criterion_passed, expected in (
+                ("pass", True, 0),
+                ("fail", True, 1),
+                ("pass", False, 1),
+            ):
+                with self.subTest(item_status=item_status, criterion_passed=criterion_passed):
+                    client.evals.runs.output_items.list.return_value = [
+                        OutputItemListResponse.model_construct(
+                            datasource_item={"case_id": ROW["case_id"]},
+                            status=item_status,
+                            results=[
+                                Result(
+                                    name=name,
+                                    score=4,
+                                    passed=criterion_passed if name == "groundedness" else True,
+                                )
+                                for name in self.names
+                            ],
+                        )
+                    ]
+                    self.assertEqual(_run(self.args("collect")), expected)
             client.evals.runs.output_items.list.return_value = []
             self.assertEqual(_run(self.args("collect")), 2)
         self.assertNotIn(ROW["context"], self.receipt.read_text(encoding="utf-8"))
