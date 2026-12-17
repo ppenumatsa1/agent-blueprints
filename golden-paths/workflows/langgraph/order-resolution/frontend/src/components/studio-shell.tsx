@@ -31,6 +31,7 @@ export interface StudioShellProps {
   signedInUser?: string;
   authBusy?: boolean;
   signIn(): Promise<void>;
+  signInAgain?(): Promise<void>;
   signOut(): Promise<void>;
   client: WorkflowClient;
 }
@@ -59,6 +60,7 @@ export function StudioShell({
   signedInUser,
   authBusy = false,
   signIn,
+  signInAgain,
   signOut,
   client,
 }: StudioShellProps) {
@@ -648,6 +650,14 @@ export function StudioShell({
         </p>
       )}
       {authBusy && <p role="status">Completing sign-in…</p>}
+      {signedIn && signInAgain && (
+        <section className="card" aria-label="Session renewal">
+          <p role="status">Sign in again to restore access to workflow data.</p>
+          <button type="button" disabled={busy || authBusy} onClick={() => void run(signInAgain)}>
+            Sign in again
+          </button>
+        </section>
+      )}
       {!signedIn ? (
         <section className="card">
           <h2>Sign in to continue</h2>
