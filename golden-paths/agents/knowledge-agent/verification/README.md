@@ -101,6 +101,14 @@ successful IQ tool invocation was established. These private service receipts
 are not a new public-source deployment. Normal CA checks remain; the
 documented unsupported-tenant limitation is not erased by diagnostic success.
 
+The user subsequently reported Graph Explorer HTTP 201 site/app/read grant
+creation and HTTP 200 readback, after indexing succeeded. No permission ID
+was independently read here and no repeat is required. The earlier explicit
+site-grant prerequisite was unnecessarily restrictive for the app's already
+tenant-wide Files.Read.All; it is not an execution gate. The only observed
+CA stop was local preflight, not a native CA rejection. This chronology
+does not change documented service support or establish query-user ACLs.
+
 See the [demo and architecture review runbook](../docs/demo-runbook.md) for
 working partial capabilities, trust/deployment flows and remaining scenarios.
 Exact deployed revision/digest, private URL and account mapping remain outside

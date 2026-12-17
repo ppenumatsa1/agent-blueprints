@@ -82,6 +82,14 @@ native grounding or successful IQ tool invocation was established. Documented
 CA support limitations and the normal preflight remain unchanged; this is a
 bounded diagnostic observation, not supported end-to-end acceptance.
 
+After that successful diagnostic, the user reported Graph Explorer HTTP 201
+grant creation and HTTP 200 readback for the exact dedicated site/app/read
+permission. This is a user-confirmed later observation, not an independently
+read permission ID. Requiring that site grant before testing the already
+tenant-wide Files.Read.All app was unnecessarily restrictive; do not retain
+it as an execution gate. No native CA rejection was observed. Documented
+support status is unchanged, and ACL/grounded-answer acceptance remains open.
+
 Existing MAF/LangGraph environments and original architecture HTML are
 preserved. Paused provisioning WIP remains excluded; its overlapping Docker
 ignore intent is backed up privately and retained as an unstaged overlay.

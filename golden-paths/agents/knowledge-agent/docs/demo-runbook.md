@@ -92,6 +92,12 @@ configured ACL fields are not proof that ACL values or filtering work.
 The normal CA compatibility preflight remains; diagnostic authorization and
 partial service success are not general support, a policy exception or
 permission to replace delegated retrieval. No retry is implied.
+After indexing succeeded, the user reported Graph Explorer HTTP 201 creation
+and HTTP 200 readback of the exact site/app/read grant. No permission ID was
+independently read here; do not repeat it or retain the earlier grant
+prerequisite as a gate for the already tenant-wide app. No native CA rejection
+was observed. Subsequent original-scope source/KB/tool wiring still needs
+end-to-end fail-closed user ACL enforcement before exposing content.
 
 ## Architecture review: deployment and state
 
