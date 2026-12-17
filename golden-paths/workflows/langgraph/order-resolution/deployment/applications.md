@@ -58,6 +58,9 @@ The required `release` object admits only these stages:
   independently matched across authoritative identity readbacks as the exact
   expected delegated `azp`. This is a configuration candidate, not proof of
   live delegation; do not substitute its object ID or the Blueprint client ID.
+  The optional `protectedSummariesEnabled` field defaults to `false`; select
+  `true` only for the protected-summary release described below. It sets both
+  existing summary flags together and is not available in the other stages.
 
 The Business reader role must be distinct from the writer and map to the
 same database. Its DSN and client allowlist are required only when Business is
@@ -119,7 +122,9 @@ grants, before enabling the app:
   `order_resolution_event_heads`, `order_resolution_hosted_operations`,
   `order_resolution_hosted_bindings`, `order_resolution_hosted_threads`, and
   `order_resolution_review_continuations`. Do not grant the legacy hosted
-  tools tables or native LangGraph checkpoint access as part of this grant.
+  tools tables as part of the baseline grant; the current summary opt-in has
+  the narrowly scoped startup prerequisite below. No native LangGraph
+  checkpoint access belongs to the API writer.
 - **Business reader:** `SELECT` only on `wf_cases`,
   `order_resolution_proposals`, `order_resolution_hosted_decision_intents`,
   `order_resolution_hosted_bindings`, `order_demo_case_orders`,
@@ -229,6 +234,84 @@ disabled summary paths are outside this change.
 
 After role and consent readback, both users must start fresh browser sign-ins
 before running the [manual cases](../verification/manual-testing.md#alice-and-bob-acceptance-in-the-isolated-app_users-deployment).
+
+### Enable protected summaries without broadening persona access
+
+Both `order_summary` and `payment_summary` start synchronously with a fresh
+submitter OBO token for the exact Blueprint `access_agent` scope. Only
+conversation creation and requests without a summary retain the API workload
+lane. The incoming API token is never forwarded to Toolbox or Business.
+Review still uses the current reviewer's separate, fresh delegated request;
+starting an order read does not authorize payment access or approval.
+
+Use the existing dedicated Blueprint and Agent Identity. Preserve all
+existing endpoint authorization schemes and exact restrictions; add Alice's
+verified user object ID to the `AgentBlueprint` allowed principals for her
+summary starts, retaining Bob and existing authorized reviewers. Do not remove
+the principal filter or give Alice `Payments.Read`, `workflow.approve` on the
+downstream agent grant, or `Order.Supervisor`. The three Studio workflow
+scopes and API-to-Blueprint grant remain as in the persona table above.
+
+Connection scopes are requested on each delegated tool call, not selected
+automatically from a tool's business authorization rule. For Alice's
+order-only consent, add a separate `AgentOnBehalfOfUser` project connection
+to the **same** Business MCP URL with only
+`api://<API-client-id>/Orders.Read`. In a new immutable Toolbox version,
+expose only `get_order_summary` through that connection under a distinct
+server label. Set the hosted version's `TOOLBOX_ORDER_SERVER_LABEL` to that
+label. Keep `TOOLBOX_BUSINESS_SERVER_LABEL` on the existing payment/review
+source, its exact connection scopes (`Payments.Read`, `workflow.approve`)
+and allowlist (`get_payment_summary`, `verify_resume_review`). Do not widen
+the shared connection's scope request or Alice's consent just to enable her
+order read. The new label changes only the fully qualified order tool name;
+the same native Toolbox endpoint, MI token and platform call ID are used.
+If the optional order label is omitted, the existing common-label behavior
+is preserved; that is not the selected Alice/Bob least-privilege setup.
+
+Verify Blueprint delegated declarations and inheritance cover the selected
+Business scopes without changing unrelated permissions. Preserve Alice's
+exact downstream `Orders.Read` grant and Bob's `Orders.Read`, `Payments.Read`,
+`workflow.approve` grant; preserve other users' grants. Pin the new Toolbox
+version and hosted version together. No new application role, app-only
+Business grant, registration, identity or Business database write grant is
+needed for this source change.
+
+The existing paired flags also initialize the API's hosted-tool schema
+validator, even though the hosted LangGraph summary reads use the separate
+Business reader. On the selected application schema, first verify migrations
+`0010`, `0011`, and `0012` are already present and correct with the existing
+validators. Do not replay a fresh-schema `upgrade` against the running
+database. In addition to the baseline writer grants, the validator requires
+only these five table privileges for the API writer:
+
+```sql
+-- psql identifier variables must name the verified application schema and API role.
+GRANT SELECT, INSERT, UPDATE
+    ON TABLE :"application_schema".order_resolution_hosted_tool_runs TO :"api_role";
+GRANT SELECT, INSERT
+    ON TABLE :"application_schema".order_resolution_tool_executions TO :"api_role";
+```
+
+An authorized database operator reviews effective and inherited privileges,
+adds only missing grants, and runs `validate_mcp_schema` with the actual API
+identity before enabling both `ORDER_RESOLUTION_TOOL_MCP_ENABLED=true` and
+`ORDER_RESOLUTION_HOSTED_TOOLS_ENABLED=true` via
+`release.protectedSummariesEnabled=true`. No `DELETE`, `TRUNCATE`, DDL,
+ownership, broad role membership or checkpoint access is needed. The
+Business reader and hosted checkpoint identity keep their existing separate
+grants. A grant or successful readiness probe is not live summary evidence.
+
+Build the changed API and hosted runtime from the integrated revision; no
+Studio rebuild is required solely for these source changes. The operator
+owns publication and the existing in-flight-case assessment. Run the
+manual summary matrix only after that release: Alice order allowed/payment
+denied, Bob order/payment allowed, with no protected disclosure or effect on
+denial. Keep the existing no-summary automatic resolution and Alice-submit/
+Bob-review scenarios. Corroborate the actual Toolbox and Business boundary,
+case/order binding, and authoritative effect counts; do not count a disabled
+flag, missing consent, missing tool, or failed transport as a Business
+authorization denial. Neither these instructions nor local fixtures attest
+to deployed acceptance.
 
 ## 3. Pin the hosted and application release
 

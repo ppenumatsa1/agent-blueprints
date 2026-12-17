@@ -111,10 +111,19 @@ def _endpoint() -> str:
     return endpoint
 
 
+def _server_label(tool: str) -> str:
+    label = os.environ.get("TOOLBOX_BUSINESS_SERVER_LABEL", "")
+    if tool == "get_order_summary":
+        label = os.environ.get("TOOLBOX_ORDER_SERVER_LABEL", label)
+    if _LABEL.fullmatch(label) is None:
+        raise ValueError("The Toolbox business server label is required and must be valid.")
+    return label
+
+
 def validate_toolbox_configuration() -> None:
     _endpoint()
-    if _LABEL.fullmatch(os.environ.get("TOOLBOX_BUSINESS_SERVER_LABEL", "")) is None:
-        raise ValueError("The Toolbox business server label is required and must be valid.")
+    _server_label("verify_resume_review")
+    _server_label("get_order_summary")
 
 
 async def _call_tool(tool: str, request: dict, caller: tuple[str, str, str]):
@@ -130,11 +139,7 @@ async def _call_tool(tool: str, request: dict, caller: tuple[str, str, str]):
     if tool not in _TOOLS:
         raise ValueError("The requested Toolbox tool is not allowed.")
     endpoint = _endpoint()
-    label = os.environ.get("TOOLBOX_BUSINESS_SERVER_LABEL", "")
-    if _LABEL.fullmatch(label) is None:
-        raise ValueError(
-            "The Toolbox business server label is required and must be valid."
-        )
+    label = _server_label(tool)
 
     def platform_headers():
         context = get_request_context()

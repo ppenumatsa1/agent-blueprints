@@ -79,13 +79,15 @@ source review.
   endpoint. Studio's ability to render a `tool.observed` event does not prove
   that a hosted summary generates one. Verify the protected tool result and
   exported telemetry independently of timeline parity.
-- **Order-summary caller contract:** The API uses a human OBO start only for
-  payment summaries; ordinary order-summary starts use workload identity.
-  The graph sends both summaries to delegated Toolbox and Business requires
-  a human scope and actor. Unlike MAF's bound workload order-read design, the
-  current order path does not establish a delegated user at API ingress.
-  This is a source contract mismatch; the disabled live path did not
-  demonstrate the resulting failure or success.
+- **Order-summary caller contract:** The protected-summary source change
+  sends both intents through the authenticated submitter's fresh OBO start,
+  matching the graph's delegated Toolbox and Business boundary. Unlike MAF's
+  bound workload order-read design, order reads use the human's Blueprint
+  lane. An optional order-only Toolbox source keeps Alice's consent scoped
+  to `Orders.Read` while payment/review keep their existing source. See the
+  [release prerequisites](../deployment/applications.md#enable-protected-summaries-without-broadening-persona-access).
+  Local regressions do not establish deployment, live delegation or tool
+  acceptance; the previously disabled path remains unverified until release.
 
 Live exact-window ORS-005 and sequential pre-completion ORS-004 were not
 established by the accepted MAF POC. Preserve that distinction: comparable

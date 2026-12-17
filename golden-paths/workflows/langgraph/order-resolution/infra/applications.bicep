@@ -49,6 +49,8 @@ type Release = {
   hostedConversationsEndpoint: string
   @minLength(1)
   businessAllowedClientIds: string[]
+  @description('Enable only after the selected summary Toolbox, delegation and API tool-schema grants are verified.')
+  protectedSummariesEnabled: bool?
 }
 @description('Bootstrap and discovery disable workflow execution. Hosted requires verified real identity and endpoints.')
 param release Release
@@ -76,6 +78,7 @@ var webName = '${namePrefix}-web'
 var apiHost = '${apiName}.${environment.properties.defaultDomain}'
 var webHost = '${webName}.${environment.properties.defaultDomain}'
 var isHosted = release.stage == 'hosted'
+var summariesEnabled = isHosted && (release.?protectedSummariesEnabled ?? false)
 var businessEnabled = release.stage != 'bootstrap'
 var postgresTarget = '${postgresHost}:5432/${uriComponent(postgresDatabase)}?sslmode=verify-full&sslrootcert=system'
 var exportTelemetry = !empty(applicationInsightsConnectionString)
@@ -97,8 +100,8 @@ var apiSettings = union({
   DATABASE_CONNECTION_MAX_LIFETIME_SECONDS: '900'
   OBO_ENABLED: isHosted ? 'true' : 'false'
   ORDER_RESOLUTION_NATIVE_BUSINESS_ENABLED: businessEnabled ? 'true' : 'false'
-  ORDER_RESOLUTION_TOOL_MCP_ENABLED: 'false'
-  ORDER_RESOLUTION_HOSTED_TOOLS_ENABLED: 'false'
+  ORDER_RESOLUTION_TOOL_MCP_ENABLED: summariesEnabled ? 'true' : 'false'
+  ORDER_RESOLUTION_HOSTED_TOOLS_ENABLED: summariesEnabled ? 'true' : 'false'
   ORDER_RESOLUTION_APPROVAL_MODE: approvalMode
   ORDER_RESOLUTION_POC_SCOPE: approvalMode == 'app_users' ? 'isolated-development' : ''
   TELEMETRY_MODE: exportTelemetry ? 'azure-monitor' : 'local'

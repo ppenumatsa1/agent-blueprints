@@ -528,6 +528,40 @@ class ToolboxTests(unittest.TestCase):
             self.assertEqual(self.calls, [])
             self.args["caller_call_id"] = "call"
 
+    def test_order_only_source_does_not_change_payment_or_review_source(self):
+        self.env["TOOLBOX_ORDER_SERVER_LABEL"] = "order_reads"
+        self.response = types.SimpleNamespace(
+            isError=False,
+            structuredContent={"order_id": "order-1", "status": "open", "customer_name": "Customer"},
+        )
+        self.invoke_read(get_order_summary)
+        self.assertEqual(self.calls[3][0], "order_reads___get_order_summary")
+        self.assertEqual(
+            self.calls[0][1]["headers"]["x-agent-foundry-call-id"], "call"
+        )
+        self.calls.clear()
+        self.response = types.SimpleNamespace(
+            isError=False,
+            structuredContent={
+                "order_id": "order-1", "status": "paid", "captured_minor": 50,
+                "refunded_minor": 0, "currency": "USD", "fake_reference": "synthetic",
+            },
+        )
+        self.invoke_read(get_payment_summary)
+        self.assertEqual(self.calls[3][0], "orders___get_payment_summary")
+        self.calls.clear()
+        self.response = types.SimpleNamespace(isError=False, structuredContent={"authorized": True})
+        self.invoke()
+        self.assertEqual(self.calls[3][0], "orders___verify_resume_review")
+
+    def test_invalid_order_source_does_not_fall_back_to_payment_source(self):
+        for label in ("", "orders source", "orders/path"):
+            with self.subTest(label=label):
+                self.env["TOOLBOX_ORDER_SERVER_LABEL"] = label
+                with self.assertRaises(ValueError):
+                    self.invoke_read(get_order_summary)
+                self.assertEqual(self.calls, [])
+
     def test_unexpected_error_is_not_swallowed(self):
         self.error = TypeError("programming error")
         with self.assertRaisesRegex(TypeError, "programming error"):

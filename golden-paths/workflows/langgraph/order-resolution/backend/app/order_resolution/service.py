@@ -80,7 +80,7 @@ class OrderResolutionService(WorkflowService):
         ):
             raise ToolReadUnavailable("Requested summary is unavailable.")
         delegated_start = None
-        if self.hosted_mode and source.get("summary_intent") == "payment_summary":
+        if self.hosted_mode and requires_binding:
             delegated_start = getattr(self.host, "start_delegated", None)
             if (
                 not callable(delegated_start)
@@ -88,7 +88,7 @@ class OrderResolutionService(WorkflowService):
                 or authenticated_request.principal != actor
                 or not authenticated_request.access_token
             ):
-                raise AccessDenied("Payment reads require the authenticated submitter.")
+                raise AccessDenied("Summary reads require the authenticated submitter.")
         initial_payload = source
         if self_review:
             if (preview.get("proposal") or {}).get("approval_required") is not True:

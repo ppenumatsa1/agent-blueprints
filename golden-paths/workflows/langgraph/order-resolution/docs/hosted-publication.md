@@ -245,7 +245,12 @@ claims do not work, stop; do not weaken the API verifier.
    `<Business-app-id-uri>/workflow.approve` and
    `<Business-app-id-uri>/Payments.Read` for shared review/payment. Include
    `<Business-app-id-uri>/Orders.Read` only if the selected lane uses order
-   summary. Do not set `audience`, `/.default`, a secret, `UserEntraToken`,
+   summary. For the selected Alice/Bob least-privilege lane, use a separate
+   order-only connection with just `Orders.Read`; do not add payment/review
+   scopes to Alice's consent. The
+   [protected-summary release](../deployment/applications.md#enable-protected-summaries-without-broadening-persona-access)
+   specifies the separate source labels and exact grants.
+   Do not set `audience`, `/.default`, a secret, `UserEntraToken`,
    or an app-only connection as a substitute.
 3. On the Blueprint resolve each Business `oauth2PermissionScopes[].id`.
    Use the documented Graph Blueprint PATCH or Foundry
@@ -275,7 +280,12 @@ claims do not work, stop; do not weaken the API verifier.
    consent URLs. Do not retry the same workflow action to obtain consent.
 5. Create the Toolbox version with that connection, the exact server label
    and an allowlist of `verify_resume_review`, `get_payment_summary` and only
-   when selected `get_order_summary`. Read before use; `tools/list` alone
+   when selected `get_order_summary`. For the split-scope configuration,
+   expose `get_order_summary` only under `TOOLBOX_ORDER_SERVER_LABEL` using
+   the order-only connection; payment/review retain
+   `TOOLBOX_BUSINESS_SERVER_LABEL` and their existing connection. The optional
+   order label defaults to the common business label for existing versions.
+   Read before use; `tools/list` alone
    does not prove authority. The runtime calls `<label>___<tool>` over MCP
    with `https://ai.azure.com/.default` and the platform-bound call ID.
    After hosted activation, observe delegation and caller context during the

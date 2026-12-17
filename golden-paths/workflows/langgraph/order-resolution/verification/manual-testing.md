@@ -68,13 +68,17 @@ and **Event Timeline**. A proposal is not an applied action.
 
 For the current deployment, run the two no-summary rows. Both protected
 summary paths are disabled; the remaining rows describe expected behavior
-only when the corresponding path and grants are available.
+only when the corresponding path and grants are available. The
+[protected-summary release](../deployment/applications.md#enable-protected-summaries-without-broadening-persona-access)
+adds the source support and opt-in configuration; it is not evidence that
+the deployed flags, Toolbox version or permissions have changed.
 
 | Case | Action | Expected outcome |
 | --- | --- | --- |
 | ORS-002, high-risk refund | Alice submits with no summary; Bob opens the same case and approves once. | Pending before review with no applied action. Bob's approval is recorded on Alice's case; exactly one verified USD 18.50 synthetic refund. |
 | ORS-003, damaged item | Alice submits a fresh no-summary case; Bob opens it and rejects once. | Pending proposal for one replacement; terminal **Rejected** (scenario comparator: `escalated`), with no applied shipment or refund. |
 | Order summary | Alice submits a new `ORS-002` case with **Order summary**. | With the summary path enabled and the grant in place, Business authorizes the read of the bound synthetic order; no payment details or action before review. |
+| Order summary supervisor | Bob submits a different fresh `ORS-002` case with **Order summary**. | Business authorizes the same case-bound order projection under Bob's own delegated identity; no action before review. |
 | Payment summary allow | Bob submits a new `ORS-002` case with **Payment summary**. | With the summary path enabled and the grant in place, Business authorizes the read of the bound synthetic payment; no action before review. |
 | Payment summary deny | Alice requests **Payment summary** on a different fresh `ORS-002` case. | A protected tool authorization denial, with no payment details or effect. A disabled path, missing consent, or transport failure is not proof of denial at the tool. |
 
