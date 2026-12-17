@@ -60,13 +60,10 @@ DOCX location spans of zero are not page numbers and must not be presented
 as page citations. Use `chunk_index_source(..., include_page_spans=False)`
 when page spans are unavailable, retaining the native item URI and body.
 
-The bounded `iq_diagnostics` helper can observe an exact MCP TextContent
-block's JSON types and counts for fixed configured source fields, without
-admitting it as a grounding contract. It can also report bounded protocol
-key paths containing ASCII identifier field names, types and array lengths,
-not scalar values. Unknown wrappers, truncated observations and unavailable
-source joins remain unknown. None of these descriptors proves that a
-model's citation marker joins a native source record, passage and item URI.
+The bounded `iq_diagnostics` helper keeps unsupported wrappers, truncated
+observations and unavailable source joins unknown. Structural counts and
+configured title matches do not prove that a model's citation marker joins
+a native source record, passage and item URI.
 
 ## Operator workflow
 
@@ -111,7 +108,16 @@ provide an unsupported-target bypass.
 | Native prompt agent | Native prompt versions and an available chat deployment were created and read back; browser requests have returned answers. | Answers alone do not prove source-user propagation, grounding, citations, guardrails or channel compatibility. |
 | HR diagnostic ingestion | A native application-credential indexer run processed two documents without item errors. Administrative reads and independent source-window comparisons verified actual handbook and benefits bodies plus original item URIs. The source now selects body fields. | This does not establish a supported CA-enabled deployment or successful employee allow/deny and native citation behavior. |
 | Finance native Content Understanding | The existing Finance indexer ran with native CU and embedding skills, preserving ACL mappings. Administrative queries returned four nonempty chunks across two raster PDFs, correct original item URIs and page spans. A native text-vector query returned results; a no-user direct index query returned none. | These are component observations, not an employee ACL pass, corpus-completeness certification, KB/MCP grounding or citation proof. |
-| Operations native Content Understanding | A changed native CU run with image descriptions processed two DOCX documents without item errors. Administrative queries returned 16 nonempty chunks across two distinct parents, all four previously absent diagram labels, and native Office item URIs. Native permission projections remained enabled; a no-user direct index query returned none and a text-vector query returned results. | Label presence does not establish diagram-edge fidelity. DOCX page spans were zero, and exact Graph item-URL comparison was unavailable. The source was created, but the first KB append was rejected; attachment and employee grounding remain unverified. |
+| Operations native Content Understanding | A changed native CU run with image descriptions processed two DOCX documents without item errors. Administrative queries returned 16 nonempty chunks across two distinct parents, all four previously absent diagram labels, and native Office item URIs. Native permission projections remained enabled; a no-user direct index query returned none and a text-vector query returned results. The source was created and is now attached to the existing KB alongside HR and Finance. | Label presence does not establish diagram-edge fidelity. DOCX page spans were zero, and exact Graph item-URL comparison was unavailable. Native employee grounding, citations and ACL acceptance remain unverified. |
+
+The first Operations KB append returned 400 without changing the existing
+definition. Reconciliation retained the existing preview API contract and
+documented `Prefer` header; the accepted append returned 200. Separate GA and
+preview GETs agreed on the accepted ETag and three source references. The GA
+definition matched the original intended append; preview readback added only
+nullable image/freshness defaults. HR/Finance references and the Operations
+index stayed unchanged during attachment. This is definition reconciliation,
+not an employee retrieval or citation pass.
 
 For the supported target, keep an external JSON object with `tenant_id`,
 `subscription_id`, `resource_group`, `foundry_account`, `search_service`,

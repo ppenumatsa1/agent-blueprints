@@ -5,6 +5,27 @@ Past targets, commands, and statements of pending work describe their original
 scope. They are not current instructions, authorization, or gate results.
 See the [master checklist](master-checklist.md#current-work) for current work.
 
+## 2026-12-17 - Knowledge Agent native CU and source attachment
+
+Integrated the native CU child-index/skillset/source builders from `aa676a7`
+as `591694f`: semantic chunking, keyless CU and 1,536-dimension embeddings,
+inherited native user/group permission projections, original item URIs and
+optional image descriptions; unavailable DOCX page spans are omitted.
+The clean combined archive passed119 offline tests, Ruff lint/format,
+strict types, lock consistency, standalone wheel and packaged CU/tracing
+imports. These are offline/package checks, not live-case acceptance.
+
+Private component receipts show Finance4/Operations16 native chunks.
+Operations includes inspected diagram labels but not verified edge fidelity;
+DOCX zero page spans are not citations and exact Graph URI comparison remains
+unavailable. The initial KB append400 preserved the definition; recovery
+using its existing preview contract returned200. Separate GA/preview GETs
+reconcile three sources and the same ETag, with only nullable preview defaults.
+HR/Finance references and the Operations index stayed unchanged.
+Native employee grounding, citations and authorization remain unverified;
+all K01-K09 cases stay open. Published f9e453f passed26/26 hosted checks,
+not the later CU/Voice/rehearsal batch. Preserve unrelated provisioning WIP.
+
 ## 2026-12-17 - Knowledge Agent HR body and minimal native tracing
 
 Added the three-question rehearsal and explicit identity-flow refresh:

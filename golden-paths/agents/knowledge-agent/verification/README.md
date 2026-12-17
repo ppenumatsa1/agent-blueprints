@@ -35,6 +35,22 @@ This is native body-indexing evidence, not employee IQ, citations or ACL
 acceptance. A later no-user native KB read returned no HR references, not
 employee/Teams/MCP authorization evidence.
 
+Finance's native CU pipeline produced four nonempty chunks across the two
+raster PDFs, with original item URIs and valid page spans. Operations' changed
+CU/image-description run produced 16 chunks across two DOCX parents, including
+the four inspected diagram labels; label presence is not edge-fidelity proof.
+Its native Office URIs have the expected host/filename, but exact Graph URL
+comparison was unavailable and zero DOCX page spans are not page citations.
+Both child indexes preserve native user/group permission projections;
+administrative text-vector queries returned results and no-user direct-index
+queries returned none. Neither is an employee authorization test.
+After a rejected append left the KB unchanged, recovery with its existing
+preview contract returned 200. Separate GA/preview GETs reconciled the same
+ETag and HR/Finance/Operations references, with only nullable defaults added
+in preview serialization. Existing HR/Finance references and the Operations
+index remained unchanged. Native KB attachment is not MCP grounding,
+employee ACL or citation acceptance.
+
 Both actual employee source-list views have been observed. An earlier
 Employee A question returned sign-in required after session expiry:
 the previously rendered banner was stale and no retrieval test occurred.
@@ -79,6 +95,15 @@ upgrading the existing versions; 43 runtime dependency records had no known
 vulnerabilities in the selected audit, not a complete security-gate pass.
 The installed dependency license metadata was reviewed. Published `f504bda`
 passed all26 hosted checks; later heads require their own results.
+
+The later clean combined `591694f` archive adds the native CU child-index,
+skillset and knowledge-source builders: **119 offline tests**, Ruff
+lint/format (39 files), strict mypy (19 source files), lock consistency,
+standalone wheel and packaged CU/tracing imports passed. These builders use
+native semantic chunking, keyless CU/embedding, inherited permission fields
+and original item URIs; they do not implement a custom retrieval path.
+Published `f9e453f` passed all26 hosted checks. The new batch's hosted results
+must be read against its own exact head, not inherited from `f9e453f`.
 
 The separate Voice v2 is now last verified active/served via `@latest`, with one
 native IQ MCP tool and `store: false`; v1 is retained as rollback. Two actual
