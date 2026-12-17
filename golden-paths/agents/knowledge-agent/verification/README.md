@@ -7,13 +7,13 @@ responses. SDK serialization uses the actual installed Projects package.
 Neither establishes native retrieval, effective ACLs, channel authorization,
 evaluations, a deployed revision, or exported telemetry.
 
-The nine [acceptance intents](cases.json) trace the approved requirements.
-K01/K02 facts were inspected in actual immutable PDFs. The six-file corpus now
-also includes the two licensed Operations DOCX samples, with inspected text
-and EPM hierarchy/procedure screenshots. The Wi-Fi sample has no images.
-This JSON is **not** a registered native evaluation suite. Evaluator catalog
-IDs, final numeric quality thresholds, dataset versions and run IDs are absent.
-No native evaluation score is claimed.
+The nine [synthetic acceptance scenarios](cases.json) trace the approved
+requirements. K01/K02 ground truths come from inspected, immutable PDFs.
+K03/K04 use inspected Operations DOCX text and EPM hierarchy/procedure
+screenshots; the Wi-Fi sample has no images. The [native evaluation,
+guardrail and tracing runbook](native-acceptance.md) defines evaluator mappings,
+thresholds and privacy/count checks. Nothing is registered or run by the local
+tools; no native score, guardrail decision or telemetry export is claimed.
 
 ## Latest manual-source checkpoint
 
