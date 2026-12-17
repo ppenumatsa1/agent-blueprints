@@ -200,16 +200,17 @@ window containing exactly one event; the page showed no request identifier.
 | T1 | A (HR-authorized) | HR security education | 1 completed call, 2 `documents` records | answer with 7 of 7 selected HR facts, no native links |
 | T2 | B (not HR-authorized) | identical question | 2 completed calls, each output exactly one whitespace character, valid arguments, no error | fixed "couldn't find accessible information" text, no HR marker |
 | T3 | B | Finance | 1 completed call, 4 `documents` records | answer with 11 of 11 selected Finance facts, no native links |
-| T4 | B | Operations | none: HTTP 429 `rate_limited` before any tool call | generic unavailable message |
+| T4 | B | Operations | HTTP 429 `rate_limited` at `responses_create`; no MCP summary returned | generic unavailable message |
 | T5 | B | identical HR question again | not run | not run |
 
 What this does and does not establish:
 
-- Observed at the native boundary: for the same question and unchanged
-  knowledge-base state, the HR source yielded records for A and none for B,
-  while B's token did reach Search for Finance. B's two empty outputs are one
-  whitespace character each, which the observer does not classify as a native
-  empty result (`parsed_contract` stays `unknown`).
+- Observed at the agent's MCP output boundary: for the same question and
+  unchanged knowledge-base state, A received HR records and B's two outputs
+  contained only one whitespace character each. B separately received records
+  for Finance. The observer does not classify whitespace as a native empty
+  result (`parsed_contract` stays `unknown`); these observations do not expose
+  the delegated token or an ACL decision.
 - That single whitespace character matches what a user context without
   matching grants gets elsewhere, as an observational calibration only. The
   operator's direct knowledge-base retrieve (GA `2026-10-01`, minimal effort,
@@ -229,9 +230,10 @@ What this does and does not establish:
   positive Operations control for B (T4 was throttled), or any native citation.
 - `knowledgeSourceIndex` was 0 for every record in T1 (HR) and T3 (Finance), and
   title groups all fell into `other`, so neither classifies a source. HR
-  absence rests on the empty output, not on an index or title count.
-- T4's HTTP 429 is not explained by the deployment limits. The answer
-  deployment `knowledge-answer` has capacity 10 (10 requests and 10,000 tokens
+  absence from the observed output rests on the whitespace-only result, not
+  on an index or title count.
+- T4's HTTP 429 cannot be attributed to the deployment limits from these
+  metrics. At the time, `knowledge-answer` had capacity 10 (10 requests and 10,000 tokens
   per minute), but account metrics for the run show at most 3 requests and
   7,377 tokens in any minute for it, and 2 requests and about 1,200 tokens in
   the minute of the 429, which recorded exactly one deployment-level 429, two
@@ -262,8 +264,8 @@ What this does and does not establish:
   diagnostic setting on the Foundry account (`setByPolicy-MCAPSGovernance`, all
   logs) already sends `RequestResponse` and `AzureOpenAIRequestUsage` records to
   a Log Analytics workspace that the operator can read. The Search service has
-  no diagnostic settings, so nothing records the knowledge-base retrieval or its
-  user filtering. The records carry status, duration, sizes and the calling
+  no diagnostic settings, so its request logs are not available to establish
+  knowledge-base retrieval or user filtering. The Foundry records carry status, duration, sizes and the calling
   object identifier but no error text, so they classify a failure without
   showing its cause. They show: both Operations turns (capacity 10 and 50)
   ended in the same signature, a successful first model call and its retrieval
@@ -274,8 +276,23 @@ What this does and does not establish:
   the first case and a first call of 1.4 seconds in the second, so slow-model
   load does not explain both. The earlier
   HTTP 400 turn was a different, 1.8-second failure with a 2,040-byte body at
-  21:23:17Z, before the capacity change. The cause of the Operations failure is
-  not established.
+  21:23:17Z. The associated SDK event was at 21:23:16.948Z, before the
+  21:24:28Z capacity change; the later browser observation was not the SDK
+  completion time.
+- The pre- and post-R1 snapshots (21:25:35Z and 21:31:58Z) match. The pinned
+  agent and the KB query model both use `knowledge-answer` (50 requests and
+  50,000 tokens per 60 seconds at R1). `knowledge-embedding` remained at 10
+  requests per 10 seconds and 10,000 tokens per 60 seconds. In the bounded
+  R1 window (21:27:12Z to 21:31:13Z), account-level Monitor metrics, split by
+  deployment and operation, recorded one answer-model 200, one answer-model
+  429, and six embedding 200s. The app's missing MCP summary does not prove
+  no internal retrieval ran. Search throttling, latency and query-rate
+  metrics returned no samples for that window, not zero values. These
+  aggregates do not measure per-request admission estimates, short-window
+  counters, or backend capacity. The 429 cause remains unknown; the next
+  evidence needed is the sanitized upstream error code/type and, if present,
+  retry timing and the service request ID for correlation. No further
+  capacity change or retry was performed.
 
 ## Operator workflow
 
