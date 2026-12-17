@@ -26,6 +26,10 @@ function Reset-Fixture {
         Assignments = [System.Collections.Generic.List[object]]::new()
         Grants = [System.Collections.Generic.List[object]]::new()
         Account = @{ id = $ids.Subscription; tenantId = $ids.Tenant; state = 'Enabled' }
+        Credential = @{ subscription = $ids.Subscription; tenant = $ids.Tenant; accessToken = 'synthetic-token' }
+        GraphCalls = [System.Collections.Generic.List[object]]::new()
+        ApiLookupAppId = $ids.ApiApp
+        FailGraph = $false
         Tag = 'langgraph-order-resolution'; Tenant = $ids.Tenant
     }
 }
@@ -41,11 +45,21 @@ function az {
     $a = @($args | ForEach-Object { [string]$_ })
     $fixture.Calls.Add($a)
     $global:LASTEXITCODE = 0
+    if ($a[0] -eq 'ad' -and (Argument $a '--subscription')) {
+        $global:LASTEXITCODE = 2
+        throw 'unrecognized arguments: --subscription'
+    }
     Assert ((Argument $a '--subscription') -eq $ids.Subscription) 'CLI call lacks the selected subscription.'
     $result = switch ($a[0]) {
         'account' {
-            Assert ($a[1] -eq 'show') 'Shared CLI state must not change.'
-            $fixture.Account
+            switch ($a[1]) {
+                'show' { $fixture.Account }
+                'get-access-token' {
+                    Assert ((Argument $a '--resource-type') -eq 'ms-graph') 'Unexpected credential audience.'
+                    $fixture.Credential
+                }
+                default { throw 'Shared CLI state must not change.' }
+            }
         }
         'containerapp' {
             Assert ((Argument $a '-g') -eq $target.ResourceGroup) 'Unexpected resource group.'
@@ -64,13 +78,57 @@ function az {
                    env = @($config.GetEnumerator() | ForEach-Object { @{ name = $_.Key; value = $_.Value } }) }
             }
         }
-        'ad' {
-            $id = Argument $a '--id'
-            switch ($a[1]) {
-                'sp' {
+        'ad' { throw 'Unscoped directory commands are forbidden.' }
+        default { throw "Unexpected CLI operation: $($a -join ' ')" }
+    }
+    $result | ConvertTo-Json -Depth 20 -Compress
+}
+
+function Invoke-RestMethod {
+    [CmdletBinding()]
+    param($Method, $Uri, $Headers, $MaximumRedirection, $Body, $ContentType)
+    $fixture = $state
+    $url = [string]$Uri
+    $method = [string]$Method
+    $fixture.GraphCalls.Add(@{ Method = $method; Url = $url })
+    Assert ($url.StartsWith('https://graph.microsoft.com/v1.0/')) 'Unexpected Graph target.'
+    Assert ($Headers.Authorization -ceq 'Bearer synthetic-token') 'Graph credential mismatch.'
+    Assert ($MaximumRedirection -eq 0) 'Graph redirects must be disabled.'
+    Assert ($VerbosePreference -eq 'SilentlyContinue' -and $DebugPreference -eq 'SilentlyContinue') 'Graph request diagnostics must not expose credentials.'
+    if ($fixture.FailGraph) { throw 'Synthetic Graph request failure.' }
+    $result = & {
+            if ($method -ne 'get') {
+                Assert ($ContentType -eq 'application/json') 'Unexpected Graph write type.'
+                $body = $Body | ConvertFrom-Json
+                $fixture.Writes.Add(@{ Method = $method; Url = $url; Body = $body })
+                if ($url.EndsWith('/appRoleAssignedTo') -and $method -eq 'post') {
+                    $body | Add-Member principalType 'User'
+                    $fixture.Assignments.Add($body)
+                } elseif ($url.EndsWith('/oauth2PermissionGrants') -and $method -eq 'post') {
+                    $body | Add-Member id "grant-$($fixture.Grants.Count)"
+                    $fixture.Grants.Add($body)
+                } elseif ($url -match '/oauth2PermissionGrants/([^/]+)$' -and $method -eq 'patch') {
+                    $grant = $fixture.Grants | Where-Object id -eq $Matches[1]
+                    Assert ($null -ne $grant) 'PATCH must use an existing grant.'
+                    $grant.scope = $body.scope
+                } else { throw "Unexpected write: $method $url" }
+                return
+            }
+            if ($url -match '/(servicePrincipals|applications)\?') {
+                $collection = $Matches[1]
+                $filter = [uri]::UnescapeDataString(([uri]$url).Query)
+                Assert ($filter -match "appId eq '([^']+)'") 'App identity lookup must be scoped.'
+                $id = $Matches[1]
+                $item = if ($collection -eq 'applications') {
+                    Assert ($id -eq $ids.StudioApp) 'Unexpected application.'
+                    @{ id = $ids.StudioApp; appId = $ids.StudioApp; spa = @{ redirectUris = @('https://studio.example.test') }
+                       requiredResourceAccess = @(@{ resourceAppId = $ids.ApiApp; resourceAccess = @(
+                           @{ type = 'Scope'; id = $ids.Read }, @{ type = 'Scope'; id = $ids.Write },
+                           @{ type = 'Scope'; id = $ids.Approve }) }) }
+                } else {
                     switch ($id) {
                         $ids.ApiApp {
-                            @{ id = $ids.ApiSp; appId = $ids.ApiApp
+                            @{ id = $ids.ApiSp; appId = $fixture.ApiLookupAppId
                                oauth2PermissionScopes = @(
                                    @{ value = 'workflow.read'; id = $ids.Read; isEnabled = $true },
                                    @{ value = 'workflow.write'; id = $ids.Write; isEnabled = $true },
@@ -87,50 +145,17 @@ function az {
                             @{ id = $ids.BlueprintSp; appId = $ids.BlueprintApp
                                oauth2PermissionScopes = @(@{ value = 'access_agent'; id = $ids.AccessAgent; isEnabled = $true }) }
                         }
-                        $ids.AgentSp { @{ id = $ids.AgentSp; appId = $ids.AgentApp } }
-                        default { throw "Unexpected service principal: $id" }
+                        default { throw 'Unexpected service principal lookup.' }
                     }
                 }
-                'app' {
-                    Assert ($id -eq $ids.StudioApp) 'Unexpected application.'
-                    @{ redirects = @('https://studio.example.test')
-                       permissions = @(@{ resourceAppId = $ids.ApiApp; resourceAccess = @(
-                           @{ type = 'Scope'; id = $ids.Read }, @{ type = 'Scope'; id = $ids.Write },
-                           @{ type = 'Scope'; id = $ids.Approve }) }) }
-                }
-                'user' {
-                    switch ($id) {
-                        'alice@example.test' { $ids.Alice }
-                        'bob@example.test' { $ids.Bob }
-                        default { throw 'Unexpected user.' }
-                    }
-                }
-                default { throw 'Unexpected directory operation.' }
-            }
-        }
-        'rest' {
-            $url = Argument $a '--url'
-            $method = Argument $a '--method'
-            if ($method -ne 'get') {
-                $bodyPath = (Argument $a '--body').Substring(1)
-                $body = Get-Content -LiteralPath $bodyPath -Raw | ConvertFrom-Json
-                $fixture.Writes.Add(@{ Method = $method; Url = $url; Body = $body })
-                if ($url.EndsWith('/appRoleAssignedTo') -and $method -eq 'post') {
-                    $body | Add-Member principalType 'User'
-                    $fixture.Assignments.Add($body)
-                } elseif ($url.EndsWith('/oauth2PermissionGrants') -and $method -eq 'post') {
-                    $body | Add-Member id "grant-$($fixture.Grants.Count)"
-                    $fixture.Grants.Add($body)
-                } elseif ($url -match '/oauth2PermissionGrants/([^/]+)$' -and $method -eq 'patch') {
-                    $grant = $fixture.Grants | Where-Object id -eq $Matches[1]
-                    Assert ($null -ne $grant) 'PATCH must use an existing grant.'
-                    $grant.scope = $body.scope
-                } else { throw "Unexpected write: $method $url" }
-                return
-            }
-            if ($url -match '/users/([^/?]+)\?') {
-                $userId = $Matches[1]
-                $upn = if ($userId -eq $ids.Alice) { $target.AliceUpn } else { $target.BobUpn }
+                @{ value = @($item) }
+            } elseif ($url -eq "https://graph.microsoft.com/v1.0/servicePrincipals/$($ids.AgentSp)") {
+                @{ id = $ids.AgentSp; appId = $ids.AgentApp }
+            } elseif ($url -match '/users/([^/?]+)\?') {
+                $upn = [uri]::UnescapeDataString($Matches[1])
+                $userId = if ($upn -eq $target.AliceUpn) { $ids.Alice }
+                          elseif ($upn -eq $target.BobUpn) { $ids.Bob }
+                          else { throw 'Unexpected user lookup.' }
                 @{ id = $userId; userPrincipalName = $upn; accountEnabled = $true; userType = 'Member' }
             } elseif ($url.EndsWith('/appRoleAssignedTo')) {
                 @{ value = @($fixture.Assignments) }
@@ -140,10 +165,8 @@ function az {
                 $client = $Matches[1]; $resource = $Matches[2]
                 @{ value = @($fixture.Grants | Where-Object { $_.clientId -eq $client -and $_.resourceId -eq $resource }) }
             } else { throw "Unexpected read: $url" }
-        }
-        default { throw "Unexpected CLI operation: $($a -join ' ')" }
     }
-    $result | ConvertTo-Json -Depth 20 -Compress
+    if ($null -ne $result) { $result | ConvertTo-Json -Depth 20 -Compress | ConvertFrom-Json }
 }
 
 function Expect-Rejection([string]$Pattern) {
@@ -153,6 +176,10 @@ function Expect-Rejection([string]$Pattern) {
     Assert ($script:state.Writes.Count -eq 0) 'Invalid target or consent must fail before any write.'
 }
 
+Reset-Fixture
+$unsupported = $null
+try { az ad sp show --subscription $ids.Subscription --id $ids.ApiApp | Out-Null } catch { $unsupported = $_ }
+Assert ($null -ne $unsupported -and [string]$unsupported -match 'unrecognized arguments: --subscription') 'Mock must reject unsupported az ad --subscription.'
 Reset-Fixture
 & $scriptUnderTest @target | Out-Null
 Assert ($script:state.Writes.Count -eq 0) 'Preview must not write.'
@@ -197,6 +224,22 @@ Reset-Fixture
 $script:state.Tag = 'maf-order-resolution'
 Expect-Rejection 'not the selected isolated LangGraph'
 Write-Output 'PASS: wrong subscription, tenant and MAF target are rejected before writes.'
+
+Reset-Fixture
+$script:state.Credential.tenant = $ids.Subscription
+Expect-Rejection 'Graph credential could not be verified'
+Assert ($script:state.GraphCalls.Count -eq 0) 'Wrong-tenant token must never reach Graph.'
+Reset-Fixture
+$script:state.Credential.subscription = $ids.Tenant
+Expect-Rejection 'Graph credential could not be verified'
+Assert ($script:state.GraphCalls.Count -eq 0) 'Wrong-subscription token must never reach Graph.'
+Reset-Fixture
+$script:state.ApiLookupAppId = $ids.StudioApp
+Expect-Rejection 'application identity could not be verified'
+Reset-Fixture
+$script:state.FailGraph = $true
+Expect-Rejection 'Synthetic Graph request failure'
+Write-Output 'PASS: wrong credential tenant, subscription, Graph identity and Graph errors fail before writes.'
 
 Reset-Fixture
 $script:state.Grants.Add([pscustomobject]@{

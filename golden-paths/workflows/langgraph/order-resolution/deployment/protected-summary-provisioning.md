@@ -25,6 +25,9 @@ without `-Apply`, supports `-WhatIf`, and adds only missing assignments and
 exact `Principal` grants. It refuses unexpected roles, broader scopes or
 non-principal consent instead of removing or normalizing them silently.
 It neither creates users nor grants tenant-wide consent.
+For Graph operations, it verifies the selected subscription and tenant on the
+CLI credential response and sends the bearer only in memory to Graph, without
+following redirects; it does not rely on the shared default subscription.
 
 | Boundary | Alice | Bob |
 | --- | --- | --- |

@@ -205,11 +205,13 @@ $AccessTarget = @{
 .\deployment\configure-poc-access.ps1 @AccessTarget -Apply
 ```
 
-The first command is read-only. Apply only the reviewed changes. Every CLI
-read and write uses the explicit subscription; the script never switches the
-shared CLI default. It binds that subscription's tenant to the serving
-LangGraph configuration and the selected Studio redirect, refuses MAF or
-conflicting consent, and adds only missing
+The first command is read-only. Apply only the reviewed changes. Azure CLI
+reads and Graph credential acquisition use the explicit subscription; the
+script verifies the credential's subscription and tenant before using it for
+Graph requests. The Graph bearer remains in process memory, redirects are
+disabled, and the script never switches the shared CLI default. It binds the
+tenant to the serving LangGraph configuration and the selected Studio
+redirect, refuses MAF or conflicting consent, and adds only missing
 assignments and exact `Principal` grants. It does not create users, grant
 tenant-wide consent, or remove permissions. Inspect again before retrying an
 unconfirmed write.

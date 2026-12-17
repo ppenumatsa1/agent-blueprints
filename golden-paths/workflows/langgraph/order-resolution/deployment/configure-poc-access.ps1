@@ -19,6 +19,23 @@ function Read-AzJson {
     return ($result | ConvertFrom-Json)
 }
 
+function Invoke-GraphRequest([string]$Method, [string]$Url, $Body = $null) {
+    $graphUri = [uri]$Url
+    if ($graphUri.Scheme -cne 'https' -or $graphUri.Authority -cne 'graph.microsoft.com' -or
+        !$graphUri.AbsolutePath.StartsWith('/v1.0/')) {
+        throw 'Unexpected Graph request target.'
+    }
+    $request = @{
+        Method = $Method; Uri = $Url; Headers = @{ Authorization = "Bearer $($graphToken.accessToken)" }
+        MaximumRedirection = 0; ErrorAction = 'Stop'; Verbose = $false; Debug = $false
+    }
+    if ($null -ne $Body) {
+        $request.Body = $Body | ConvertTo-Json -Depth 20 -Compress
+        $request.ContentType = 'application/json'
+    }
+    Invoke-RestMethod @request
+}
+
 function Read-GraphList([string]$Url) {
     $path = ([uri]$Url).AbsolutePath
     $pages = 0
@@ -28,11 +45,21 @@ function Read-GraphList([string]$Url) {
             $next.AbsolutePath -cne $path -or $Url.Contains('&') -or ++$pages -gt 100) {
             throw 'Cannot verify the complete Graph collection from its paging link.'
         }
-        $page = Read-AzJson rest --method get --url $Url
+        $page = Invoke-GraphRequest 'get' $Url
         if ($null -eq $page.value) { throw 'Graph collection response is incomplete.' }
         $page.value
         $Url = $page.'@odata.nextLink'
     } while ($Url)
+}
+
+function Read-GraphByAppId([string]$Collection, [guid]$AppId) {
+    $filter = [uri]::EscapeDataString("appId eq '$AppId'")
+    $objects = @(Read-GraphList ("$graph/$Collection" + '?$filter=' + $filter))
+    if ($objects.Count -ne 1 -or $objects[0].appId -ne $AppId -or
+        $objects[0].id -notmatch '^[0-9a-fA-F-]{36}$') {
+        throw "The selected $Collection application identity could not be verified."
+    }
+    return $objects[0]
 }
 
 function Read-ScopeGrant($Hop, $User) {
@@ -51,17 +78,7 @@ function Read-ScopeGrant($Hop, $User) {
 }
 
 function Write-GraphChange($Change) {
-    $temporary = New-TemporaryFile
-    try {
-        $Change.Body | ConvertTo-Json -Compress | Set-Content -LiteralPath $temporary.FullName -Encoding utf8NoBOM
-        az rest --subscription $SubscriptionId --method $Change.Method --url $Change.Url --headers 'Content-Type=application/json' `
-            --body "@$($temporary.FullName)" --only-show-errors --output none
-        if ($LASTEXITCODE -ne 0) {
-            throw "Graph did not confirm $($Change.Label); inspect before retrying."
-        }
-    } finally {
-        Remove-Item -LiteralPath $temporary.FullName -Force
-    }
+    Invoke-GraphRequest $Change.Method $Change.Url $Change.Body | Out-Null
 }
 
 $account = Read-AzJson account show --query '{id:id,tenantId:tenantId,state:state}'
@@ -84,19 +101,25 @@ if ($config.ORDER_RESOLUTION_REVIEW_BLUEPRINT_SCOPE -cnotmatch '^api://([0-9a-fA
     throw 'The serving API does not identify one review Blueprint.'
 }
 $blueprintClientId = [guid]$Matches[1]
-$apiSp = Read-AzJson ad sp show --id ([guid]$config.ENTRA_API_CLIENT_ID)
-$studioSp = Read-AzJson ad sp show --id $StudioClientId
-$studioApp = Read-AzJson ad app show --id $StudioClientId --query '{redirects:spa.redirectUris,permissions:requiredResourceAccess}'
-$blueprint = Read-AzJson ad sp show --id $blueprintClientId
-$agent = Read-AzJson ad sp show --id ([guid]$config.HOSTED_SERVICE_PRINCIPAL_ID)
-if ($studioSp.id -eq $apiSp.id -or $studioApp.redirects -cnotcontains "https://$($web.host)" -or
+$graphToken = Read-AzJson account get-access-token --resource-type ms-graph
+if ($graphToken.subscription -ne $SubscriptionId -or $graphToken.tenant -ne $account.tenantId -or
+    [string]::IsNullOrWhiteSpace($graphToken.accessToken)) {
+    throw 'The selected subscription Graph credential could not be verified.'
+}
+$apiSp = Read-GraphByAppId 'servicePrincipals' ([guid]$config.ENTRA_API_CLIENT_ID)
+$studioSp = Read-GraphByAppId 'servicePrincipals' $StudioClientId
+$studioApp = Read-GraphByAppId 'applications' $StudioClientId
+$blueprint = Read-GraphByAppId 'servicePrincipals' $blueprintClientId
+$agentId = [guid]$config.HOSTED_SERVICE_PRINCIPAL_ID
+$agent = Invoke-GraphRequest 'get' "$graph/servicePrincipals/$agentId"
+if ($studioSp.id -eq $apiSp.id -or $studioApp.spa.redirectUris -cnotcontains "https://$($web.host)" -or
     $agent.id -ne $config.HOSTED_SERVICE_PRINCIPAL_ID -or
     @($config.BUSINESS_ALLOWED_CLIENT_IDS -split ',') -notcontains $agent.appId) {
     throw 'The Studio or hosted identity does not match the serving deployment.'
 }
 
 $workflowScopes = @('workflow.read', 'workflow.write', 'workflow.approve')
-$resourcePermissions = @($studioApp.permissions | Where-Object resourceAppId -eq $apiSp.appId)
+$resourcePermissions = @($studioApp.requiredResourceAccess | Where-Object resourceAppId -eq $apiSp.appId)
 foreach ($scope in $workflowScopes) {
     $definition = @($apiSp.oauth2PermissionScopes | Where-Object { $_.isEnabled -and $_.value -ceq $scope })
     if ($definition.Count -ne 1 -or $definition[0].id -notin @(
@@ -111,10 +134,11 @@ $persona = @(
        Business = @('Orders.Read', 'Payments.Read', 'workflow.approve') }
 )
 foreach ($person in $persona) {
-    $userId = [guid](Read-AzJson ad user show --id $person.Upn --query id)
-    $userUrl = "$graph/users/$userId" + '?$select=id,userPrincipalName,accountEnabled,userType'
-    $person.User = Read-AzJson rest --method get --url $userUrl
-    if ($person.User.id -ne $userId -or $person.User.userPrincipalName -ine $person.Upn -or
+    $userUrl = "$graph/users/$([uri]::EscapeDataString($person.Upn))" + '?$select=id,userPrincipalName,accountEnabled,userType'
+    $person.User = Invoke-GraphRequest 'get' $userUrl
+    $userId = [guid]::Empty
+    if (![guid]::TryParse([string]$person.User.id, [ref]$userId) -or $userId -eq [guid]::Empty -or
+        $person.User.userPrincipalName -ine $person.Upn -or
         !$person.User.accountEnabled -or $person.User.userType -cne 'Member') {
         throw "$($person.Label) is not the expected existing enabled member account."
     }
