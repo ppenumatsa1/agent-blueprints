@@ -21,10 +21,12 @@ remain unverified. T5 was not run.
 The existing `knowledge-answer` deployment was updated once in place from
 capacity 10 to 50 (same SKU, model, version and region) at an approved step. It
 is not shown that 10 caused the 429, that 50 is a minimum, or that the 429 is
-solved. A later quiet-window Operations retry again returned the application's
-unavailable outcome with no answer; its precise error class is still pending.
-A redeployment reverts the setting unless the foundation parameter payload
-carries the new capacity; that provisioning WIP was not edited.
+solved. A later clean-window Operations retry (R1) at the new capacity again
+returned the application's unavailable outcome (upstream 429, `rate_limited`,
+no answer), and an initial continuity submission (M1) returned upstream 400
+before the change. Neither isolates the historical T4 load or establishes a
+cause. A redeployment reverts the setting unless the foundation parameter
+payload carries the new capacity; that provisioning WIP was not edited.
 
 Two exclusive-window native evaluations were run on the two actual UI-observed
 T1/T3 answers, with no retry and no agent invocation. The hosted safety
@@ -49,8 +51,13 @@ no numeric retention requirement, so retention is recorded as observed and
 unspecified, not as an approval gate. Telemetry export stays off. The web
 owner's additional observers (raw annotation kinds, native identifier
 comparison counts, fixed rate-limit provider metadata) and the independently
-prepared default-off question-path trace parent are source-prepared and
-offline tested only: no deployment, stored-span, citation-fix or K09 claim.
+prepared default-off question-path trace parent with its authenticated-call
+scope are offline tested only (157 synthetic tests). The web owner has since
+deployed that final source chain as a separate zero-traffic candidate revision
+using the existing Entra-only component, with no question, probe or model call
+made; production and the earlier frozen candidate are unchanged. No
+stored-span, citation-fix or K09 claim exists until a later exclusive window
+produces real correlated spans and the count-only privacy query passes.
 
 The local combined head passed 157 synthetic tests, Ruff/format 42 files,
 strict mypy for 20 source files and a locked restore from an isolated export.
