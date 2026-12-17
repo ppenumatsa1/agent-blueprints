@@ -72,6 +72,15 @@ isolated candidate stays active at ordinary weight 0 with telemetry on for
 ongoing acceptance; production and the earlier frozen candidate are unchanged.
 No citation fix is claimed.
 
+Bounded raw-response inspection of that first tracing-candidate HR turn, the
+advertised knowledge-base MCP tool schema (one `query_variants` string, no
+reference, source-data or format argument, no output schema), the K05
+whitespace and line-feed calibration with its limits, and the K09 content-table
+nuance are recorded in the core acceptance report and IQ definitions. Citation
+remains Failed (the policy refused a non-original Search-host URL; original-URL
+carriage is not established and no platform limitation is claimed), K05
+remains Inconclusive, and K09 is partial.
+
 A separate four-call continuity observation on the earlier frozen candidate
 (Employee A seed and marker-free same-conversation recall; Employee B default
 conversation and Employee A post-reset conversation both did not return it)
