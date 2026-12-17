@@ -80,12 +80,16 @@ vulnerabilities in the selected audit, not a complete security-gate pass.
 The installed dependency license metadata was reviewed. Published `f504bda`
 passed all26 hosted checks; later heads require their own results.
 
-The authenticated Voice microphone procedure and prospective native IQ/MCP
-configuration recipe are documented, not deployed integration or a mic test.
-Exact-target readbacks still show the separate managed Voice component active,
-no tools and `store: false`. Generic IQ delegation documentation does not
-prove this Voice WebSocket employee path or usable native citation annotations;
-they remain unverified, not a blanket claim that Voice knowledge is unsupported.
+The separate Voice v2 is now last verified active/served via `@latest`, with one
+native IQ MCP tool and `store: false`; v1 is retained as rollback. Two actual
+operator typed turns using K01/K02 questions listed one tool and received
+native retrieval-completion events without reported errors, two-character
+empty results and audio, with no expected facts/titles/citations. These are
+component probes, not employee evaluations or native authorization-denial proof.
+The parameterized manifest matches the private version readback; actual
+employee source propagation, grounding, usable citations, mic/STT/playback and
+retention/deletion remain unverified. No access widened for the playground.
+Generic IQ delegation documentation alone does not establish this Voice path.
 All K01-K09 acceptance cases remain open.
 
 Native-envelope chain `8112bf3`/`b983dfd`/`635ff1e` integrates

@@ -7,6 +7,22 @@ See the [master checklist](master-checklist.md#current-work) for current work.
 
 ## 2026-12-17 - Knowledge Agent HR body and minimal native tracing
 
+Added the three-question rehearsal and explicit identity-flow refresh:
+allowed HR, Finance-only K02 and denied HR; Operations stays a separate optional,
+unverified K03 scenario. Exact URL/personas/runtime pins
+stay in the private rehearsal pack outside Git; expected facts and unverified
+native citation/ACL limits remain explicit. This is packaging, not execution
+or a replacement for the nine acceptance scenarios.
+
+Integrated the curated native Voice v2 manifest/guide from channel workstream
+`5cbca66`/`1b2cac0`, without their ancestry, preserving private persona mappings
+and newer channel guidance. Last verified served `@latest` v2 has one IQ MCP
+tool; v1 remains rollback. Two operator typed turns returned tool-completion
+events, empty results and audio, with no expected facts/titles/citations.
+Not employee grounding, native denial, citation parity, microphone or retention
+acceptance; no access widened. Published f9e453f separately passed all26 hosted
+checks with exact-head/draft/unmerged guards; later heads need their own results.
+
 The existing HR index/source now expose native body and source-URI fields,
 with permission filtering, UserIds/GroupIds and indexer definitions preserved.
 Independent receipt comparison found only content retrievable false-to-true

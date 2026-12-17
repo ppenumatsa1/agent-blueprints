@@ -1,12 +1,14 @@
-# Knowledge Agent voice component (technical slice)
+# Knowledge Agent voice component
 
 This is a **separate managed Prompt Voice agent**, not a conversion or new
 version of the ordinary Knowledge Agent. It uses the service-managed
 `gpt-realtime` model, creates no project model deployment, configures
-`store: false`, and has **no knowledge tools**. The storage setting is not a
-retention/deletion test. Its instructions prohibit
-document-grounded claims. Do not present it as a working knowledge, employee
-delegation, citation, or microphone experience.
+`store: false`; this setting is not a verified retention/deletion test.
+Version 1 was a transport-only check without
+tools. **Version 2** adds one native Foundry IQ `mcp` tool limited to
+`knowledge_base_retrieve`. It is a native knowledge component, **not**
+verified employee-identity, citation, or microphone parity; see
+[What is and is not established](#what-is-and-is-not-established).
 
 The existing authorized project was selected privately through `azd ai agent
 init --project-id`. The local `.azure/` environment is ignored; the checked-in
@@ -15,92 +17,104 @@ endpoint or resource ID. Resolve the project's exact ARM ID and endpoint
 through approved private configuration before deploying in another environment.
 Never run `azd provision` for this component unless a distinct, reviewed
 infrastructure change is needed. A Voice deploy creates an immutable agent
-version and may incur managed real-time audio charges.
+version and may incur managed real-time audio charges. `azd deploy --preview`
+supports hosted agents only, so a Voice change cannot be previewed.
 
-On **2026-12-17**, deployment in the dedicated POC project returned active
-`knowledge-agent-voice:1`, `kind: voice`, native `voice` WebSocket, managed
-`gpt-realtime`, `store: false`, `tools: []`. The bounded technical smoke sent
-one synthetic typed greeting with a validated, exact-target user token and
-observed `response.done` with `completed` status, nonempty transcript and
-121600 base64 audio characters. No microphone capture, playback, spoken-input
-STT/VAD quality, interruption, source retrieval, employee identity, or
-per-user IQ delegation was exercised. The private evidence receipt stays
-outside Git. A new deployment must produce its own version-bound observations.
+Set `KNOWLEDGE_BASE_MCP_URL` (the existing knowledge base's MCP endpoint) and
+`KNOWLEDGE_CONNECTION_NAME` (its existing project connection, which stays
+project-managed-identity authenticated) in the ignored azd environment. The
+manifest references them so no tenant resource name is committed. Because azd
+cannot confirm that `${...}` placeholders inside `tools` are expanded before
+they reach the service, deploy from a private copy with the values substituted
+and read the new version back before relying on it. Use `azd deploy
+knowledge-agent-voice`; a new version becomes the served Voice version because
+the endpoint selects `@latest`. Version 1 remains as an immutable rollback;
+re-pin the endpoint's version selector only through a deliberate, reviewed
+change.
 
-For a future, explicitly authorized microphone smoke, sign in to the dedicated
-Foundry tenant as the approved pilot user and verify the project and agent
-before allowing microphone access. In the Foundry portal, open **Build >
-Agents**, select the existing `knowledge-agent-voice` agent and its verified
-version, then choose **Open in playground**. Use a headset, allow microphone
-access only for the verified portal origin, start one session, and speak one
-synthetic, non-sensitive phrase (for example, “Repeat exactly: channel mic
-check delta-seven”). Confirm the spoken input is transcribed, the agent returns
-an audible response, and the transcript reflects the turn; then end the
-session. Do not capture or export audio or transcripts. These steps follow
-Microsoft's [voice-agent playground guidance](https://learn.microsoft.com/azure/foundry/agents/how-to/configure-voice-agent).
+## Observed on 2026-12-17
 
-This is only an authenticated portal-access and microphone transport check.
-The current voice definition has `tools: []` and no connected knowledge source,
-so it cannot retrieve HR or Finance content or produce source-backed citations.
-A successful portal sign-in, transcript, or spoken answer does not establish
-the caller identity used by Foundry IQ or Search, source ACL enforcement,
-employee delegation, or citation support. Do not test with protected questions
-or infer that the text agent's IQ connection is available to Voice. Do **not**
-pass user tokens through WebSocket `structured_inputs`, URL parameters,
-prompts, tool arguments, or logs. Add IQ only after a supported voice
-caller-to-Search authorization path is documented and verified with allowed,
-denied, and missing/expired-user cases; otherwise keep the voice agent
-unconnected. Keep Teams Phone extensibility separate from Teams chat.
+| Check | Result |
+| --- | --- |
+| Version 1 smoke | Active, managed `gpt-realtime`, `store: false`, `tools: []`; one typed synthetic turn completed with audio. |
+| Version 2 readback | Active; `kind: voice`; managed `gpt-realtime`; `store: false`; one `mcp` tool (`allowed_tools: knowledge_base_retrieve`, `require_approval: never`, `response_scheduling: when_idle`). Endpoint unchanged: Entra authorization, not published. |
+| Version 2 typed K01 and K02 turns | One turn each as the established operator. `mcp_list_tools` returned one tool; `knowledge_base_retrieve` was called and completed with no error; the tool result was empty; the spoken answer contained none of the expected facts, source titles, citation markers or URLs. |
 
-The [verification cases](../../verification/cases.json) require real signed-in
-personas, source ACLs, citations and native traces; a microphone transport
-smoke does not pass them.
+The operator result is **empty retrieval without expected facts, not a
+grounded answer or native authorization-denial proof**. A separate direct-index
+query with the operator's delegated Search token also returned no HR result;
+that does not establish what source context the Voice operation used.
+Employee identity propagation on this WebSocket path remains **unmeasured**.
+The private receipts stay outside Git, and
+the retrieval payload, transcripts and audio were never persisted.
 
-## Native knowledge integration: supported shape, not deployed
+## Demo steps (portal playground)
 
-Microsoft documents [IQ and MCP support for voice agents][voice-knowledge].
-IQ can use its existing knowledge-base MCP endpoint through a native `mcp`
-tool or a versioned toolbox. This capability is not an employee-authorization
-or citation pass. The current component deliberately remains unconnected.
+1. Sign in to the Foundry portal in the dedicated tenant as an account that
+   can read the project's agents (the operator qualifies). In **Build >
+   Agents**, open `knowledge-agent-voice` **version 2** with **Open in
+   playground**. `azd ai agent show knowledge-agent-voice --output json`
+   returns the exact link; keep that link private. The WebSocket serves
+   `@latest`, not an independently pinned version: verify the current version
+   and coordinate shared changes before the turn.
+2. Use a headset, allow the microphone only for the portal origin, start one
+   session, and ask one synthetic HR or Finance question aloud (for example the
+   K01 or K02 wording in [verification cases](../../verification/cases.json)).
+3. Watch the session's tool activity: a `knowledge_base_retrieve` call is the
+   evidence that the native knowledge tool ran. Then end the session. Do not
+   capture or export audio or transcripts.
 
-The smallest prospective change is one native MCP tool using the exact
-existing IQ connection and endpoint confirmed by the source owner. Do not copy
-the text agent's tool definition unchanged. The [Voice MCP contract][voice-mcp]
-has `project_connection_id`, `server_url`, `allowed_tools` and
-`response_scheduling`; restrict the tool to `knowledge_base_retrieve` and
-schedule its answer `when_idle`. Keep the existing managed model, agent kind
-and `store: false`; replace transport-only instructions with fail-closed
-retrieval instructions only as part of that reviewed change. This is a
-configuration recipe, not authorization to create a new agent version.
+Expected results, stated honestly: the agent calls the tool and either answers
+from authorized retrieved content or says it cannot answer from available
+sources. It must not invent facts. With the operator account, the observed
+result is the "cannot answer" case, which demonstrates the native Voice and
+tool path with no observed expected facts, not grounded answers or native
+source-authorization enforcement.
+
+## What is and is not established
+
+| Established (typed, as the operator) | Not established |
+| --- | --- |
+| Native Voice agent v2 deploys and serves over the managed WebSocket. | A grounded spoken answer for an authorized employee. |
+| The native IQ `mcp` tool is listed and `knowledge_base_retrieve` executes without error. | Per-user identity propagation from the Voice session to Foundry IQ (`x-ms-query-source-authorization`). |
+| Both sampled tool results were empty and transcripts had no expected facts/titles/citations. | Native authorization denial, missing/expired/cross-user enforcement and usable Voice citations. No citation was observed; documentation does not guarantee one. |
+| `store: false` is configured; no user token was inserted in prompts or URLs. | Retention/deletion behavior, spoken-input STT/VAD, interruption and playback quality; no microphone session was run. |
+
+Do not pass user tokens through WebSocket `structured_inputs`, URL parameters,
+prompts, tool arguments or logs. Keep Teams Phone extensibility separate from
+Teams chat. The [verification cases](../../verification/cases.json) require
+real signed-in personas, source ACLs, citations and native traces; a typed or
+microphone transport check does not pass them.
+
+## Grounded demo with an authorized persona
+
+Use the actual employee's own supported native Voice context with existing
+authorized access. Runtime interaction and portal metadata access are distinct;
+an empty operator result establishes neither an employee failure nor a need
+for broader permissions. No new role, source grant or consent is selected.
+This component adds no custom speech client, token shim or application identity.
+
+Test allowed, denied and missing/expired/cross-user source context with the
+actual acceptance personas, then inspect supported response events for source
+annotations. A spoken title, URL string or tool result alone is not a native
+citation. Keep citation parity unverified if no usable evidence appears.
 
 The [IQ delegation contract][iq-delegation] says Agent Service obtains a
 separate delegated Search token from the incoming user's context and sets
-`x-ms-query-source-authorization`. The IQ connection normally remains
-project-managed-identity authenticated. A Foundry-audience incoming request
-does not require configuring that scope on the connection. An app token alone
-does not establish the user. However, the reviewed voice integration and MCP
-contracts do not establish that this deployed WebSocket path actually
-propagates the employee context, or guarantee native source citation
-annotations in its audio/text output. These are **unverified**, not a
-documented blanket prohibition on voice knowledge or citations.
-
-Before attaching protected knowledge, establish the supported incoming-user
-flow and fail-closed source boundary with the source owner. Then test the
-minimal new Voice version with actual separately authenticated allowed and
-denied users, plus missing/expired downstream user context. Require native
-`knowledge_base_retrieve` execution evidence, correct body-grounded facts for
-the allowed user, and no restricted fact/title/URL/excerpt for denied users.
-A model's refusal alone does not prove access enforcement. Inspect the
-supported response events for source annotations and open each cited source
-as the same user; a spoken title, URL string or MCP result is not sufficient.
-Keep citation parity unverified if usable native evidence is absent.
-
-No new knowledge connection, toolbox, app registration, scope grant or
-token-bearing structured input is selected by this recipe. Do not attach
-protected sources merely to discover whether caller propagation works.
+`x-ms-query-source-authorization`; the connection stays project-managed-identity
+authenticated. Documentation supports IQ and MCP tools for [voice
+agents][voice-knowledge] (the [Voice MCP contract][voice-mcp]), but it does not
+establish that this deployed WebSocket path propagates the employee context or
+returns native citations. Both stay unverified, not claimed impossible.
 
 The ordinary Knowledge Agent's [native channel procedure](../../docs/channels.md)
 records Teams publication conditions and the unresolved citation limitation.
+
+For the demo, describe web citations and identity only to the extent its own
+receipts establish them. Voice v2 demonstrates native tool execution and audio,
+not grounded/cited/identity-propagated answers; microphone quality is unverified.
+Teams remains unpublished with a documented native citation limitation, not a
+working channel. None of these limits moves a Phase 1 requirement to Phase 2.
 
 [voice-knowledge]: https://learn.microsoft.com/azure/foundry/agents/how-to/migrate-from-voice-live#reconnect-tools-and-knowledge
 [voice-mcp]: https://learn.microsoft.com/javascript/api/@azure/ai-projects/voiceagentmcptool

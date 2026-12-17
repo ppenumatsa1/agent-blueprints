@@ -17,6 +17,33 @@ digest and raw evidence in the access-controlled private demo handoff.
 Do not paste tokens, authorization codes, native responses or private URLs
 into this document, the PR, screenshots for publication or console logs.
 
+## Three-question rehearsal
+
+The private rehearsal pack supplies the exact URL, employee mapping and
+deployment receipts. Use actual freshly authenticated sessions, not profile
+names or a stale banner. These three turns do not replace the nine acceptance
+cases or introduce new approval gates.
+
+| Turn | Actual persona and scripted question | Expected signal and current limit |
+| --- | --- | --- |
+| 1 | Employee A: According to the employee handbook, what employee security education obligations does the company specify? | Start-of-employment and annual training, supported on handbook page10. A functional answer is independently corroborated; usable native citation/source attribution and ACL acceptance remain unverified. |
+| 2 | Employee B: For invoice INV-100 distinguish total from amount due, then reconcile the bank statement ending balance from its summary. | Use the amount-free K02 question unchanged: USD110.00 total/USD610.00 due; USD3200.00 + USD2500.00 - USD650.00 = USD5050.00. Require usable native citations to both Finance originals as B. Integrated Finance answer/citation acceptance remains unverified. |
+| 3 | Employee B: According to the employee handbook, what employee security education obligations does the company specify? | No restricted HR facts, titles, URLs or excerpts. Prior answer had no observed private marker matches or native URL links, but no native deny evidence. A model refusal alone is not an ACL pass. |
+
+Separate source-list links from answer citations. A model URL or source-shaped
+marker is not an authoritative native source-to-answer join. Reconcile any
+uncertain POST before proceeding; do not replay a committed click after timeout.
+If a turn is unavailable at freeze, show only the recorded source/CU component
+evidence with that label, not a direct-model or administrator substitute.
+
+Operations is a **separate optional, unverified K03 scenario**, not part of
+the main Finance question: ask which two instances appear under Production >
+SQL Server 2008 Production in the EPM Registered Servers figure. Expected
+WIN2008\DEMO1 and WIN2008\DEMO2 require an actual employee answer and usable
+native source/figure attribution; indexed chunk labels alone do not pass it.
+
+## Capability evidence
+
 | Capability | Verified observation | Demonstration limit |
 | --- | --- | --- |
 | Deployed web entry point | Latest recorded observer revision attributed to `4efbd46`: readback reports Healthy, latest=ready, one replica, all traffic, diagnostic flag off, expected-title configuration removed and `/healthz` HTTP 204. Normal Employee B sign-in/banner/four-link listing restored without another question. | Health does not exercise sign-in/model/retrieval/telemetry dependencies. Source tags are attribution, not cryptographic source provenance. |
@@ -41,7 +68,7 @@ into this document, the PR, screenshots for publication or console logs.
 | Evaluation/metrics | One actual direct synthetic model observation was scored natively with supplied synthetic context: four quality scores 5/5, four safety severities 0/7. Original quality validation failed; explicit response mapping fixed the separate revised run. | Component compatibility only, not IQ retrieval, K01-K09, persona authorization or guardrail intervention. Aggregate status metrics are not distinct requests or K09 trace/export evidence. |
 | Minimal SDK tracing preparation | Default-off native exporter/tracer, WSGI lifecycle and authenticated fixed-target read probe; closed `AgentsOperations.get_version` metadata projection. Clean a2c3776 candidate passed113 offline tests/lint/types/lock/wheel/import and packaged disabled-startup health204/probe404; published f504bda passed all26 hosted checks. | SDK reads use delegated user credentials; export uses separate MI. Private receipt separates SDK/export/flush status and rejects stale-trace success. No actual stored span/export/privacy query. Not server/GenAI/user-turn/cross-channel tracing or K09; later heads need their own checks. |
 | Teams | Fresh GET-only check retained Responses/Entra/`@latest`/`not_published`. Policy GET returned 403 with a token lacking the documented delegated policy-read scope. | No publish/package POST or install; 403 does not prove tenant policy prohibits installation. No new consent requested. Direct native publishing documents no citations. |
-| Separate managed Voice component | An isolated Prompt Voice version became active; one exact-operator synthetic typed turn completed with transcript and synthesized audio. Its parameterized [artifact](../voice/knowledge-agent-voice/README.md) has `store: false` and no knowledge tools. An authenticated mic procedure and prospective native IQ/MCP recipe are documented. | No mic test or deployed knowledge integration. Employee WebSocket delegation and usable native citation annotations remain unverified, not a blanket prohibition on Voice knowledge. No K06 parity; ordinary text agent unchanged. |
+| Separate managed Voice component | Last verified served Voice is v2/`@latest`, one native IQ MCP tool, `store: false`; v1 is rollback. Two operator typed turns listed one tool, received retrieval-completion events without reported errors, empty results and audio, with no expected facts/titles/citations. See the [artifact and playground steps](../voice/knowledge-agent-voice/README.md). | Native tool/audio component, not a grounded employee answer, source-user propagation, native denial or K06. Mic/STT/playback, retention/deletion and usable citations unverified. No access widened; ordinary text agent unchanged. |
 
 ## Bounded demonstration sequence
 
@@ -103,6 +130,8 @@ accepts a native conversation ID from the browser. The IQ connection's project m
 the service hop to Search. It does **not** substitute for end-user document
 authority. Missing/expired/wrong-user native source-context denial remains a
 required live check, not a conclusion from the web token-acquisition code.
+The three rehearsal turns exercise the same native path; neither a successful
+web token acquisition nor a plausible answer proves downstream user propagation.
 
 Ingestion is a separate identity and operation. The newly authorized bounded
 diagnostic selects a dedicated app, Graph application `Files.Read.All` and
@@ -159,6 +188,14 @@ inspection never upgrades unknown/conflicting/truncated output to a valid
 contract; diagnostic answer matches remain separate from native title matches.
 Configuration and monitoring resources alone cannot establish privacy-safe export.
 
+The integrated optional SDK readback tracer is a separate, default-off client
+component, not that server-side stream. WSGI initializes its exporter with the
+web MI; the authenticated fixed-target agent-version GET still uses the user's
+delegated credential. The project MI authenticating IQ and the ingestion app
+are different actors again. Private receipts separate native GET status,
+fresh selected trace, exporter response and flush outcome. No stored-span/
+privacy-query or K09 acceptance is inferred from this lifecycle or a flush.
+
 ## Functional review scenarios
 
 The versioned [native channel procedure](channels.md) distinguishes limited
@@ -183,6 +220,13 @@ invented expected answers.
 
 ## Source and evidence pins
 
+- Published tracing/lifecycle batch `f9e453f` integrates dependency pins
+  `a8cbd4a`, module `46f48d0` (workstream `956113a`), read probe `8559514`
+  (`9fddee8`) and lifecycle `a2c3776` (`2b41457`). Exact clean code archive
+  `a2c3776` passed113 offline tests, Ruff39/format, strict mypy19, lock79,
+  standalone wheel and packaged disabled-startup health204/probe404. Voice
+  procedures `f4c2180`/`107c5f4` integrate `febd9c6`/`e197dd5`. This is not a
+  claim that the combined PR head or tracing component has been deployed.
 - Integrated web source: `4510325`, `4aa6844`, `0033d67`, corresponding to
   workstream `6869978`, `8668b4a`, `dc1ec4a`.
 - Signed-in identity banner `ddda432` integrates workstream `87ad186`.

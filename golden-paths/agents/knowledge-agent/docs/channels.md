@@ -1,9 +1,10 @@
 # Native channel launch and verification
 
-Procedure version: **1.1.0**, reviewed **2026-12-17**.
+Procedure version: **1.2.0**, reviewed **2026-12-17**.
 This is an operator procedure, **not a published Teams package or verified
-knowledge-voice deployment**. A separate transport-only Voice component is
-recorded below. Teams and voice are optional for the time-boxed demo fallback;
+knowledge-voice deployment**. The separate Voice v2 component below has a
+native knowledge tool, but no grounded/cited employee acceptance.
+Teams and voice are optional for the time-boxed demo fallback;
 the [Phase 1 requirements](delivery-plan.md#requirement-to-acceptance-traceability)
 remain unchanged. Do not mark KA-05 or citation/delegation parity accepted.
 
@@ -26,7 +27,7 @@ approximately **08:01 CST**, with source baseline `8ddcf09`:
 | Agent | Ordinary `prompt`, version `1`; endpoint protocol only `responses`; authorization `Entra`. | Activity registration, Teams install, or caller-to-source delegation. |
 | Serving version | Selector `@latest`, 100% traffic. | A fixed demo version; coordinate pinning with the owner before publication. |
 | Publication | `publish_approval_status: not_published`. | Teams runtime availability. No publication or package-download POST was submitted. |
-| Agent inventory | Complete response (`has_more: false`) contained only the ordinary prompt agent. | A deployed Voice agent; the separate Voice Live integration is not inventoried as a Voice agent. |
+| Agent inventory | Complete response (`has_more: false`) contained only the ordinary prompt agent at 08:01 CST; separate Voice was deployed later. | A deployed Voice agent at that earlier checkpoint; it does not override the later component below. |
 
 Keep the raw timestamp, target, request IDs, full configuration and receipt
 outside Git. These observations are a point-in-time checkpoint, not a current
@@ -45,10 +46,15 @@ was established and no new consent was requested.
 The separately authorized [Voice artifact](../voice/knowledge-agent-voice/README.md)
 uses the existing project, a parameterized endpoint and service-managed
 real-time model, not a new project model deployment or a text-agent conversion.
-One exact-operator synthetic typed turn completed with transcript and generated
-audio. The agent has no knowledge tools and `store: false`. This does not
-exercise microphone input, playback, employee authorization, IQ delegation,
-citations or K06. Preserve this distinction when demonstrating it.
+Version 1's operator typed turn exercised transport only. Version 2 is now
+the last verified served `@latest` version, with one native
+`knowledge_base_retrieve` MCP tool and `store: false`; v1 remains rollback.
+Two operator typed turns listed one tool, received tool-completion events
+without reported errors, empty results and audio, with no expected facts,
+source titles or citations. This is native tool/voice component evidence,
+not grounded answers, source-user propagation, native denial or K06.
+Microphone/playback and retention/deletion remain unverified. No access was
+widened for the playground. Preserve these distinctions when demonstrating it.
 
 ## Teams: supported path and acceptance limit
 
@@ -156,9 +162,10 @@ They can connect IQ/MCP tools and can consult a prompt/hosted specialist
 [subagent][voice-migration], but those capabilities alone prove neither
 caller-token propagation nor preserved citation annotations. GPT-Live
 delegation is another distinct configuration, not a reason to provision a new
-model for this demo. The isolated managed Voice component above is selected
-only for technical transport; no self-deployed voice model or telephony
-service is selected.
+model for this demo. The isolated managed Voice v2 component above connects
+one native IQ tool; its empty operator results do not establish native
+authorization denial, employee propagation or citations. No self-deployed
+voice model or telephony service is selected.
 Teams Phone extensibility is telephony, not proof of Teams-chat parity.
 
 ### Delegation and citations must be demonstrated
