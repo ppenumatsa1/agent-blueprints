@@ -139,9 +139,12 @@ stream. Use only a dedicated Application Insights component and linked Log
 Analytics workspace with [Entra-authenticated ingestion](https://learn.microsoft.com/azure/foundry/observability/how-to/trace-ingestion-entra-authentication).
 The project managed identity publishes at component scope; operators need
 approved, separately scoped query access. Ordinary employee identities
-must have neither telemetry read nor ingest access. Keep the approved
-retention (the local foundation specifies 30 days), verify effective table
-overrides and document how to quarantine or delete unintended data.
+must have neither telemetry read nor ingest access. The approved plan sets no
+numeric retention requirement, so retention policy is unspecified here. The
+local foundation's 30-day Log Analytics workspace default is a deployment
+default, not an approved retention. Read the effective table and component
+retention (an override can differ from the workspace default), verify it, and
+document how to quarantine or delete unintended data.
 
 **Leave export disconnected until metadata-only collection or an authorized
 isolated synthetic verification path is established.** Microsoft documents

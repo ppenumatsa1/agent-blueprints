@@ -1,0 +1,194 @@
+# Knowledge Agent architecture
+
+This page shows the **selected and implemented topology** of the Knowledge Agent
+candidate and which parts of it have evidence. It is not an acceptance result,
+a deployment procedure or an authorization to change anything. The
+[consolidated core acceptance report](../verification/core-acceptance-report.md)
+holds case results; the [delivery plan](delivery-plan.md) is the approved scope.
+Teams and Voice are preserved and **deferred** (K06), and MAF/LangGraph are not
+part of this Golden Path.
+
+How to read the diagrams:
+
+- A solid box or arrow is part of the implemented design. Its evidence level is
+  in the [status table](#evidence-status-by-path), not implied by the drawing.
+- A **dashed orange** box or arrow is experimental, unverified or not passed.
+- A **dotted gray** box is preserved but deferred.
+- Names, hosts, identifiers and digests are deliberately absent; they stay in
+  the access-controlled private handoff.
+
+## 1. Runtime topology
+
+```mermaid
+flowchart LR
+    Emp["Employee browser<br/>signed-in persona"]
+    Entra["Microsoft Entra<br/>single-tenant sign-in"]
+
+    subgraph Web["Web frontend: Entra-authenticated Django on Container Apps"]
+        App["Server-side session<br/>actor-bound conversation mapping<br/>no app-identity fallback"]
+    end
+
+    Graph["Microsoft Graph<br/>delegated file listing"]
+    SP[("SharePoint libraries<br/>HR, Finance, Operations")]
+
+    subgraph Foundry["Microsoft Foundry project"]
+        Agent["Ordinary Prompt agent<br/>no harness, not hosted<br/>native reasoning and conversations"]
+        MCP["Native Foundry IQ MCP tool<br/>knowledge_base_retrieve"]
+    end
+
+    subgraph Search["Azure AI Search: Foundry IQ"]
+        KB["One knowledge base<br/>extractive output, three sources"]
+        HR["HR: indexedSharePoint source<br/>native permission projection"]
+        FO["Finance and Operations: searchIndex<br/>over Content Understanding chunks<br/>native permission projection"]
+    end
+
+    PMI["Project managed identity<br/>authenticates the Search hop only"]
+    SrcAuth["Employee source authorization<br/>documented dynamic source header<br/>NOT observed in this deployment"]
+    Cite["Original-item native citation links<br/>NOT PASSED: 0 rendered in candidate"]
+    Tel["Application Insights and Log Analytics<br/>SDK trace export default off<br/>unverified"]
+
+    subgraph Deferred["Preserved, deferred (K06)"]
+        Teams["Native Teams<br/>unpublished"]
+        Voice["Managed Voice agent v2<br/>separate agent"]
+    end
+
+    Emp -->|"HTTPS"| App
+    App <-->|"authorization code"| Entra
+    App -->|"delegated employee AI token<br/>named agent endpoint"| Agent
+    Agent --> MCP --> KB
+    KB --> HR
+    KB --> FO
+    PMI --> KB
+    SrcAuth -.-> KB
+    App -->|"delegated employee Graph token"| Graph --> SP
+    App -.- Cite
+    App -.- Tel
+
+    classDef unverified stroke-dasharray: 6 4,stroke:#c2410c,stroke-width:2px
+    classDef deferred stroke-dasharray: 2 4,stroke:#6b7280
+    class SrcAuth,Cite,Tel unverified
+    class Teams,Voice deferred
+```
+
+Key properties:
+
+- The web application is only the **frontend**. It authenticates its own
+  confidential client to Entra with a client assertion from its dedicated managed
+  identity; that authenticates the web client, not the person to Graph or Foundry.
+- The agent is an **ordinary Foundry Prompt agent** called through the pinned
+  Projects SDK's named-agent endpoint with the signed-in employee's delegated
+  token. There is no custom retrieval loop, custom ACL filter, new memory store,
+  harness or hosted agent.
+- Graph listing is a **separate** delegated path. A source list is not an answer
+  citation and is never used to authorize retrieval.
+- The project managed identity authenticating the IQ connection is a **service
+  hop**. It is not the employee's source authorization.
+
+## 2. One question turn: who is authorized for what
+
+```mermaid
+sequenceDiagram
+    actor U as Employee
+    participant W as Web Django session
+    participant A as Foundry Prompt agent
+    participant K as IQ knowledge base (Search)
+
+    U->>W: Question (CSRF-protected POST)
+    Note over W: Actor comes from the validated Entra identity.<br/>No actor or conversation ID is accepted from the browser.
+    W->>W: Require delegated AI and Graph consent, otherwise stop
+    W->>A: Create or reuse the actor's native conversation, then Responses<br/>delegated employee token, pinned agent version
+    A->>K: knowledge_base_retrieve through the native MCP tool
+    Note over A,K: Project managed identity authenticates the service hop.<br/>Per-employee source authorization is documented, but NOT observed here.
+    K-->>A: Retrieved passages (native ACL expected)
+    A-->>W: Answer text and optional url_citation annotations
+    Note over W: Fails closed on explicit tool errors.<br/>Renders only SDK url_citation links on the SharePoint host<br/>or a labeled knowledge-base link, never a guessed join.
+    W-->>U: Answer, plus links only if supported
+```
+
+Candidate observation: functional answers were returned for the allowed
+Employee A HR and Employee B Finance questions, but **zero original-item native
+anchors** were rendered. That fails this task's citation requirement; it does not by itself
+prove that the platform cannot produce them (see the
+[report](../verification/core-acceptance-report.md#citation-finding)).
+
+## 3. Ingestion and source authority
+
+Ingestion is a different identity and operation from retrieval.
+
+```mermaid
+flowchart TB
+    Lib[("SharePoint libraries<br/>HR, Finance, Operations<br/>item ACLs")]
+    Ing["Dedicated ingestion app<br/>Graph application read grants<br/>plus Search managed-identity federation"]
+    Idx["Native indexers and Content Understanding<br/>OCR, tables, figure descriptions"]
+    Chunks[("Indexes with item URL, page spans<br/>and permission projection<br/>permission fields not retrievable")]
+    KS["Knowledge sources<br/>HR indexedSharePoint, Finance and Operations searchIndex"]
+    KB["Knowledge base"]
+    CA["Conditional Access compatibility<br/>documented incompatibility, policy not weakened"]
+    ACL["Per-employee filtering at query time<br/>NOT observed end to end"]
+
+    Lib --> Ing --> Idx --> Chunks --> KS --> KB
+    CA -.-> Ing
+    KB -.-> ACL
+
+    classDef unverified stroke-dasharray: 6 4,stroke:#c2410c,stroke-width:2px
+    class CA,ACL unverified
+```
+
+Configured ACL fields and component indexing are not proof that ACL values
+or query-time filtering work. Generated indexers, skillsets and indexes are not
+hand-edited, and no ACL metadata is sent to the model.
+
+## 4. Source, deployment and evidence states
+
+These are different things and must not be conflated.
+
+```mermaid
+flowchart LR
+    PR["Public PR head<br/>source and docs<br/>draft, unmerged"]
+    Cand["Code candidate<br/>native-source observer<br/>offline tests"]
+
+    subgraph Rev["Web revisions (private image digests)"]
+        Base["Recovery baseline<br/>uncited authenticated web<br/>all traffic weight"]
+        Iso["Isolated candidate<br/>zero traffic weight<br/>actual runs T1 to T4"]
+    end
+
+    Cand -->|"built into"| Iso
+    PR -.->|"not deployed as such"| Rev
+
+    classDef unverified stroke-dasharray: 6 4,stroke:#c2410c,stroke-width:2px
+    class Iso unverified
+```
+
+The baseline serves users; the candidate is exercised only through its isolated
+route. Traffic weights come from the coordinator handoff, not from an
+independent revision read here. Health, a green check or a plausible answer
+establishes none of the cases.
+
+## Identity and authorization lanes
+
+| Boundary | Credential | What grants access | Not established |
+| --- | --- | --- | --- |
+| Browser to web | Entra authorization code, single tenant, server-side session | Validated tenant and object ID bind the actor; only delegated AI scopes accepted | Browser-chosen actors or conversation IDs are rejected, not accepted |
+| Web to Graph listing | Signed-in employee's delegated Graph token | Graph enforces the employee's own access to server-configured libraries | Listing is not retrieval authorization or an answer citation |
+| Web to Foundry agent | Signed-in employee's delegated AI token on the named-agent endpoint | Native endpoint authorization on the Prompt agent | No app or managed-identity fallback exists; none is permitted |
+| Agent to Search through IQ | Project managed identity on the IQ connection | Search service access | This is not the employee's document access |
+| Employee source authority | Documented dynamic source-authorization header | Native permission-projected indexes should filter by the caller | Not observed here; K05 native denial is inconclusive |
+| Ingestion | Dedicated app with Search managed-identity federation | Application read grants to build the indexes: `Files.Read.All` plus `Sites.Selected` with an explicit site grant. `Sites.Selected` does not narrow the separately granted tenant-wide `Files.Read.All` | Separate from retrieval; general Conditional Access support is not established |
+| Telemetry export | Web managed identity, default off | Fixed metadata projection only | Stored-span and privacy-query evidence is absent (K09) |
+
+## Evidence status by path
+
+Evidence kinds: **actual** (signed-in employee on the served or isolated web),
+**component** (administrative or direct service check), **synthetic** (offline
+tests), **docs** (first-party contracts), **historical** (earlier head).
+
+| Path | Best evidence | Status |
+| --- | --- | --- |
+| Entra sign-in and delegated listing | Actual administrator and both employee personas | Observed; this is not retrieval acceptance |
+| Delegated agent call and answer | Actual: Employee A HR (7/7) and Employee B Finance (11/11) answers contained all selected facts on the isolated candidate; the Employee B Operations turn returned the application's unavailable message after an upstream rate-limit response | Functional only; Operations unverified |
+| Original-item native citation links | Actual: zero rendered anchors in candidate runs; docs describe a search-index fallback to the knowledge-base endpoint | **Not passed**; platform limitation not established |
+| Per-employee native ACL | Component: direct SharePoint item denial for Employee B; actual HR-negative turn returned empty-shaped tool output | **Inconclusive** |
+| Conversation continuity, reset, owner isolation | Synthetic tests; historical nonce on an earlier head | Unverified for the candidate |
+| Guardrails | Model policy attachment only | Unverified |
+| Trace export | Synthetic tests with a mocked exporter; component: destination and write-role metadata present, current reader query returned zero rows | Unverified (no stored-trace pass) |
+| Teams and Voice | Preserved findings; operator-only Voice turns with empty retrieval | Deferred, not accepted |

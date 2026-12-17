@@ -101,6 +101,9 @@ account identifiers; none belong in source, examples, CI, or PR text.
 
 ## Architecture and trust boundaries
 
+The [architecture diagrams](architecture.md) draw this topology with the
+evidence status of each path; they add no scope.
+
 1. Three dedicated SharePoint document libraries hold HR, Finance and Operations
    synthetic files. Confirm exact users privately: Employee A has HR only,
    Employee B has Finance and Operations only, primary user has all three.

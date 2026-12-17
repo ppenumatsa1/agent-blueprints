@@ -5,7 +5,8 @@ not a new dataset, release gate, native result, or authorization to execute.
 It preserves all nine IDs and their source-backed facts. Long-term memory and
 Toolbox remain Phase 2. Teams and Voice findings are preserved in the
 [evidence register](README.md), but their execution is excluded from this slice;
-web results cannot accept either deferred channel.
+web results cannot accept either deferred channel. Actual case results are
+consolidated in the [core acceptance report](core-acceptance-report.md).
 
 ## Selected work and evidence boundaries
 

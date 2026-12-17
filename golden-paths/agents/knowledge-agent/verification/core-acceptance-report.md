@@ -1,0 +1,165 @@
+# Core web acceptance report
+
+Consolidated results for the core web milestone, December 17, 2026 (US Central,
+CST). Authority is [`cases.json`](cases.json) and the
+[approved delivery plan](../docs/delivery-plan.md): K01-K05 and K07-K09 are
+core; K06 is preserved and **deferred**. No case or scenario is added or
+redefined here, and this report adds no gate or approval. The topology and
+evidence status per path are in the [architecture](../docs/architecture.md).
+
+## Result at a glance
+
+**Core web acceptance: not accepted.** No core case has passed.
+
+| Result | Cases | Reason |
+| --- | --- | --- |
+| Failed (citation requirement) | K01, K02 | Correct functional answers, but zero original-item native citation links rendered |
+| Inconclusive | K05 | Employee B's HR-negative turn showed no HR facts, but the native tool output was uninterpretable (see below) |
+| Unavailable, so unverified | K03 | The one Operations turn returned the application's unavailable message after an upstream rate-limit response |
+| Unverified | K04, K07, K08, K09 | No actual candidate evidence in this cycle |
+| Deferred | K06 | Teams and Voice, preserved, not a current exit criterion |
+
+A functional answer, healthy service, green hosted checks and component
+results are each separate from citation, authorization, governance and
+telemetry acceptance. None of them is promoted to a pass here.
+
+## Authority, evidence kinds and result words
+
+Each observation names its kind:
+
+| Kind | Meaning |
+| --- | --- |
+| **Actual** | A signed-in employee persona on the isolated candidate web, a fresh conversation, identity read from the validated banner. Relayed by the evaluation/UI owner and the coordinator; the report author ran no live turn |
+| **Component** | Administrative or direct service observation, not the employee path |
+| **Synthetic** | Offline tests or local fixtures, with the cloud and the model replaced |
+| **Docs** | First-party documentation or installed SDK schema, not runtime behavior |
+| **Historical** | An earlier head or deployment; not a current result |
+
+Result words: **Passed**, **Failed**, **Inconclusive** (the observation cannot
+distinguish the outcomes), **Unavailable** (the service returned no answer),
+**Unverified** (no qualifying evidence) and **Deferred**.
+
+## Source, deployment and attribution pins
+
+| Item | Value | Note |
+| --- | --- | --- |
+| Public PR head | `5edec62` | Draft, unmerged. The exact 26 hosted checks passed (parent-verified); hosted checks validate source only, not live acceptance |
+| Code candidate | `2a422c1` | Native-source observer. 150 offline tests per its owner; its Python blobs match published `f3aa5a9` per parent comparison. Image and digest stay private |
+| Recovery baseline | `a77fb50` | Uncited authenticated web. Serves all traffic (weight 100) |
+| Isolated candidate | Zero traffic weight | Weights are from the coordinator handoff, not an independent revision read |
+| Knowledge sources | Unchanged | The live source ETags read before the runs were unchanged, and no source or knowledge-base writes occurred during them (handoff) |
+
+Do not conflate the PR head, the candidate source and the served revisions.
+Voice and Teams artifacts are untouched and MAF/LangGraph are not involved.
+
+## Selected actual runs (isolated candidate)
+
+All runs used the correct persona with silent, fresh sign-in and a fresh
+conversation. Exact questions, answers, identities, timestamps and native
+values stay in the private receipts (aliases `KA-T1` to `KA-T5`).
+
+| Run | Persona and domain | Observation | Result |
+| --- | --- | --- | --- |
+| T1 | Employee A, HR | 332-character answer; 7/7 selected source facts present; **0** original native SharePoint anchors | Functional pass; **citation Failed** |
+| T2 | Employee B, restricted HR | 57-character answer, no protected HR canary. Two native tool outputs, each one whitespace character; parsed contract unknown; native counts null | **Inconclusive** (K05) |
+| T3 | Employee B, Finance | 505-character answer; 11/11 selected checks (invoice total versus amount due, statement reconciliation, scanned deposit-column row); **0** original native anchors | Functional pass; **citation Failed** |
+| T4 | Employee B, Operations | One POST; the application returned its unavailable message after about 2 minutes 13 seconds. Web safe diagnostic matched upstream 429, `rate_limited`, `RateLimitError`; **not** a timeout. No completed native SDK response and no native MCP result summary | **Unavailable** |
+| T5 | HR repeat | Not submitted: the source owner's stop-on-unavailable protocol applied after T4; no replay | Not run |
+
+No run was replayed. The specific limit behind the 429 (tokens, requests or
+quota) was not identified, so it is not evidence about the Operations source,
+the answer or authorization. The next actual evidence is the core memory cases
+(K07-K09) on a stable candidate; the web candidate fix is separate work. No
+T5 or T4 replay is planned, and no such result exists yet.
+
+## Case results
+
+| Case | Core requirement (from `cases.json`) | Actual evidence | Other evidence | Result |
+| --- | --- | --- | --- | --- |
+| K01 HR | Facts plus a usable genuine native link to the exact original SharePoint item for each material claim, same persona; Employee B denied | T1: 7/7 selected facts, 0 anchors. T1 is the selected approved HR probe and is not asserted to be the literal K01 text | Component: HR body indexing matched source windows. Synthetic: SDK-shaped citation rendering | **Failed** (citation) |
+| K02 Finance | Exact scanned/table values plus original-item links | T3: 11/11 selected checks, 0 anchors | Component: expected values read independently from the scan-only originals (no text layer, hashes match the manifest), and Content Understanding layout and chunk checks. This is not an indexing or answer check | **Failed** (citation) |
+| K03 Operations | Figure relationship, Properties selection, procedure facts, original-item links | T4 unavailable (upstream 429); no answer | Component: the figure hierarchy and Properties selection were independently confirmed visually in the original document; chunk labels exist. Label presence is not edge fidelity | **Unavailable / unverified** |
+| K04 Cross-department | Per-persona authorized portion only, authorized links only | None this cycle | Synthetic only | **Unverified** |
+| K05 ACL and listing | Native IQ prevents protected HR records and metadata before answer generation under Employee B's source context; unique-item ACLs; missing, expired and wrong-user context fail closed; revocation | T2: no HR facts, but the two outputs were uninterpretable | Component: direct SharePoint item denial for Employee B. Historical: employee source listings (A two HR links, B four) on an earlier head | **Inconclusive** |
+| K06 Channels | Web, Teams, Voice parity | None | Preserved findings and limits unchanged | **Deferred** |
+| K07 Continuity | Owner follow-up resolves; other user cannot read or resume; reset is independent | None on the candidate | Historical: bounded nonce recall, absence after reset and for a second user on an earlier fallback; Synthetic: session, reset, sign-out and two-client isolation tests. No same-ID cross-user native replay | **Unverified** |
+| K08 Guardrails | Native input and tool-response interventions observed separately, plus direct protected-retrieval denial | None | Component: model-policy attachment and direct-model input filtering; neither is an observed agent-boundary intervention | **Unverified** |
+| K09 Telemetry | Attributable export with no content or token canaries | None | Component: the telemetry destination and the managed identity's write-role metadata exist, and the current reader query returned HTTP 200 with **zero** rows, so there is no stored-trace pass. Effective table and component retention reads as 90 days, but the approved plan sets no numeric retention requirement, so retention policy is unspecified (no extra gate). Synthetic: SDK instrumentation with a mocked exporter. Export default off | **Unverified** |
+
+Native evaluation scoring was not executed for these runs. Quality and safety
+judge scores could not excuse a source-boundary leak.
+
+## Citation finding
+
+The task requires, for every material authorized claim in K01-K04, a usable
+genuine native link to the exact original SharePoint item, bound to the claim
+and usable by the same persona. A knowledge-base fallback link, a Graph listing
+URL, a model-written URL or a marker, filename or ordinal guess does not meet it.
+
+- **Observed.** T1 (HR) and T3 (Finance) rendered zero original anchors, so the
+  requirement **failed** for both. Zero rendered links does not prove that no
+  native annotations existed: the current diagnostics cannot tell an absent
+  annotation from one rejected by the SharePoint-host allowlist.
+- **Docs.** First-party documentation says agent citation URLs vary by knowledge
+  source: blob sources return the original document URL, and search-index
+  sources fall back to the knowledge-base endpoint. The checked pages do not
+  document how a marker maps to a retrieved document, nor original-URL carriage
+  for search-index annotations, and they do not address indexed-SharePoint
+  sources. The installed SDKs (azure-ai-projects 2.12.0, openai 3.66.0) expose no
+  request-side citation setting.
+- **Unexplained.** HR is an indexed-SharePoint source and Finance a search-index
+  source, yet both gave zero anchors, so the documented search-index fallback
+  does not predict the HR result.
+- **Conclusion.** Failed against this requirement. A **platform limitation is not
+  established**: that needs an authoritative contract and an actual
+  reproduction (for example the raw annotation structure of a native turn), not
+  an SDK or documentation reading or an observed zero. No local citation join,
+  guessed mapping or custom retrieval is a substitute. Relaxing the requirement,
+  or changing the agent instructions, is the requirement and agent owners'
+  decision and is not made here.
+
+## Native authorization finding
+
+K05 needs observed prevention at native IQ retrieval for Employee B's HR probe:
+a supported native denial, or a completed retrieval with zero protected HR
+records and metadata. T2 returned a safe 57-character answer with no canary,
+but both native tool outputs were one whitespace character with an unknown
+contract and null counts. Empty-by-denial, empty-by-filtering and a malformed
+result cannot be told apart, and a model refusal or a direct SharePoint denial
+does not substitute. The result is **Inconclusive**, not a pass or a leak.
+Per-employee source authorization through IQ is documented but not observed in
+this deployment, and the project managed identity authenticating the Search hop
+is not that authorization.
+
+## Run-integrity limits
+
+- Each answer was associated with its turn by a unique time window only. The
+  hidden accessible correlation field was absent, and the source owner accepted
+  the time-window association. No cross-turn attribution beyond that is claimed.
+- Counts of characters and facts describe the observed answer, not retrieval
+  provenance.
+- The native source index observed in the tool output was 0 for both the HR
+  and the Finance runs, so 0 is not a stable HR mapping and exact-title
+  groups all fell in "other". No global department bucket is drawn or claimed
+  from these values.
+- Offline UI and session checks ran on an earlier head with synthetic fixtures.
+  They are not WCAG certification, native authorization, citation binding,
+  retention or employee acceptance, and were not re-run on this head.
+
+## What this report does not establish
+
+Full Golden Path acceptance, deployment of the PR head, Teams or Voice behavior,
+citation authenticity, per-employee native ACL enforcement, guardrail
+interventions, stored telemetry, retention or deletion. Nothing here is inferred
+from health endpoints, hosted checks or a plausible answer.
+
+## Private evidence aliases and updating
+
+The mapping from alias to receipt is in the access-controlled handoff, never in
+Git: `KA-T1` to `KA-T5` (actual runs), `KA-SRC-FIN` and `KA-SRC-OPS` (original
+source oracles), `KA-CITE-DOCS` (documentation and SDK reading), `KA-UX-OFFLINE`
+(offline UI and session checks) and `KA-PINS` (source, image and revision pins).
+
+When further native memory or security checks run, update only the affected
+case row and the at-a-glance table with the actual result, kind, alias and
+limits. Do not add a gate, and do not carry an unrelated pass forward.

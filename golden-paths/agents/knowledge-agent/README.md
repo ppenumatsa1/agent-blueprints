@@ -19,7 +19,10 @@ the target tenant's Conditional Access; do not weaken that policy. See the
 [approved delivery plan](docs/delivery-plan.md),
 [current evidence and gaps](verification/README.md), and
 [operations guide](docs/operations.md), and
-[demo/architecture review runbook](docs/demo-runbook.md).
+[demo/architecture review runbook](docs/demo-runbook.md). The
+[architecture diagrams](docs/architecture.md) show the topology and evidence
+status; the [core acceptance report](verification/core-acceptance-report.md)
+consolidates the actual case results.
 
 ## What exists
 
