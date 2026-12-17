@@ -6,6 +6,13 @@ policy evidence and proposal, case and conversation IDs, workflow outcome,
 and a self-review guard. Business state, authorization, proposal and decision
 records, and effect receipts remain application-owned.
 
+On a new normal submission, the application links the validated case order to
+an existing synthetic order only when both belong to the authenticated tenant.
+The case and optional association are committed together; an unknown order
+remains an unlinked case, and a repeated submission retains its original link
+state. Summary requests still require a matching existing order before they
+can run. Business review projections require the case-to-order association.
+
 Reviewer handles, caller and workload bearer tokens, delegated scopes, and
 review authority are not graph state. The live invocation supplies reviewer
 authority only after Toolbox verification and the application's claim; it is
