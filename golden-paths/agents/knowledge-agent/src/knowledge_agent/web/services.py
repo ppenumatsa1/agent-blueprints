@@ -8,6 +8,7 @@ from django.conf import settings
 from django.http import HttpRequest
 from openai import APIStatusError
 
+from knowledge_agent.iq_diagnostics import summarize_mcp_calls
 from knowledge_agent.preflight import AzureReader, ReadFailure, collect
 from knowledge_agent.web.diagnostics import NativeDiagnostic
 from knowledge_agent.web.identity import DelegatedCredential, DownstreamConsentRequired, token
@@ -129,6 +130,8 @@ def answer(
             if diagnostic:
                 diagnostic.capture(error)
             raise
+        if diagnostic:
+            diagnostic.mcp_calls = summarize_mcp_calls(response.output)
         if any(
             item.model_dump().get("type") == "oauth_consent_request" for item in response.output
         ):

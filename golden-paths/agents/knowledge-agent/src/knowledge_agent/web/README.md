@@ -65,9 +65,11 @@ not validate retrieval output, prove grounding, or establish source permissions.
 
 The temporary `KNOWLEDGE_MCP_DIAGNOSTIC=1` opt-in emits a random per-turn
 correlation in the authenticated response and an allowlisted operational log
-record. The current record is explicitly unverified: it does not inspect tool
-results, establish a zero count, or prove source authorization. It is off by
-default; do not enable it as a substitute for native ACL verification.
+record. It is off by default. When an SDK response is received, the record
+includes a bounded summary of native MCP call metadata. A null summary means
+the response was not inspected; an empty summary only means no call was
+observed. Neither proves retrieval denial. The diagnostic does not establish
+authoritative result or reference counts or prove source authorization.
 For runtime HTTP failures, it records only the last attempted native operation
 (`conversations_create` or `responses_create`), the typed upstream status, and a
 fixed error category. It never logs the exception message or response body.

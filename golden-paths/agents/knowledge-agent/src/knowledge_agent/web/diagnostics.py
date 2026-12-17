@@ -10,6 +10,8 @@ from uuid import uuid4
 from django.conf import settings
 from openai import APIStatusError
 
+from knowledge_agent.iq_diagnostics import McpCallSummary
+
 logger = logging.getLogger(__name__)
 
 NativeStage = Literal["not_started", "conversations_create", "responses_create"]
@@ -28,6 +30,7 @@ class NativeDiagnostic:
     stage: NativeStage = "not_started"
     status: int | None = None
     required_action: str = "unknown"
+    mcp_calls: list[McpCallSummary] | None = None
 
     def capture(self, error: APIStatusError) -> None:
         status = error.status_code
@@ -72,6 +75,7 @@ def record_unverified(correlation: str, diagnostic: NativeDiagnostic | None = No
         "result_count": None,
         "reference_count": None,
         "error_category": "not_inspected",
+        "mcp_calls": diagnostic.mcp_calls if diagnostic else None,
         "native_stage": (
             diagnostic.stage if diagnostic and diagnostic.stage in _STAGES else "not_started"
         ),

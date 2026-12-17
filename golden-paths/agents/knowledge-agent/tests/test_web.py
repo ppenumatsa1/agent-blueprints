@@ -134,6 +134,7 @@ class WebBoundaryTests(TestCase):
                 "result_count": None,
                 "reference_count": None,
                 "error_category": "not_inspected",
+                "mcp_calls": None,
                 "native_stage": "not_started",
                 "upstream_status": None,
                 "required_action": "unknown",
@@ -531,6 +532,66 @@ class WebBoundaryTests(TestCase):
             self.assertEqual(call.kwargs["conversation"], "synthetic-agent-conversation")
             self.assertEqual(call.kwargs["extra_headers"], {"x-agent-version-override": "1"})
             self.assertNotIn("extra_body", call.kwargs)
+
+    @override_settings(MCP_DIAGNOSTIC_ENABLED=True)
+    @patch("knowledge_agent.web.views.documents", return_value=[])
+    @patch("knowledge_agent.web.services.AIProjectClient")
+    @patch("knowledge_agent.web.services.token")
+    def test_native_diagnostic_logs_inspected_metadata_without_payload(
+        self, token: Mock, project: Mock, documents: Mock
+    ) -> None:
+        runtime = project.return_value.__enter__.return_value.get_openai_client.return_value
+        runtime = runtime.__enter__.return_value
+        runtime.conversations.create.return_value.id = "private-conversation-canary"
+        malformed = McpCall.model_validate(
+            {
+                "type": "mcp_call",
+                "id": "private-call-id-canary",
+                "server_label": "knowledge",
+                "name": "knowledge_base_retrieve",
+                "arguments": '{"query_variants":["private-argument-canary"]}',
+                "status": "completed",
+                "output": "private-non-json-output-canary",
+            }
+        )
+        for output in ([], [malformed]):
+            with self.subTest(call_count=len(output)):
+                runtime.responses.create.return_value = SimpleNamespace(
+                    status="completed", output_text="Synthetic response", output=output
+                )
+                with self.assertLogs("knowledge_agent.web.diagnostics", level="INFO") as logs:
+                    response = self.client.post("/", {"question": "private-question-canary"})
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(len(logs.records), 1)
+                message = logs.records[0].getMessage()
+                record = json.loads(message)
+                self.assertEqual(record["correlation"], response["X-Knowledge-Diagnostic"])
+                self.assertEqual(len(record["mcp_calls"]), len(output))
+                if output:
+                    call = record["mcp_calls"][0]
+                    self.assertEqual(call["kind"], "mcp_call")
+                    self.assertEqual(call["output_shape"], "unknown")
+                    self.assertIsNone(call["array_length"])
+                self.assertFalse(record["parse_valid"])
+                self.assertIsNone(record["result_count"])
+                self.assertIsNone(record["reference_count"])
+                self.assertNotIn("private", message)
+
+    @patch("knowledge_agent.web.services.summarize_mcp_calls")
+    @patch("knowledge_agent.web.services.AIProjectClient")
+    @patch("knowledge_agent.web.services.token")
+    def test_native_response_is_not_inspected_without_diagnostic(
+        self, token: Mock, project: Mock, summarize: Mock
+    ) -> None:
+        runtime = project.return_value.__enter__.return_value.get_openai_client.return_value
+        runtime = runtime.__enter__.return_value
+        runtime.responses.create.return_value = SimpleNamespace(
+            status="completed", output_text="Synthetic response", output=[]
+        )
+        request = Mock()
+        request.session = {"agent_conversation_id": "synthetic-conversation"}
+        self.assertEqual(native_answer(request, "Question").text, "Synthetic response")
+        summarize.assert_not_called()
 
     @patch("knowledge_agent.web.views.documents", return_value=[])
     def test_reset_discards_only_current_session_native_agent_conversation(
