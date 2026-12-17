@@ -44,6 +44,12 @@ SQL Server 2008 Production in the EPM Registered Servers figure. Expected
 WIN2008\DEMO1 and WIN2008\DEMO2 require an actual employee answer and usable
 native source/figure attribution; indexed chunk labels alone do not pass it.
 
+One actual Finance attempt on final workstream `65bf13e` displayed generic
+unavailability, not a working answer; HTTP status and cause were not
+independently established. The closed-category logging follow-up does not
+itself fix or classify that result. Keep Q2 unverified until its actual
+same-user answer/source-link evidence is recorded.
+
 For Voice, the planned interactive route is the native portal playground as an
 account with agent read access; operator turns are not employee acceptance.
 The [native preview web app](../voice/knowledge-agent-voice/README.md#native-preview-web-app)

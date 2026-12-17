@@ -7,6 +7,13 @@ See the [master checklist](master-checklist.md#current-work) for current work.
 
 ## 2026-12-17 - Knowledge Agent native document links and closed-key observer
 
+Follow-up workstream `54f2477` integrates as `d7f2175`: closed operational
+error categories and fixed source-binding booleans/counts only, no raw values
+or dynamic keys, no answer/link behavior change. Clean combined130 offline
+tests/Ruff41/mypy20 passed. One actual Finance attempt on `65bf13e` displayed
+generic unavailability; cause and independent HTTP status remain unclassified.
+Do not infer missing URI, native denial or recovery from that UI observation.
+
 Integrated web workstream `65bf13e` as `b257b82`, with both bounded observer
 deltas and their closed-key privacy fix. Observed native document records
 bind id/body/title/source URI; only approved SharePoint-host URLs and fixed

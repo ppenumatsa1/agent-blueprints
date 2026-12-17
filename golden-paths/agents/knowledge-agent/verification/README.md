@@ -42,6 +42,14 @@ the later parser batch requires its own exact-head results.
 Independent native memory K07, full actual-context evaluation and runtime
 export/privacy-query K09 remain unaccepted; no new publication gate.
 
+One actual Finance attempt on `65bf13e` displayed the generic unavailable
+message; HTTP status was not independently measured and its cause was not
+classified. This is not a missing-URI diagnosis or a successful answer.
+Follow-up `d7f2175` (workstream `54f2477`) adds only closed error categories
+and fixed source-binding booleans/counts, with no answer/link behavior change
+or raw values/dynamic keys. Clean combined130 tests/Ruff41/mypy20 passed.
+That code does not establish a diagnosed or recovered runtime result.
+
 The later HR body change enables the existing content field's retrieval,
 adds an item URI and body semantic configuration, and updates the existing
 knowledge source to body/name search and id/name/content/URI return fields.
