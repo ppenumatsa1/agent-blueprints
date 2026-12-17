@@ -15,7 +15,41 @@ guardrail and tracing runbook](native-acceptance.md) defines evaluator mappings,
 thresholds and privacy/count checks. Nothing is registered or run by the local
 tools; no native score, guardrail decision or telemetry export is claimed.
 
+## Latest Foundry service checkpoint
+
+The Foundry workstream's private receipt binds these observations to source
+`49af075`, with foundation source `071969c`, in the approved dedicated target.
+This is workstream service evidence, not independent Phase 1 acceptance or
+validation of those newer commits by the earlier offline checkpoint below.
+
+The account, project, Search service, telemetry resources, embedding deployment
+and native `ProjectManagedIdentity` IQ connection have successful deployment
+observations. Ordinary prompt agent definition `knowledge-agent:1` was created
+and read back. A live embedding probe passed with 1,536 dimensions.
+
+The requested `gpt-4o-mini` version `2024-07-18` failed actual ARM validation
+with `ServiceModelDeprecating`. The `knowledge-answer` deployment is absent;
+an actual `agent_reference` invocation returned HTTP 404 for the missing model
+deployment. No model was substituted. A registered agent definition and
+provisioned connection are not a healthy answer or retrieval runtime.
+
+Authoritative Search GETs returned HTTP 200 and empty, unpaginated collections:
+**zero knowledge sources, zero knowledge bases and zero indexers**. The IQ
+operator exited at its **local documented-CA compatibility preflight**, before
+submitting a Search create. This is not a live service/indexer rejection or a
+test of application-credential ingestion. No native extraction, source ACL
+filtering or citation pass is established.
+
+No explicit agent guardrail assignment was observed or tested; native
+telemetry export was not configured or tested by that workstream. Monitoring
+resources alone are not export evidence. Resolve the requested-model failure
+within authorized scope and the ingestion compatibility issue, then exercise
+the required runtime and persona cases. Global acceptance remains incomplete.
+
 ## Combined integration checkpoint
+
+This subsection records the earlier offline checkpoint, not the current
+deployment state.
 
 Committed application source at `7a43c75` was copied outside the checkout.
 Its lock check and wheel build passed. A fresh locked environment passed
@@ -67,11 +101,11 @@ Native Foundry, web/API and evaluation/observability work continues separately.
 | Area | Result and coverage | Remaining work |
 | --- | --- | --- |
 | Target/license preflight | **Corrected inventory:** a direct tenant-validated ARM read found existing workload resources. Earlier empty CLI inventory is invalid evidence. Prior license observations recorded successful SharePoint/Teams service plans for all three people. | The owner subsequently authorized tenant/subscription co-location, superseding the original separate-target constraint. Use only collision-checked new Knowledge Agent groups/resources/identities; never alter or attach to existing MAF/LangGraph resources. Private identities/evidence remain external. |
-| Indexed SharePoint support | **Blocked technical combination:** enabled Conditional Access in target; official connector/ACL documentation excludes CA-enabled tenants. | Authoritative supported resolution or separately authorized compatible architecture/target. No policy change or fallback made. |
+| Indexed SharePoint support | **Local compatibility stop:** enabled Conditional Access is documented unsupported; the operator stopped before a Search create. Service GETs confirm zero sources, knowledge bases and indexers. | No live service/indexer failure or application-credential ingestion result was observed. Resolve support within the authorized scope; no policy change or fallback was made. |
 | SharePoint preparation | **Manual source setup confirmed:** dedicated site, three libraries, six expected filenames and scoped unique library ACLs read back through the existing administrator UI. Earlier constrained-client consent is directory evidence only, not the mechanism used for these manual writes. | Actual per-persona allow/deny and item ACL observations remain unverified. Existing sharing policy rejects the primary identity; no policy relaxation or alternate identity is authorized. Native ingestion permissions remain a separate integration prerequisite. |
 | Local application | **Offline checks only:** delegated auth/session/listing boundaries, SDK definition and scoped preparation tests. | Live source tokens, consent, native context binding and usable citations need actual observations. |
 | Corpus | **Six local fixtures reproduced and hash-checked:** two original HR PDFs, two scan-only Finance PDFs and two licensed Operations DOCX samples. EPM has seven inspected screenshots including a demo hierarchy; Wi-Fi has ordered text and no images. All six expected uploaded filenames are administratively confirmed. | Native multimodal extraction, chunk/figure relationships, cited answers and actual per-user retrieval remain unverified. Uploaded byte identity is not inferred from filename readback. |
-| Foundation IaC | **Local Bicep compile passed**, including native Search `2026-11-01` Serverless contract and the separate IQ connection module. | Region/quota/cost and ARM validation; identity/data-plane/guardrail/host/channel provisioning. No native Foundry/Search foundation or agent was created. Earlier paused runner infrastructure is not a native runtime. |
+| Foundry foundation and runtime | **Partial deployment observed:** dedicated foundation, embedding and IQ connection succeeded; `knowledge-agent:1` definition was read back and a 1,536-dimension embedding probe passed. | Requested chat-model ARM validation returned `ServiceModelDeprecating`; `knowledge-answer` is absent and actual invocation returns 404. No model substitution or working answer/retrieval claim. Newer workstream source and earlier PR validation are distinct. |
 | Teams | Policy permission read is **unverified** due a specific missing-scope response. Native publishing docs state published agents do not support citations. | Resolve citation compatibility and actual policy/consent/delegation. No package published or installed. |
 | Voice | **Unverified** transport-to-user source delegation/citations. | Actual per-persona voice turns, audio/transcript evidence, expiry and replay tests. No voice agent deployed. |
 | Guardrails/evaluations/telemetry | **Unverified; not executed.** | Native assignment, at most nine native cases and actual export/content-leak checks. Resource definitions and logging defaults are not observed enforcement/export. |

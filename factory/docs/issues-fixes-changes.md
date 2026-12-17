@@ -5,6 +5,29 @@ Past targets, commands, and statements of pending work describe their original
 scope. They are not current instructions, authorization, or gate results.
 See the [master checklist](master-checklist.md#current-work) for current work.
 
+## 2026-12-16 - Knowledge Agent partial Foundry deployment
+
+Reconciled the Foundry workstream's finalized private receipt, source `49af075`
+and foundation source `071969c`, with the checklist and project evidence.
+Dedicated account/project/Search/telemetry resources, embedding deployment
+and the native managed-identity IQ connection succeeded. Ordinary prompt agent
+definition `knowledge-agent:1` was created/read back, and a live embedding
+probe passed with 1,536 dimensions.
+
+The requested `gpt-4o-mini` version `2024-07-18` failed actual ARM validation
+with `ServiceModelDeprecating`. No replacement was deployed: `knowledge-answer`
+is absent and actual agent-reference invocation fails with HTTP 404. Search
+service GETs returned zero sources, knowledge bases and indexers. The IQ
+operator stopped locally on documented CA compatibility before submitting a
+create; no live service/indexer rejection or application-credential ingestion
+test is claimed.
+
+These are partial workstream deployment/runtime observations, not successful
+answering, retrieval, user ACL enforcement, guardrail/evaluation/export passes
+or independent Phase 1 acceptance. Newer Foundry source is separate from the
+earlier PR validation. This records evidence only: no model substitution,
+cloud change or excluded provisioning rewrite was performed by integration.
+
 ## 2026-12-16 - Outcome-led workstream ownership
 
 Extended the existing advisory delivery practices rather than adding another
