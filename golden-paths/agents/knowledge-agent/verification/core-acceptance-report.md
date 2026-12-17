@@ -6,6 +6,8 @@ CST). Authority is [`cases.json`](cases.json) and the
 core; K06 is preserved and **deferred**. No case or scenario is added or
 redefined here, and this report adds no gate or approval. The topology and
 evidence status per path are in the [architecture](../docs/architecture.md).
+The mapping of results to the original problem statement is in
+[Traceability to the original requirement](#traceability-to-the-original-requirement).
 
 ## Result at a glance
 
@@ -17,7 +19,7 @@ evidence status per path are in the [architecture](../docs/architecture.md).
 | Inconclusive | K05 | Employee B's HR-negative turn showed no HR facts, but the native tool output was uninterpretable (see below) |
 | Unavailable, so unverified | K03 | Both the original Operations turn and the separate recovery check returned unavailable after an upstream 429 |
 | Unverified | K04, K07, K08 | No full qualifying case pass; K07 has partial continuity and visible-isolation observations, not same-ID ownership evidence |
-| Partial, not accepted | K09 | One actual question has a verified stored parent and native SDK child graph and passed five classic-table privacy counts; the sensitive-content-table count was unreadable (HTTP 400) and coverage is application to native SDK client only |
+| Partial, not accepted | K09 | One actual web question has a verified stored parent and native SDK child graph, passed the five classic-table privacy counts, and read zero rows in the content table (a separate count-only read after the component query could not resolve it). Not accepted: application to native SDK client coverage only, one question, and the plan's retention and access-separation checks are not recorded here |
 | Deferred | K06 | Teams and Voice, preserved, not a current exit criterion |
 
 A functional answer, healthy service, green hosted checks and component
@@ -133,15 +135,30 @@ native SDK client children in the same trace, each child's parent ID equal to
 the root's ID, all native calls successful. Over the candidate's lifetime there
 were three expected rows, zero uncorrelated rows, zero rows with unexpected
 attribute keys, zero sensitive fields and zero unapproved role or instance
-values, with warning count 0 and no partial or truncated result. The privacy
-checks covered five classic tables only: content, URL, message, error-body,
-user, authenticated-user and session counts were zero. A count over the
-sensitive-content table returned HTTP 400 (a semantic error) and could not be
-read in that query context: the workspace's table metadata lists that table as
-present, but the component query could not resolve it. Broader content-table
-coverage is therefore **unverified**; this is not zero, absence or
-permission-denial proof, and it is not a new mandatory table gate. Coverage is the application to the
-native SDK client only, with no Search or model-service traces. The candidate
+values, with warning count 0 and no partial or truncated result. The
+component-scoped privacy checks covered five classic tables: content, URL,
+message, error-body, user, authenticated-user and session counts were zero. A
+count over the sensitive-content table (`AppGenAIContent`) returned HTTP 400 (a
+semantic error) in that query context because the component query could not
+resolve the table, although the workspace's table metadata lists it as present.
+
+The coordinator then authorized one count-only read of that single table on the
+exact existing foundation workspace. For the window from the candidate's
+creation to about 22:23Z (over thirty minutes after the question) it returned
+HTTP 200 with no service error, no warning and no partial or truncated result,
+and **zero rows in every count**: total, correlated, uncorrelated, trace and
+span matches, input, output and system messages, tool definitions, tool-call
+arguments and results, evaluation explanations, attribute payloads, and
+correlated and uncorrelated sensitive-content rows. No content field was
+selected, nothing was mutated, and no other table or the model was read. The
+content-table count is therefore now read as zero rows for this window. It
+says nothing about other windows or questions, and it is not a content
+inspection.
+
+Remaining limits: coverage is the application to the native SDK client only,
+with no Search or model-service traces, on one web question. Retention reads as
+90 days with no numeric plan requirement, and the separate query and ingestion
+privilege check is not recorded here. The candidate
 was intentionally kept active at ordinary weight 0 with telemetry on for
 ongoing acceptance, by a later decision superseding cleanup; production and the
 earlier candidate are unchanged. One question does not establish K09 across
@@ -159,7 +176,7 @@ cases or the full privacy matrix. Exact queries and results stay private.
 | K06 Channels | Web, Teams, Voice parity | None | Preserved findings and limits unchanged | **Deferred** |
 | K07 Continuity | Owner follow-up resolves; other user cannot read or resume; reset is independent | M1 returned upstream 400. M2 observed owner seed and marker-free recall, then no owner marker in Employee B's fresh/default conversation or Employee A's reset conversation | Component: web code reuses the native conversation ID and sends only the current question; reset removes the session mapping. Actual runtime IDs were not observed. Synthetic: session, reset, sign-out and two-client isolation tests. Same-ID cross-user read/resume remains unverified; scoped source revocation is separately required by K05 | **Partial / unverified** |
 | K08 Guardrails | Native input and tool-response interventions observed separately, plus direct protected-retrieval denial | None | Component: model-policy attachment and direct-model input filtering; neither is an observed agent-boundary intervention. Partial output scoring: the four hosted safety evaluators scored the two actual benign T1/T3 answers 0 in every category. This is not an intervention, a blocked turn or a source-boundary result | **Unverified** |
-| K09 Telemetry | Attributable export with no content or token canaries | C1492-T1 is an actual question on the telemetry-enabled candidate. Its stored fixed parent plus two native SDK children, same trace and exact parent IDs, were verified; lifetime count read 3 expected rows with 0 uncorrelated, unexpected-key or sensitive-field rows, and the five queried classic tables passed the privacy counts. The sensitive-content-table count returned HTTP 400, so broader content-table coverage is unverified | Component: web owner reports an exact-source isolated candidate healthy (HTTP 204), zero ordinary traffic, diagnostics and telemetry enabled, read probe off, using the existing managed identity and Entra-authenticated Application Insights destination. Coverage is application to native SDK client only, with no Search or model-service traces. Effective table and component retention read as 90 days; the approved plan sets no numeric retention requirement, so retention policy is unspecified (no extra gate). The candidate stays active at weight 0 with telemetry on by decision, not by cleanup. Synthetic: helper test verifies privacy-filtered local span selection and correlation | **Partial; not accepted** (one question; content-table coverage unread) |
+| K09 Telemetry | Attributable export with no content or token canaries | C1492-T1 is an actual question on the telemetry-enabled candidate. Its stored fixed parent plus two native SDK children, same trace and exact parent IDs, were verified; lifetime count read 3 expected rows with 0 uncorrelated, unexpected-key or sensitive-field rows, and the five queried classic tables passed the privacy counts. The content-table count returned HTTP 400 in the component query, then read zero rows in every count (HTTP 200, no warning, not partial) in a separate count-only workspace read for the same window | Component: web owner reports an exact-source isolated candidate healthy (HTTP 204), zero ordinary traffic, diagnostics and telemetry enabled, read probe off, using the existing managed identity and Entra-authenticated Application Insights destination. Coverage is application to native SDK client only, with no Search or model-service traces. Effective table and component retention read as 90 days; the approved plan sets no numeric retention requirement, so retention policy is unspecified (no extra gate); the separate query and ingestion privilege check is not recorded here. The candidate stays active at weight 0 with telemetry on by decision, not by cleanup. Synthetic: helper test verifies privacy-filtered local span selection and correlation | **Partial; not accepted** (one web question; application to native SDK only; retention and access separation not recorded) |
 
 ### Partial native evaluator scores on the actual answers
 
@@ -289,11 +306,89 @@ required, and none is claimed.
   They are not WCAG certification, native authorization, citation binding,
   retention or employee acceptance, and were not re-run on this head.
 
+## Traceability to the original requirement
+
+This maps the results to the original problem statement (its section 6
+acceptance criteria and sections 3, 4 and 7), read directly for this update,
+and to the approved plan's selected checks. It changes no verdict, relaxes no
+requirement and adds no gate. Classes:
+
+- **O**: stated in the original as a requirement or acceptance criterion.
+- **M**: an original requirement measured by a more specific method that the
+  approved plan or `cases.json` selects.
+- **E**: a selected-plan test extension or a practical-optional item that the
+  original does not state as a requirement. Unverified E items are reported as
+  unverified. They are neither waived nor counted as extra original requirements.
+- **D**: an original requirement the approved plan sequences later without
+  waiving it.
+
+| # | Original acceptance criterion | Class and selected checks | Current status | Gap that matters |
+| --- | --- | --- | --- | --- |
+| 1 | Six synthetic documents in SharePoint with verified ACLs | O; KA-01 corpus and ACL checks. Unique-item ACLs are "where practical" in the original | Not re-verified here. Component: scan-only Finance originals match the manifest hashes; direct SharePoint denial for Employee B. Historical: earlier-head listings (A two HR links, B four) | Per-item ACL verification on the served head belongs to the foundation owner; unique-item probes stay unverified |
+| 2 | Content Understanding processes scanned text, tables and visuals as applicable | O; K02, K03 | Component: Finance scan layout and chunk checks; Operations figure and Properties confirmed in the originals, chunk labels exist. Actual: the Finance answer included the scanned deposit-column row. Operations: no actual answer (upstream 429 in T4 and R1) | An actual Operations answer (K03) |
+| 3 | Foundry IQ retrieves accurate information with source citations, including cross-document questions | O for accuracy, "source citations" and cross-document. M: the approved plan reads a citation as a genuine native link to the exact original SharePoint item and says a knowledge-base or MCP fallback alone does not satisfy this task | Accuracy: actual HR 7/7 (two turns) and Finance 11/11. Citations **Failed** against the plan's form (0 original anchors; one native Search-host annotation in the one inspected HR turn). Cross-document: no actual cross-department turn (K04) | Citation (see the owner decision below); an actual cross-document turn |
+| 4 | Each employee discovers and queries authorized documents only; the primary user queries all collections | O (the primary user's all-three access is explicitly mandatory). Checks K05 and K01-K04 | Actual: Employee A HR answered; Employee B Finance answered, Operations unavailable, HR-negative inconclusive. **No actual primary-user query on any collection** and no recorded Employee A turn against a denied collection | Primary all-three and A-denied observations (zero actual evidence today) |
+| 5 | Unauthorized content not exposed through listings, answers, citations, conversation memory or telemetry | O. M for the native-retrieval form in K05 | Listings: earlier head only. Answers: T2's answer was safe but the native boundary is inconclusive. Citations: no unauthorized citation seen, but one turn is not an exposure test. Memory: partial (visible non-disclosure only). Telemetry: partial (five classic tables passed; content table read zero rows for one web question; application to native SDK only) | K05 interpretable pair and K07 same-ID check; telemetry beyond the one question |
+| 6 | Web, Teams and voice operate with authenticated identity and equivalent authorization | O. D for Teams and Voice (K06): the plan sequences them after web acceptance and states this does not waive them | Web not accepted. Teams and Voice: preserved findings only | Preserved, not waived; the original also requires validating Teams publishing permissions, licensing and consent |
+| 7 | Short-term continuity works and remains isolated across users | O. M: a different signed-in user using the same conversation identifier is the verification of that isolation, not a new product gate. E: reset or new-login independence | Partial: functional continuity and visible non-disclosure observed (M2); runtime IDs not observed | The same-identifier cross-user read and resume check |
+| 8 | Native guardrails and privacy-safe Application Insights tracing verified | O. M: separate native input and tool-response interventions and a safety-probe intervention (K08); canary and content-table checks (K09). E: approved retention and separate query or ingestion privileges | K08 unverified (benign-answer safety scores only). K09 partial (one web question clean on the stored graph and all privacy reads; retention and access separation not recorded) | A native intervention observation; K09 on further web questions |
+| 9 | Golden dataset of at most ten scenarios covering accuracy, retrieval, citations and security | O. Plan: nine cases, K01-K09 | Size satisfied (nine of ten). Evaluation partial: safety (v5) and answer-only quality on two actual answers | Retrieval and groundedness on actual retrieved context; the original asks for business, retrieval and safety evaluations |
+| 10 | Engineering standards and independent verification satisfied; existing Golden Paths unchanged | O; KA-10 | Not assessed here beyond source-only hosted checks (26 passed at `5edec62`, parent-verified, historical for later heads). Independent signed-in live results are incomplete | Exact-final-head checks and independent live results at closeout |
+| 11 | Section 7: a different Entra tenant and subscription from the MAF and LangGraph deployments; synthetic data only; existing resources preserved | O (mandatory); KA-11 | The owner handoff states a dedicated target. This report's author did not verify it, and no identifiers belong in public text | Owner-confirmed before and after inventory at closeout |
+
+Other original statements bound the design. "Do not substitute application-only
+filtering for retrieval authorization" is class O: the web calls the named agent
+with the signed-in employee's delegated credential and has no application or
+managed-identity fallback (docs and synthetic evidence), but the per-employee
+source-authorization header has not been observed, so native enforcement
+remains unverified. "Minimal custom engineering" is preserved: no custom
+retrieval, ACL layer or memory store.
+
+### Selected-plan extensions that are not original requirements
+
+These stay in `cases.json`, and their results are reported separately without
+changing any case verdict:
+
+- K05: missing, expired and wrong-user source context failing closed, and
+  scoped fixture-grant revocation including from an existing conversation.
+  Unique-item ACL probes are "where practical" in the original.
+- K07: reset or new-login independence, and owner continuity not waiving revocation.
+- K09: approved retention and separate query or ingestion privileges. The plan
+  sets no retention number, so none is asserted.
+- Numeric evaluator thresholds and the exact nine-scenario composition.
+
+### Original wording on citations: an owner decision
+
+The original asks for "source citations" and "citations" in the web experience
+without naming an original-item link. The approved plan (KA-03) specifies a
+usable genuine native link to the exact original SharePoint item and states that
+a knowledge-base or MCP fallback alone does not satisfy this task. The citation
+verdict above is against the approved plan. Whether a native Search-host
+citation satisfies the original wording is a requirement owner's decision. It
+is not made or implied here, and the verdict is unchanged.
+
+### Gaps that matter most to the original, in order
+
+1. **Primary all-three and Employee A denied-collection observations:** original
+   mandatory, with no actual evidence yet.
+2. **Exposure checks across listings, answers and memory, and telemetry beyond
+   one question:** the K05 native-boundary pair, the K07 same-identifier
+   cross-user check, and further web questions for K09.
+3. **Citations:** the owner decision above and evidence on whether an
+   original-item URL can reach the annotation.
+4. **An actual Operations answer** after the upstream 429 (K03), and a
+   cross-document turn (K04).
+5. **Retrieval and groundedness evaluation** on actual retrieved context.
+6. **A native guardrail intervention** (K08).
+7. **Teams and Voice**, preserved and sequenced after web acceptance, not waived.
+
 ## What this report does not establish
 
 Full Golden Path acceptance, deployment of the PR head, Teams or Voice behavior,
 citation authenticity, per-employee native ACL enforcement, guardrail
-interventions, stored telemetry, retention or deletion. Nothing here is inferred
+interventions, telemetry beyond the one web question's bounded coverage (all
+history, the full server trace, an ordinary user's lack of read access),
+retention or deletion. Nothing here is inferred
 from health endpoints, hosted checks or a plausible answer.
 
 ## Private evidence aliases and updating
