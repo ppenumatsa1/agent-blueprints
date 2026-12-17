@@ -15,6 +15,7 @@ from opentelemetry import trace
 from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import Event, ReadableSpan
 from opentelemetry.sdk.trace.export import SpanExporter, SpanExportResult
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from opentelemetry.trace import Link, SpanContext, SpanKind, Status, StatusCode, TraceState
 from opentelemetry.util._once import Once
 
@@ -111,6 +112,18 @@ class TelemetryTests(unittest.TestCase):
             )
         )
         exporter.assert_not_called()
+
+    def test_disabled_question_scope_does_not_create_spans_or_swallow_errors(self) -> None:
+        with (
+            patch.object(telemetry, "_HANDLE", None),
+            patch("knowledge_agent.telemetry.trace.get_tracer") as get_tracer,
+        ):
+            with telemetry.question_trace():
+                pass
+            with self.assertRaisesRegex(ValueError, "synthetic-error"):
+                with telemetry.question_trace():
+                    raise ValueError("synthetic-error")
+        get_tracer.assert_not_called()
 
     @patch("knowledge_agent.telemetry.AIProjectInstrumentor")
     @patch("knowledge_agent.telemetry.set_global_textmap")
@@ -232,6 +245,9 @@ class NativeQuestionPathTests(unittest.TestCase):
         "private-model-canary",
         "private-denial-canary",
         "private-host-canary",
+        "private-token-canary",
+        "private-source-canary",
+        "private-oauth-canary",
     )
 
     def setUp(self) -> None:
@@ -266,7 +282,7 @@ class NativeQuestionPathTests(unittest.TestCase):
         trace._TRACER_PROVIDER = None
         trace._TRACER_PROVIDER_SET_ONCE = Once()
 
-    def _ask(self, *, deny: bool) -> None:
+    def _ask(self, *, deny: bool, propagate_denial: bool = False) -> None:
         def handler(request: httpx2.Request) -> httpx2.Response:
             if request.url.path.endswith("/conversations"):
                 return httpx2.Response(
@@ -325,12 +341,18 @@ class NativeQuestionPathTests(unittest.TestCase):
                 conversation = runtime.conversations.create()
                 response = runtime.responses.create(
                     conversation=conversation.id,
-                    input="private-question-canary",
-                    extra_headers={"x-agent-version-override": "1"},
+                    input=(
+                        "private-question-canary "
+                        "https://private-source-canary.sharepoint.com/a?code=private-oauth-canary"
+                    ),
+                    extra_headers={
+                        "x-agent-version-override": "1",
+                        "Authorization": "Bearer private-token-canary",
+                    },
                 )
                 self.output = response.output_text
             except PermissionDeniedError:
-                if not deny:
+                if not deny or propagate_denial:
                     raise
         self.handle.provider.force_flush()
 
@@ -379,6 +401,53 @@ class NativeQuestionPathTests(unittest.TestCase):
             self.assertNotIn(canary, serialized)
         self.assertNotIn("exception", serialized.lower())
         self.assertNotIn("Traceback", serialized)
+
+    def test_question_parent_correlates_native_sdk_spans_without_content(self) -> None:
+        memory = InMemorySpanExporter()
+        delegate = self.handle.exporter.delegate
+        self.addCleanup(delegate.shutdown)
+        self.handle.exporter.delegate = memory
+        with telemetry.question_trace():
+            self._ask(deny=False)
+        self.assertTrue(self.handle.provider.force_flush())
+        spans = {span.name: span for span in memory.get_finished_spans()}
+        self.assertEqual(
+            set(spans),
+            {"application.question", "native.conversation.create", "native.response.create"},
+        )
+        parent = spans["application.question"]
+        self.assertIs(parent.status.status_code, StatusCode.OK)
+        self.assertEqual(dict(parent.attributes), {})
+        self.assertEqual(self.handle.exporter.question_span_count, 2)
+        for name in ("native.conversation.create", "native.response.create"):
+            child = spans[name]
+            self.assertEqual(child.context.trace_id, parent.context.trace_id)
+            self.assertEqual(child.parent.span_id, parent.context.span_id)
+        serialized = "\n".join(span.to_json() for span in spans.values())
+        for canary in self.CANARIES:
+            self.assertNotIn(canary, serialized)
+        self.credential.get_token.assert_not_called()
+
+    def test_question_parent_records_failure_without_exception_details(self) -> None:
+        memory = InMemorySpanExporter()
+        delegate = self.handle.exporter.delegate
+        self.addCleanup(delegate.shutdown)
+        self.handle.exporter.delegate = memory
+        with self.assertRaises(PermissionDeniedError):
+            with telemetry.question_trace():
+                self._ask(deny=True, propagate_denial=True)
+        self.assertTrue(self.handle.provider.force_flush())
+        spans = {span.name: span for span in memory.get_finished_spans()}
+        parent = spans["application.question"]
+        self.assertIs(parent.status.status_code, StatusCode.ERROR)
+        self.assertIs(spans["native.response.create"].status.status_code, StatusCode.ERROR)
+        for span in spans.values():
+            self.assertFalse(span.events)
+            self.assertIsNone(span.status.description)
+        serialized = "\n".join(span.to_json() for span in spans.values())
+        for canary in self.CANARIES:
+            self.assertNotIn(canary, serialized)
+        self.assertNotIn("exception", serialized.lower())
 
 
 class QuestionSelectionTests(unittest.TestCase):

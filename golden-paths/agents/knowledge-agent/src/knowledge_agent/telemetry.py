@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import logging
 import os
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 from threading import Lock
 
@@ -22,7 +23,7 @@ from opentelemetry.sdk.trace.export import (
     SpanExporter,
     SpanExportResult,
 )
-from opentelemetry.trace import SpanContext, SpanKind, Status
+from opentelemetry.trace import SpanContext, SpanKind, Status, StatusCode
 from opentelemetry.util.types import AttributeValue
 
 _LOG = logging.getLogger(__name__)
@@ -40,6 +41,8 @@ _OPERATIONS = frozenset(
     {"chat", "create_response", "get_agent", "create_conversation", "responses"}
 )
 _PROVIDER = "microsoft.foundry"
+_QUESTION_SCOPE = "knowledge_agent.telemetry.question"
+_QUESTION_NAME = "application.question"
 # Native question-path spans emitted by AIProjectInstrumentor; exported under fixed names.
 _QUESTION_SPANS = {
     "create_conversation": "native.conversation.create",
@@ -93,6 +96,16 @@ def _question_name(span: ReadableSpan) -> str | None:
     return _QUESTION_SPANS.get(operation)
 
 
+def _is_application_question(span: ReadableSpan) -> bool:
+    scope = span.instrumentation_scope
+    return (
+        span.name == _QUESTION_NAME
+        and span.kind is SpanKind.INTERNAL
+        and scope is not None
+        and scope.name == _QUESTION_SCOPE
+    )
+
+
 def _metadata_span(span: ReadableSpan, question_name: str | None = None) -> ReadableSpan:
     original = span.attributes or {}
     attributes: dict[str, AttributeValue] = {}
@@ -134,8 +147,8 @@ class MetadataOnlyExporter(SpanExporter):
     """Keep native span correlation/timing, with a closed metadata allowlist.
 
     Probe fields describe only ``AgentsOperations.get_version`` exports. Question-path
-    fields describe only native conversation/response spans, so one never stands in for
-    the other.
+    fields describe only native conversation/response spans, not the application
+    parent, so one never stands in for the other.
     """
 
     def __init__(self, delegate: SpanExporter) -> None:
@@ -153,6 +166,9 @@ class MetadataOnlyExporter(SpanExporter):
             _metadata_span(span) for span in spans if span.name == "AgentsOperations.get_version"
         ]
         question = [_metadata_span(span, name) for span in spans if (name := _question_name(span))]
+        application = [
+            _metadata_span(span, _QUESTION_NAME) for span in spans if _is_application_question(span)
+        ]
         outcome = SpanExportResult.SUCCESS
         if probe:
             self.last_span_count = len(probe)
@@ -164,8 +180,8 @@ class MetadataOnlyExporter(SpanExporter):
             finally:
                 self.probe_export = False
             outcome = self.last_result
-        if question:
-            self.last_question_result = self.delegate.export(question)
+        if question or application:
+            self.last_question_result = self.delegate.export([*question, *application])
             self.question_span_count += len(question)
             if outcome is SpanExportResult.SUCCESS:
                 outcome = self.last_question_result
@@ -189,6 +205,33 @@ class TelemetryHandle:
     def shutdown(self) -> None:
         self.provider.shutdown()
         AIProjectInstrumentor().uninstrument()
+
+
+@contextmanager
+def question_trace() -> Iterator[None]:
+    """Parent the actual answer path without accepting content or actor metadata.
+
+    The web owner wraps the answer operation, including native SDK calls. This is
+    a no-op unless tracing was explicitly configured. Native SDK spans inherit the
+    local context; provider-side model/Search spans and HTTP propagation are not
+    enabled or implied.
+    """
+    handle = _HANDLE
+    if handle is None:
+        yield
+        return
+    with handle.provider.get_tracer(_QUESTION_SCOPE).start_as_current_span(
+        _QUESTION_NAME,
+        record_exception=False,
+        set_status_on_exception=False,
+    ) as span:
+        try:
+            yield
+        except Exception:
+            span.set_status(Status(StatusCode.ERROR))
+            raise
+        else:
+            span.set_status(Status(StatusCode.OK))
 
 
 def configure_native_tracing(
