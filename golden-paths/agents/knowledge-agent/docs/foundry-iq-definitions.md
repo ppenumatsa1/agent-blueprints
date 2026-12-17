@@ -67,13 +67,105 @@ DOCX location spans of zero are not page numbers and must not be presented
 as page citations. Use `chunk_index_source(..., include_page_spans=False)`
 when page spans are unavailable, retaining the native item URI and body.
 
-The bounded `iq_diagnostics` helper observes exact TextContent types and
-closed protocol/source-key paths, types and array lengths, not scalar values.
-Unknown keys, including identifier-shaped names, are redacted. Unsupported
-wrappers, truncated observations and unavailable source joins stay unknown.
+The bounded `iq_diagnostics` helper can observe an exact MCP TextContent
+block's JSON types and counts for fixed configured source fields, without
+admitting it as a grounding contract. It can also report bounded protocol
+key paths containing only a closed set of protocol/source-field names, types
+and array lengths, not scalar values. All unknown member names are redacted,
+including identifier-shaped names. Unknown wrappers, truncated observations
+and unavailable source joins remain unknown. None of these descriptors proves that a
+model's citation marker joins a native source record, passage and item URI.
+An actual prompt-agent output exposed a `documents` array with `id`, `content`,
+`title`, `url`, `metadata` and `knowledgeSourceIndex` fields instead of the
+documented MCP TextContent example. Structural observation alone does not
+normalize that adapter shape or establish its source-URI/citation join.
 The web adapter separately binds observed `documents` records to their own
 body/title/native source URI, not to an invented inline citation marker.
 Structural counts and configured title matches are not source-to-claim proof.
+
+### Source URI and reference-ID contract
+
+Microsoft documents `searchIndexParameters.sourceDataFields` as additional
+fields for referenced source data. The retrieve REST response returns them in
+`references[].sourceData` only when `includeReferences` and
+`includeReferenceSourceData` are enabled; source data is off by default. The
+knowledge-base MCP endpoint is documented to return only
+`result.content[].text` JSON grounding records, with no separate references
+array, so it documents no `sourceData` or `citationUrl` field.
+
+`citationUrl` is an authenticated Documents-Get URL into the backing index.
+It is not the original SharePoint item URI and needs index-scope read
+permission plus native document permissions. In Foundry agent responses, the
+documentation says blob sources return the original document URL while search
+index sources fall back to the knowledge base MCP endpoint. Therefore an
+`url_citation` or provider `url` for a `searchIndex` source must not be
+presented as an original-file link.
+
+Reference IDs are response-scoped (`references.id` is not the index document
+key; `docKey` is). Learn documents the marker format
+`【message_idx:search_idx†source_name】` but no join from `search_idx` to a
+`documents[]` record, and does not document the observed `documents[]`
+adapter. Link only a configured native URI field returned in the same record,
+after approved-host and library checks. Never reconstruct URLs or fabricate
+per-marker links.
+
+An actual Finance response through the named agent produced no candidate
+source URI: the provider `url` was not an approved SharePoint URL, and neither
+the serialized `metadata` nor a `sourceData` object carried a configured URI
+string. That observation is limited to those checked locations. It does not
+show the field is absent from the index (verified separately), and it does not
+establish an adapter capability or limitation elsewhere. Without a native URI,
+report native source links as unavailable rather than substituting a link.
+
+An original-file URI is not the only possible native citation. The requirement
+is an accurate native source citation. A real `url_citation` annotation on the
+response output, whose URL is the configured knowledge base MCP server URL (or
+a Search `citationUrl` on the same approved Search host), is a documented
+knowledge-base-native citation for a `searchIndex` source. Label it as such,
+never as the original file, and accept it only when it is actually present on
+the response. A model-written `【message_idx:search_idx†source_name】` marker in
+the answer text is not an annotation and does not by itself establish a
+retrieved-source join. This section records documented contracts only; it
+does not infer an annotation host without an actual response.
+
+### Current URI selection and the adapter boundary
+
+A definition-only readback at 2026-12-17T22:02:34Z confirmed that all three
+source and index ETags still matched the controlled-run snapshot. It made no
+KB, MCP, model or document-retrieval request.
+
+| Source | Selected original-URI field | Index schema | Explicit child-index projection |
+|--------|-----------------------------|--------------|---------------------------------|
+| HR | `metadata_spo_item_weburi` | retrievable `Edm.String` | not a child-index projection |
+| Finance | `item_url` | retrievable `Edm.String` | `/document/metadata_spo_item_weburi` to `item_url` |
+| Operations | `item_url` | retrievable `Edm.String` | `/document/metadata_spo_item_weburi` to `item_url` |
+
+These URI fields are already included in each source's `sourceDataFields`.
+Their presence and schema do not prove that the agent adapter forwards their
+values. The stored source parameters contain `searchFields`, `searchIndexName`,
+`semanticConfigurationName` and `sourceDataFields`, with no stored metadata-format
+setting. No source-definition change was needed or made.
+
+The [retrieve contract](https://learn.microsoft.com/azure/search/agentic-retrieval-how-to-retrieve)
+documents selected source data through REST `references[].sourceData`, with
+references and reference source data enabled separately; source data is disabled
+by default. Its MCP example instead documents JSON grounding in
+`result.content[].text`, without separate `references` or `activity` arrays.
+It does not specify the serialization format of the observed Foundry adapter's
+`documents[].metadata` string or a marker-to-document join. These REST options
+are not evidence of an exposed switch on the named-agent MCP adapter.
+
+The candidate owner reported one actual HR turn with a native Search-host
+annotation and two MCP documents whose URLs also used Search. Both document
+metadata values failed the bounded JSON-object parser. That is an unrecognized
+metadata format, not proof that the original-URI field is absent. The
+[Foundry connector documentation](https://learn.microsoft.com/azure/foundry/agents/how-to/foundry-iq-connect)
+describes search-index citation fallback to the KB MCP endpoint. An actual
+Search citation can therefore be a native citation without being an original
+SharePoint link. Neither this fallback nor the current observation establishes
+that original-file links are globally unsupported. Until the adapter's source
+field serialization and citation association are established, retain that
+distinction; do not guess a parser, URL or ordinal join.
 
 ### Employee invocation surfaces and delegation
 
