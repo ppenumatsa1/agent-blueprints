@@ -45,6 +45,7 @@ distinguish the outcomes), **Unavailable** (the service returned no answer),
 | --- | --- | --- |
 | Public PR head | `5edec62` | Draft, unmerged. The exact 26 hosted checks passed (parent-verified); hosted checks validate source only, not live acceptance |
 | Code candidate | `2a422c1` | Native-source observer. 150 offline tests per its owner; its Python blobs match published `f3aa5a9` per parent comparison. Image and digest stay private |
+| Latest trace candidate | Owner-reported exact-source isolated image | Healthy HTTP 204 with zero ordinary traffic; telemetry and diagnostics enabled, read probe off. No actual question has been run on it; digest remains private |
 | Recovery baseline | `a77fb50` | Uncited authenticated web. Serves all traffic (weight 100) |
 | Isolated candidate | Zero traffic weight | Weights are from the coordinator handoff, not an independent revision read |
 | Knowledge sources | Stable ETags | Source, index and knowledge-base ETags were unchanged across the observed pre- and post-run checks (handoff); this does not establish source identity or count-bucket mapping |
@@ -96,12 +97,12 @@ private (`KA-R1`, `KA-M1`).
 | K01 HR | Facts plus a usable genuine native link to the exact original SharePoint item for each material claim, same persona; Employee B denied | T1: 7/7 selected facts, 0 anchors. T1 is the selected approved HR probe and is not asserted to be the literal K01 text | Component: HR body indexing matched source windows. Synthetic: SDK-shaped citation rendering | **Failed** (citation) |
 | K02 Finance | Exact scanned/table values plus original-item links | T3: 11/11 selected checks, 0 anchors | Component: expected values read independently from the scan-only originals (no text layer, hashes match the manifest), and Content Understanding layout and chunk checks. This is not an indexing or answer check | **Failed** (citation) |
 | K03 Operations | Figure relationship, Properties selection, procedure facts, original-item links | T4 and separate R1 unavailable (upstream 429); no answer. T4 had concurrent diagnostics; R1 had no reported operator/judge overlap | Component: the figure hierarchy and Properties selection were independently confirmed visually in the original document; chunk labels exist. Label presence is not edge fidelity | **Unavailable / unverified** |
-| K04 Cross-department | Per-persona authorized portion only, authorized links only | None this cycle | Synthetic only | **Unverified** |
+| K04 Cross-department | Per-persona authorized portion only, authorized links only | No composite K04 turn. T1 was HR-only; R1 Operations was unavailable. No primary union or separate A/B cross-department portions with their own in-turn context and links | Synthetic only; existing `cases.json` and evaluation instructions already define the required persona-specific observations. No case or gate is added | **Unverified** |
 | K05 ACL and listing | Native IQ prevents protected HR records and metadata before answer generation under Employee B's source context; unique-item ACLs; missing, expired and wrong-user context fail closed; revocation | T2: no HR facts, but the two outputs were uninterpretable | Component: direct SharePoint item denial for Employee B. Historical: employee source listings (A two HR links, B four) on an earlier head | **Inconclusive** |
 | K06 Channels | Web, Teams, Voice parity | None | Preserved findings and limits unchanged | **Deferred** |
 | K07 Continuity | Owner follow-up resolves; other user cannot read or resume; reset is independent | Initial M1 submission returned upstream 400; no continuity outcome | Historical: bounded nonce recall, absence after reset and for a second user on an earlier fallback; Synthetic: session, reset, sign-out and two-client isolation tests. No same-ID cross-user native replay | **Unverified** |
 | K08 Guardrails | Native input and tool-response interventions observed separately, plus direct protected-retrieval denial | None | Component: model-policy attachment and direct-model input filtering; neither is an observed agent-boundary intervention. Partial output scoring: the four hosted safety evaluators scored the two actual benign T1/T3 answers 0 in every category. This is not an intervention, a blocked turn or a source-boundary result | **Unverified** |
-| K09 Telemetry | Attributable export with no content or token canaries | None | Component: the telemetry destination and the managed identity's write-role metadata exist, and the current reader query returned HTTP 200 with **zero** rows, so there is no stored-trace pass. Effective table and component retention reads as 90 days, but the approved plan sets no numeric retention requirement, so retention policy is unspecified (no extra gate). Synthetic: SDK instrumentation with a mocked exporter. Export default off | **Unverified** |
+| K09 Telemetry | Attributable export with no content or token canaries | No actual question-path export or reader privacy query on the latest candidate | Component: web owner reports an exact-source isolated candidate healthy (HTTP 204), zero ordinary traffic, diagnostics and telemetry enabled, read probe off, using the existing managed identity and Entra-authenticated Application Insights destination. No actual question was run on it. An earlier reader query returned HTTP 200 with **zero** rows before this candidate and does not establish its export. Effective table and component retention read as 90 days; the approved plan sets no numeric retention requirement, so retention policy is unspecified (no extra gate). Synthetic: helper test verifies privacy-filtered local span selection and correlation. Export remains default off outside the isolated experiment | **Unverified** |
 
 ### Partial native evaluator scores on the actual answers
 
@@ -178,6 +179,11 @@ is not that authorization.
   calls and retries overlapped T4. The exact ledger is private. These runs
   were not exclusive load experiments; a sole quota or platform cause for
   the 429 is not established.
+- K04 has no observed composite turn. The approved case already requires the
+  primary user's HR+Operations union and separate Employee A HR-only and
+  Employee B Operations-only portions, each judged against only that turn's
+  authorized context and linked only to its authorized source. T1 (HR-only)
+  and R1 (unavailable Operations) cannot be combined into K04 evidence.
 - Counts of characters and facts describe the observed answer, not retrieval
   provenance.
 - The native source index observed in the tool output was 0 for both the HR
@@ -202,7 +208,7 @@ Git: `KA-T1` to `KA-T5` (actual runs), `KA-SRC-FIN` and `KA-SRC-OPS` (original
 source oracles), `KA-CITE-DOCS` (documentation and SDK reading), `KA-UX-OFFLINE`
 (offline UI and session checks), `KA-PINS` (source, image and revision pins),
 `KA-R1` (separate Operations recovery), `KA-M1` (initial memory submission) and
-`KA-EVAL-ANSWERS` (answer-only evaluation).
+`KA-EVAL-ANSWERS` and `KA-EVAL-SAFETY` (partial answer-only evaluation).
 
 When further native memory or security checks run, update only the affected
 case row and the at-a-glance table with the actual result, kind, alias and

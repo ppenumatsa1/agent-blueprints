@@ -45,7 +45,7 @@ flowchart LR
     PMI["Project managed identity<br/>authenticates the Search hop only"]
     SrcAuth["Employee source authorization<br/>documented dynamic source header<br/>NOT observed in this deployment"]
     Cite["Original-item native citation links<br/>NOT PASSED: 0 rendered in candidate"]
-    Tel["Application Insights and Log Analytics<br/>SDK trace export default off<br/>unverified"]
+    Tel["Application Insights and Log Analytics<br/>SDK trace export default off<br/>isolated candidate experiment enabled<br/>no question export observed"]
 
     subgraph Deferred["Preserved, deferred (K06)"]
         Teams["Native Teams<br/>unpublished"]
@@ -177,7 +177,7 @@ establishes none of the cases.
 | Agent to Search through IQ | Project managed identity on the IQ connection | Search service access | This is not the employee's document access |
 | Employee source authority | Documented dynamic source-authorization header | Native permission-projected indexes should filter by the caller | Not observed here; K05 native denial is inconclusive |
 | Ingestion | Dedicated app with Search managed-identity federation | Application read grants to build the indexes: `Files.Read.All` plus `Sites.Selected` with an explicit site grant. `Sites.Selected` does not narrow the separately granted tenant-wide `Files.Read.All` | Separate from retrieval; general Conditional Access support is not established |
-| Telemetry export | Web managed identity, default off | Fixed metadata projection only | Stored-span and privacy-query evidence is absent (K09) |
+| Telemetry export | Web managed identity; default off outside the isolated candidate experiment | Fixed metadata projection only | Owner-reported candidate is healthy with telemetry enabled and zero ordinary traffic; no actual question export or candidate privacy query (K09) |
 
 ## Evidence status by path
 
@@ -193,5 +193,5 @@ tests), **docs** (first-party contracts), **historical** (earlier head).
 | Per-employee native ACL | Component: direct SharePoint item denial for Employee B; actual HR-negative turn returned empty-shaped tool output | **Inconclusive** |
 | Conversation continuity, reset, owner isolation | Synthetic tests; historical nonce on an earlier head; the initial candidate memory submission returned upstream 400 before the capacity change | Unverified for the candidate; no collision inferred from late browser display |
 | Guardrails | Model policy attachment only | Unverified |
-| Trace export | Synthetic tests with a mocked exporter; component: destination and write-role metadata present, current reader query returned zero rows | Unverified (no stored-trace pass) |
+| Trace export | Synthetic helper tests; component: owner-reported exact-source isolated candidate healthy (204), telemetry on, read probe off, existing managed identity and Entra-authenticated destination; no actual question or stored privacy query on this candidate | Unverified (no stored-trace pass) |
 | Teams and Voice | Preserved findings; operator-only Voice turns with empty retrieval | Deferred, not accepted |
