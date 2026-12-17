@@ -49,6 +49,7 @@ SESSION_EXPIRE_AT_BROWSER_CLOSE = True
 CSRF_COOKIE_SECURE = True
 CSRF_TRUSTED_ORIGINS = [f"https://{host}" for host in ALLOWED_HOSTS]
 SECURE_SSL_REDIRECT = True
+SECURE_REDIRECT_EXEMPT = [r"^healthz$"]
 # Enable only behind a trusted ingress that overwrites this header.
 if os.environ.get("KNOWLEDGE_TRUSTED_TLS_PROXY") == "1":
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
@@ -59,17 +60,16 @@ USE_TZ = True
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 ENTRA_TENANT_ID = os.environ["KNOWLEDGE_TENANT_ID"]
 ENTRA_CLIENT_ID = os.environ["KNOWLEDGE_CLIENT_ID"]
-ENTRA_CLIENT_CREDENTIAL = {
-    "private_key": Path(os.environ["KNOWLEDGE_CERTIFICATE_PATH"]).read_text(),
-    "thumbprint": os.environ["KNOWLEDGE_CERTIFICATE_THUMBPRINT"],
-}
+MANAGED_IDENTITY_CLIENT_ID = os.environ["KNOWLEDGE_MANAGED_IDENTITY_CLIENT_ID"]
 ENTRA_REDIRECT_URI = os.environ["KNOWLEDGE_REDIRECT_URI"]
-PROJECT_ENDPOINT = os.environ["KNOWLEDGE_PROJECT_ENDPOINT"]
-AGENT_NAME = os.environ["KNOWLEDGE_AGENT_NAME"]
-AGENT_VERSION = os.environ["KNOWLEDGE_AGENT_VERSION"]
+PROJECT_ENDPOINT = os.environ.get("KNOWLEDGE_PROJECT_ENDPOINT", "")
+AGENT_NAME = os.environ.get("KNOWLEDGE_AGENT_NAME", "")
+AGENT_VERSION = os.environ.get("KNOWLEDGE_AGENT_VERSION", "")
 SHAREPOINT_HOST = os.environ["KNOWLEDGE_SHAREPOINT_HOST"]
 # Private drive IDs are deployment configuration, never client-supplied listing scopes.
-DRIVE_IDS = os.environ["KNOWLEDGE_DRIVE_IDS"].split(",")
+DRIVE_IDS = [drive for drive in os.environ.get("KNOWLEDGE_DRIVE_IDS", "").split(",") if drive]
+SITE_PATH = os.environ.get("KNOWLEDGE_SITE_PATH", "")
+LIST_IDS = [value for value in os.environ.get("KNOWLEDGE_LIST_IDS", "").split(",") if value]
 AI_SCOPES = ["https://ai.azure.com/.default"]
 GRAPH_SCOPES = ["https://graph.microsoft.com/Files.Read.All"]
 LOGGING = {

@@ -9,7 +9,12 @@ from django.test.utils import override_settings
 from openai.types.responses.response_output_message import ResponseOutputMessage
 
 from knowledge_agent.preflight import ReadFailure
-from knowledge_agent.web.identity import DownstreamConsentRequired, SignInRequired, principal
+from knowledge_agent.web.identity import (
+    DownstreamConsentRequired,
+    SignInRequired,
+    managed_identity_assertion,
+    principal,
+)
 from knowledge_agent.web.identity import token as delegated_token
 from knowledge_agent.web.services import Answer, Document, source_url
 from knowledge_agent.web.services import answer as native_answer
@@ -20,6 +25,55 @@ class WebBoundaryTests(TestCase):
     def setUp(self) -> None:
         self.user = get_user_model().objects.create_user(username="synthetic-user-a")
         self.client.force_login(self.user)
+
+    @patch("knowledge_agent.web.identity.ManagedIdentityCredential")
+    def test_managed_identity_only_authenticates_the_confidential_client(
+        self, credential: Mock
+    ) -> None:
+        managed = credential.return_value.__enter__.return_value
+        managed.get_token.return_value.token = "synthetic-assertion"  # noqa: S105
+        self.assertEqual(managed_identity_assertion(), "synthetic-assertion")
+        managed.get_token.assert_called_once_with("api://AzureADTokenExchange/.default")
+
+    @override_settings(PROJECT_ENDPOINT="")
+    @patch("knowledge_agent.web.services.token")
+    def test_unconfigured_agent_fails_without_fabricated_answer(self, token: Mock) -> None:
+        with self.assertRaises(ReadFailure) as failure:
+            native_answer(Mock(), "question")
+        self.assertEqual(failure.exception.code, "AgentNotConfigured")
+        token.assert_not_called()
+
+    @override_settings(DRIVE_IDS=[])
+    @patch("knowledge_agent.web.services.token")
+    def test_unconfigured_listing_is_not_a_successful_empty_catalog(self, token: Mock) -> None:
+        with self.assertRaises(ReadFailure) as failure:
+            native_documents(Mock())
+        self.assertEqual(failure.exception.code, "SourcesNotConfigured")
+        token.assert_not_called()
+
+    @override_settings(DRIVE_IDS=[], SITE_PATH="/sites/Synthetic", LIST_IDS=["allowed", "denied"])
+    @patch("knowledge_agent.web.services.AzureReader")
+    @patch("knowledge_agent.web.services.collect")
+    @patch("knowledge_agent.web.services.token")
+    def test_list_drives_are_resolved_by_the_same_delegated_user(
+        self, token: Mock, collect: Mock, reader: Mock
+    ) -> None:
+        reader.return_value.get.side_effect = [
+            {"id": "native-drive-readback"},
+            ReadFailure(403, "HttpError"),
+        ]
+        collect.return_value = [
+            {"name": "Allowed", "file": {}, "webUrl": "https://synthetic.sharepoint.com/a"}
+        ]
+        self.assertEqual(
+            native_documents(Mock()), [Document("Allowed", "https://synthetic.sharepoint.com/a")]
+        )
+        self.assertIn(
+            "/sites/synthetic.sharepoint.com:/sites/Synthetic:/lists/allowed/drive",
+            reader.return_value.get.call_args_list[0].args[0],
+        )
+        self.assertIn("/drives/native-drive-readback/root/children", collect.call_args.args[1])
+        token.assert_called_once()
 
     @patch("knowledge_agent.web.views.answer")
     def test_anonymous_post_cannot_invoke_agent(self, answer: Mock) -> None:

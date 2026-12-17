@@ -33,12 +33,14 @@ TEMPLATES = [
 ]
 ENTRA_TENANT_ID = "10000000-0000-4000-8000-000000000001"
 ENTRA_CLIENT_ID = "20000000-0000-4000-8000-000000000002"
-ENTRA_CLIENT_CREDENTIAL = "offline-not-used"
+MANAGED_IDENTITY_CLIENT_ID = "50000000-0000-4000-8000-000000000005"
 ENTRA_REDIRECT_URI = "https://testserver/auth/callback"
 SHAREPOINT_HOST = "synthetic.sharepoint.com"
 AI_SCOPES = ["https://ai.azure.com/.default"]
 GRAPH_SCOPES = ["https://graph.microsoft.com/Files.Read.All"]
 DRIVE_IDS = ["synthetic-drive"]
+SITE_PATH = ""
+LIST_IDS = []
 PROJECT_ENDPOINT = "https://synthetic.services.ai.azure.com/api/projects/synthetic"
 AGENT_NAME = "synthetic-agent"
 AGENT_VERSION = "1"

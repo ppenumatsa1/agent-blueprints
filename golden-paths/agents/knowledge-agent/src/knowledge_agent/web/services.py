@@ -42,11 +42,32 @@ def source_url(value: object) -> str | None:
 
 
 def documents(request: HttpRequest) -> list[Document]:
+    if not settings.DRIVE_IDS and not (settings.SITE_PATH and settings.LIST_IDS):
+        raise ReadFailure(None, "SourcesNotConfigured")
     # One delegated token for this user's request; Graph enforces source authorization.
     access = token(request, settings.GRAPH_SCOPES)
     reader = AzureReader(lambda _: access.token)
     result: list[Document] = []
-    for drive in settings.DRIVE_IDS:
+    drives = list(settings.DRIVE_IDS)
+    if not drives:
+        for list_id in settings.LIST_IDS:
+            try:
+                # Graph supports path-addressed sites; opaque drive IDs come only from readback.
+                drive_data = reader.get(
+                    "https://graph.microsoft.com/v1.0/sites/"
+                    f"{quote(settings.SHAREPOINT_HOST, safe='')}:"
+                    f"{quote(settings.SITE_PATH, safe='/')}:/lists/"
+                    f"{quote(list_id, safe='')}/drive?$select=id"
+                )
+            except ReadFailure as error:
+                if error.status in {403, 404}:
+                    continue
+                raise
+            drive_id = drive_data.get("id")
+            if not isinstance(drive_id, str) or not drive_id:
+                raise ReadFailure(None, "InvalidDriveResponse")
+            drives.append(drive_id)
+    for drive in drives:
         try:
             items = collect(
                 reader,
@@ -69,6 +90,8 @@ def documents(request: HttpRequest) -> list[Document]:
 
 
 def answer(request: HttpRequest, question: str) -> Answer:
+    if not all((settings.PROJECT_ENDPOINT, settings.AGENT_NAME, settings.AGENT_VERSION)):
+        raise ReadFailure(None, "AgentNotConfigured")
     # Require both resources' user consent before any conversation/tool call.
     token(request, settings.AI_SCOPES)
     token(request, settings.GRAPH_SCOPES)

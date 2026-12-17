@@ -1,0 +1,45 @@
+# Container web runtime
+
+The Dockerfile builds the locked Linux application and runs one non-root
+Gunicorn worker. Use one replica and one active revision: SQLite is not a
+multi-instance session backend. The image contains no private configuration,
+client certificates, client secrets, corpus files, or test fixtures.
+
+Set `KNOWLEDGE_MANAGED_IDENTITY_CLIENT_ID` to the dedicated user-assigned
+managed identity attached to the container. Configure the single-tenant web
+registration to trust that identity using an Entra federated identity
+credential with audience `api://AzureADTokenExchange`. MSAL uses its assertion
+only to authenticate the confidential web client. Protected Graph and Foundry
+requests still use the signed-in user's delegated tokens, never the managed
+identity's resource access token.
+
+Configure the exact HTTPS callback, allowed host, tenant and client IDs,
+SharePoint host, and fixed drive IDs privately. No drive IDs means an explicit
+listing failure unless `KNOWLEDGE_SITE_PATH` and fixed `KNOWLEDGE_LIST_IDS`
+are configured instead. In that case the same delegated user resolves each
+list's actual drive through Graph's native path-addressed sites interface;
+inaccessible lists are omitted without their metadata. IDs are never derived
+from GUIDs or accepted from the browser. The Foundry project endpoint,
+agent name and exact version must all be configured before Q&A runs; missing
+configuration fails without a model call or fabricated response.
+
+For a minimal single-replica ACA POC, explicitly select
+`KNOWLEDGE_EPHEMERAL_SESSIONS=1`. Startup creates a protected temporary SQLite
+directory and a cryptographically random session signing key, then applies
+Django's migrations before serving. Restart/revision replacement discards
+login sessions and conversation mappings and requires sign-in again; it does
+not delete native Foundry conversations. This mode is not persistent memory,
+a shared session service, or a claim that host-disk retention is verified.
+Without that flag, supply the existing signing-key and protected-data-directory
+configuration explicitly.
+
+Use ACA HTTPS ingress on port 8000, managed-identity ACR pull, minimum and maximum
+replicas of one, and readiness/liveness probes on `/healthz`. Set
+`KNOWLEDGE_TRUSTED_TLS_PROXY=1` only with the trusted ACA ingress. Health is
+unauthenticated and returns no configuration or dependency details. All data
+operations remain authenticated and CSRF-protected. Gunicorn access logging is
+off by default so OAuth callback query strings are not access-log payloads.
+
+Successful health, a sign-in redirect, and offline/browser fixtures do not prove
+live sign-in, source ACLs, native IQ delegation, model availability, citations,
+Teams, voice, or exported telemetry privacy. Verify those boundaries separately.

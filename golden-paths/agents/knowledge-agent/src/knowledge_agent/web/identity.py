@@ -6,6 +6,7 @@ from uuid import UUID
 
 import msal
 from azure.core.credentials import AccessToken
+from azure.identity import ManagedIdentityCredential
 from django.conf import settings
 from django.http import HttpRequest
 
@@ -25,11 +26,24 @@ def client(request: HttpRequest) -> msal.ConfidentialClientApplication:
     return msal.ConfidentialClientApplication(
         settings.ENTRA_CLIENT_ID,
         authority=f"https://login.microsoftonline.com/{settings.ENTRA_TENANT_ID}",
-        client_credential=settings.ENTRA_CLIENT_CREDENTIAL,
+        client_credential={"client_assertion": managed_identity_assertion},
         token_cache=cache,
         enable_pii_log=False,
         timeout=30,
     )
+
+
+def managed_identity_assertion() -> str:
+    with ManagedIdentityCredential(
+        client_id=settings.MANAGED_IDENTITY_CLIENT_ID,
+        connection_timeout=10,
+        read_timeout=10,
+        retry_total=0,
+    ) as credential:
+        assertion = credential.get_token("api://AzureADTokenExchange/.default").token
+        if not isinstance(assertion, str) or not assertion:
+            raise SignInRequired("Managed identity assertion unavailable.")
+        return assertion
 
 
 def persist_cache(request: HttpRequest, app: msal.ConfidentialClientApplication) -> None:
