@@ -90,6 +90,27 @@ tenant-wide Files.Read.All app was unnecessarily restrictive; do not retain
 it as an execution gate. No native CA rejection was observed. Documented
 support status is unchanged, and ACL/grounded-answer acceptance remains open.
 
+Terminal metadata read at 08:28 CST resolves the earlier null-count summary:
+`lastResult` is completed `success`, `itemsProcessed` 2, `itemsFailed` 0,
+with execution start/end at 08:17:26-08:17:28 CST. The top-level `running`
+describes an available indexer, not an active run. A separate owner-reported
+no-source-user-header, ID-only query returned HTTP 200 with zero results;
+this is not web/MCP fail-closed or persona allow-deny acceptance. Content is
+non-retrievable and semantic configuration absent; no grounded exposure or
+schema change is inferred. Extraction and end-to-end ACL checks remain open.
+
+The web owner later reported a healthy, ready single-replica banner revision
+attributed to `87ad186`, with all traffic, and its sanitized deployment readback
+was read. Subsequently the owner verified Employee B's validated banner and
+delegated listing of two Finance and two Operations files, omitting HR names.
+The owner separately observed a direct HR-list AccessDenied page explicitly
+identifying Employee B; no access request was submitted. This is a real direct
+source denial, not native Search/IQ missing-token enforcement or Q&A denial.
+The user's later confirmation of both employee banners
+is separate from the earlier same-guest session; Employee A owner readback
+remains pending. Do not repeat a sign-in request or equate either checkpoint
+with complete source ACL acceptance.
+
 Existing MAF/LangGraph environments and original architecture HTML are
 preserved. Paused provisioning WIP remains excluded; its overlapping Docker
 ignore intent is backed up privately and retained as an unstaged overlay.

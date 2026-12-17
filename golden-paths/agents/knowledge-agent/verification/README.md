@@ -70,6 +70,17 @@ not deployment of this combined head. Its private update acknowledgement is
 HTTP 202; full revision health readback remains pending, separately from
 the owner's reported ready state and actual browser label observation.
 
+Subsequent owner readback reports the newer revision healthy, one replica and
+100% traffic. Its sanitized readback confirms source `87ad186`, expected
+image digest, latest=ready and provisioning Succeeded. The owner then verified
+Employee B's validated banner and exactly two Finance/two Operations filenames,
+with no HR filenames. A separate direct HR-list page explicitly named Employee
+B and displayed AccessDenied; no request for access was submitted. This is
+source-level denial, not native Search/IQ or Q&A enforcement. The user later
+confirmed both employee banners; Employee A
+owner browser readback remains pending. Earlier same-guest observations are
+historical, not a contradiction or reason to repeat user sign-in requests.
+
 The evaluation owner reported pinned-agent/eight-evaluator control reads and
 version-filtered aggregate started/failed project metric observations, not
 trace export or K09. Separate later component tests scored one actual direct
@@ -83,8 +94,8 @@ or any K01-K09 pass. Exact evaluator versions/run IDs remain private.
 
 The mapping fix was reviewed and integrated as `f83da83` from `541520d`.
 Its outside-checkout combined source again passed 68 offline tests, Ruff
-lint/format and strict mypy. All 26 hosted checks passed on pre-banner
-`af30829`; later code/docs have their own check state.
+lint/format and strict mypy. All 26 hosted checks passed on banner/evidence
+head `e09e204`; later documentation has its own check state.
 
 Later private diagnostic receipts supersede the 07:56 zero-indexer snapshot.
 One separately authorized, unscheduled HR-only app-ingestion attempt created
@@ -108,6 +119,16 @@ site-grant prerequisite was unnecessarily restrictive for the app's already
 tenant-wide Files.Read.All; it is not an execution gate. The only observed
 CA stop was local preflight, not a native CA rejection. This chronology
 does not change documented service support or establish query-user ACLs.
+
+Terminal metadata read at 08:28 CST supersedes the earlier null-count summary:
+`lastResult.status=success`, `itemsProcessed=2`, `itemsFailed=0`, with start/end
+08:17:26-08:17:28 CST. Top-level `running` describes indexer availability,
+not an active run ([native status semantics](https://learn.microsoft.com/en-us/azure/search/search-monitor-indexers#monitor-using-get-indexer-status-rest-api)).
+The owner separately reported one ID-only Search query without a source-user
+header or elevated read returned HTTP 200/zero results. This does not verify
+web/MCP fail-closed behavior or either persona's allow/deny path. Content remains
+non-retrievable, semantic configuration absent; grounded schema/wiring and
+end-to-end authorization are not established by that negative probe.
 
 See the [demo and architecture review runbook](../docs/demo-runbook.md) for
 working partial capabilities, trust/deployment flows and remaining scenarios.
