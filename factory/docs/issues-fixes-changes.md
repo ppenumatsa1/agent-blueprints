@@ -7,6 +7,23 @@ See the [master checklist](master-checklist.md#current-work) for current work.
 
 ## 2026-12-17 - Knowledge Agent demo integration and review
 
+Integrated native-envelope chain `8112bf3`/`b983dfd`/`635ff1e` from
+`931c6d1`/`ec7ec08` (source `184e51c`)/`4efbd46`: bounded native-envelope
+metadata, verified fixed-source answer/title match counts, and known embedded
+tool/activity-error rejection even with diagnostics off. Clean combined
+candidate passed 94 offline tests, Ruff lint/format, strict types, lock,
+wheel and packaged imports. Prior published `c700fa7` passed all26 checks.
+
+One actual Employee B changed-config turn still produced 2,956-character
+JSON object MCP output with all documented envelope fields absent, contract
+unknown and grounding/source counts null. Bounded answer inspection found
+86 characters, Finance filename1/HR0 and one citation-shaped marker, but
+zero rendered URL citations. No raw content exported; no native attribution,
+HR-denial, ACL or grounding acceptance. Final observer readback is Healthy,
+latest=ready, one replica/all traffic, diagnostic0, expectations removed,
+health204 and normal Employee B sign-in/listing restored without another
+question. All Phase 1 acceptance cases remain open.
+
 Integrated bounded IQ helper `123704f` from `1ed253e` (source `17d3945`),
 web observer `5da3542` from `74a5509`, and isolated managed Voice artifact
 `ebea87e` from `73c31e2`. Exact archived combined source passed 85 offline

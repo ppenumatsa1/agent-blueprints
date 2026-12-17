@@ -2,8 +2,8 @@
 
 ## Readiness boundary
 
-Checkpoint: December 17, 2026, bounded native observer source `5da3542`
-(workstream `74a5509`), with separate Voice component `ebea87e`.
+Checkpoint: December 17, 2026, native-envelope observer source `635ff1e`
+(workstream `4efbd46`), with separate Voice component `ebea87e`.
 This is a **partial-capability demo,
 not verified end-to-end grounded Q&A or Phase 1 acceptance**. The intended
 review is at 13:00 CST. The 09:45 CST first-cited-end-to-end target was missed.
@@ -18,7 +18,7 @@ into this document, the PR, screenshots for publication or console logs.
 
 | Capability | Verified observation | Demonstration limit |
 | --- | --- | --- |
-| Deployed web entry point | Latest recorded observer revision attributed to `74a5509`: readback reports Healthy, latest=ready, one replica, all traffic, diagnostic flag off and `/healthz` HTTP 204. | Health does not exercise sign-in/model/retrieval/telemetry dependencies. Source tags are attribution, not cryptographic source provenance. |
+| Deployed web entry point | Latest recorded observer revision attributed to `4efbd46`: readback reports Healthy, latest=ready, one replica, all traffic, diagnostic flag off, expected-title configuration removed and `/healthz` HTTP 204. Normal Employee B sign-in/banner/four-link listing restored without another question. | Health does not exercise sign-in/model/retrieval/telemetry dependencies. Source tags are attribution, not cryptographic source provenance. |
 | Web sign-in and source listing | Web owner observed actual administrator consent, managed-identity client authentication and delegated listing of six files on that deployed revision. | Administrator-only observation, not Employee A/B or primary authorization. Rehearsal must use a currently authenticated authorized session; never impersonate a persona. |
 | Visible sign-in identity and employee access | The validated banner initially identified both empty-list windows as the primary account, correcting profile-based attribution. Later owner observation verified Employee B and two Finance/two Operations files with no HR names; a separate HR-list AccessDenied explicitly identified B. User subsequently confirmed both employee banners. | Different-time observations, not contradictory identities. A owner readback pending. B's real source-list denial is not native Search/IQ or Q&A enforcement. No access request submitted; no repeated sign-in request while the owner inspects current windows. |
 | Source material | Administrator readback confirmed six filenames and three scoped library ACLs. Six local fixture hashes and inspected source facts are recorded separately. | Filename/ACL metadata does not prove uploaded bytes, item-level ACL inheritance, native indexing or a cited answer. |
@@ -26,6 +26,7 @@ into this document, the PR, screenshots for publication or console logs.
 | Native model | The original requested model was rejected. A separately user-authorized trial deployed `knowledge-answer` using `gpt-6-luna` version `2026-09-22`. A direct synthetic Responses call completed with nonempty exact-match output at 07:58 CST. | This bypassed the agent/IQ path: no grounded answer, user source authority, guardrail intervention or live evaluation is established. Earlier invocation HTTP 404 predates recovery. |
 | Agent/retrieval wiring | Later metadata-only source/KB wiring supersedes the zero-source snapshot. An operator agent call at 08:41 CST completed HTTP 200; its MCP output was structurally one LF character. A correctly parameterized direct MCP no-source-user call separately returned JSON `[]`. | Routing observations, not a parsed user retrieval, grounded answer or ACL pass. The LF is not JSON, an error message or a zero-result count. The earlier 08:01 tool error is historical. |
 | Native MCP observation | Owner verified Employee B's validated banner and exact DOM/log correlation for one approved Finance filename question: answer section, zero citation links, four source links and no alerts. One completed call matched the configured server/tool, with valid argument shape, no SDK error field and 2,956-character JSON non-array output. | Answer text was not read/exported in that observation. Grounding parse remains unverified; array/result/reference counts are null. A completed call or non-array payload is not successful retrieval, an error interpretation, a document count or an ACL pass. |
+| Changed-config envelope/answer observation | One later real Employee B turn completed. MCP output remains a 2,956-character JSON object, with all inspected documented envelope fields absent; parsed contract unknown and all grounding/source counts null. Opt-in bounded answer inspection found 86 characters, one configured Finance filename, zero configured HR filenames, one citation-shaped marker and zero rendered URL citations. | The filenames came from verified source configuration, not the question/model. Text matches and a marker are not native source attribution, an HR-denial test, ACL proof or grounding. No raw answer, tool values, titles or URLs were exported. |
 | Employee native invocation | Earlier project conversation creation failed 403 with reported `Microsoft.CognitiveServices/accounts/AIServices/agents/write`, despite Consumer assignment. The authorized native named-agent endpoint recovered that transport path: owner observed Employee B's completed answer section with zero displayed citations; diagnostic reached `responses_create` without a captured upstream HTTP error. Final normal SSO/banner/four-link listing restored after diagnostics were disabled. | Latest observation supersedes 403 as the current transport result, not its diagnosis. No answer semantics, native MCP output/reference count, ACL or grounding pass. Same delegated user token; no employee authoring grant or source/role change for the route recovery. |
 | Native ingestion diagnostic | A single unscheduled HR-only attempt created an index/data source/indexer. Terminal 08:28 CST metadata confirms completed success, 2 processed/0 failed, index count 2; top-level running means available, not an active run. Folder warning retained. | Supersedes the zero-indexer and null-count snapshots, not normal supported ingestion. Site grant came later. Content remains non-retrievable; populated ACLs/filtering/revocation, site-group support and grounded IQ invocation remain unverified. A no-source-user zero-result probe is not end-to-end authorization acceptance. |
 | Finance metadata diagnostic | A separate one-shot Finance-only indexer completed 2 processed/0 failed. Filename-only semantic fields and permission filtering are configured; content and ACL fields are non-retrievable. Source creation 201/readback 200; conditional KB update 204 was reconciled by GET 200 with HR+Finance membership and unrelated settings preserved. | No content exposure. Configuration and successful indexing do not establish populated permissions, end-user allow/deny or grounded Finance answers. |
@@ -145,6 +146,10 @@ length is not a document/reference count. Authoritative counts remain null.
 Explicit errored or noncompleted MCP calls now discard final model
 text, even when the response itself says completed. Neither guard establishes
 successful retrieval or authorization. Native trace export remains disconnected.
+Known embedded native `isError`, explicit errors and retrieval activity errors
+also discard model text with diagnostics off. Strict recognized-envelope
+inspection never upgrades unknown/conflicting/truncated output to a valid
+contract; diagnostic answer matches remain separate from native title matches.
 Configuration and monitoring resources alone cannot establish privacy-safe export.
 
 ## Functional review scenarios
@@ -194,6 +199,12 @@ invented expected answers.
   lock consistency, standalone wheel and packaged helper/web-service imports
   outside every source checkout. The parameterized Voice YAML passed a
   structural check without cloud calls. No application dependencies changed.
+- Native-envelope chain `8112bf3`/`b983dfd`/`635ff1e` integrates
+  `931c6d1`/`ec7ec08` (source `184e51c`)/`4efbd46`. The clean combined
+  preceding `c700fa7` plus exact workstream diff passed 94 offline tests,
+  Ruff lint/format (35 files), strict mypy (17 source files), lock,
+  standalone wheel and packaged helper/web imports outside source checkouts.
+  A missing cached build backend again required the approved feed.
 - Integrated evaluation source: `a8b4329`, `e5e01a9`, `d1f4bf6`, corresponding
   to workstream `167e8a2`, `84a339a`, `5929c9b`.
 - Channel procedure `fdc4621` integrates docs-only workstream `12783e5`,
@@ -214,5 +225,5 @@ invented expected answers.
   readback and 07:58 CST receipt; it is not attributed to the old foundation
   source or represented as a new agent version.
 - PR #71 stays draft and unmerged. Read checks on the exact current head;
-  all 26 checks passed on the preceding published checkpoint `3c25840`.
+  all 26 checks passed on the preceding published checkpoint `c700fa7`.
   Earlier green checks are not a result for a newer candidate.

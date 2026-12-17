@@ -19,6 +19,36 @@ acceptance, a guardrail decision or telemetry-export evidence.
 
 ## Demo integration checkpoint
 
+Native-envelope chain `8112bf3`/`b983dfd`/`635ff1e` integrates
+`931c6d1`/`ec7ec08` (source `184e51c`)/`4efbd46`. Known embedded native
+tool/activity errors now discard model text even with diagnostics off.
+The opt-in strict envelope observer retains unknown for unsupported,
+conflicting, malformed or truncated shapes. Structural records/references
+are not distinct documents. Bounded completed-answer matches use private,
+server-configured verified filenames, never model/question-derived expectations.
+Only fixed metadata/counts are emitted, not values, identifiers or raw text.
+
+One actual Employee B changed-config turn retained the validated banner,
+four source links, answer section, no alerts and zero rendered URL citations.
+The matching MCP call completed without an SDK error field, with valid
+arguments and 2,956-character JSON object output. All inspected documented
+fields (`result`, `content`, `structuredContent`, `response`, `activity`,
+`references`) were absent. Contract unknown, embedded-error state unknown,
+all grounding/source counts null. Answer inspection recorded 86 characters,
+one configured Finance filename, zero configured HR filenames and one
+citation-shaped marker. These are not native attribution, an HR denial test,
+ACL proof or grounded acceptance. No raw answer or tool content retained.
+Final readback: Healthy/latest=ready, one replica, all traffic, diagnostics0,
+expectations removed, health204; normal Employee B SSO/banner/listing restored,
+tab released, no repeated question.
+
+The clean combined `c700fa7` archive plus exact workstream diff passed
+**94 offline tests**, Ruff lint/format (35 files), strict mypy (17 source files),
+lock consistency, wheel and packaged helper/web imports outside source.
+The missing offline build backend was recovered via the approved feed without
+dependency changes. Preceding published `c700fa7` passed all26 hosted checks;
+later heads require their own evidence. Remaining K01-K09 gaps are unchanged.
+
 Bounded helper `123704f` integrates `1ed253e` (source `17d3945`); observer
 `5da3542` integrates `74a5509`. Its opt-in callsite distinguishes uninspected
 null, no observed calls, unknown output and literal array shapes without
