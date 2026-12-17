@@ -81,6 +81,14 @@ remains Failed (the policy refused a non-original Search-host URL; original-URL
 carriage is not established and no platform limitation is claimed), K05
 remains Inconclusive, and K09 is partial.
 
+The acceptance results are also mapped to the original problem statement
+(original requirement, original measured by a plan-specific method,
+selected-plan extension, or sequenced later), and the original-versus-approved
+citation wording is flagged for the requirement owner without a verdict change.
+One count-only read of the sensitive-content table for the one web question's
+window returned HTTP 200 with zero rows in every count; that covers only that
+window and does not change K09, which stays partial.
+
 A separate four-call continuity observation on the earlier frozen candidate
 (Employee A seed and marker-free same-conversation recall; Employee B default
 conversation and Employee A post-reset conversation both did not return it)
