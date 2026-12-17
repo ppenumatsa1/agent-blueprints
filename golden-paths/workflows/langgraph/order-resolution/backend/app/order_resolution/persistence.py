@@ -350,6 +350,7 @@ class OrderResolutionStore(StudioStore, PostgresStore):
         input_digest: str,
         *,
         demo_order_id: str | None = None,
+        require_demo_order: bool = True,
     ):
         if demo_order_id is not None:
             order = payload.get("order") if isinstance(payload, dict) else None
@@ -413,24 +414,32 @@ class OrderResolutionStore(StudioStore, PostgresStore):
                     )
                     binding = connection.execute(
                         """
-                        SELECT 1 FROM order_demo_case_orders b
+                        SELECT b.order_id FROM order_demo_case_orders b
                         JOIN wf_cases c ON c.id = b.case_id AND c.tenant_id = b.tenant_id
-                        WHERE b.tenant_id = %s AND b.case_id = %s AND b.order_id = %s
+                        WHERE b.tenant_id = %s AND b.case_id = %s
                         """,
-                        (actor.tenant_id, case_id, demo_order_id),
+                        (actor.tenant_id, case_id),
                     ).fetchone()
                     if (
                         not isinstance(stored_order, dict)
                         or stored_order.get("id") != demo_order_id
-                        or binding is None
+                        or (
+                            binding is not None and binding["order_id"] != demo_order_id
+                        )
+                        or (require_demo_order and binding is None)
                     ):
-                        raise Conflict("The case cannot be bound to the requested order.")
+                        raise Conflict(
+                            "The case cannot be bound to the requested order."
+                        )
             if inserted and demo_order_id is not None:
-                if not bind_case_order(
-                    connection,
-                    tenant_id=actor.tenant_id,
-                    case_id=case_id,
-                    order_id=demo_order_id,
+                if (
+                    not bind_case_order(
+                        connection,
+                        tenant_id=actor.tenant_id,
+                        case_id=case_id,
+                        order_id=demo_order_id,
+                    )
+                    and require_demo_order
                 ):
                     raise Conflict("The case cannot be bound to the requested order.")
         case = self.get(case_id)

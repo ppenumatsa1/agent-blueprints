@@ -103,7 +103,10 @@ class OrderResolutionService(WorkflowService):
             identity_payload = initial_payload
         else:
             identity_payload = self.rules.request_identity(source)
-        binding = {"demo_order_id": source["order"]["id"]} if requires_binding else {}
+        binding = {
+            "demo_order_id": source["order"]["id"],
+            "require_demo_order": requires_binding,
+        }
 
         def request_digest(value: dict[str, Any]) -> str:
             identity = {"reviewer_id": reviewer_id, "payload": value}

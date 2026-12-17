@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from uuid import UUID, uuid4
-from unittest.mock import Mock
+from unittest.mock import AsyncMock, Mock, patch
 
 import jwt
 import psycopg
@@ -16,20 +16,24 @@ from psycopg import sql
 
 from app.composition import create_app
 from app.config import HOSTED_SERVICE_APP_ROLE, Settings
+from app.domain.errors import Conflict
 from app.domain.models import Principal
 from app.infrastructure.identity import EntraIdentity
 from app.order_resolution.application import build_application
 from app.order_resolution.approval_policy import DELEGATED_APPROVAL_PREFIX
+from app.order_resolution.demo_data import get_order_summary
 from app.order_resolution.durability import Decision, DecisionCommand
 from app.order_resolution.migrations import upgrade
 from app.order_resolution.persistence import HOSTED_CHANNEL, OrderResolutionStore
 from app.order_resolution.rules import OrderResolutionRules
+from app.order_resolution.seed_demo_data import CUSTOMER_ID, seed
 
 TENANT = str(UUID(int=1))
 API = str(UUID(int=2))
 OWNER = str(UUID(int=3))
 REVIEWER = str(UUID(int=4))
 WORKLOAD = str(UUID(int=5))
+OTHER_TENANT = str(UUID(int=9))
 
 
 @unittest.skipUnless(os.environ.get("LANGGRAPH_TEST_DATABASE_URL"), "isolated PostgreSQL required")
@@ -72,7 +76,7 @@ class HostedThreadClaimTests(unittest.TestCase):
             ),
         )
 
-    def headers(self, subject=WORKLOAD, *, delegated=False):
+    def headers(self, subject=WORKLOAD, *, delegated=False, scopes=None, roles=None):
         now = int(time.time())
         claims = {
             "iss": f"https://login.microsoftonline.com/{TENANT}/v2.0",
@@ -84,10 +88,10 @@ class HostedThreadClaimTests(unittest.TestCase):
             "iat": now,
             "nbf": now,
             "exp": now + 300,
-            "roles": [HOSTED_SERVICE_APP_ROLE],
+            "roles": [HOSTED_SERVICE_APP_ROLE] if roles is None else roles,
         }
         if delegated:
-            claims["scp"] = "workflow.read workflow.approve"
+            claims["scp"] = scopes or "workflow.read workflow.approve"
         token = jwt.encode(claims, self.key, algorithm="RS256", headers={"kid": "synthetic"})
         return {"Authorization": f"Bearer {token}"}
 
@@ -100,7 +104,7 @@ class HostedThreadClaimTests(unittest.TestCase):
                 build_application(),
                 store=self.store,
                 identity=self.identity,
-                hosted_host=Mock(),
+                hosted_host=Mock(start=AsyncMock()),
             )
         )
         self.addCleanup(self.client.close)
@@ -111,6 +115,148 @@ class HostedThreadClaimTests(unittest.TestCase):
             frozenset({"workflow.read", "workflow.approve"}),
             frozenset({"Workflow.Approver"}),
         )
+
+    @staticmethod
+    def case_payload(order_id):
+        return {
+            "order": {
+                "id": order_id,
+                "amount": "185.00",
+                "currency": "USD",
+                "issue": "late_delivery",
+                "delay_days": 5,
+            },
+            "policy_evidence": [
+                {
+                    "policy": "POLICY-LATE@1",
+                    "current": True,
+                    "applicable": True,
+                    "digest_valid": True,
+                }
+            ],
+        }
+
+    def test_normal_submit_binds_existing_same_tenant_order_without_manual_mapping(
+        self,
+    ):
+        with patch.dict(
+            os.environ,
+            {
+                "ORDER_RESOLUTION_APPROVAL_MODE": "app_users",
+                "ORDER_RESOLUTION_POC_SCOPE": "isolated-development",
+                "ORDER_RESOLUTION_POC_SELF_DECISION": "false",
+            },
+        ):
+            client = TestClient(
+                create_app(
+                    self.settings,
+                    build_application(),
+                    store=self.store,
+                    identity=self.identity,
+                    hosted_host=Mock(start=AsyncMock()),
+                )
+            )
+        self.addCleanup(client.close)
+        with self.store.connect() as connection:
+            seed(connection, tenant_id=TENANT)
+            seed(connection, tenant_id=OTHER_TENANT)
+            foreign_order = "ORDER-FOREIGN-" + uuid4().hex
+            connection.execute(
+                """
+                INSERT INTO order_demo_orders (tenant_id, order_id, customer_id, status)
+                VALUES (%s, %s, %s, 'shipped')
+                """,
+                (OTHER_TENANT, foreign_order, CUSTOMER_ID),
+            )
+        headers = {
+            **self.headers(
+                OWNER,
+                delegated=True,
+                scopes="workflow.read workflow.write workflow.approve",
+                roles=["Workflow.User"],
+            ),
+            "Idempotency-Key": "normal-" + uuid4().hex,
+        }
+        payload = self.case_payload("ORDER-HIGH")
+        first = client.post("/api/cases", headers=headers, json={"payload": payload})
+        self.assertEqual(first.status_code, 200, first.text)
+        case_id = UUID(first.json()["id"])
+        with self.store.connect() as connection:
+            self.assertEqual(
+                get_order_summary(
+                    connection, tenant_id=TENANT, case_id=case_id, order_id="ORDER-HIGH"
+                )["order_id"],
+                "ORDER-HIGH",
+            )
+            self.assertEqual(
+                connection.execute(
+                    "SELECT count(*) AS total FROM order_demo_case_orders WHERE case_id = %s",
+                    (case_id,),
+                ).fetchone()["total"],
+                1,
+            )
+        repeated = client.post("/api/cases", headers=headers, json={"payload": payload})
+        self.assertEqual(repeated.status_code, 200, repeated.text)
+        self.assertEqual(repeated.json()["id"], str(case_id))
+
+        for order_id in ("ORDER-UNKNOWN-" + uuid4().hex, foreign_order):
+            with self.subTest(order_id=order_id):
+                headers["Idempotency-Key"] = "unlinked-" + uuid4().hex
+                response = client.post(
+                    "/api/cases",
+                    headers=headers,
+                    json={"payload": self.case_payload(order_id)},
+                )
+                self.assertEqual(response.status_code, 200, response.text)
+                unlinked_id = UUID(response.json()["id"])
+                with self.store.connect() as connection:
+                    self.assertIsNone(
+                        get_order_summary(
+                            connection,
+                            tenant_id=TENANT,
+                            case_id=unlinked_id,
+                            order_id=order_id,
+                        )
+                    )
+                    self.assertIsNone(
+                        connection.execute(
+                            "SELECT 1 FROM order_demo_case_orders WHERE case_id = %s",
+                            (unlinked_id,),
+                        ).fetchone()
+                    )
+                if order_id != foreign_order:
+                    with self.store.connect() as connection:
+                        connection.execute(
+                            """
+                            INSERT INTO order_demo_orders
+                                (tenant_id, order_id, customer_id, status)
+                            VALUES (%s, %s, %s, 'shipped')
+                            """,
+                            (TENANT, order_id, CUSTOMER_ID),
+                        )
+                    retry = client.post(
+                        "/api/cases",
+                        headers=headers,
+                        json={"payload": self.case_payload(order_id)},
+                    )
+                    self.assertEqual(retry.status_code, 200, retry.text)
+                    self.assertEqual(retry.json()["id"], str(unlinked_id))
+                    with self.store.connect() as connection:
+                        self.assertIsNone(
+                            connection.execute(
+                                "SELECT 1 FROM order_demo_case_orders WHERE case_id = %s",
+                                (unlinked_id,),
+                            ).fetchone()
+                        )
+        with self.assertRaises(Conflict):
+            self.store.create(
+                self.owner,
+                None,
+                OrderResolutionRules().validate(self.case_payload(foreign_order)),
+                "strict-" + uuid4().hex,
+                hashlib.sha256(foreign_order.encode()).hexdigest(),
+                demo_order_id=foreign_order,
+            )
 
     def create_case(self):
         order_id = "ORDER-" + uuid4().hex
