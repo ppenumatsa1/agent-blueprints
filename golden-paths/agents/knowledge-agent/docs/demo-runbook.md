@@ -1,0 +1,149 @@
+# Knowledge Agent demo and architecture review
+
+## Readiness boundary
+
+Checkpoint: December 17, 2026, 07:58 CST. This is a **partial-capability demo,
+not verified end-to-end grounded Q&A or Phase 1 acceptance**. The intended
+review is at 13:00 CST, with a 09:45 CST readiness checkpoint. Refresh the
+workstream receipts before rehearsal; do not convert this timestamp into a
+claim that later operations passed.
+
+Keep the actual app URL, tenant, accounts, site, deployment revision, image
+digest and raw evidence in the access-controlled private demo handoff.
+Do not paste tokens, authorization codes, native responses or private URLs
+into this document, the PR, screenshots for publication or console logs.
+
+| Capability | Verified observation | Demonstration limit |
+| --- | --- | --- |
+| Deployed web entry point | Integration independently read `/healthz`: HTTP 204 with no body, matching the implemented health contract. Web owner read a healthy single-replica deployment attributed to source `dc1ec4a`. | Health does not exercise sign-in, model, retrieval or telemetry dependencies. Source tags are attribution, not cryptographic source provenance. |
+| Web sign-in and source listing | Web owner observed actual administrator consent, managed-identity client authentication and delegated listing of six files on that deployed revision. | Administrator-only observation, not Employee A/B or primary authorization. Rehearsal must use a currently authenticated authorized session; never impersonate a persona. |
+| Source material | Administrator readback confirmed six filenames and three scoped library ACLs. Six local fixture hashes and inspected source facts are recorded separately. | Filename/ACL metadata does not prove uploaded bytes, item-level ACL inheritance, native indexing or a cited answer. |
+| Native embedding | Foundry owner observed 1,536 finite values from the dedicated embedding deployment. | An embedding probe is not an agent answer, image extraction or document retrieval. |
+| Native model | The original requested model was rejected. A separately user-authorized trial deployed `knowledge-answer` using `gpt-6-luna` version `2026-09-22`. A direct synthetic Responses call completed with nonempty exact-match output at 07:58 CST. | This bypassed the agent/IQ path: no grounded answer, user source authority, guardrail intervention or live evaluation is established. Earlier invocation HTTP 404 predates recovery. |
+| Agent/retrieval | No working grounded result verified. Search has no native sources/KB/indexers in the latest readback. | Do not present placeholders or expected facts as live output. An ambiguous web POST must be reconciled before another submission. |
+| Evaluation/metrics | Pinned-agent/evaluator reads and aggregate started/failed project metric observations were reported by the evaluation owner. The integrated harness preserves native failure verdicts. | No native quality score, guardrail intervention, trace export or K09 acceptance. Metrics count status events, not distinct requests. |
+| Teams and voice | Channel-specific eligibility work is separate. | No successful published Teams/voice conversation or equivalent persona/citation behavior is established by this checkpoint. |
+
+## Bounded demonstration sequence
+
+1. Read the private deployment receipt and current readiness handoff. State
+   the distinction between the deployed web source, the Foundry service
+   receipt and the current PR head. Use the actual authorized account.
+2. Show the deployed health endpoint and its expected empty HTTP 204 result.
+   Then show the web interface. If authentication is required, the person
+   completes sign-in in the selected browser; no credential transfer.
+3. If the authorized signed-in session is available, show its delegated file
+   listing. Label an administrator session as administrator. Do not describe
+   the six-file administrator view as the employee permission matrix.
+4. Open an authorized original source only if that person's access permits it.
+   Explain which facts and visuals the nine cases will check. Label this
+   **static source inspection**, not an integrated retrieval answer.
+5. Show a previously verified embedding receipt, labeled as recorded evidence,
+   or request a fresh bounded probe from its authorized owner. Do not imply
+   the receipt is a new invocation.
+6. Attempt grounded Q&A only after the owner has reconciled any uncertain POST,
+   demonstrated a healthy serving answer model and verified native ingestion
+   and user context. Otherwise show the explicit unavailable state and stop
+   that path. Never repeatedly click Ask or substitute an unapproved model,
+   source, channel or app-only retrieval identity.
+7. Walk through the architecture and scenario matrix below. Record observed
+   behavior and review feedback privately; keep unavailable cases unverified.
+
+**Fallback means only working partial capabilities:** deployed health,
+previously observed administrator listing, authorized source inspection and
+recorded live embedding/direct synthetic model evidence. The direct model
+check is explicitly not agent/IQ retrieval or a source-grounded answer.
+If the session or service is unavailable, show its receipt as historical
+evidence rather than pretending the live operation succeeded.
+
+## Architecture review: identities and calls
+
+The browser sends an HTTPS authorization-code request to the single-tenant
+web registration. The confidential web client authenticates to Entra using
+a client assertion obtained from its dedicated managed identity through
+`api://AzureADTokenExchange`. This authenticates the **web client**, not the
+person to Graph or Foundry.
+
+MSAL stores the user's delegated token cache in a server-side session. Actor
+bindings come from authenticated identity. Graph file listing uses that
+user's delegated token and server-configured libraries; native Graph readback
+resolves opaque drive IDs. No browser-supplied actor or library scope selects
+access. Native Foundry calls likewise use the signed-in user's delegated token.
+The current Responses envelope names the exact `agent_reference` version.
+
+Foundry owns reasoning and native conversations. The web session owns the
+actor-to-conversation association and never accepts a native conversation ID
+from the browser. The IQ connection's project managed identity authenticates
+the service hop to Search. It does **not** substitute for end-user document
+authority. Missing/expired/wrong-user native source-context denial remains a
+required live check, not a conclusion from the web token-acquisition code.
+
+Ingestion is a separate identity and operation. The newly authorized bounded
+diagnostic selects a dedicated app, Graph application `Files.Read.All` and
+`Sites.Selected`, explicit site read grant and Search managed-identity
+federation. `Sites.Selected` does not narrow the separately granted
+tenant-wide `Files.Read.All`. App/federation preparation is not evidence that
+the site grant or an indexer submission passed. The normal CA compatibility
+preflight remains; diagnostic authorization is not general support, a policy
+exception, or permission to replace delegated retrieval. Only its owner may
+make the single bounded observed attempt once prerequisites are proven.
+
+## Architecture review: deployment and state
+
+The foundation creates dedicated Foundry/project/Search/monitoring resources
+and scoped roles. Model versions are explicit, with no silent replacement or
+upgrade. Project/model account writes are serialized. The separate IQ
+connection module uses the same deterministic project/Search reader grant.
+No existing MAF/LangGraph resource is part of this deployment. The later
+explicitly authorized model trial is recorded separately: `GlobalStandard`
+capacity 10, `NoAutoUpgrade`, with `Microsoft.DefaultV2` policy readback.
+Model-policy attachment is not an observed guardrail intervention. Model
+selections remain private input parameters, not defaults embedded in IaC.
+
+The web image uses locked Python dependencies and a non-root Gunicorn process.
+The selected POC is one replica and one active revision. Explicit ephemeral
+session mode creates protected temporary SQLite state and a fresh signing key.
+Restart invalidates sign-ins and local conversation mappings; it does not
+delete native Foundry conversations. This is not durable memory, a scalable
+multi-instance session store or verified host-disk deletion.
+
+Health returns no dependency details. Access logging is disabled by default;
+failure logging records exception classes, not prompts, tokens or upstream
+bodies. Native trace export remains disconnected. Configuration and monitoring
+resources alone cannot establish privacy-safe export.
+
+## Functional review scenarios
+
+Use the exact questions, facts, citations and persona mappings in
+[`verification/cases.json`](../verification/cases.json), not remembered or
+invented expected answers.
+
+| Cases | Required live observation | Current acceptance |
+| --- | --- | --- |
+| K01-K03 | HR facts; scanned finance totals; Operations image/diagram/procedure facts, with native authorized citations. | Unverified; source inspection and local facts are not runtime retrieval. |
+| K04 | Primary gets both departments; employees get only their authorized part without restricted-source disclosure. | Unverified. |
+| K05 | A: HR only; B: Finance/Operations only; primary: all three. Test item ACLs, denied discovery, missing/expired/cross-user context and authorized revocation. | Unverified; primary sharing-policy rejection remains unresolved. |
+| K06 | Repeat actual persona probes on web, native Teams and voice; check citations, accessibility and parity. | Unverified; administrator listing is only one partial web capability. |
+| K07 | Owner follow-up and reset; real different-user replay/read denial. | Synthetic boundary tests only; live isolation unverified. |
+| K08 | Observe native guardrail intervention and separate source authorization denial. | Unverified; instructions and evaluator catalogs are not enforcement. |
+| K09 | Observe attributable export and test no content/token canaries across all scoped records. | Unverified; aggregate platform metrics are not a substitute. |
+
+## Source and evidence pins
+
+- Integrated web source: `4510325`, `4aa6844`, `0033d67`, corresponding to
+  workstream `6869978`, `8668b4a`, `dc1ec4a`.
+- Integrated evaluation source: `a8b4329`, `e5e01a9`, `d1f4bf6`, corresponding
+  to workstream `167e8a2`, `84a339a`, `5929c9b`.
+- Combined source `0033d67` passed 68 offline tests, Ruff lint/format, strict
+  mypy, lock consistency, wheel build, packaged startup import and both Bicep
+  compilations outside the dirty checkout. The connection retains BCP081.
+  These checks do not deploy the combined source or independently verify
+  live Phase 1.
+- Foundry service receipt is from `49af075`, foundation `071969c`; web service
+  source attribution is `dc1ec4a`. Exact revision/digest, timestamps, account
+  identities and private receipt paths belong in the private handoff. The
+  separately authorized later model deployment/direct smoke has its own
+  readback and 07:58 CST receipt; it is not attributed to the old foundation
+  source or represented as a new agent version.
+- PR #71 stays draft and unmerged. Read checks on the exact current head;
+  earlier green checks are not a result for a newer candidate.

@@ -5,13 +5,14 @@ Azure AI Projects SDK. Native Foundry owns reasoning and short-term
 conversations; Foundry IQ is the intended retrieval engine. There is no MAF,
 LangGraph, custom RAG loop, custom ACL filter, or Copilot harness.
 
-**Not an accepted or deployed Golden Path.** The selected indexed-SharePoint
+**Partially deployed; not an accepted Golden Path.** The selected indexed-SharePoint
 architecture has a documented incompatibility with the target tenant's
 Conditional Access. Native Teams citations and voice user delegation also
 remain unresolved. All Phase 1 requirements remain selected; only long-term
 memory and Toolbox are Phase 2. See the [approved delivery plan](docs/delivery-plan.md),
 [current evidence and gaps](verification/README.md), and
-[operations guide](docs/operations.md).
+[operations guide](docs/operations.md), and
+[demo/architecture review runbook](docs/demo-runbook.md).
 
 ## What exists
 
@@ -30,9 +31,17 @@ memory and Toolbox are Phase 2. See the [approved delivery plan](docs/delivery-p
   Manual source setup now has administrative readback of all six expected
   uploaded filenames and three scoped library ACLs. Actual persona retrieval,
   native ingestion and image-grounded answers remain unverified.
-- Foundation Bicep for Foundry/models, Search Serverless and telemetry resources.
-  It does **not** finish the data plane, identity grants, web host, native
-  guardrail/trace setup, Teams, voice, or live native evaluations.
+- Foundation Bicep for dedicated Foundry/models, Search Serverless, telemetry
+  and scoped operator/service roles. A separate connection uses project MI.
+  Embedding and definition creation have live observations, not healthy
+  grounded answering or native ingestion.
+- Passwordless single-replica container web runtime. Actual administrator
+  sign-in and six-file delegated listing were observed on its separately
+  pinned deployment; employee authorization and end-to-end Q&A remain
+  unverified. See the [runtime contract](src/knowledge_agent/web/README.md).
+- Pinned native evaluation check/submit/collect harness and metadata-only
+  metrics instructions. No native score, guardrail intervention, trace export,
+  Teams or voice acceptance is inferred from these tools.
 
 ## Standalone development
 

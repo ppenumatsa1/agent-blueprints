@@ -15,7 +15,50 @@ guardrail and tracing runbook](native-acceptance.md) defines evaluator mappings,
 thresholds and privacy/count checks. Nothing is registered or run by the local
 tools; no native score, guardrail decision or telemetry export is claimed.
 
-## Latest Foundry service checkpoint
+## Demo integration checkpoint
+
+On December 17, the ordered web/evaluation handoffs were integrated through
+`0033d67`. The outside-checkout committed source passed **68 offline tests**,
+Ruff lint/format (32 files), strict mypy (15 source files), lock consistency,
+standalone wheel build and packaged startup import. Both Bicep modules
+compiled, retaining the connection's BCP081 local metadata warning. Native
+evaluation failures now take precedence over otherwise passing numeric scores.
+No live evaluation was submitted by integration.
+
+At 07:56 CST a later, separately user-authorized model trial had successful
+ARM readback for `knowledge-answer`: `gpt-6-luna` version `2026-09-22`,
+`GlobalStandard` capacity 10, `NoAutoUpgrade`, `Microsoft.DefaultV2`.
+At 07:58 CST a direct synthetic Responses call to that model completed with
+nonempty exact-match output. These supersede the earlier missing-deployment
+state below, not its historical observation. The direct model call bypassed
+the agent/IQ path; no grounded answering, source authorization, guardrail
+intervention, evaluation or deployment by this integration is implied.
+Model selections remain external parameters. The 07:56 CST Search readback
+still had zero knowledge sources, KBs, indexers, indexes and data sources;
+the diagnostic site grant remains unverified.
+
+The web owner reported actual administrator consent and six-file delegated
+listing on separately deployed source `dc1ec4a`, with a fresh healthy
+single-replica readback. Integration independently observed its `/healthz`
+return HTTP 204 with no body at 07:54 CST; this matches the implementation,
+not the probe's initial incorrect 200 expectation. These observations do not
+establish employee/primary access, usable native citations or grounded Q&A.
+An interrupted web POST remains uncertain until its owner reconciles state.
+
+The evaluation owner reported pinned-agent/eight-evaluator control reads and
+version-filtered aggregate started/failed project metric observations, not live
+scores, a guardrail intervention, trace export or K09. The separately authorized
+app-only ingestion diagnostic has identity/federation preparation, but no
+verified site grant or submitted indexer at this checkpoint. Normal CA checks
+remain in place; authorization is not proof of service support.
+
+See the [demo and architecture review runbook](../docs/demo-runbook.md) for
+working partial capabilities, trust/deployment flows and remaining scenarios.
+Exact deployed revision/digest, private URL and account mapping remain outside
+Git. This source integration is not a new deployment or independent live
+Phase 1 acceptance.
+
+## Earlier Foundry service checkpoint
 
 The Foundry workstream's private receipt binds these observations to source
 `49af075`, with foundation source `071969c`, in the approved dedicated target.
@@ -28,7 +71,7 @@ observations. Ordinary prompt agent definition `knowledge-agent:1` was created
 and read back. A live embedding probe passed with 1,536 dimensions.
 
 The requested `gpt-4o-mini` version `2024-07-18` failed actual ARM validation
-with `ServiceModelDeprecating`. The `knowledge-answer` deployment is absent;
+with `ServiceModelDeprecating`. The `knowledge-answer` deployment was absent at that checkpoint;
 an actual `agent_reference` invocation returned HTTP 404 for the missing model
 deployment. No model was substituted. A registered agent definition and
 provisioned connection are not a healthy answer or retrieval runtime.

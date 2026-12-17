@@ -5,6 +5,40 @@ Past targets, commands, and statements of pending work describe their original
 scope. They are not current instructions, authorization, or gate results.
 See the [master checklist](master-checklist.md#current-work) for current work.
 
+## 2026-12-17 - Knowledge Agent demo integration and review
+
+Integrated the ready secretless single-replica web runtime, current native
+`agent_reference` envelope and independent listing/error behavior. Integrated
+the pinned native evaluation harness and metadata-only project metrics
+instructions, including a reviewed fix that prevents explicit native failures
+from becoming passes solely because numeric scores meet thresholds.
+
+Combined source `0033d67` passed 68 offline tests, lint/format, strict types,
+lock consistency, wheel/startup-import and both template compilations outside
+the dirty checkout. The connection retains BCP081. These are not live user
+authorization, native evaluation scores or deployment results.
+
+Added a demo/architecture review runbook with working-versus-unavailable
+evidence, identity and deployment flows, partial-capability-only fallback and
+all nine selected scenarios. The deployed web source is separately attributed
+to `dc1ec4a`: administrator sign-in/listing was observed by its owner, while an
+independent health GET returned the implemented HTTP 204. Employee/primary
+acceptance and grounded answering remain unverified. The authorized app-only
+diagnostic is not represented as submitted or passed.
+
+A separately authorized model trial subsequently deployed `knowledge-answer`
+using pinned `gpt-6-luna` version `2026-09-22`. Its direct synthetic Responses
+probe completed with exact-match output at 07:58 CST, superseding the earlier
+missing-deployment state. It bypassed agent/IQ retrieval; model success is not
+grounding, source authorization, native evaluation or guardrail acceptance.
+The deployment/readback are separate private workstream evidence, not a cloud
+write by integration or an implicit IaC model default.
+
+Existing MAF/LangGraph environments and original architecture HTML are
+preserved. Paused provisioning WIP remains excluded; its overlapping Docker
+ignore intent is backed up privately and retained as an unstaged overlay.
+PR #71 remains draft/unmerged; no assessment or cloud change was made here.
+
 ## 2026-12-16 - Knowledge Agent deployed-slice integration
 
 Reviewed and integrated five Golden Path files from the Foundry chain ending
