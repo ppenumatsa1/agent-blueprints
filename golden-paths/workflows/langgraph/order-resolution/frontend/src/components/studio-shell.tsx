@@ -10,7 +10,7 @@ import {
   type WorkflowCase,
   type WorkflowClient,
 } from "../api";
-import { abortableRead } from "../abortable-read";
+import { abortableRead, studioReadTimeoutMs } from "../abortable-read";
 import { decisionLabel } from "../decision-label";
 import { parseRequestDraft, withSelectedRequestIntent } from "../request-intent";
 import type { StudioUseCase, WorkflowStudioProfile } from "../studio-profile";
@@ -141,7 +141,7 @@ export function StudioShell({
     }
     let active = true;
     const request = new AbortController();
-    const timeout = setTimeout(() => request.abort(), 15_000);
+    const timeout = setTimeout(() => request.abort(), studioReadTimeoutMs);
     async function readPolicy() {
       try {
         if (!client.studioSubmissionCapabilities)

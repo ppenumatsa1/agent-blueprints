@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   HttpWorkflowClient,
   WorkflowClientError,
+  type StudioHistoryPage,
   type WorkflowActivityPage,
   type WorkflowClient,
   type WorkflowHistoryPage,
@@ -55,6 +56,80 @@ const historyRecord = (id: string) => ({
 });
 
 describe("workflow history sidebar", () => {
+  it.each([false, true])(
+    "allows cold-start history and pagination without replay (Studio: %s)",
+    async (studio) => {
+      vi.useFakeTimers();
+      try {
+        const page = (
+          id: string,
+          cursor: string | null,
+        ): WorkflowHistoryPage | StudioHistoryPage =>
+          studio
+            ? {
+                schema_version: "workflow-history/2",
+                items: [
+                  {
+                    ...historyRecord(id),
+                    decision: null,
+                    execution_complete: false,
+                    approval_required: true,
+                    input_summary: "Synthetic case",
+                  },
+                ],
+                next_cursor: cursor,
+              }
+            : historyPage([historyRecord(id)], cursor);
+        const read = vi
+          .fn()
+          .mockImplementationOnce(
+            () =>
+              new Promise((resolve) => {
+                setTimeout(() => resolve(page(firstId, "next")), 30_000);
+              }),
+          )
+          .mockImplementationOnce(
+            () =>
+              new Promise((resolve) => {
+                setTimeout(() => resolve(page(secondId, null)), 30_000);
+              }),
+          );
+        const api = client(studio ? { studioHistory: read } : { listHistory: read });
+        const { unmount } = render(
+          <HistorySidebar
+            profile={{ ...defaultWorkflowStudioProfile, studio }}
+            client={api}
+            selectedId={null}
+            onSelect={vi.fn()}
+          />,
+        );
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(20_000);
+        });
+        expect(screen.getByRole("status")).toHaveTextContent("Loading history");
+        expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(10_000);
+        });
+        expect(screen.getByRole("button", { name: new RegExp(firstId) })).toBeVisible();
+        expect(read).toHaveBeenCalledTimes(1);
+        fireEvent.click(screen.getByRole("button", { name: "Load more history" }));
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(30_000);
+        });
+        expect(screen.getByRole("button", { name: new RegExp(firstId) })).toBeVisible();
+        expect(screen.getByRole("button", { name: new RegExp(secondId) })).toBeVisible();
+        expect(read).toHaveBeenCalledTimes(2);
+        expect(read.mock.calls.every(([options]) => !options.signal.aborted)).toBe(true);
+        expect(api.submit).not.toHaveBeenCalled();
+        expect(api.decide).not.toHaveBeenCalled();
+        unmount();
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
   it("announces loading, reports empty results, and refreshes", async () => {
     let finishInitial!: (page: WorkflowHistoryPage) => void;
     const listHistory = vi
@@ -113,11 +188,20 @@ describe("workflow history sidebar", () => {
         />,
       );
       await act(async () => {
-        await vi.advanceTimersByTimeAsync(15_000);
+        await vi.advanceTimersByTimeAsync(59_999);
+      });
+      expect(screen.getByRole("status")).toHaveTextContent("Loading history");
+      expect(listHistory.mock.calls[0][0].signal.aborted).toBe(false);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1);
       });
       expect(screen.getByRole("alert")).toHaveTextContent("Workflow history could not be loaded.");
       expect(container.querySelector("aside")).toHaveAttribute("aria-busy", "false");
       expect(listHistory.mock.calls[0][0].signal.aborted).toBe(true);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(60_000);
+      });
+      expect(listHistory).toHaveBeenCalledTimes(1);
       fireEvent.click(screen.getByRole("button", { name: "Retry history" }));
       await act(async () => {
         await Promise.resolve();
@@ -154,7 +238,7 @@ describe("workflow history sidebar", () => {
       });
       fireEvent.click(screen.getByRole("button", { name: "Load more history" }));
       await act(async () => {
-        await vi.advanceTimersByTimeAsync(15_000);
+        await vi.advanceTimersByTimeAsync(60_000);
       });
       expect(screen.getByRole("alert")).toHaveTextContent("Workflow history could not be loaded.");
       expect(container.querySelector("aside")).toHaveAttribute("aria-busy", "false");
@@ -184,7 +268,7 @@ describe("workflow history sidebar", () => {
         />,
       );
       await act(async () => {
-        await vi.advanceTimersByTimeAsync(15_000);
+        await vi.advanceTimersByTimeAsync(60_000);
       });
       expect(screen.getByRole("alert")).toHaveTextContent("Workflow history could not be loaded.");
       expect(studioHistory.mock.calls[0][0].signal.aborted).toBe(true);
