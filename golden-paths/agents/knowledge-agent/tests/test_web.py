@@ -88,7 +88,7 @@ class WebBoundaryTests(TestCase):
 
     @patch("knowledge_agent.web.views.answer")
     def test_caller_cannot_select_conversation_or_actor(self, answer: Mock) -> None:
-        for field in ("conversation_id", "actor", "tenant_id"):
+        for field in ("conversation_id", "agent_conversation_id", "actor", "tenant_id"):
             response = self.client.post("/", {"question": "hello", field: "another-user"})
             self.assertEqual(response.status_code, 400)
         answer.assert_not_called()
@@ -242,11 +242,11 @@ class WebBoundaryTests(TestCase):
     @patch("knowledge_agent.web.views.documents", return_value=[])
     def test_reset_cannot_smuggle_another_conversation(self, documents: Mock) -> None:
         session = self.client.session
-        session["conversation_id"] = "native-private-a"
+        session["agent_conversation_id"] = "native-private-a"
         session.save()
         response = self.client.post("/", {"action": "reset", "conversation_id": "native-private-b"})
         self.assertEqual(response.status_code, 400)
-        self.assertEqual(self.client.session["conversation_id"], "native-private-a")
+        self.assertEqual(self.client.session["agent_conversation_id"], "native-private-a")
         documents.assert_not_called()
 
     @patch("knowledge_agent.web.views.documents")
@@ -272,15 +272,15 @@ class WebBoundaryTests(TestCase):
     @patch("knowledge_agent.web.views.documents", return_value=[])
     def test_two_users_do_not_share_native_conversation_session(self, documents: Mock) -> None:
         session = self.client.session
-        session["conversation_id"] = "native-private-a"
+        session["agent_conversation_id"] = "native-private-a"
         session.save()
         second = Client()
         user_b = get_user_model().objects.create_user(username="synthetic-user-b")
         second.force_login(user_b)
         response = second.get("/")
         self.assertEqual(response.status_code, 200)
-        self.assertNotIn("conversation_id", second.session)
-        self.assertEqual(self.client.session["conversation_id"], "native-private-a")
+        self.assertNotIn("agent_conversation_id", second.session)
+        self.assertEqual(self.client.session["agent_conversation_id"], "native-private-a")
 
     @patch("knowledge_agent.web.views.documents", return_value=[])
     @patch("knowledge_agent.web.views.client")
@@ -394,7 +394,7 @@ class WebBoundaryTests(TestCase):
                 request.session = (
                     {}
                     if stage == "conversations_create"
-                    else {"conversation_id": "private-conversation-canary"}
+                    else {"agent_conversation_id": "private-conversation-canary"}
                 )
                 runtime.conversations.create.side_effect = error
                 runtime.responses.create.side_effect = error
@@ -498,18 +498,51 @@ class WebBoundaryTests(TestCase):
             result.citations,
             (Document("Authorized source", "https://synthetic.sharepoint.com/source"),),
         )
-        self.assertEqual(request.session["conversation_id"], "synthetic-conversation")
+        self.assertEqual(request.session["agent_conversation_id"], "synthetic-conversation")
         self.assertEqual(token.call_count, 2)
         self.assertEqual(
-            runtime.responses.create.call_args.kwargs["extra_body"],
-            {
-                "agent_reference": {
-                    "type": "agent_reference",
-                    "name": "synthetic-agent",
-                    "version": "1",
-                }
-            },
+            runtime.responses.create.call_args.kwargs["extra_headers"],
+            {"x-agent-version-override": "1"},
         )
+        self.assertNotIn("extra_body", runtime.responses.create.call_args.kwargs)
+        self.assertTrue(project.call_args.kwargs["allow_preview"])
+        project.return_value.__enter__.return_value.get_openai_client.assert_called_once_with(
+            agent_name="synthetic-agent", timeout=60, max_retries=0
+        )
+
+    @patch("knowledge_agent.web.services.AIProjectClient")
+    @patch("knowledge_agent.web.services.token")
+    def test_native_agent_conversation_is_fresh_then_reused_not_legacy_project_id(
+        self, token: Mock, project: Mock
+    ) -> None:
+        runtime = project.return_value.__enter__.return_value.get_openai_client.return_value
+        runtime = runtime.__enter__.return_value
+        runtime.conversations.create.return_value.id = "synthetic-agent-conversation"
+        runtime.responses.create.return_value = SimpleNamespace(
+            status="completed", output_text="Synthetic response", output=[]
+        )
+        request = Mock()
+        request.session = {"conversation_id": "legacy-project-conversation"}
+        native_answer(request, "First question")
+        native_answer(request, "Follow-up")
+        runtime.conversations.create.assert_called_once_with()
+        self.assertEqual(request.session["agent_conversation_id"], "synthetic-agent-conversation")
+        for call in runtime.responses.create.call_args_list:
+            self.assertEqual(call.kwargs["conversation"], "synthetic-agent-conversation")
+            self.assertEqual(call.kwargs["extra_headers"], {"x-agent-version-override": "1"})
+            self.assertNotIn("extra_body", call.kwargs)
+
+    @patch("knowledge_agent.web.views.documents", return_value=[])
+    def test_reset_discards_only_current_session_native_agent_conversation(
+        self, documents: Mock
+    ) -> None:
+        session = self.client.session
+        session["agent_conversation_id"] = "synthetic-agent-conversation"
+        session["home_account_id"] = "synthetic-bound-account"
+        session.save()
+        self.assertEqual(self.client.post("/", {"action": "reset"}).status_code, 200)
+        self.assertNotIn("agent_conversation_id", self.client.session)
+        self.assertEqual(self.client.session["home_account_id"], "synthetic-bound-account")
 
     @patch("knowledge_agent.web.services.AIProjectClient")
     @patch("knowledge_agent.web.services.token")
@@ -569,7 +602,7 @@ class WebBoundaryTests(TestCase):
             )
         ]
         request = Mock()
-        request.session = {"conversation_id": "synthetic-conversation"}
+        request.session = {"agent_conversation_id": "synthetic-conversation"}
         for variant in variants:
             with self.subTest(variant=variant):
                 failed = McpCall.model_validate({**successful.model_dump(), **variant})
@@ -614,7 +647,7 @@ class WebBoundaryTests(TestCase):
         self.user.save()
         session = self.client.session
         session["home_account_id"] = "home-a"
-        session["conversation_id"] = "private-a"
+        session["agent_conversation_id"] = "private-a"
         session["auth_flow"] = {"state": "synthetic"}
         session["auth_purpose"] = "source_access"
         session.save()
@@ -633,7 +666,7 @@ class WebBoundaryTests(TestCase):
         app.token_cache.serialize.return_value = "updated-cache"
         response = self.client.get("/auth/callback")
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(self.client.session["conversation_id"], "private-a")
+        self.assertEqual(self.client.session["agent_conversation_id"], "private-a")
         self.assertEqual(self.client.session["token_cache"], "updated-cache")
 
         session = self.client.session
@@ -645,7 +678,7 @@ class WebBoundaryTests(TestCase):
         response = self.client.get("/auth/callback")
         self.assertEqual(response.status_code, 401)
         self.assertEqual(self.client.session["token_cache"], "updated-cache")
-        self.assertEqual(self.client.session["conversation_id"], "private-a")
+        self.assertEqual(self.client.session["agent_conversation_id"], "private-a")
 
     @patch("knowledge_agent.web.views.client")
     def test_source_consent_requires_sign_in_and_requests_graph_scopes(self, client: Mock) -> None:

@@ -104,29 +104,26 @@ def answer(
             endpoint=settings.PROJECT_ENDPOINT,
             credential=DelegatedCredential(request),
             logging_enable=False,
+            allow_preview=True,
         ) as project,
-        project.get_openai_client(timeout=60, max_retries=0) as runtime,
+        project.get_openai_client(
+            agent_name=settings.AGENT_NAME, timeout=60, max_retries=0
+        ) as runtime,
     ):
         try:
-            conversation = request.session.get("conversation_id")
+            conversation = request.session.get("agent_conversation_id")
             if not conversation:
                 if diagnostic:
                     diagnostic.stage = "conversations_create"
                 conversation = runtime.conversations.create().id
-                request.session["conversation_id"] = conversation
+                request.session["agent_conversation_id"] = conversation
             if diagnostic:
                 diagnostic.stage = "responses_create"
             response = runtime.responses.create(
                 conversation=conversation,
                 input=question,
                 max_output_tokens=1500,
-                extra_body={
-                    "agent_reference": {
-                        "type": "agent_reference",
-                        "name": settings.AGENT_NAME,
-                        "version": settings.AGENT_VERSION,
-                    }
-                },
+                extra_headers={"x-agent-version-override": settings.AGENT_VERSION},
             )
         except APIStatusError as error:
             if diagnostic:

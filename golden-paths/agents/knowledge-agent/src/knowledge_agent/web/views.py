@@ -161,7 +161,7 @@ def home(request: HttpRequest) -> HttpResponse:
             if request.POST.get("action") == "reset":
                 if set(request.POST) - {"csrfmiddlewaretoken", "action"}:
                     return HttpResponse("Unexpected request fields.", status=400)
-                request.session.pop("conversation_id", None)
+                request.session.pop("agent_conversation_id", None)
             else:
                 question = request.POST.get("question", "").strip()
                 if not question or len(question) > 4000:

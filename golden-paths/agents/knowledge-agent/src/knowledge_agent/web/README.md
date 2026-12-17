@@ -25,6 +25,15 @@ inaccessible lists are omitted without their metadata. IDs are never derived
 from GUIDs or accepted from the browser. The Foundry project endpoint,
 agent name and exact version must all be configured before Q&A runs; missing
 configuration fails without a model call or fabricated response.
+The pinned Projects SDK creates a native named-agent OpenAI client with
+`allow_preview=True` and `get_openai_client(agent_name=...)`. Native conversations
+and responses use that agent endpoint with the same delegated user credential;
+responses pin `x-agent-version-override` to the configured version. This avoids
+the project-wide authoring permission required by project conversation creation.
+The endpoint must authorize the user with native Entra isolation and endpoint
+invocation permissions. No user-identity impersonation header is supplied.
+The server stores native IDs under `agent_conversation_id`, separate from
+legacy project conversations; reset starts a new native conversation.
 
 For a minimal single-replica ACA POC, explicitly select
 `KNOWLEDGE_EPHEMERAL_SESSIONS=1`. Startup creates a protected temporary SQLite
