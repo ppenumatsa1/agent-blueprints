@@ -155,6 +155,16 @@ It does not specify the serialization format of the observed Foundry adapter's
 `documents[].metadata` string or a marker-to-document join. These REST options
 are not evidence of an exposed switch on the named-agent MCP adapter.
 
+A later initialize and `tools/list` request to the configured knowledge-base MCP
+endpoint (HTTP 200, no retrieval, model call or source write) advertised one
+tool, `knowledge_base_retrieve`. Its input object requires a `query_variants`
+array of exactly one string up to 400 characters and sets
+`additionalProperties` to false; it advertises no `includeReferences`,
+`includeReferenceSourceData` or response-format option and no `outputSchema`,
+so the server declares no metadata type. This is the server's tool schema, not
+the SDK `MCPTool` configuration, and it does not show that original-file
+links are impossible. The sanitized receipt stays private.
+
 The candidate owner reported one actual HR turn with a native Search-host
 annotation and two MCP documents whose URLs also used Search. Both document
 metadata values failed the bounded JSON-object parser. That is an unrecognized
