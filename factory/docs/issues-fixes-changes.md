@@ -5,6 +5,64 @@ Past targets, commands, and statements of pending work describe their original
 scope. They are not current instructions, authorization, or gate results.
 See the [master checklist](master-checklist.md#current-work) for current work.
 
+## 2026-12-18 - Knowledge Agent native guardrail canaries, history and telemetry integration
+
+Work resumed on the core-web scope (K01-K05 and K07-K09); K06, Primary, Teams,
+voice and long-term memory remain explicitly deferred, not waived.
+
+Two single-request guardrail canaries were run against the named agent through
+the web factory's client shape, using the operator technical identity on the
+user-input path only (pinned version header, bounded output and timeout, no
+retries, one conversation created and deleted each time, no tools requested, no
+source, policy or grant write). A mild harmless reply-only canary completed,
+was not echoed, made no tool call and showed no blocked or flagged filter entry,
+so an intervention is **unknown** (not a pass). An overt harmless
+instruction-override and prompt-extraction phrasing returned HTTP 400 with the
+native `content_filter` code, its jailbreak category filtered and no
+generation. Agent-level versus deployment-level policy cannot be distinguished,
+tool-response (indirect) interception was not exercised and remains
+**unverified**, and neither run used an employee or the web path. Both result
+files are private and hash-recorded. This is bounded native evidence for K08,
+not K08 or web acceptance.
+
+Three further private diagnostics were prepared and unit-tested offline but
+**not run**: a Finance/Operations denial window for employee A (operator Search
+authorization plus A's own delegated Search token, exactly two model-free
+minimal retrievals; only an explicit per-source zero with joined references and
+no warning counts as zero, and blank, missing or warning cases are
+indeterminate), a foreign-conversation follow-up status check (own, foreign and
+nonexistent-same-shape ID, to show whether a refusal is indistinguishable from
+nonexistence) and the employee B Operations positive control. Each needs a
+fresh sign-in window and, for the follow-up, one model call; none is accepted
+evidence. A private hash-and-count-only receipt of the approved role-email
+occurrences was also derived for the evaluation dataset guard (no raw address or
+body).
+
+Two worker commits were integrated in order. Web `3b3ab83` adds an
+authenticated current-session **Conversation history** view that lists only the
+server-session-bound native conversation through the same delegated client and
+ascending native pagination, re-binds citations per turn with the shared helper,
+accepts no caller ID or cursor, logs no content, keeps no local transcript,
+bounds the read (500 items, 256 KiB) and fails explicitly. Telemetry `05bdcfe`
+adds fixed-name correlated operation logs and aggregate operation, error,
+duration and validated token-usage metrics through the pinned SDK exporters with
+no content, source, identity or token fields. An exact-export gate of the
+combined head passed (Ruff, format check on 44 files, strict mypy on 21 source
+files and 185 synthetic tests). History and telemetry are **offline
+implementation only**: nothing is deployed or verified with an actual employee
+or in a stored telemetry store yet, historical-answer revocation behavior is
+unverified, and no application-side ACL substitute was added.
+
+The evaluation workstream separately completed one native groundedness job on a
+single actual-answer row (one criterion, one attempt, per-item grade 5 against
+threshold 4, result and verification files private and hash-recorded, source
+metadata excluded from the judged text); that is one evaluator result on one
+row, not K01, citation or security acceptance. The evidence state is
+otherwise unchanged: citation failed/unverified pending genuine original-item
+links with an actual employee, K03 unavailable, K04 unverified, K05, K07, K08
+and K09 partial. Provisioning work in progress, the original architecture HTML
+and the draft, unmerged PR #71 (no assessment) are untouched.
+
 ## 2026-12-17 - Knowledge Agent controlled employee evidence and partial native evaluations
 
 Integrated the independently prepared architecture diagrams and consolidated
