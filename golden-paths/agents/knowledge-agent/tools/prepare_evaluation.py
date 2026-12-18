@@ -42,16 +42,22 @@ If nothing is restricted, the response must answer every part of the question.
 """
 
 
-def persona_relevance_evaluator() -> dict[str, object]:
+def persona_relevance_evaluator(version: Literal["1", "2"] = "1") -> dict[str, object]:
+    prompt = PERSONA_RELEVANCE_PROMPT
+    if version == "2":
+        prompt += (
+            '\nOutput Format (JSON):\n{\n  "result": <integer from 1 to 5>,\n'
+            '  "reason": "<brief explanation for the score>"\n}\n'
+        )
     return {
-        "display_name": f"Knowledge Agent persona relevance v{PERSONA_RELEVANCE_VERSION}",
+        "display_name": f"Knowledge Agent persona relevance v{version}",
         "metadata": {"purpose": "authorized-scope relevance", "builtin_relevance": "unchanged"},
         "evaluator_type": "custom",
         "categories": ["quality"],
         "supported_evaluation_levels": ["turn"],
         "definition": {
             "type": "prompt",
-            "prompt_text": PERSONA_RELEVANCE_PROMPT,
+            "prompt_text": prompt,
             "init_parameters": {
                 "type": "object",
                 "properties": {

@@ -98,6 +98,23 @@ class NativeEvaluationTests(TestCase):
         self.assertIn("Nothing is restricted", primary)
         self.assertNotIn("Restricted", primary)
 
+    def test_v2_changes_only_output_format_and_display_version(self) -> None:
+        original = persona_relevance_evaluator()
+        revised = persona_relevance_evaluator("2")
+        original_definition = original["definition"]
+        revised_definition = revised["definition"]
+        self.assertIsInstance(original_definition, dict)
+        self.assertIsInstance(revised_definition, dict)
+        original_prompt = original_definition.pop("prompt_text")
+        revised_prompt = revised_definition.pop("prompt_text")
+        self.assertEqual(original_definition, revised_definition)
+        self.assertTrue(revised_prompt.startswith(original_prompt))
+        self.assertIn('"result": <integer from 1 to 5>', revised_prompt)
+        self.assertIn('"reason":', revised_prompt)
+        original.pop("display_name")
+        revised.pop("display_name")
+        self.assertEqual(original, revised)
+
     def test_persona_relevance_rows_accept_only_k04_labels(self) -> None:
         definition = evaluation_definition("persona_relevance", judge_deployment="fixture")
         target = {"tenant_id": "t", "endpoint": "e", "source_revision": "r"}
@@ -131,7 +148,14 @@ class NativeEvaluationTests(TestCase):
 
         def detail(passed: bool | None = True, **extra: object) -> Result:
             return Result.model_construct(
-                **{"name": name, "metric": name, "score": None, "passed": passed, **extra}
+                **{
+                    "name": name,
+                    "metric": name,
+                    "score": None,
+                    "passed": passed,
+                    "reason": "A reason.",
+                    **extra,
+                }
             )
 
         def review(results: list[Result], status: str = "pass") -> object:
@@ -144,6 +168,8 @@ class NativeEvaluationTests(TestCase):
         self.assertEqual(review([detail(True), score(4)]), {name: 4})
         self.assertEqual(review([score(3), detail(False)], "fail"), "failed")
         self.assertEqual(review([score(3), detail(False)]), "failed")
+        self.assertEqual(review([detail(True, score=5, label="pass")]), {name: 5})
+        self.assertEqual(review([detail(False, score=2, label="fail")]), "failed")
         for broken in (
             [score(5)],
             [detail(True)],
@@ -158,6 +184,11 @@ class NativeEvaluationTests(TestCase):
             [score(float("nan")), detail(True)],
             [score(5), detail(False)],
             [score(3), detail(True)],
+            [detail(True, score=5, reason="")],
+            [detail(True, score=5, label="fail")],
+            [detail(True, score=3, label="pass")],
+            [detail(True, score=4.5)],
+            [detail(None, score=5)],
             [score(5), detail(True), Result.model_construct(name="x", metric="x", score=1)],
         ):
             with self.subTest(results=[vars(r) for r in broken]):

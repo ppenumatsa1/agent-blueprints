@@ -144,25 +144,34 @@ def _record(file: Path, payload: dict[str, object], *, initial: bool = False) ->
 def _custom_result(
     results: Iterable[Result], criteria: set[str]
 ) -> tuple[dict[str, float], bool] | None:
-    """Join a custom evaluator's two entries (custom_score + detail); None if not exact."""
+    """Validate either a complete single result or an exact score/detail pair."""
     (name,) = criteria
     entries = list(results)
     scored = [r for r in entries if getattr(r, "metric", None) == "custom_score"]
     detailed = [r for r in entries if getattr(r, "metric", None) == name]
-    if len(entries) != 2 or len(scored) != 1 or len(detailed) != 1:
+    if len(entries) == 1 and len(detailed) == 1:
+        score = detail = detailed[0]
+    elif len(entries) == 2 and len(scored) == 1 and len(detailed) == 1:
+        score, detail = scored[0], detailed[0]
+        if score.passed is not None or detail.score is not None:
+            return None
+    else:
         return None
-    score, detail = scored[0], detailed[0]
     value = score.score
+    reason = getattr(detail, "reason", None)
+    label = getattr(detail, "label", None)
     if (
         score.name != name
         or detail.name != name
-        or score.passed is not None
-        or detail.score is not None
         or not isinstance(detail.passed, bool)
+        or not isinstance(reason, str)
+        or not reason.strip()
+        or (label is not None and label != ("pass" if detail.passed else "fail"))
         or isinstance(value, bool)
         or not isinstance(value, int | float)
         or not math.isfinite(value)
         or not 1 <= value <= 5
+        or value != int(value)
         or detail.passed != (value >= 4)
     ):
         return None
