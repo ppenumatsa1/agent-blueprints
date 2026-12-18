@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Literal
 from urllib.parse import SplitResult, quote, urlsplit
@@ -144,6 +144,43 @@ def annotation_url_observation(value: object) -> tuple[UrlHostClass, bool]:
     if hostname.endswith(".search.windows.net"):
         return "search_service_https_other", accepted
     return "other_https", accepted
+
+
+def native_citations(
+    output: Sequence[Mapping[str, object]], grounding: NativeGrounding | None
+) -> tuple[Document, ...]:
+    citations: list[Document] = []
+    for data in output:
+        if data.get("type") != "message" or data.get("status") != "completed":
+            continue
+        blocks = data.get("content")
+        if not isinstance(blocks, list):
+            continue
+        for content in blocks:
+            if not isinstance(content, Mapping) or content.get("type") != "output_text":
+                continue
+            annotations = content.get("annotations")
+            if not isinstance(annotations, list):
+                continue
+            for annotation in annotations:
+                if not isinstance(annotation, Mapping) or annotation.get("type") != "url_citation":
+                    continue
+                source = citation_url(annotation.get("url"))
+                title = annotation.get("title")
+                if (
+                    source is None
+                    and isinstance(title, str)
+                    and title.strip()
+                    and isinstance(text := content.get("text"), str)
+                    and (original := native_original_url(grounding, annotation, text))
+                ):
+                    source = original, "original_file"
+                if source and isinstance(title, str) and title.strip():
+                    url, kind = source
+                    citation = Document(title, url, kind)
+                    if citation not in citations:
+                        citations.append(citation)
+    return tuple(citations)
 
 
 def documents(request: HttpRequest) -> list[Document]:
@@ -294,34 +331,9 @@ def answer(
             return result
         if not response.output_text:
             raise ReadFailure(None, "IncompleteAgentResponse")
-        citations: list[Document] = []
-        for item in response.output:
-            data = item.model_dump()
-            if data.get("type") != "message" or data.get("status") != "completed":
-                continue
-            for content in data.get("content", []):
-                if content.get("type") != "output_text":
-                    continue
-                for annotation in content.get("annotations", []):
-                    if annotation.get("type") != "url_citation":
-                        continue
-                    source = citation_url(annotation.get("url"))
-                    title = annotation.get("title")
-                    if (
-                        source is None
-                        and isinstance(title, str)
-                        and title.strip()
-                        and isinstance(text := content.get("text"), str)
-                        and (original := native_original_url(grounding, annotation, text))
-                    ):
-                        source = original, "original_file"
-                    if source and isinstance(title, str) and title.strip():
-                        url, kind = source
-                        citation = Document(title, url, kind)
-                        if citation not in citations:
-                            citations.append(citation)
+        citations = native_citations([item.model_dump() for item in response.output], grounding)
         if diagnostic:
             diagnostic.answer = summarize_answer(
                 response.output_text, len(citations), settings.MCP_DIAGNOSTIC_EXPECTATIONS
             )
-        return Answer(response.output_text, tuple(citations))
+        return Answer(response.output_text, citations)

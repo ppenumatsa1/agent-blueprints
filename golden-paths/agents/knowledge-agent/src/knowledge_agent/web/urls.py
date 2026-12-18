@@ -4,6 +4,7 @@ from knowledge_agent.web import views
 
 urlpatterns = [
     path("", views.home),
+    path("history", views.history),
     path("auth/sign-in", views.sign_in),
     path("auth/source-access", views.source_access),
     path("auth/callback", views.callback),

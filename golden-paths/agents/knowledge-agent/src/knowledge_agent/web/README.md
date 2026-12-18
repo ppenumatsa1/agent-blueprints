@@ -35,6 +35,30 @@ invocation permissions. No user-identity impersonation header is supplied.
 The server stores native IDs under `agent_conversation_id`, separate from
 legacy project conversations; reset starts a new native conversation.
 
+The authenticated **Conversation history** link reads the current session's
+native conversation items through the same delegated named-agent client.
+It displays user text and completed assistant text oldest first, following
+native pagination, with the same exact annotation-bound original citations
+used by the answer view. It never accepts a conversation ID or cursor from
+the browser and never displays tool payloads or reasoning. No local transcript
+copy is stored. Read failures and histories exceeding 500 native items or
+256 KiB of displayed text produce an explicit error, not partial history.
+Viewing history does not invoke a model or replay a question.
+Historical answers are previously stored conversation content, not a new
+retrieval or a fresh SharePoint permission evaluation. Native conversation
+ownership must not be interpreted as proof that source ACL changes have been
+reapplied to stored messages. Source access is checked independently by
+SharePoint when an original-document link is opened; that does not reauthorize
+the historical answer text. Revocation behavior for stored native items is
+unverified and no application-side ACL substitute is added here.
+New conversation removes only the current session's native conversation link;
+it does not delete the previous native conversation. Signing in again and
+ephemeral runtime replacement also detach the current history. This is
+current-session history, not cross-session recovery or long-term memory.
+Native history access and its returned citation fields require independent
+live verification with both authorized employee accounts; offline fixtures
+do not establish the deployed items endpoint's behavior or permissions.
+
 For a minimal single-replica ACA POC, explicitly select
 `KNOWLEDGE_EPHEMERAL_SESSIONS=1`. Startup creates a protected temporary SQLite
 directory and a cryptographically random session signing key, then applies

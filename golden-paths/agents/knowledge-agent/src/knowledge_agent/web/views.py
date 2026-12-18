@@ -15,6 +15,7 @@ from openai import OpenAIError
 
 from knowledge_agent.preflight import ReadFailure
 from knowledge_agent.web.diagnostics import NativeDiagnostic, new_correlation, record_unverified
+from knowledge_agent.web.history import conversation_history
 from knowledge_agent.web.identity import (
     DownstreamConsentRequired,
     SignInRequired,
@@ -229,6 +230,36 @@ def home(request: HttpRequest) -> HttpResponse:
             401,
         )
     return render_home(context, status)
+
+
+@never_cache
+@require_GET
+def history(request: HttpRequest) -> HttpResponse:
+    if not request.user.is_authenticated:
+        return HttpResponse("Sign-in required.", status=401)
+    if request.GET:
+        return HttpResponse("Unexpected request fields.", status=400)
+    try:
+        messages = conversation_history(request)
+    except SignInRequired:
+        return render(
+            request,
+            "home.html",
+            {
+                "error": "Source authorization or sign-in required. No history is available.",
+                "authorization_required": True,
+            },
+            status=401,
+        )
+    except (ReadFailure, AzureError, OpenAIError) as error:
+        logger.warning("Conversation history unavailable (%s).", type(error).__name__)
+        return render(
+            request,
+            "home.html",
+            {"error": "Conversation history is unavailable. No automatic retry was used."},
+            status=503,
+        )
+    return render(request, "home.html", {"history": messages})
 
 
 @require_GET

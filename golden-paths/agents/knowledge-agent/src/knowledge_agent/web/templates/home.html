@@ -22,17 +22,39 @@
       {% if diagnostic_correlation %}<span hidden data-diagnostic-correlation="{{ diagnostic_correlation }}"></span>{% endif %}
       <p>Signed in as: {% if request.session.identity_name %}{{ request.session.identity_name }} — {% endif %}{{ request.session.identity_account|default:user.username }}</p>
       <nav aria-label="Session">
+        <a href="/">Ask your documents</a>
+        <a href="/history">Conversation history</a>
         <form action="/auth/sign-out" method="post">{% csrf_token %}<button>Sign out</button></form>
-        <form method="post">{% csrf_token %}<input type="hidden" name="action" value="reset"><button>New conversation</button></form>
+        <form action="/" method="post">{% csrf_token %}<input type="hidden" name="action" value="reset"><button>New conversation</button></form>
       </nav>
       {% if error %}<p role="alert" class="error">{{ error }}</p>{% endif %}
       {% if authorization_required %}
         <p><a href="/auth/source-access">Authorize document access</a> using this signed-in account, or <a href="/auth/sign-in">sign in again</a>.</p>
       {% endif %}
+      {% if history is not None %}
+        <section aria-labelledby="history-heading">
+          <h2 id="history-heading">Current conversation history</h2>
+          <p>Native conversation messages for this signed-in session, oldest first. New conversation clears this session's link to the previous conversation.</p>
+          <ol>{% for message in history %}
+            <li>
+              <h3>{% if message.role == "user" %}You{% else %}Knowledge Agent{% endif %}</h3>
+              <div class="answer">{{ message.text }}</div>
+              {% if message.role == "assistant" %}
+                <h4>Native source citations</h4>
+                {% if message.citations %}
+                  <ul>{% for citation in message.citations %}
+                    <li>{% if citation.kind == "knowledge_base" %}Knowledge-base-native citation (not an original-file link): {% endif %}<a href="{{ citation.url }}" target="_blank" rel="noopener noreferrer">{{ citation.name }}</a></li>
+                  {% endfor %}</ul>
+                {% else %}<p>No supported source links were returned with this message.</p>{% endif %}
+              {% endif %}
+            </li>
+          {% empty %}<li>No messages in the current conversation.</li>{% endfor %}</ol>
+        </section>
+      {% endif %}
       <div class="grid">
         <section>
           <h2>Ask your documents</h2>
-          <form method="post">{% csrf_token %}
+          <form action="/" method="post">{% csrf_token %}
             <label for="question">Question</label>
             <textarea id="question" name="question" rows="5" maxlength="4000" required aria-describedby="hint"></textarea>
             <p id="hint">Follow-up questions use this signed-in session's native conversation.</p>
@@ -51,7 +73,7 @@
             {% endif %}
           {% endif %}
         </section>
-        <section aria-labelledby="documents-heading">
+        {% if history is None %}<section aria-labelledby="documents-heading">
           <h2 id="documents-heading">Available documents</h2>
           <p>Live listing from SharePoint with your delegated identity. Inaccessible or unavailable collections may not appear.</p>
           {% if documents is not None %}<ul>{% for document in documents %}
@@ -59,7 +81,7 @@
           {% empty %}
             <li>No accessible documents are available in the configured collections.</li>
           {% endfor %}</ul>{% else %}<p>Document listing is unavailable.</p>{% endif %}
-        </section>
+        </section>{% endif %}
       </div>
       <aside><h2>Channel readiness</h2><p>This web surface is not evidence that Teams or native voice authorization has passed. Those integrations require independent live checks; no browser speech or application-identity fallback is substituted.</p></aside>
     {% endif %}
