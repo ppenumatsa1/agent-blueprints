@@ -134,6 +134,49 @@ exact-head checks for each later head are separate. PR #71 remains draft and
 unmerged; provisioning WIP, MAF/LangGraph and the original architecture are
 untouched.
 
+The documentation workstream's consolidated evidence batch was then integrated
+(commit `744f377`, three Knowledge Agent files). It records the second K07
+follow-up, the approved-site listing observation (Employee A sees the two HR
+files only; Employee B sees the two Finance and two Operations files only; no
+extra files), K08 guardrail metadata and a sourced contract summary (core harm
+and user-attack categories block; the indirect-attack prompt and post-tool-call
+intervention points are enabled but non-blocking; assignment to the agent and
+runtime application were not observed, so there is no protection-by-blocking
+claim; the official intervention-point list names Foundry IQ, but the exact
+tool-wiring coverage is unverified), a six-file business coverage table and the
+exact fixture reproduction boundary (the six corpus files and provenance are
+reproducible; the live SharePoint site, uploads and per-library permissions were
+manual administrator-portal steps with readback, and the unexecuted
+provisioning runner stays outside this PR).
+
+A bounded, model-free native retrieve component check then ran once from the
+private, outside-Git harness. The operator's existing Search credential
+authorized each call (tenant and object ID asserted, no fallback) and each
+employee's own delegated Search-scope token, obtained silently with distinct
+verified principals, went in the documented user-authorization header; no role,
+grant, consent or source change was made. Three requests were sent, one attempt
+each, to the existing knowledge base at the pinned preview API with minimal
+retrieval, one semantic intent, reference source data requested and a preview
+`maxOutputSize` token budget; all returned HTTP 200. For the identical request,
+Employee A's HR question returned two HR documents (all three expected facts
+present in the extracted text) whose source data carried an
+HTTPS URI field on the approved SharePoint host (2 of 2), while Employee B
+returned no documents; Employee B's Finance control returned three Finance
+documents with the same URI-field result (3 of 3) and all three expected facts.
+A Search-owned citation URL was also present on every reference. This is
+component evidence of native per-user trimming and of original-item URI values
+existing in the native retrieve API only: one run, no repeat, zero results for B
+is also consistent with irrelevance, activity warnings on Employee B's calls were not
+retained (cause unknown), the extraction hit the token and three-document
+budgets, the URIs were not opened, the web application's MCP route does not
+request source data and was not changed, and no model call was made by the
+harness (the documented minimal mode is not observed: an agentic-reasoning
+activity record was present and its token fields were not captured). It does
+not accept citation, authorization, K05 or the web path. The harness's own
+verdict printed incomplete because its count check also applied to the
+reasoning activity record; the check is corrected offline (32 synthetic tests)
+and the retained receipt was not edited.
+
 ## 2026-12-17 - Knowledge Agent core-web scope and bounded hardening
 
 Integrated the separately authorized default-off native-output observer from
