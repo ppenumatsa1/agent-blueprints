@@ -356,6 +356,12 @@ three expected positives 5/pass and its five expected negatives 2, 2, 2, 1, 1
 a general accuracy estimate and not proof of retrieval authorization. The
 original built-in relevance 3/5 failures remain recorded, K04 stays partial and
 the strict single- and dual-entry result parser is covered by the integrated tests.
+A public command-line gap found during review is fixed: the evaluator preparation
+command defaulted to the invalid version-1 definition even though the private
+version-2 jobs used an explicit selection. It now emits version 2 by default
+(its prompt hash matches the registered version 2), explicit version 1 keeps the
+historical payload, and a subprocess regression test covers the default command.
+No model call, new evaluator version or rubric change was involved.
 
 The interactive employee-UI windows are blocked, not skipped: the approved
 desktop actuation route was stopped three times by the input guard before any
