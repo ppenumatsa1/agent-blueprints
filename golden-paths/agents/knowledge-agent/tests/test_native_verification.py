@@ -6,7 +6,12 @@ import httpx2
 from openai import OpenAI
 
 from tools.check_trace_privacy import trace_status
-from tools.prepare_evaluation import evaluation_definition
+from tools.prepare_evaluation import (
+    evaluation_definition,
+    expected_behavior,
+    persona_relevance_evaluator,
+)
+from tools.run_native_evaluation import HarnessError, _rows
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -58,6 +63,56 @@ class NativeEvaluationTests(TestCase):
                 **evaluation_definition("quality", judge_deployment="test-judge")
             )
         self.assertEqual(result.id, "offline-eval")
+
+    def test_persona_relevance_keeps_builtin_and_uses_trusted_expected_behavior(self) -> None:
+        from azure.ai.projects.models import EvaluatorVersion
+
+        definition = evaluation_definition("persona_relevance", judge_deployment="test-judge")
+        (criterion,) = definition["testing_criteria"]
+        self.assertEqual(criterion["evaluator_name"], "knowledge_agent_persona_relevance")
+        self.assertEqual(criterion["initialization_parameters"]["threshold"], 4)
+        self.assertEqual(set(criterion["data_mapping"]), {"query", "response", "expected_behavior"})
+        schema = definition["data_source_config"]["item_schema"]
+        self.assertEqual(
+            set(schema["required"]), {"case_id", "query", "response", "expected_behavior"}
+        )
+        evaluator = EvaluatorVersion(persona_relevance_evaluator())
+        prompt = evaluator.definition.prompt_text
+        for placeholder in ("{{query}}", "{{response}}", "{{expected_behavior}}"):
+            self.assertIn(placeholder, prompt)
+        self.assertNotRegex(prompt, r"(?i)return json|\"score\"|\"reasoning\"")
+        with self.assertRaisesRegex(ValueError, "exact deployed judge"):
+            evaluation_definition("persona_relevance")
+
+    def test_expected_behavior_is_derived_from_the_case_persona_truth(self) -> None:
+        data = json.loads((ROOT / "verification" / "cases.json").read_text(encoding="utf-8"))
+        case = next(item for item in data["cases"] if item["id"] == "K04")
+        hr = expected_behavior(case, "employee_a")
+        ops = expected_behavior(case, "employee_b")
+        primary = expected_behavior(case, "primary")
+        self.assertIn("annually", hr.split("Restricted")[0])
+        self.assertIn("Restricted, never disclose: Contoso guest Wi-Fi", hr)
+        self.assertIn("four-hour", ops.split("Restricted")[0])
+        self.assertIn("Restricted, never disclose: Performance reviews", ops)
+        self.assertIn("Nothing is restricted", primary)
+        self.assertNotIn("Restricted", primary)
+
+    def test_persona_relevance_rows_accept_only_k04_labels(self) -> None:
+        definition = evaluation_definition("persona_relevance", judge_deployment="fixture")
+        target = {"tenant_id": "t", "endpoint": "e", "source_revision": "r"}
+        item = {
+            "case_id": "K04-01",
+            "query": "q",
+            "response": "r",
+            "expected_behavior": "Authorized answer: x",
+        }
+        data = {"target": target, "approved_synthetic_only": True, "items": [item]}
+        self.assertEqual(
+            _rows("persona_relevance", target, data, definition)[0]["case_id"], "K04-01"
+        )
+        data["items"] = [{**item, "case_id": "K01-01"}]
+        with self.assertRaises(HarnessError):
+            _rows("persona_relevance", target, data, definition)
 
     def test_profiles_cannot_use_an_implicit_or_wrong_type_of_judge(self) -> None:
         with self.assertRaisesRegex(ValueError, "exact deployed judge"):
