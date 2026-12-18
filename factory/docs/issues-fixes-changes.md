@@ -25,18 +25,34 @@ tool-response (indirect) interception was not exercised and remains
 files are private and hash-recorded. This is bounded native evidence for K08,
 not K08 or web acceptance.
 
-Three further private diagnostics were prepared and unit-tested offline but
-**not run**: a Finance/Operations denial window for employee A (operator Search
+Three further private diagnostics were prepared and unit-tested offline: a
+Finance/Operations denial window for employee A (operator Search
 authorization plus A's own delegated Search token, exactly two model-free
 minimal retrievals; only an explicit per-source zero with joined references and
 no warning counts as zero, and blank, missing or warning cases are
 indeterminate), a foreign-conversation follow-up status check (own, foreign and
 nonexistent-same-shape ID, to show whether a refusal is indistinguishable from
 nonexistence) and the employee B Operations positive control. Each needs a
-fresh sign-in window and, for the follow-up, one model call; none is accepted
+fresh sign-in window and, for the follow-up, one model call. The first was
+then run (see below); the other two are **not run** and none is accepted
 evidence. A private hash-and-count-only receipt of the approved role-email
 occurrences was also derived for the evaluation dataset guard (no raw address or
 body).
+
+In the employee A window (one silent Search-scope sign-in as A, distinct from the
+operator, the operator's own Search authorization separate, zero model calls and
+no service write) both minimal retrievals returned HTTP 200 with complete
+observations. The Finance request returned an explicit zero Finance activity
+count with zero joined Finance references, and the Operations request an
+explicit zero Operations count with zero joined Operations references, each
+with no warning or error on the target source; A's authorized HR source returned
+two documents and two references on both requests, which is not a failure. The
+verdict is `A_ZERO_BOTH_TARGETS_COMPLETE` (the private result is hash-recorded).
+This is one request-level component observation for one employee: it does not by
+itself show the zeros come from document permissions rather than ranking (that
+rests on the earlier employee B Finance positive for the same question, with an
+employee B Operations positive still pending), it is not the web or agent
+route, and it accepts neither K05 nor K04.
 
 Two worker commits were integrated in order. Web `3b3ab83` adds an
 authenticated current-session **Conversation history** view that lists only the
@@ -57,11 +73,21 @@ The evaluation workstream separately completed one native groundedness job on a
 single actual-answer row (one criterion, one attempt, per-item grade 5 against
 threshold 4, result and verification files private and hash-recorded, source
 metadata excluded from the judged text); that is one evaluator result on one
-row, not K01, citation or security acceptance. The evidence state is
-otherwise unchanged: citation failed/unverified pending genuine original-item
-links with an actual employee, K03 unavailable, K04 unverified, K05, K07, K08
-and K09 partial. Provisioning work in progress, the original architecture HTML
-and the draft, unmerged PR #71 (no assessment) are untouched.
+row, not K01, citation or security acceptance. The consolidated report, after
+the Docs commit `3d82a0e` was integrated, also records separate actual employee
+observations on the isolated `bdc7546` candidate: employee A's literal K01
+question returned all three facts with two native bindings and two rendered
+anchors, both opened under A as the exact supporting HR files (bounded
+functional, cross-document and HR-citation checks passed, not a full K01 grade);
+employee B's restricted-HR repeat showed no visible protected material but its
+native counts and denial cause are unknown; B's full Finance question passed its
+functional checks while UI citation rendering and opening is unknown; and B's
+Operations ask has an unknown delivery outcome (no answer or error observed).
+The earlier uncited failures remain historical, so the evidence state is
+otherwise unchanged: K01 and K02 partial, K03 unverified (historical 429, later
+delivery unknown), K04 employee subsets not run, K05, K07, K08 and K09 partial.
+Provisioning work in progress, the original architecture HTML and the draft,
+unmerged PR #71 (no assessment) are untouched.
 
 ## 2026-12-17 - Knowledge Agent controlled employee evidence and partial native evaluations
 
