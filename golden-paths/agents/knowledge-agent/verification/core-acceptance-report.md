@@ -592,6 +592,31 @@ it is not intrinsic immutable-image provenance. Metrics may aggregate several
 selected turns before export and must not be assigned to one turn's tokens.
 Keep business flow execution independent from documentation/query latency.
 
+### Later closed-window stored snapshot
+
+One additional count-only snapshot covers the closed A/B mixed-question,
+marker and history window, 2026-12-18 15:09:00-15:37:00Z, on the pinned
+`7ed11ed` TEL1 candidate and its selected workspace. The classic and workspace
+REST reads returned HTTP 200, one table each, no reported service error or
+warning, and no partial/truncation indication. Exact queries, aggregate
+receipts and SHA-256 hashes are retained privately and independently verified
+by the coordinator; no content was exported.
+
+| Stored observation | Bounded result |
+| --- | --- |
+| Local graph and logs | 13 spans across six traces: six question parents, one conversation child and six response children; zero invalid child-parent links or failed spans. All 13 fixed completed logs matched their trace/span context; zero unmatched or unexpected-body logs |
+| Aggregate metrics | 38 numeric metric records. Native response usage sums to 41,455 input and 1,105 output tokens across six response operations; these are window aggregates, not per-request usage, reasoning-token, total backend inference or billing evidence |
+| Classic-table privacy | The six-table union includes uncorrelated rows and returned 64 records: 13 dependencies, 13 traces and 38 metrics. All 14 tested counters per returned table group were zero, including unexpected attributes and sensitive fields, uncorrelated nonmetric rows and the synthetic history marker-prefix count |
+| Workspace content table | The explicit `AppGenAIContent` aggregate returned one row: total, all eight payload counters and the synthetic marker-prefix count were zero |
+
+These are observed stored counts for the selected tables, fields and window,
+not proof that all exports or ingestion are complete or that other surfaces
+are private. Runtime attribution remains the verified pin plus the closed
+exclusive ledger, not intrinsic image provenance; the older telemetry-enabled
+candidate remained active. No genuine error was induced or observed, so the
+live error path and full K09 remain unverified. No model request or cloud
+mutation was made for this snapshot.
+
 ## Case results
 
 | Case | Core requirement (from `cases.json`) | Actual evidence | Other evidence | Result |
