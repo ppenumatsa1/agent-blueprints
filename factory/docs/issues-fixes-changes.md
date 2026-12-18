@@ -227,6 +227,32 @@ sensitive-content guard rejected it; the context is kept unmodified (not
 stripped or redacted) and no judge was run. The one created conversation was
 deleted and no process or credential file remained.
 
+The web owner's two source commits (`79baa8a`, `8e8168c`) were then integrated in
+order. They adapt the application to the observed native serialized-source-data
+shape: when a completed SDK URL annotation (with a nonblank title and a valid
+text span) has a URL that exactly equals one or more tool-returned document URL
+fields, the matching documents' `content` strings are strictly decoded once as
+bounded JSON objects with nonempty identifier and content fields, and only the
+known top-level original-URL fields can supply an original link. Each must pass
+the existing SharePoint-host HTTPS policy and every matching record must agree
+on one URL. There is no recursion, marker, identifier, title or ordinal join, no
+URL construction or lookup and no extra credential; conflicting, malformed,
+oversized, nested or untrusted values give no link with fixed-reason warnings;
+the answer, native markers and annotation title are unchanged, and an
+unannotated record never gets an inferred link. A second commit extends the
+regression coverage to the Content Understanding source profiles. On an
+exact-head export the local gates passed (Ruff, format check on 42 files,
+strict mypy on 20 source files and 166 synthetic tests); the locked restore is
+left to hosted checks because no dependency file changed. The web owner reports
+the adaptation also decoded the two actual private HR wrapper strings offline,
+while the Content Understanding item-URL profile has so far been exercised only
+with configured synthetic shapes and not yet with actual business data. A
+zero-traffic candidate of the final source is reported ready with no ordinary
+traffic. None of this is deployed employee citation, K01-K04 or authorization
+acceptance: the candidate has not been verified with an actual employee, so
+citation stays **failed/unverified** until genuine native links to the original
+items are observed.
+
 ## 2026-12-17 - Knowledge Agent core-web scope and bounded hardening
 
 Integrated the separately authorized default-off native-output observer from
