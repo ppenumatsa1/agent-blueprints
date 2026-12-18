@@ -328,8 +328,29 @@ replica and zero ordinary traffic; production and all seven earlier candidates
 were verified unchanged. It has not been exercised: runtime telemetry export,
 native memory recall and the diagnostic's field values are unverified. A
 separate one-purpose error-probe revision (same image, only an absent agent name)
-was prepared offline for a possible genuine native error and was neither deployed
-nor run.
+was then built the same way as a second zero-ordinary-traffic isolated candidate
+(only the absent agent name plus the own-host settings differ from the diagnostic
+candidate, enforced by a publisher guard; one additive own-host callback; healthy
+with one replica; production and all eight earlier candidates verified unchanged).
+No employee turn has run against it, so the native error, the application's
+failure mapping and the stored error-path telemetry remain unverified.
+
+Integrated two criteria-code commits and one report commit: a versioned,
+persona-aware relevance evaluator definition (offline; the built-in parser is
+unchanged, the new criterion is read through a strict dual-entry parser that
+fails closed on missing, duplicate or unexpected results, the threshold of 4 and
+the original queries are preserved) with synthetic calibration inputs, and the
+Docs report update that records the completed HR pair and the bounded reset
+and history-isolation receipts. Exact-export gates at the local integrated
+head: Ruff clean, format 44 files, mypy 21 files, 194 tests passed; these commits
+touch tools, tests and verification documents only, so no image rebuild was
+made. The custom evaluator was created in Foundry under coordinator authorization
+with readback verified; its two version-1 evaluation jobs were both invalid and
+returned no numeric result, so nothing is graded and a format-only second version
+awaits official-contract proof and a two-row smoke first, with no rubric tuning or
+threshold change. The second HR window reused the pair
+script's constant window label, so the new execution is identified by its result
+file digest and start and end times rather than by label uniqueness.
 
 Integrated the independently prepared architecture diagrams and consolidated
 core acceptance report, the Source documentation (controlled IQ comparison,
