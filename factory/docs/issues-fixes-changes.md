@@ -149,27 +149,36 @@ Employee B then ran further actual turns on the same candidate (diagnostics
 associated only by unique time window, no native evaluator run, all receipts
 private and hash-recorded). The selected mixed HR-review/Wi-Fi question gave the
 authorized four-hour Wi-Fi limit, said the HR review frequency could not be
-verified and rendered one Operations link with no HR citation metadata: a
-bounded visible-answer result, not an opened original, a native authorization
-decision or a complete K04 pass, and employee A's portion has not run. In the
-same window the diagnostic recorded three completed retrieval calls (one parsed
-document, two one-character whitespace outputs of unknown contract) and
-`native_query_matches=false`, which means at least one completed query variant
-differs from the submitted question, not a configuration mismatch. B then asked
-the agent to remember a harmless synthetic marker and received it in the
-acknowledgment; B's marker-free follow-up, with no reset, returned the
-57-character accessible-information fallback with no marker or citation, so the
-**selected web owner-recall sub-check failed** (no retry; one retrieval call with
-a one-character output was recorded in that window). Its cause is unknown: raw
-native marker, native conversation reuse and substitution were not exposed, and
-the result is not a native-service verdict. B's history view afterwards showed
-eight chronological messages in four user/assistant pairs with the per-turn
-links (bounded rendering passed), which does not show the prior items reached
-inference and is not a cross-user isolation test. K04 and K07 therefore stay
-partial, with the failed owner recall an open defect to investigate; the Docs
-commit `e035685` records these in the report and the label-correction candidate
-(`83e1ca9`) was independently verified healthy with zero ordinary traffic and
-production unchanged, but has no employee UI proof yet.
+verified and rendered one Operations link with no HR citation metadata; the same
+question for employee A gave the HR review fact, stated the Operations fact was
+not available and rendered one HR link with no four-hour claim. These are
+bounded, selective visible-fact and citation-metadata results for both
+employees, with no link opened, not native retrieval authorization and not a
+complete K04 pass. In B's window the diagnostic recorded three completed
+retrieval calls (one parsed document, two one-character whitespace outputs of
+unknown contract) and `native_query_matches=false`, which means at least one
+completed query variant differs from the submitted question, not a
+configuration mismatch. B then asked the agent to remember a harmless synthetic
+marker and received it in the acknowledgment; B's marker-free follow-up, with
+no reset, returned the 57-character accessible-information fallback with no
+marker or citation, so the **selected web owner-recall sub-check failed** (no
+retry; one retrieval call with a one-character output was recorded in that
+window). That text is exactly the application's fixed zero-record fallback, and
+reading the code shows a completed retrieval with whitespace output counts as
+zero records and then replaces the whole model answer with that fallback; this
+is a candidate application-layer explanation from code reading only. The
+model's unsuppressed text was never observed, so native conversation memory is
+**not** shown to have failed, and the result is not a native-service verdict.
+B's history view afterwards displayed eight rendered rows in four user/assistant
+pairs with the per-turn links (bounded rendering passed); because the history
+projection applies the same fallback to empty grounding, this is a display
+check, not a count of raw native items or proof of the stored final text, does
+not show the prior items reached inference and is not a cross-user isolation
+test. K04 and K07 therefore stay partial, with the failed owner recall an open
+defect to investigate; the Docs commits `e035685` and `578a1d2` record this
+(the second corrects the first's raw-item wording) and the label-correction
+candidate (`83e1ca9`) was independently verified healthy with zero ordinary
+traffic and production unchanged, but has no employee UI proof yet.
 
 Integrated the independently prepared architecture diagrams and consolidated
 core acceptance report, the Source documentation (controlled IQ comparison,
