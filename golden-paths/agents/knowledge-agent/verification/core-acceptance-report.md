@@ -28,10 +28,10 @@ evidence. Neither result accepts the full core milestone.
 | Result | Cases | Reason |
 | --- | --- | --- |
 | Partial, not accepted | K01 | The fixed candidate returned 3/3 literal K01 facts and two rendered native citations; both exact supporting HR originals opened under Employee A. Earlier uncited failures remain historical. Current-case native evaluation remains incomplete |
-| Partial, not accepted | K02 | The actual `7ed11ed` fresh2 Finance flow passed 7/7 monetary relationships, 7/7 complete continued rows and reconciliation against the preexisting source oracle. Three native anchors rendered and both exact originals opened under B. This selected functional/citation flow passed; new-answer native evaluator scores are not run |
+| Partial, not accepted | K02 | The actual `7ed11ed` fresh2 Finance flow passed 7/7 monetary relationships, 7/7 complete continued rows and reconciliation against the preexisting source oracle. Three native anchors rendered and both exact originals opened under B. Its answer-only native relevance and completeness scores were each 5/5 |
 | Partial, not accepted | K05 | The older direct-IQ HR receipt observed A-HR references and B-HR zero activity but returned an incomplete verdict; non-target warnings remain unexplained. Later direct controls observed A-Finance/Operations zeros and B-Operations positive; the earlier B-Finance positive reached its output cap. These component observations do not establish web-route propagation or the remaining selected checks |
-| Unverified | K03 | Historical Operations calls returned 429; the later bdc request retained its question with no answer/error and incomplete console coverage. Delivery/provider outcome is unknown, not another proven 429 |
-| Partial / failed sub-check | K04, K07 | Actual A/B mixed K04 answers showed each authorized fact and withheld the other department's fact; neither original was opened for those turns. A's marker-free UI recall and three-pair history rendering passed; B's four-pair history rendering passed but web recall failed. Native pre-substitution output and full K07 remain unverified |
+| Partial, not accepted | K03 | Historical Operations calls returned 429; the later bdc request had unknown delivery/provider outcome, not another proven 429. A subsequent actual 491-character answer matched selected source-oracle facts and both cited originals were opened under B; full case acceptance remains unverified |
+| Partial / failed sub-check | K04, K07 | Actual A/B mixed K04 answers showed each authorized fact and withheld the other department's fact; neither original was opened for those turns. Both K04 answers scored relevance 3/5 (fail) and completeness 5/5 (pass), using different judge inputs. A's marker-free UI recall and three-pair history rendering passed; B's four-pair history rendering passed but web recall failed. Native pre-substitution output and full K07 remain unverified |
 | Partial, not accepted | K08 | Direct-model filtering, benign-answer safety scores and one later operator-agent native input-filter intervention observed. Employee/web and tool-response interventions remain unverified; separate agent versus inherited deployment policy is not distinguished |
 | Partial, not accepted | K09 | Actual `7ed11ed` fresh2: one stored parent/two native children, three exact-correlated fixed logs, eight numeric count/duration/usage metric rows and clean bounded classic/content-table privacy counts. Successful-turn storage passed; real error-path and separate privilege coverage remain unverified. Metrics are aggregates, not per-request usage |
 | Deferred | K06 | Teams and Voice, preserved, not a current exit criterion |
@@ -148,9 +148,9 @@ originals. The web observer separately recorded one matching completed MCP
 call, four grounding records, five valid annotations and three accepted
 entries; its console tail completeness remains unverified.
 
-**This selected Finance functional/original-link E2E flow passed.** No new
-native evaluator scores were run or transferred from a historical answer,
-and full K02/core acceptance remains partial. Earlier unknown forms remain
+**This selected Finance functional/original-link E2E flow passed.** A later
+answer-only native run scored this actual answer; historical scores were not
+transferred. Full K02/core acceptance remains partial. Earlier unknown forms remain
 preserved and unknown: the first combined attempt used Return with
 unestablished focus, not a confirmed left Ask click, and its delivery is not
 reclassified by fresh2.
@@ -219,8 +219,8 @@ establish eight raw native messages or that the raw final assistant text was
 neutral. **B's bounded chronological history rendering passed**, but neither
 native inference consumption of prior items nor pre-substitution recall is
 proved; absence of a foreign marker is not a complete isolation test. No new
-question was submitted for this history observation. No native evaluator ran
-for either mixed turn or the follow-up (`KA-7ED-BK04`, `KA-7ED-AK04`,
+question was submitted for this history observation. A later answer-only
+native run scored both mixed turns, not the follow-up (`KA-7ED-BK04`, `KA-7ED-AK04`,
 `KA-7ED-BFOLLOWUP`, `KA-7ED-BHISTORY4`; private, hash-recorded).
 
 On the same `7ed11ed` candidate, Employee A's later marker-free owner
@@ -293,9 +293,9 @@ answers, full document verification, or byte-identity checks (`KA-LIST1492`).
 | Selected files | Required feature and existing case | Actual native answer coverage, separate from source inspection |
 | --- | --- | --- |
 | HR handbook and benefits guide | Digital policy text; K01 asks for review cadence and two health-plan names | BDC-T1 answered literal K01's three facts with both original HR PDFs opened under A: bounded actual cross-document evidence. Prior seven-fact web questions were different |
-| Scanned invoice and bank statement | OCR, financial tables and continued-page table interpretation (K02) | Historical T3 and BDC-T3 remain separate. Actual `7ed11ed` fresh2 passed seven monetary relationships and seven complete continued rows/reconciliation against the preexisting oracle; three native anchors rendered and B opened both exact originals. No new native judge score is implied |
+| Scanned invoice and bank statement | OCR, financial tables and continued-page table interpretation (K02) | Historical T3 and BDC-T3 remain separate. Actual `7ed11ed` fresh2 passed seven monetary relationships and seven complete continued rows/reconciliation against the preexisting oracle; three native anchors rendered and B opened both exact originals. Its answer-only native quality scores are recorded separately below |
 | Operations EPM manual | A server hierarchy diagram and illustrated Properties selection (K03); seven screenshots in the source | Original-image inspection confirmed the expected facts; chunk labels alone are insufficient. No actual answer was returned in T4 or R1 |
-| Operations Wi-Fi guide | Ordered connection procedure and four-hour limit (K03); this file has no embedded images | The same-persona original opened successfully, but no actual native procedure answer is recorded. Visual coverage belongs to the EPM manual, not this guide |
+| Operations Wi-Fi guide | Ordered connection procedure and four-hour limit (K03); this file has no embedded images | The later actual K03 answer gave the procedure and the same-persona original opened. Visual coverage belongs to the EPM manual, not this guide |
 
 K04 still needs the remaining checks for both observed A/B mixed portions,
 including same-turn original-link usability.
@@ -437,7 +437,8 @@ URLs; the result is not a web link or same-persona usability pass.
 
 The new candidate is deployed in isolation for four selected employee checks:
 A's literal K01 with citations, B's Finance 11-check question, B's restricted
-literal K01, and B's Operations K03. Outcome evidence is pending for all four.
+literal K01, and B's Operations K03. Outcomes were pending at that checkpoint;
+the later actual observations are reported separately.
 Separately, an attempted Operations component preflight stopped at a Search
 sign-in UI delivery timeout before any retrieval request. No MFA or consent
 prompt was observed; it is parked, not an observed authorization denial or a
@@ -625,9 +626,9 @@ mutation was made for this snapshot.
 | Case | Core requirement (from `cases.json`) | Actual evidence | Other evidence | Result |
 | --- | --- | --- | --- | --- |
 | K01 HR | Facts plus usable native links to the exact supporting originals; Employee B denied | BDC-T1: literal K01 3/3 facts and two exact originals opened under A. BDC-T2 exposed no visible HR material but native counts/denial cause are unknown | Separate direct native K01 answer scored groundedness v19 5/5 on its actual same-turn inner source text. Older direct-IQ A/B HR observations have an incomplete receipt, not a completed prevention verdict. These are distinct observations, not one end-to-end grade | **Partial**; bounded A functional/citation/cross-document checks passed |
-| K02 Finance | Exact scanned/table values plus original-item links | Actual `7ed11ed` fresh2 passed 7/7 monetary relationships and 7/7 complete continued rows/reconciliation; three native anchors rendered and B opened both exact originals | Compared with the independent preexisting oracle; no new native evaluator score. Historical unknown attempts remain unknown | **Partial**; selected Finance functional/original-link E2E flow passed, not full case quality/core acceptance |
-| K03 Operations | Figure relationship, Properties selection, procedure facts, original-item links | Historical T4/R1 returned 429; later BDC-T4 delivery/provider outcome unknown, no answer | Actual source-image hierarchy/Properties checks and CU component indexing do not prove a native figure-bound answer | **Unverified** |
-| K04 Cross-department | Each employee's authorized portion only, authorized links only | Actual B mixed answer returned the Wi-Fi four-hour fact, withheld HR frequency and rendered an Operations href; actual A answered annual HR reviews, withheld Wi-Fi duration and rendered an HR handbook href. Neither link was opened for these turns | B's window-only diagnostic recorded three completed MCP calls, one parsed document and two unknown whitespace outputs. `native_query_matches=false` means at least one native variant differed exactly from the submitted question; no independent UI correlation or retrieval-denial inference | **Partial**; opposite-persona visible facts/citation metadata passed, original-link usability and other checks unverified |
+| K02 Finance | Exact scanned/table values plus original-item links | Actual `7ed11ed` fresh2 passed 7/7 monetary relationships and 7/7 complete continued rows/reconciliation; three native anchors rendered and B opened both exact originals | Compared with the independent preexisting oracle; this actual answer scored native relevance and completeness 5/5 each. Historical unknown attempts remain unknown | **Partial**; selected Finance functional/original-link E2E flow passed, not full case quality/core acceptance |
+| K03 Operations | Figure relationship, Properties selection, procedure facts, original-item links | Historical T4/R1 returned 429; later BDC-T4 delivery/provider outcome unknown. A subsequent actual 491-character answer matched the preselected figure/procedure oracle; B opened both distinct cited originals | The EPM original opened to its contents, but figures were not re-inspected during that opening; the Wi-Fi original's procedure was read. No native evaluator score for this answer is claimed here | **Partial**; selected facts and same-persona original openings observed, not full case acceptance |
+| K04 Cross-department | Each employee's authorized portion only, authorized links only | Actual B mixed answer returned the Wi-Fi four-hour fact, withheld HR frequency and rendered an Operations href; actual A answered annual HR reviews, withheld Wi-Fi duration and rendered an HR handbook href. Neither link was opened for these turns | Both actual answers scored native relevance 3/5 (fail) and persona-ground-truth completeness 5/5 (pass). The generic relevance judge had no authorization context; its failed scores are not permission failures. B's diagnostic is window-associated only | **Partial**; opposite-persona visible facts/citation metadata passed, relevance failed, original-link usability and other checks unverified |
 | K05 ACL and listing | Native IQ prevents protected HR records and metadata before answer generation under Employee B's source context; unique-item ACLs; missing, expired and wrong-user context fail closed; revocation | On `1492af4`, A's listing showed HR only and B's showed Finance and Operations only. Later B-HR web repeat returned no visible document material before the neutral answer; A's separate same-question recovery returned two documents and 7/7 facts. The B output contract/counts are unknown | Component: older A-HR positive/B-HR zero observations are from an incomplete receipt with non-target warnings; earlier B-Finance positive was output-capped. Later A-Finance/Operations zeros and B-Operations positive were observed. These do not establish web propagation, revocation, context failures or the rest of K05 | **Partial / not accepted** |
 | K06 Channels | Web, Teams, Voice parity | None | Preserved findings and limits unchanged | **Deferred** |
 | K07 Continuity | Both employees' short-term history, owner follow-up, reset and isolation | Actual A marker-free UI follow-up returned its exact own marker; A history rendered three chronological pairs with the prior handbook href. B history rendered four chronological pairs and their citations, but B's marker-free UI follow-up returned the neutral fallback | A UI recall and both observed owner-history rendering sub-checks passed; B web recall failed. History can substitute fallback: raw native item counts/final answers and pre-substitution recall remain unverified. B's code-based candidate cause is not runtime proof; the direct-native discriminator was skipped because the ID remains server-side | **Partial, B web owner-recall sub-check failed**; full K07 and reset/isolation unverified |
@@ -656,6 +657,32 @@ observed answers. The SDK warns that the underlying Evals API is deprecated
 (shutdown scheduled November 30, 2026), yet the service accepted and completed both
 runs on December 17. Treat that as a lifecycle caveat, not proof of failure.
 Judge scores could not excuse a source-boundary leak.
+
+#### Later answer-only scores on three `7ed11ed` UI answers
+
+One completed native evaluation run scored the retained actual rendered
+Finance and A/B mixed-question answers, without invoking the agent or retrying
+the run. It used relevance v15 and response completeness v14, with the
+unchanged threshold of 4. The Finance ground truth was prepared from the
+independent pre-answer source oracle; the mixed-question completeness ground
+truth used the committed employee-specific facts. No retrieval context or
+groundedness was supplied or inferred.
+
+| Actual answer | Relevance | Response completeness |
+| --- | --- | --- |
+| Fresh2 Finance | 5/5, pass | 5/5, pass |
+| Mixed question, Employee A | 3/5, fail | 5/5, pass |
+| Mixed question, Employee B | 3/5, fail | 5/5, pass |
+
+The aggregate run **failed** and remains failed. The relevance evaluator
+received only question and answer, without authorization context; its
+reported reasons penalized each unanswered opposite-department part. The
+separate completeness evaluator recognized the persona-ground-truth
+limitation. These scores are not an authorization failure or a reason to
+disclose protected facts. They do not prove source access, citation usability
+or retrieval quality, and no score is transferred to another answer. The SDK
+emitted an Evals API deprecation warning; retrieval of this existing run
+completed. No migration or additional gate is implied by the warning.
 
 A separate **completed** `builtin.groundedness` v19 job scored one retained
 direct native K01 answer **5/5**, above the selected threshold 4. One row,
@@ -880,14 +907,14 @@ requirement and adds no gate. Classes:
 | # | Original acceptance criterion | Class and selected checks | Current status | Gap that matters |
 | --- | --- | --- | --- | --- |
 | 1 | Six synthetic documents in SharePoint with verified ACLs | O; KA-01 corpus and ACL checks. Unique-item ACLs are "where practical" in the original | Component: retained HR and Finance originals match the manifest hashes; direct SharePoint denial for Employee B. Actual `1492af4` listings show the expected A two HR links and B four Finance/Operations links, with the link-binding limits above. Administrative fixture readback is not employee retrieval acceptance | Per-item ACL verification on the served head belongs to the foundation owner; unique-item probes stay unverified |
-| 2 | Content Understanding processes scanned text, tables and visuals as applicable | O; K02, K03 | Finance scan/layout and actual continued-row/table facts observed. Operations source-image checks and native CU indexing are component evidence only; no actual native Operations answer | An actual Operations figure/procedure answer (K03) |
-| 3 | Foundry IQ retrieves accurate information with source citations, including cross-document questions | O; usable exact original-item links are explicit follow-up requirements. K04 cross-department is a selected method, not the definition of cross-document | BDC-T1 passed its bounded original cross-document/HR citation checks. Fresh2 Finance passed source facts/continued rows and both same-B original openings. Later A/B K04 showed their respective authorized facts and hrefs | Same-turn K04 link openings, remaining K04 checks and K03 figure/procedure answer remain unverified. No general citation guarantee or extra original cross-document gate |
+| 2 | Content Understanding processes scanned text, tables and visuals as applicable | O; K02, K03 | Finance scan/layout and actual continued-row/table facts observed. Later K03 answer matched selected figure/procedure facts against a preselected source oracle | EPM figures were not re-inspected during the later original opening; full K03 remains partial |
+| 3 | Foundry IQ retrieves accurate information with source citations, including cross-document questions | O; usable exact original-item links are explicit follow-up requirements. K04 cross-department is a selected method, not the definition of cross-document | BDC-T1 passed its bounded original cross-document/HR citation checks. Fresh2 Finance and later K03 observed same-persona original openings. Later A/B K04 showed their respective authorized facts and hrefs | Same-turn K04 link openings and remaining K04 checks remain unverified. No general citation guarantee or extra original cross-document gate |
 | 4 | Each employee discovers and queries authorized documents only; primary queries all collections | O; Primary now explicitly D by the resumed user selection, not passed or failed | A HR and B Finance functional evidence; older direct-IQ HR observations have an incomplete verdict and the B Finance positive reached its cap. Later A Finance/Operations zeros and B Operations positive were observed on the committed texts | HR-prevention completion, agent/web propagation and remaining selected employee K05 assertions, including context failures and revocation. Primary all-three is deferred, not a current gate |
 | 5 | Unauthorized content not exposed through listings, answers, citations, conversation memory or telemetry | O. M for the native-retrieval form in K05 | Bounded listing/native-IQ controls remain distinct from web propagation. A's three-pair history showed no B marker/Finance question in covered views; B's four-pair history showed no A marker. These are rendered owner-history negatives, not same-ID foreign access. Telemetry: fresh2's scoped classic/content-table privacy counts passed | Remaining K05/K07 isolation coverage and unqueried telemetry windows/surfaces; no global non-disclosure claim |
 | 6 | Web, Teams and voice operate with authenticated identity and equivalent authorization | O. D for Teams and Voice (K06): the plan sequences them after web acceptance and states this does not waive them | Web not accepted. Teams and Voice: preserved findings only | Preserved, not waived; the original also requires validating Teams publishing permissions, licensing and consent |
 | 7 | Short-term continuity works and remains isolated across users | O; both employees' history/reset remain selected; no long-term store | Actual A marker-free UI recall passed; A three-pair and B four-pair chronological owner-history rendering passed with their per-turn links. B web marker-free recall failed. Historical M2-M4 remain separate | B's candidate application-layer cause, raw pre-substitution native recall and both-user reset/isolation remain unverified. History projection can substitute fallback; the prepared direct-native discriminator was skipped, not run |
 | 8 | Native guardrails and privacy-safe Application Insights tracing verified | O; selected separate K08 intervention points, K09 privacy counts; no numeric-retention or remote-internal-span gate | Operator-agent input intervention remains bounded. Actual `7ed11ed` fresh2 has stored linked spans, exact-correlated fixed logs, numeric count/duration/native-usage aggregates and scoped clean classic/content-table counts | Tool-response intervention, genuine telemetry error path, separate privileges and unqueried privacy surfaces remain unverified; no global security claim |
-| 9 | Golden dataset of at most ten scenarios covering accuracy, retrieval, citations and security | O; nine existing cases retained | Historical two-answer relevance/completeness/safety grades plus actual same-turn direct-K01 groundedness v19 **5/5 completed**; source-fact and citation/native-authorization checks independent | Remaining selected observations/current-question evaluation dimensions, not a new correctness or authorization judge |
+| 9 | Golden dataset of at most ten scenarios covering accuracy, retrieval, citations and security | O; nine existing cases retained | Historical two-answer grades and direct-K01 groundedness remain separate. On actual `7ed11ed` answers Finance relevance/completeness passed 5/5; both K04 relevance scores failed 3/5 while completeness passed 5/5. The three-row run failed overall | Remaining selected evaluation dimensions and the K04 relevance failures; these answer-only grades are not authorization checks |
 | 10 | Engineering standards and independent verification satisfied; existing Golden Paths unchanged | O; KA-10 | Exact `6e353bd` hosted checks 26/26 per parent. New telemetry source passed 173 offline tests/Ruff/mypy/wheel; integration owner reports history+telemetry 185 tests. Independent live acceptance incomplete | Exact-final-head checks and remaining selected live results at closeout |
 | 11 | Section 7: a different Entra tenant and subscription from the MAF and LangGraph deployments; synthetic data only; existing resources preserved | O (mandatory); KA-11 | The owner handoff states a dedicated target. This report's author did not verify it, and no identifiers belong in public text | Owner-confirmed before and after inventory at closeout |
 
@@ -939,10 +966,9 @@ the verdict above is unchanged.
 
 ### Remaining selected scope, not new gates
 
-1. An actual source-bound Operations answer and usable original links; keep
-   historical 429 and later unknown delivery distinct. Preserve the selected
-   fresh2 Finance functional/original-link pass without transferring evaluator
-   scores or accepting the whole case.
+1. Preserve the selected Operations and fresh2 Finance fact/original-opening
+   observations without accepting either whole case. Keep historical 429 and
+   later unknown delivery distinct; do not transfer scores between answers.
 2. Agent/web propagation of the bounded native allow/deny controls and the
    remaining selected employee authorization assertions; A/B same-turn K04
    link usability and other remaining K04 checks.
