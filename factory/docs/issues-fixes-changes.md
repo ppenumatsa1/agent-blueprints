@@ -292,6 +292,45 @@ verdict, no operator substitution and no retry; the older incomplete HR evidence
 stands and original native HR acceptance remains open. A retry would need a new
 approved window with fresh sign-ins for both employees.
 
+That retry was then selected once and completed (second window, receipt private
+and hash-recorded). Before any Azure sign-in, the desktop route to employee B's
+profile was proven with a separate loopback-only check (the pinned pair script
+has no such mode, so an unpinned helper served one static local page and recorded
+a single nonce-matched hit; no Azure, token or identity call). The strict pair
+then ran with unchanged script, plan, bundle and configuration digests re-checked
+before each request: both silent own-token Search-scope sign-ins completed before
+any request, the operator and both employees were distinct principals, and
+exactly two retrieve requests with byte-identical bodies (the committed 89-character
+K01 text) were sent, with no retry and no harness model call. Employee A's request
+returned HR activity count 2, two joined references (none unjoined) and all
+three facts with no HR warning or error; employee B's returned an explicit HR
+count 0, no references and no HR target warning or error, while B's non-target
+Finance and Operations activities each carried one unclassified warning of unknown
+meaning. Verdict `HR_PAIR_COMPLETE`. This is a sequential, request-level
+component control on the knowledge-base retrieve route, not the agent or web
+route: K01 and K05 stay partial, and the full K05 matrix, context-failure and
+revocation checks were not run. It replaces the older incomplete receipt as the
+completed HR component verdict; that receipt and the stopped first window stay
+recorded.
+
+Integrated Web `9345c24` (as `210cdc2`, code only: three opt-in nullable
+diagnostic fields for server-session reuse, the validated native answer length
+and the zero-grounding guard decision) and the Docs batch through the role
+assignment coverage report (K09: no employee role assignments listed at the
+telemetry component or workspace, configured assignments only; no effective-access
+inference). Exact-export gates at the integrated head: Ruff clean, format 44 files,
+mypy 21 files, 189 tests passed. An exact committed-tree image was built once and
+deployed as a new zero-ordinary-traffic isolated candidate with the opt-in
+diagnostic and telemetry on and the native read probe off, the native agent
+unchanged and the existing identity and telemetry
+destination; only an own-host sign-in callback was added. It reached healthy with one
+replica and zero ordinary traffic; production and all seven earlier candidates
+were verified unchanged. It has not been exercised: runtime telemetry export,
+native memory recall and the diagnostic's field values are unverified. A
+separate one-purpose error-probe revision (same image, only an absent agent name)
+was prepared offline for a possible genuine native error and was neither deployed
+nor run.
+
 Integrated the independently prepared architecture diagrams and consolidated
 core acceptance report, the Source documentation (controlled IQ comparison,
 whitespace-output calibration, corrected 429 attribution and the approved

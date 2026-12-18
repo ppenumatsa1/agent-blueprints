@@ -237,8 +237,14 @@ unchanged serving deployment. Against it, the dedicated fixture's native
 indexed sources and knowledge base answered selected actual employee web flows,
 and selected telemetry windows and one single-row native groundedness
 evaluation were stored. These are selected-flow observations, not acceptance of
-every case: K03 is unverified, and K01, K02, K04, K05, K07, K08 and K09 are
-partial (including a failed web owner-recall check).
+every case: K01, K02, K03, K04, K05, K07, K08 and K09 are partial (including a
+failed web owner-recall check and a failed generic K04 relevance score), K03
+having both cited originals opened under the persona that asked. A strict paired
+direct-IQ HR component control completed for the committed K01 text (A positive,
+B explicit zero); it is a request-level control on the retrieve route, not the
+agent/web route. An isolated candidate carrying a code-only opt-in diagnostic
+for the recall question is deployed at zero ordinary traffic and has not yet
+been exercised.
 
 **Still unverified.** Full K01-K09 acceptance, the native evaluation set,
 per-request token attribution and the error path, and any reproducible rebuild
