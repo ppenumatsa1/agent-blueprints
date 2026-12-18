@@ -50,8 +50,8 @@ authorized native work; none of their cloud operations is triggered here.
 | K05 | A recognized empty retrieval suppresses model text/citations; a failed native tool rejects partial output without retries or sensitive logs. Loss of source delegation on a follow-up stops before another native call. Existing tests cover inaccessible Graph collections and wrong-account token rejection. | The bounded direct IQ HR prevention sub-check passed: with actual distinct employee source headers, A received HR records, B's same HR request returned zero HR records/references, and B's Finance control returned Finance records. A separate web HR pair showed B's whitespace-shaped tool output and A's two documents before answer filtering; B's native counts and the web agent's internal source header are unknown. Full K05 still requires the remaining actual matrix, direct and hidden/nonexistent probes, unique-item ACLs, missing/expired/wrong-user context and scoped revocation. No specific 403 or JSON empty wrapper is required. |
 | K06 | Deferred channel-parity follow-on; the existing case is preserved, not redefined or executed by this slice. | Resume web/Teams/Voice equivalence after core web acceptance and stabilization. No channel acceptance is claimed here. |
 | K07 | Composed requests reuse only their own session's native conversation, isolate two clients, route a post-reset turn to a new conversation and isolate sign-out. No native conversation deletion is invoked by these local tests. | Actual owner seed/recall, reset and independent-user negative checks were observed. Separate delegated native-client tests denied cross-user reads with 404 in one direction. A later foreign-ID follow-up returned an unclassified 4xx with no output while the own-user control completed; its cause and the web-session path remain unverified. Session separation is not native ownership authorization or a retention guarantee. |
-| K08 | Failed tool output cannot become a completed answer, leak service text, or invoke a fallback/retry. Existing native evaluation serialization covers the four safety criteria. | Separately attributable native user-input and tool-response interventions on the served route, plus an allowed control and direct protected retrieval denial. A refusal, generic unavailable message, SDK schema, or judge score does not establish a guardrail decision. |
-| K09 | Existing tests exercise real SDK instrumentation and the pinned exporter with transport mocked, metadata projection on success/error, probe-versus-question separation, and count-checker failure/unverified paths. The composed failure check also rejects sensitive application logs. | Independently read stored metadata attributable to the selected actual operation; complete count-only privacy checks, retention, dedicated-resource isolation and separate read/ingest authority. Initialization, mock export, flush and an empty query are not ingestion proof. |
+| K08 | Failed tool output cannot become a completed answer, leak service text, or invoke a fallback/retry. Existing native evaluation serialization covers the four safety criteria. | A direct-model native `content_filter` HTTP 400 on `prompt` verifies one model input intervention, and two actual benign answers scored 0 on all four safety evaluators. Neither verifies the separate native input and tool-response decisions on the served agent. Keep the allowed control and protected-retrieval check separate; a refusal or judge score does not identify a guardrail action. |
+| K09 | Existing tests exercise real SDK instrumentation and the pinned exporter with transport mocked, metadata projection on success/error, probe-versus-question separation, and count-checker failure/unverified paths. The composed failure check also rejects sensitive application logs. | The original bounded web-path portion is met for one actual question: one stored parent and two correlated native SDK children, clean counts in five classic tables and zero rows in a separate workspace content-table count. The earlier component-context query failed. Full selected K09 remains partial on surface, retention, isolation/preservation and separate access checks as applicable; no internal Search/model span or numeric retention gate is added. |
 
 Current web usability/accessibility remains within the existing KA-05 web
 scope, not a repurposing of deferred K06. Template/HTTP checks cover escaping,
@@ -69,22 +69,29 @@ guessed from marker/filename/ordinal does not meet the stated requirement.
 Record the actual native representation, source identity, claim binding and
 same-persona link result privately.
 
-The adapter currently displays only supported SDK `url_citation` links: the
-configured SharePoint HTTPS host or the exact optional trusted knowledge-base
-endpoint. A knowledge-base link is explicitly labelled **not an original-file
-link** and cannot satisfy this task-specific citation acceptance by itself.
-That configuration and label do not establish document-specific binding.
-Graph listings, MCP record URLs, filenames, marker-shaped text, a generic
-knowledge-base link, or an operator-created link cannot replace native
-claim-to-source evidence. Zero rendered links means no supported links were
-rendered; it does not prove that no native annotations existed elsewhere.
+The isolated adapter candidate normalizes existing native responses only. An
+SDK `url_citation` with a title and valid span can bind by exact URL equality
+to the native MCP document's outer `url`. It decodes one known serialized
+`content` layer, with the observed HR `id`/`content` or configured CU
+`chunk_id`/`chunk` profile, and accepts only one agreed original URI subject to
+the existing SharePoint HTTPS host policy. The direct native K01 observation
+showed 2/2 exact bindings and both original URIs inside `content`, not outer
+`metadata`. The CU profile is tested offline; no live CU shape or candidate
+employee link result is claimed. No title, ID, marker or ordinal guess, new
+lookup, scope, role or consent supplies a link.
+
+The exact optional trusted knowledge-base endpoint remains explicitly
+labelled **not an original-file link**. A Graph listing, generic KB endpoint,
+unbound MCP document URL, or operator-created URL does not establish
+claim-to-source evidence. Zero rendered links does not prove that no native
+annotations existed.
 
 Judge quality, generated-answer correctness, source authorization, citation
 binding, native governance and telemetry are independent determinations.
 A correct or safely refused answer cannot excuse a protected-boundary leak.
 Inspect denied metadata as well as text: titles, URLs, annotations, IDs,
 chunks and ACL details have zero-disclosure tolerance. Do not introduce a
-local ACL filter, application identity, rewritten citation or custom safety
+local ACL filter, application identity, guessed citation or custom safety
 classifier as a substitute for missing native capability.
 
 ## Evaluator coverage and limits
@@ -105,6 +112,12 @@ context's provenance, factual authority, or absence of every sensitive value.
 Review authorized synthetic material before a separately approved upload;
 this adds no new human-approval gate. Persona/native IDs and raw source/tool payloads
 remain outside scoring rows and public Git.
+
+One pending `builtin.groundedness` v19 job uses derived text from the same
+direct native K01 turn: actual inner text, URI/wrapper metadata excluded,
+19,970 characters, zero URLs and three verified synthetic role mailboxes.
+This is not outer payload byte identity, a completed score or a full K01
+grade.
 
 The harness does not accept K05-K07/K09 as quality observations. Their
 protected-boundary, session, UI and privacy assertions require independent
@@ -129,6 +142,12 @@ joins. In particular, zero expected-title matches is not proof of no protected
 records, and an unknown result cannot pass a native-denial assertion.
 The candidate's source, image, rollout and actual employee receipts must be
 attributed independently before accepting K05 or original-item citations.
+The isolated `bdc7546` rollout reported one healthy replica, readiness HTTP
+204, diagnostics on, telemetry and read probe off, and zero ordinary traffic.
+Its four selected employee checks (K01 allowed, Finance, K01 restricted,
+Operations K03) are awaiting outcome evidence. No candidate source was
+created, and the documented indexed-SharePoint Conditional Access support
+limit is neither an observed authorization denial nor the citation cause.
 
 The existing private historical receipts remain unchanged and separate from
 these synthetic tests. They contain bounded functional answer observations,

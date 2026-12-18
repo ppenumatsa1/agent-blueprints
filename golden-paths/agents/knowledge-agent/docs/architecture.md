@@ -26,6 +26,7 @@ flowchart LR
 
     subgraph Web["Web frontend: Entra-authenticated Django on Container Apps"]
         App["Server-side session<br/>actor-bound conversation mapping<br/>no app-identity fallback"]
+        Adapter["Native response adapter<br/>exact annotation URL to MCP document URL<br/>decode SourceData JSON once; no retrieval"]
     end
 
     Graph["Microsoft Graph<br/>delegated file listing"]
@@ -44,7 +45,7 @@ flowchart LR
 
     PMI["Project managed identity<br/>authenticates the Search hop only"]
     SrcAuth["Employee source authorization<br/>explicit headers tested at direct IQ<br/>web-agent header not observed"]
-    Cite["Original-item native citation links<br/>NOT PASSED: 0 rendered in candidate"]
+    Cite["Original-item native citation links<br/>isolated fix; employee result unverified"]
     Tel["Application Insights and Log Analytics<br/>SDK trace export default off<br/>isolated candidate experiment enabled<br/>one question export observed"]
 
     subgraph Deferred["Preserved, deferred (K06)"]
@@ -55,13 +56,14 @@ flowchart LR
     Emp -->|"HTTPS"| App
     App <-->|"authorization code"| Entra
     App -->|"delegated employee AI token<br/>named agent endpoint"| Agent
+    Agent -->|"native annotations and MCP documents"| Adapter
     Agent --> MCP --> KB
     KB --> HR
     KB --> FO
     PMI --> KB
     SrcAuth -.-> KB
     App -->|"delegated employee Graph token"| Graph --> SP
-    App -.- Cite
+    Adapter -.-> Cite
     App -.- Tel
 
     classDef unverified stroke-dasharray: 6 4,stroke:#c2410c,stroke-width:2px
@@ -92,6 +94,7 @@ sequenceDiagram
     participant W as Web Django session
     participant A as Foundry Prompt agent
     participant K as IQ knowledge base (Search)
+    participant R as Web native response adapter
 
     U->>W: Question (CSRF-protected POST)
     Note over W: Actor comes from the validated Entra identity.<br/>No actor or conversation ID is accepted from the browser.
@@ -100,19 +103,23 @@ sequenceDiagram
     A->>K: knowledge_base_retrieve through the native MCP tool
     Note over A,K: Project managed identity authenticates the service hop.<br/>The agent's internal employee source header was not observed.
     K-->>A: Retrieved passages (native ACL expected)
-    A-->>W: Answer text and optional url_citation annotations
-    Note over W: Fails closed on explicit tool errors.<br/>Renders only SDK url_citation links on the SharePoint host<br/>or a labeled knowledge-base link, never a guessed join.
+    A-->>W: Native answer annotations and MCP documents
+    W->>R: Normalize the returned response in memory
+    Note over R: Exact annotation URL to outer document URL binding.<br/>Decode the known SourceData JSON wrapper once.<br/>Apply existing original-link policy; no retrieval or URL lookup.
+    R-->>W: Answer and policy-approved links
     W-->>U: Answer, plus links only if supported
 ```
 
-Candidate observation: functional answers were returned for the allowed
-Employee A HR and Employee B Finance questions, but **zero original-item native
-anchors** were rendered. That fails this task's citation requirement. In the one
-HR turn whose raw response was inspected, a native `url_citation` existed on the
-Search host (not SharePoint), and the client policy refused it as an original-item
-link; whether the original item URL reaches the annotation is unestablished, so it
-does not by itself prove that the platform cannot produce one (see the
-[report](../verification/core-acceptance-report.md#citation-finding)).
+Earlier employee HR and Finance answers rendered **zero original-item links**.
+A separate direct native HR K01 call showed two Search-path annotations that
+matched outer MCP document URLs exactly, with the original SharePoint URI
+already present inside each serialized `documents[].content` object, not the
+opaque outer `metadata`. The isolated fix reads only the known HR `id`/`content`
+and CU `chunk_id`/`chunk` profiles and their original-URI fields. It requires a
+titled annotation with a valid span and one agreed policy-approved original
+URI; it never guesses from title, ID or ordinal, fetches a document, or changes
+authorization. Actual link rendering and same-persona opening on this candidate
+are unverified (see the [report](../verification/core-acceptance-report.md#citation-finding)).
 
 ## 3. Ingestion and source authority
 
@@ -141,6 +148,10 @@ Configured ACL fields and component indexing alone do not prove query-time
 filtering. Direct IQ employee-header controls observed a bounded HR retrieval
 contrast; the separate agent's internal header was not observed. Search-managed
 generated objects are not hand-edited; permission fields are nonretrievable.
+The [documented Conditional Access support limit](delivery-plan.md) remains
+for indexed SharePoint. It is not evidence of an actual sign-in failure or
+the cause of missing citations. The separate source prototype was canceled
+before creation.
 
 ## 4. Source, deployment and evidence states
 
@@ -149,11 +160,11 @@ These are different things and must not be conflated.
 ```mermaid
 flowchart LR
     PR["Public PR head<br/>source and docs<br/>draft, unmerged"]
-    Cand["Code candidate<br/>native-source observer<br/>offline tests"]
+    Cand["Code candidate bdc7546<br/>native response normalization<br/>offline tests"]
 
     subgraph Rev["Web revisions (private image digests)"]
         Base["Recovery baseline<br/>uncited authenticated web<br/>all traffic weight"]
-        Iso["Isolated candidate<br/>zero traffic weight<br/>actual runs T1 to T4"]
+        Iso["Isolated citation-fix candidate<br/>zero ordinary traffic<br/>employee verification pending"]
     end
 
     Cand -->|"built into"| Iso
@@ -164,8 +175,9 @@ flowchart LR
 ```
 
 The baseline serves users; the candidate is exercised only through its isolated
-route. This isolates the web route, not shared model or Search load: operator
-diagnostic traffic overlapped T3 and T4. Configuration was controlled, but the
+route, with diagnostics on and telemetry and read probe off. This isolates
+the web route, not shared model or Search load: operator diagnostic traffic
+overlapped the earlier T3 and T4 turns. Configuration was controlled, but the
 concurrent traffic may have contributed to T4's 429; its causal share is
 unknown. Traffic weights come from the coordinator handoff, not from an
 independent revision read here. Health, a green check or a plausible answer
@@ -193,9 +205,9 @@ tests), **docs** (first-party contracts), **historical** (earlier head).
 | --- | --- | --- |
 | Entra sign-in and delegated listing | Actual on the tracing candidate: A saw HR only; B saw Finance and Operations only. All six expected fixture names matched the approved site, without extras; Operations library-path confinement remains unverified | Observed; this is not retrieval acceptance |
 | Delegated agent call and answer | Actual: Employee A HR (7/7) and Employee B Finance (11/11) answers contained all selected facts on the isolated candidate; both the original Operations turn and a separate recovery check returned unavailable after upstream 429. The recovery window had no reported operator/judge overlap; the original window did | Functional only; Operations unverified; rate-limit cause unknown |
-| Original-item native citation links | Actual: zero rendered anchors in candidate runs. Two inspected HR responses each had a native Search-host `url_citation` with valid span; policy accepted none. The later response had two MCP documents with opaque unparsed metadata. Component: direct IQ REST returned the selected original-URI fields for A HR and B Finance references; URLs were not opened, and these fields are not SDK annotations. The MCP tool advertises only `query_variants` | **Not passed**; original-item annotation binding remains unestablished, no platform limitation claimed |
+| Original-item native citation links | Earlier web: zero rendered original anchors. Direct native K01: annotations exactly matched the two outer MCP URLs; two inner serialized `content` objects carried approved-host original URIs. Offline: exact HR binding against both observed records; configured CU profile covered synthetically | **Not yet accepted**; the fix is isolated, not an actual employee link or same-persona open result |
 | Per-employee native ACL | Component: direct IQ with distinct actual employee source headers returned two HR references to A and zero HR activity records/references to B for the same query, with B Finance positive control. Separate actual web HR turns showed two documents for A and whitespace/no visible document material for B before answer filtering; the web empty contract/counts and internal header are unknown | **Bounded direct-IQ HR prevention sub-check passed**; full K05 remains partial, including primary/A-denied matrix and selected context/revocation checks. Warnings on other sources limit broader claims |
 | Conversation continuity, reset, owner isolation | Actual on the frozen earlier candidate: owner seed and marker-free follow-up recalled the marker; a different user's fresh/default conversation and the owner's reset conversation did not return it. Two separate delegated native-client runs returned 404 for cross-user reads of the owner's exact ID. In the later run, B's own follow-up completed, while the foreign-ID follow-up returned an unclassified 4xx with no output | Partial: native same-ID read denial observed in one direction; the follow-up refusal cause and web-session binding remain unverified. The native tests did not use the web session. The initial prior attempt returned upstream 400; no collision is inferred from its late browser display |
-| Guardrails | Model-policy metadata and direct-model input filtering; indirect-attack post-tool-call detection enabled but blocking false in the listed policy. Microsoft documents Foundry IQ as moderation-supported, but this exact MCP wiring and agent assignment are unverified | Agent-boundary interventions unverified; metadata is not evidence of blocking |
+| Guardrails | Actual direct-model input: HTTP 400 `content_filter` on `prompt`. Two actual benign employee answers scored 0 on all four native safety evaluators. Indirect-attack post-tool-call detection enabled but blocking false in listed policy | Bounded direct-model intervention and output scoring observed; serving-agent and tool-response intervention unverified |
 | Trace export | Synthetic helper tests; component: owner-reported exact-source isolated candidate healthy (204), telemetry on, read probe off, existing managed identity and Entra-authenticated destination. One actual question stored a fixed application parent and two native SDK children (same trace, exact parent IDs) and passed five classic-table privacy counts; the content table read zero rows in a separate count-only workspace read (the component query returned HTTP 400). Application to native SDK only; no remote Search or model-service span is claimed | Partial as the full selected case (one web question; per-surface attribution beyond web and retention and access separation not all observed); original-bounded web-path privacy coverage positive |
 | Teams and Voice | Preserved findings; operator-only Voice turns with empty retrieval | Deferred, not accepted |
