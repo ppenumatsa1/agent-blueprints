@@ -317,6 +317,8 @@ def answer(
     ):
         try:
             conversation = request.session.get("agent_conversation_id")
+            if diagnostic:
+                diagnostic.conversation_reused = bool(conversation)
             if not conversation:
                 if diagnostic:
                     diagnostic.stage = "conversations_create"
@@ -365,13 +367,18 @@ def answer(
         if response.status != "completed":
             raise ReadFailure(None, "IncompleteAgentResponse")
         grounding = native_grounding([item.model_dump() for item in response.output])
+        if diagnostic:
+            diagnostic.native_answer_text_length = len(response.output_text)
         if grounding is not None and grounding.record_count == 0:
             result = Answer("I couldn't find accessible information for that question.", ())
             if diagnostic:
+                diagnostic.zero_grounding_suppression_applied = True
                 diagnostic.answer = summarize_answer(
                     result.text, 0, settings.MCP_DIAGNOSTIC_EXPECTATIONS
                 )
             return result
+        if diagnostic:
+            diagnostic.zero_grounding_suppression_applied = False
         if not response.output_text:
             raise ReadFailure(None, "IncompleteAgentResponse")
         citations = native_citations([item.model_dump() for item in response.output], grounding)

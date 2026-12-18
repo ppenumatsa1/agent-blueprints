@@ -505,6 +505,9 @@ class NativeDiagnostic:
     provider_error_code: str | None = None
     retry_after_seconds: float | None = None
     query_matches: bool | None = None
+    conversation_reused: bool | None = None
+    native_answer_text_length: int | None = None
+    zero_grounding_suppression_applied: bool | None = None
 
     def capture(self, error: APIStatusError) -> None:
         status = error.status_code
@@ -571,6 +574,23 @@ def record_unverified(correlation: str, diagnostic: NativeDiagnostic | None = No
         "annotations": diagnostic.annotations if diagnostic else None,
         "source_references": diagnostic.source_references if diagnostic else None,
         "query_matches": diagnostic.query_matches if diagnostic else None,
+        "conversation_reused": (
+            diagnostic.conversation_reused
+            if diagnostic and type(diagnostic.conversation_reused) is bool
+            else None
+        ),
+        "native_answer_text_length": (
+            diagnostic.native_answer_text_length
+            if diagnostic
+            and type(diagnostic.native_answer_text_length) is int
+            and 0 <= diagnostic.native_answer_text_length <= 64 * 1024
+            else None
+        ),
+        "zero_grounding_suppression_applied": (
+            diagnostic.zero_grounding_suppression_applied
+            if diagnostic and type(diagnostic.zero_grounding_suppression_applied) is bool
+            else None
+        ),
         "provider_error_code": (
             diagnostic.provider_error_code
             if diagnostic

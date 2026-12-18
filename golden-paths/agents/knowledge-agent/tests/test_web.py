@@ -226,6 +226,9 @@ class WebBoundaryTests(TestCase):
                 "annotations": None,
                 "source_references": None,
                 "query_matches": None,
+                "conversation_reused": None,
+                "native_answer_text_length": None,
+                "zero_grounding_suppression_applied": None,
                 "provider_error_code": None,
                 "retry_after_seconds": None,
                 "native_stage": "not_started",
@@ -464,13 +467,17 @@ class WebBoundaryTests(TestCase):
         self, token: Mock, project: Mock
     ) -> None:
         token.side_effect = [Mock(), SignInRequired("Graph consent absent")]
+        diagnostic = NativeDiagnostic()
         with self.assertRaises(SignInRequired):
-            native_answer(Mock(), "protected question")
+            native_answer(Mock(), "protected question", diagnostic)
         project.assert_not_called()
+        self.assertIsNone(diagnostic.conversation_reused)
+        self.assertIsNone(diagnostic.native_answer_text_length)
+        self.assertIsNone(diagnostic.zero_grounding_suppression_applied)
 
     @patch("knowledge_agent.web.services.AIProjectClient")
     @patch("knowledge_agent.web.services.token")
-    def test_native_diagnostic_records_only_stage_and_typed_status(
+    def test_native_diagnostic_records_state_and_typed_status_without_payload(
         self, token: Mock, project: Mock
     ) -> None:
         runtime = project.return_value.__enter__.return_value.get_openai_client.return_value
@@ -504,8 +511,40 @@ class WebBoundaryTests(TestCase):
                 self.assertEqual(record["native_stage"], stage)
                 self.assertEqual(record["upstream_status"], 403)
                 self.assertEqual(record["error_category"], "permission_denied")
+                self.assertEqual(record["conversation_reused"], stage == "responses_create")
+                self.assertIsNone(record["native_answer_text_length"])
+                self.assertIsNone(record["zero_grounding_suppression_applied"])
                 self.assertFalse(record["parse_valid"])
                 self.assertIsNone(record["reference_count"])
+                self.assertNotIn("private", logs.records[0].getMessage())
+
+    def test_projection_diagnostic_values_are_nullable_strict_and_bounded(self) -> None:
+        for reused, suppressed, length, expected in (
+            (None, None, None, (None, None, None)),
+            (True, False, 0, (True, False, 0)),
+            (False, True, 65536, (False, True, 65536)),
+            (0, 1, True, (None, None, None)),
+            ("private-value", {"private": "value"}, "private-text", (None, None, None)),
+            (True, False, -1, (True, False, None)),
+            (False, True, 65537, (False, True, None)),
+            (None, None, 1.5, (None, None, None)),
+        ):
+            with self.subTest(expected=expected):
+                diagnostic = NativeDiagnostic()
+                diagnostic.conversation_reused = reused
+                diagnostic.zero_grounding_suppression_applied = suppressed
+                diagnostic.native_answer_text_length = length
+                with self.assertLogs("knowledge_agent.web.diagnostics", level="INFO") as logs:
+                    record_unverified("synthetic-correlation", diagnostic)
+                record = json.loads(logs.records[0].getMessage())
+                self.assertEqual(
+                    (
+                        record["conversation_reused"],
+                        record["zero_grounding_suppression_applied"],
+                        record["native_answer_text_length"],
+                    ),
+                    expected,
+                )
                 self.assertNotIn("private", logs.records[0].getMessage())
 
     def test_native_diagnostic_allowlists_action_names_without_logging_error_body(self) -> None:
@@ -688,6 +727,9 @@ class WebBoundaryTests(TestCase):
             (Document("Authorized source", "https://synthetic.sharepoint.com/source"),),
         )
         self.assertEqual(request.session["agent_conversation_id"], "synthetic-conversation")
+        self.assertIs(diagnostic.conversation_reused, False)
+        self.assertEqual(diagnostic.native_answer_text_length, len("Synthetic answer"))
+        self.assertIs(diagnostic.zero_grounding_suppression_applied, False)
         self.assertIsNotNone(diagnostic.annotations)
         assert diagnostic.annotations is not None
         self.assertEqual(diagnostic.annotations["annotation_type_counts"]["url_citation"], 2)
@@ -733,7 +775,8 @@ class WebBoundaryTests(TestCase):
         runtime.responses.create.assert_called_once()
 
     @override_settings(
-        KB_MCP_ENDPOINT="https://synthetic.search.windows.net/knowledgebases/kb/mcp?api-version=preview"
+        KB_MCP_ENDPOINT="https://synthetic.search.windows.net/knowledgebases/kb/mcp?api-version=preview",
+        MCP_DIAGNOSTIC_ENABLED=True,
     )
     @patch("knowledge_agent.web.views.documents", return_value=[])
     @patch("knowledge_agent.web.services.AIProjectClient")
@@ -752,10 +795,14 @@ class WebBoundaryTests(TestCase):
             "metadata": "{}",
             "knowledgeSourceIndex": 0,
         }
-        for raw, include_annotations in (
-            (json.dumps({"documents": [row]}), False),
-            (json.dumps({"documents": [row]}), True),
-            ("\n", True),
+        for index, (raw, include_annotations) in enumerate(
+            (
+                (json.dumps({"documents": [row]}), False),
+                (json.dumps({"documents": [row]}), True),
+                ("\n", True),
+                ("[]", True),
+                ('{"documents":[]}', True),
+            )
         ):
             sdk_messages = (
                 [
@@ -811,9 +858,23 @@ class WebBoundaryTests(TestCase):
                     *sdk_messages,
                 ],
             )
-            response = self.client.post("/", {"question": "Question"})
+            with self.assertLogs("knowledge_agent.web.diagnostics", level="INFO") as logs:
+                response = self.client.post("/", {"question": "Question"})
             self.assertEqual(response.status_code, 200)
-            if raw.strip() and include_annotations:
+            diagnostic = json.loads(logs.records[0].getMessage())
+            suppressed = index >= 2
+            self.assertIs(diagnostic["conversation_reused"], index > 0)
+            self.assertEqual(
+                diagnostic["native_answer_text_length"],
+                len("private-model-canary \u30105:0\u2020source\u3011"),
+            )
+            self.assertIs(diagnostic["zero_grounding_suppression_applied"], suppressed)
+            self.assertEqual(
+                diagnostic["answer"]["text_length"],
+                57 if suppressed else diagnostic["native_answer_text_length"],
+            )
+            self.assertNotIn("private", logs.records[0].getMessage())
+            if not suppressed and include_annotations:
                 self.assertContains(response, "&lt;script&gt;Source&lt;/script&gt;")
                 self.assertNotContains(response, "<script>Source</script>")
                 self.assertContains(response, 'rel="noopener noreferrer"')
@@ -824,7 +885,7 @@ class WebBoundaryTests(TestCase):
                 self.assertContains(
                     response, "Knowledge-base-native citation (not an original-file link)"
                 )
-            elif raw.strip():
+            elif not suppressed:
                 self.assertContains(response, "private-model-canary")
                 self.assertContains(response, "No supported source links")
                 self.assertNotContains(response, "https://synthetic.sharepoint.com/source.pdf")
@@ -846,8 +907,15 @@ class WebBoundaryTests(TestCase):
         )
         request = Mock()
         request.session = {"conversation_id": "legacy-project-conversation"}
-        native_answer(request, "First question")
-        native_answer(request, "Follow-up")
+        first = NativeDiagnostic()
+        second = NativeDiagnostic()
+        native_answer(request, "First question", first)
+        native_answer(request, "Follow-up", second)
+        self.assertIs(first.conversation_reused, False)
+        self.assertIs(second.conversation_reused, True)
+        for diagnostic in (first, second):
+            self.assertEqual(diagnostic.native_answer_text_length, len("Synthetic response"))
+            self.assertIs(diagnostic.zero_grounding_suppression_applied, False)
         runtime.conversations.create.assert_called_once_with()
         self.assertEqual(request.session["agent_conversation_id"], "synthetic-agent-conversation")
         for call in runtime.responses.create.call_args_list:
@@ -936,7 +1004,14 @@ class WebBoundaryTests(TestCase):
                 self.assertIsNone(record["reference_count"])
                 if output:
                     self.assertIsNone(record["answer"])
+                    self.assertIsNone(record["native_answer_text_length"])
+                    self.assertIsNone(record["zero_grounding_suppression_applied"])
                 else:
+                    self.assertEqual(
+                        record["native_answer_text_length"],
+                        len(runtime.responses.create.return_value.output_text),
+                    )
+                    self.assertIs(record["zero_grounding_suppression_applied"], False)
                     self.assertEqual(record["answer"]["finance_filename_matches"], 1)
                     self.assertIsNone(record["answer"]["hr_filename_matches"])
                     self.assertEqual(record["answer"]["native_citation_marker_count"], 1)
@@ -1536,12 +1611,20 @@ class WebBoundaryTests(TestCase):
         runtime.responses.create.return_value = SimpleNamespace(
             status="completed", output_text="must not be shown", output=[output]
         )
+        diagnostic = NativeDiagnostic()
         with self.assertRaises(DownstreamConsentRequired):
-            native_answer(request, "Question")
+            native_answer(request, "Question", diagnostic)
+        self.assertIs(diagnostic.conversation_reused, False)
+        self.assertIsNone(diagnostic.native_answer_text_length)
+        self.assertIsNone(diagnostic.zero_grounding_suppression_applied)
         output.model_dump.return_value = {"type": "message"}
         runtime.responses.create.return_value.status = "incomplete"
+        diagnostic = NativeDiagnostic()
         with self.assertRaises(ReadFailure):
-            native_answer(request, "Question")
+            native_answer(request, "Question", diagnostic)
+        self.assertIs(diagnostic.conversation_reused, True)
+        self.assertIsNone(diagnostic.native_answer_text_length)
+        self.assertIsNone(diagnostic.zero_grounding_suppression_applied)
 
     @patch("knowledge_agent.web.views.answer", side_effect=DownstreamConsentRequired())
     def test_downstream_consent_is_not_misrepresented_as_graph_consent(self, answer: Mock) -> None:
@@ -1588,9 +1671,13 @@ class WebBoundaryTests(TestCase):
                     output_text="must not be shown",
                     output=[successful, failed],
                 )
+                diagnostic = NativeDiagnostic()
                 with self.assertRaises(ReadFailure) as failure:
-                    native_answer(request, "Question")
+                    native_answer(request, "Question", diagnostic)
                 self.assertEqual(failure.exception.code, "UnsuccessfulNativeToolCall")
+                self.assertIs(diagnostic.conversation_reused, True)
+                self.assertIsNone(diagnostic.native_answer_text_length)
+                self.assertIsNone(diagnostic.zero_grounding_suppression_applied)
                 self.assertNotIn("private", str(failure.exception))
         runtime.conversations.create.assert_not_called()
 

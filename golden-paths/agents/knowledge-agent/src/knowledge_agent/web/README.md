@@ -103,6 +103,20 @@ counts, and exact fixed-corpus native-title match counts. Unknown, malformed,
 conflicting, truncated, or errored output keeps grounding counts unknown.
 Record counts are not distinct-document counts. Native-title matches and
 answer-text matches are separate observations.
+The same opt-in records `conversation_reused` from the existing server-side
+conversation mapping, not from missing telemetry spans. After completed native
+response and grounding validation, `native_answer_text_length` records the
+native text length before application projection; lengths above 65,536
+characters remain null in the emitted record.
+`zero_grounding_suppression_applied` is true only when the existing zero-grounding
+guard substitutes the neutral answer, and false when that decision is reached
+without substitution. Unevaluated fields
+remain null. The existing `answer.text_length` still describes the accepted
+application text, not the pre-projection native text. Only strict booleans and
+bounded integer lengths are emitted; no native text or conversation ID is
+included. Matching lengths do not establish marker identity, correct recall,
+or native use of conversation context. These observations do not change the
+guard or authorize a different answer.
 The same opt-in can compare completed answer text in memory against bounded,
 server-configured `KNOWLEDGE_MCP_DIAGNOSTIC_EXPECTATIONS` JSON filename lists
 under fixed `finance`, `hr`, and `operations` keys. Only match counts, answer length, native
