@@ -180,6 +180,54 @@ defect to investigate; the Docs commits `e035685` and `578a1d2` record this
 candidate (`83e1ca9`) was independently verified healthy with zero ordinary
 traffic and production unchanged, but has no employee UI proof yet.
 
+Later receipts on the same `7ed11ed` candidate (Docs commits `4e2d045`,
+`8d354c7`, `5229aff`; all private and hash-recorded) add the following.
+Employee A's marker-free owner follow-up returned exactly A's own previously
+acknowledged marker (absent from the payload; question cleared; no B marker or
+citation), and A's history later rendered six chronological rows in three
+user/assistant pairs preserving the prior handbook link, so A's bounded UI
+recall and history rendering passed while B's web recall failed. These are
+rendered, native-backed rows, not raw native item counts, not pre-substitution
+output and not a cross-user isolation test. The prepared direct-native
+discriminator for B's failure was skipped: the conversation ID lives only in
+the server-side session, the pinned SDK exposes no list operation, and no ID
+or cookie was inspected or transferred. A closed-window stored snapshot
+(15:09-15:37Z, the mixed-question, marker and history turns) found 13 spans in
+six traces, 13 matching fixed logs, 38 numeric metric rows (41,455 input and
+1,105 output tokens aggregated over six response operations, not per-request
+usage or billing), zero counts for all 14 tested privacy counters per returned
+table group (64 classic records) and an explicit zero for the workspace content
+table; no error was induced, so the error path, ingestion completeness and full
+K09 remain unverified.
+
+The direct-IQ component receipts were reconciled without a new native call.
+The A-HR positive (two documents, two joined references, 3/3 facts), B-HR zero
+(explicit HR count 0, no HR warning, but warnings on the non-target Finance and
+Operations activities of unknown meaning) and B Finance positive (three joined
+references, at the output cap) come from one older receipt whose original
+completeness rule marked every call incomplete because the reasoning activity
+carries no count. That receipt embeds no plan or script digest and the shared
+module was rewritten shortly after it ended, so the executed bytes are not
+proven; re-judging its persisted fields with the later per-target classifier
+gives HR positive, HR zero and Finance positive, which is an offline
+reinterpretation, not a completed live HR-prevention verdict. The A
+Finance/Operations zeros and the B Operations positive come from later receipts
+that passed the stricter rule. These are sequential request-level controls,
+not the web or agent route, and K05 stays partial; the report and acceptance
+document were corrected accordingly.
+
+Stale status lines were corrected in the same pass: the core-web acceptance K04
+row now records the actual A/B mixed-question visible facts and citation href
+metadata (neither link opened; no usability, denial or full K04 claim, K03
+separate), and the delivery-plan recovery section distinguishes the bounded
+isolated-candidate evidence from the remaining reproducible-rebuild and full
+acceptance gaps and keeps the documented Conditional Access limit as a standing
+caveat for indexed SharePoint rather than a stop (no service-side CA failure
+was observed and native application-credential indexer runs completed for the
+fixture libraries; this is not CA-enabled support). The primary user remains
+deferred because the tenant sharing policy rejected that grant, not because of
+CA.
+
 Integrated the independently prepared architecture diagrams and consolidated
 core acceptance report, the Source documentation (controlled IQ comparison,
 whitespace-output calibration, corrected 429 attribution and the approved
