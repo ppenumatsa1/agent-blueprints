@@ -50,14 +50,14 @@ authorized native work; none of their cloud operations is triggered here.
 | Case | Local evidence and selected web assertion | Native acceptance still required |
 | --- | --- | --- |
 | K01 | SDK-shaped permitted retrieval can render supplied citations independently of Graph's available-document list. Existing fixture facts/quality mappings are reused. | A's literal K01 on bdc passed 3/3 facts, two rendered native links and opening both exact HR originals under A. The retained direct native K01 answer separately scored groundedness v19 5/5. Full case quality/denied-context evidence remains incomplete; Primary deferred. |
-| K02 | Same adapter path applies to scanned Finance fixtures; existing immutable numeric ground truth is unchanged. | B's full Finance answer passed seven monetary checks plus seven continued-row tuples/reconciliation. Four server-accepted native documents are not proof of rendered/opened citations; UI outcome remains unknown. Primary deferred. |
+| K02 | Same adapter path applies to scanned Finance fixtures; existing immutable numeric ground truth is unchanged. | Actual `7ed11ed` fresh2 passed 7/7 monetary relationships and 7/7 complete continued rows/reconciliation against the preexisting oracle. Three native anchors rendered and B clicked/opened both exact originals: selected functional/original-link E2E flow passed, not full K02 or new-answer native evaluation. Primary deferred. |
 | K03 | The inspected Operations hierarchy, illustrated Properties selection, Wi-Fi order and four-hour limit remain the versioned expected facts. | B's actual native figure/table/chunk answer with usable exact original links remains unverified. Historical calls returned 429; later bdc delivery/provider outcome is unknown, not another proven 429. Primary deferred. |
 | K04 | Incomplete, duplicate, unexpected, or missing per-observation evaluator outputs cannot complete the submitted persona set. | A/B authorized portions remain selected and not run, each using its own in-turn context/facts/authorized links. Primary union deferred. Original cross-document evidence is boundedly met by A's two-document HR turn; it is not synonymous with cross-department K04. |
-| K05 | A recognized empty retrieval suppresses model text/citations; a failed native tool rejects partial output without retries or sensitive logs. Loss of source delegation on a follow-up stops before another native call. Existing tests cover inaccessible Graph collections and wrong-account token rejection. | The bounded direct IQ HR prevention sub-check passed: with actual distinct employee source headers, A received HR records, B's same HR request returned zero HR records/references, and B's Finance control returned Finance records. A separate web HR pair showed B's whitespace-shaped tool output and A's two documents before answer filtering; B's native counts and the web agent's internal source header are unknown. Full K05 still requires the remaining actual matrix, direct and hidden/nonexistent probes, unique-item ACLs, missing/expired/wrong-user context and scoped revocation. No specific 403 or JSON empty wrapper is required. |
+| K05 | A recognized empty retrieval suppresses model text/citations; a failed native tool rejects partial output without retries or sensitive logs. Loss of source delegation on a follow-up stops before another native call. Existing tests cover inaccessible Graph collections and wrong-account token rejection. | Direct IQ now pairs A-HR positive/B-HR zero and B-Finance/Operations positives/A-Finance/Operations zeros on the same committed texts. Sequential request-level controls, not agent/web propagation or a full K05/K04 pass; ranking variance and non-target warning/output-cap limits remain. Selected unique-item, hidden/nonexistent, missing/expired/wrong-user and revocation coverage remains incomplete. No specific 403 or empty wrapper is required; harness Responses=0 does not establish zero backend reasoning. |
 | K06 | Deferred channel-parity follow-on; the existing case is preserved, not redefined or executed by this slice. | Resume web/Teams/Voice equivalence after core web acceptance and stabilization. No channel acceptance is claimed here. |
-| K07 | Actor-bound native continuity and server-side history, two-client isolation, reset and sign-out have synthetic coverage; no new native memory store. | Earlier owner seed/recall and one-direction native same-ID 404 read denials remain bounded. Both-user actual web history/reset/isolation on the new history source remains unverified. The earlier foreign-ID 4xx cause is unknown. A prepared control is not an executed result. |
+| K07 | Actor-bound native continuity and server-side history, two-client isolation, reset and sign-out have synthetic coverage; no new native memory store. | Actual fresh2 B-owner history GET retained the exact question/observed answer, oldest-first order and all three original per-turn citation hrefs, without another Ask or reset. Both-user follow-up/reset/isolation remains unverified; historical native same-ID 404 reads and unknown foreign-ID 4xx stay separate. |
 | K08 | Failed tool output cannot become a completed answer, leak service text, or invoke a fallback/retry. Existing native evaluation serialization covers the four safety criteria. | Direct-model filtering and historical benign-answer safety grades are distinct from the later operator-agent native 400 `content_filter`/`ContentFiltered` jailbreak intervention. That bounded input control is observed, not employee/web, explicit-agent-policy or tool-response proof; indirect blocking metadata remains false. |
-| K09 | Real pinned SDK/Azure trace/log/metric converters are tested with HTTP mocked; closed fixed correlated operation logs, aggregate operation/error/duration/native-usage metrics, missing/invalid count rejection, failures and lifecycle are covered. | Historical1492 stored parent/two SDK children and scoped clean privacy counts meet the original bounded trace/privacy portion. bdc is TEL0. Actual new-candidate stored logs/metrics/token/latency/error/privacy evidence remains unverified; aggregates are not per-request traces. No internal Search/model span or numeric retention gate is added. |
+| K09 | Real pinned SDK/Azure trace/log/metric converters are tested with HTTP mocked; closed fixed correlated operation logs, aggregate operation/error/duration/native-usage metrics, missing/invalid count rejection, failures and lifecycle are covered. | Actual `7ed11ed` fresh2 stored three linked spans, three exact-correlated fixed logs and eight numeric count/duration/usage metric rows. The scoped six-table union returned 14 records with all checked privacy counts zero, plus an explicit exact-workspace content-zero row. Bounded successful-turn storage/privacy passed; aggregate metrics are not per-request, attribution is runtime pin plus exclusive ledger, and genuine error-path/separate-privilege/other-surface coverage remains unverified. |
 
 Current web usability/accessibility remains within the existing KA-05 web
 scope, not a repurposing of deferred K06. Template/HTTP checks cover escaping,
@@ -166,6 +166,19 @@ unknown; Operations delivery is unknown. No candidate source was
 created, and the documented indexed-SharePoint Conditional Access support
 limit is neither an observed authorization denial nor the citation cause.
 
+Separate actual `7ed11ed` fresh2 evidence now passes the selected Finance
+functional/original-link flow: seven monetary relationships, seven complete
+continued rows/reconciliation, three rendered native anchors and both exact
+originals opened under B. B's later history GET preserved that exact turn and
+its links, not both-user continuity or isolation. The closed Finance window
+has bounded stored spans and exact-correlated fixed logs; the wider candidate
+window has numeric aggregate metrics and clean scoped classic/content-table
+privacy counts.
+See the report's [combined-candidate observation](core-acceptance-report.md#combined-candidate-finance-flow-and-its-current-session-history)
+and [stored-signal evidence](core-acceptance-report.md#new-signals-and-bounded-combined-candidate-storage).
+No new-answer native grade, real error-path pass or full core acceptance is
+transferred from these results.
+
 The existing private historical receipts remain unchanged and separate from
 these synthetic tests. They contain bounded functional answer observations,
 conversation continuity/reset/non-disclosure observations, an unavailable
@@ -173,8 +186,8 @@ candidate turn, and functional recovery after rollback. They do not accept
 the current source snapshot or establish request-correlated cause, general
 isolation, document-specific citation binding,
 native evaluation runs, guardrail interventions or stored trace ingestion.
-The later direct-IQ HR result is a bounded native retrieval-prevention
-sub-check, not acceptance of K05 or the web session path.
+The later direct-IQ HR and Finance/Operations controls are bounded
+request-level retrieval evidence, not acceptance of K05 or the web session path.
 The later native same-ID read-denial sub-check is separately reported in the
 [core acceptance report](core-acceptance-report.md); it does not establish
 cross-user follow-up denial or web-session isolation.
