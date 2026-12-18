@@ -27,32 +27,51 @@ not K08 or web acceptance.
 
 Three further private diagnostics were prepared and unit-tested offline: a
 Finance/Operations denial window for employee A (operator Search
-authorization plus A's own delegated Search token, exactly two model-free
-minimal retrievals; only an explicit per-source zero with joined references and
-no warning counts as zero, and blank, missing or warning cases are
-indeterminate), a foreign-conversation follow-up status check (own, foreign and
-nonexistent-same-shape ID, to show whether a refusal is indistinguishable from
-nonexistence) and the employee B Operations positive control. Each needs a
-fresh sign-in window and, for the follow-up, one model call. The first was
-then run (see below); the other two are **not run** and none is accepted
-evidence. A private hash-and-count-only receipt of the approved role-email
-occurrences was also derived for the evaluation dataset guard (no raw address or
-body).
+authorization plus A's own delegated Search token, exactly two minimal-effort
+retrievals with no model call by the harness; only an explicit per-source zero
+with joined references and no warning counts as zero, and blank, missing or
+warning cases are indeterminate), a foreign-conversation follow-up status check
+(own, foreign and nonexistent-same-shape ID, to show whether a refusal is
+indistinguishable from nonexistence) and the employee B Operations positive
+control. Each needs a fresh sign-in window and, for the follow-up, one model
+call. The first and third were then run (see below); the follow-up is **not
+run** and none of them is accepted evidence. A private hash-and-count-only
+receipt of the approved role-email occurrences was also derived for the
+evaluation dataset guard (no raw address or body).
 
 In the employee A window (one silent Search-scope sign-in as A, distinct from the
-operator, the operator's own Search authorization separate, zero model calls and
-no service write) both minimal retrievals returned HTTP 200 with complete
-observations. The Finance request returned an explicit zero Finance activity
-count with zero joined Finance references, and the Operations request an
-explicit zero Operations count with zero joined Operations references, each
+operator, the operator's own Search authorization separate, no model call by the
+harness and no service write) both minimal retrievals returned HTTP 200 with
+complete observations. The Finance request returned an explicit zero Finance
+activity count with zero joined Finance references, and the Operations request
+an explicit zero Operations count with zero joined Operations references, each
 with no warning or error on the target source; A's authorized HR source returned
 two documents and two references on both requests, which is not a failure. The
 verdict is `A_ZERO_BOTH_TARGETS_COMPLETE` (the private result is hash-recorded).
 This is one request-level component observation for one employee: it does not by
-itself show the zeros come from document permissions rather than ranking (that
-rests on the earlier employee B Finance positive for the same question, with an
-employee B Operations positive still pending), it is not the web or agent
-route, and it accepts neither K05 nor K04.
+itself show the zeros come from document permissions rather than ranking, it is
+not the web or agent route, and it accepts neither K05 nor K04.
+
+The employee B Operations positive control then ran with B's own silent Search
+sign-in and one retrieval of the committed Operations text (byte-identical to the
+one in A's window). It returned HTTP 200 with an Operations activity count of 5
+and three joined Operations references (none unjoined, each with an
+approved-host original-item field), no HR or Finance records, no error and one
+warning on the non-target Finance activity whose meaning is unknown and was not
+interpreted; the three-document output limit was reached and the terms-only
+content check matched six of eight selected facts (not semantic proof). With
+the earlier employee B Finance positive for the same Finance text, this gives
+each of A's two zeros a same-text, same-source positive control for B, but the
+requests were sequential and ranking variance is not excluded, so it is bounded
+component evidence, not the agent or web route, K05 or K04 acceptance. The
+retrieval's own activity also reported an agentic-reasoning record with a
+`reasoningTokens` value of 7988 even though the request set the minimal
+reasoning effort. That supersedes the earlier assumption (documented, not
+measured) that a minimal retrieval performs no backend reasoning: the harness
+made no model call of its own, but the knowledge-base retrieval is observed to
+report reasoning tokens. Its exact meaning (consumed, budget or accounting),
+any capacity or billing effect and any relation to the earlier 429 are
+unverified; one request recorded the field and no cause is claimed.
 
 Two worker commits were integrated in order. Web `3b3ab83` adds an
 authenticated current-session **Conversation history** view that lists only the
