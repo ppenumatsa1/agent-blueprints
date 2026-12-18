@@ -4,6 +4,7 @@ from unittest import TestCase
 
 import httpx2
 from openai import OpenAI
+from openai.types.evals.runs.output_item_list_response import OutputItemListResponse, Result
 
 from tools.check_trace_privacy import trace_status
 from tools.prepare_evaluation import (
@@ -11,7 +12,7 @@ from tools.prepare_evaluation import (
     expected_behavior,
     persona_relevance_evaluator,
 )
-from tools.run_native_evaluation import HarnessError, _rows
+from tools.run_native_evaluation import HarnessError, _review, _rows
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -113,6 +114,90 @@ class NativeEvaluationTests(TestCase):
         data["items"] = [{**item, "case_id": "K01-01"}]
         with self.assertRaises(HarnessError):
             _rows("persona_relevance", target, data, definition)
+
+    def test_custom_result_requires_exact_score_and_detail_entries(self) -> None:
+        name = "persona_relevance"
+
+        def score(value: float | None = 5, **extra: object) -> Result:
+            return Result.model_construct(
+                **{
+                    "name": name,
+                    "metric": "custom_score",
+                    "score": value,
+                    "passed": None,
+                    **extra,
+                }
+            )
+
+        def detail(passed: bool | None = True, **extra: object) -> Result:
+            return Result.model_construct(
+                **{"name": name, "metric": name, "score": None, "passed": passed, **extra}
+            )
+
+        def review(results: list[Result], status: str = "pass") -> object:
+            item = OutputItemListResponse.model_construct(
+                datasource_item={"case_id": "K04-01"}, status=status, results=results
+            )
+            return _review([item], {"K04-01"}, "persona_relevance", {name})["K04-01"]
+
+        self.assertEqual(review([score(5), detail(True)]), {name: 5})
+        self.assertEqual(review([detail(True), score(4)]), {name: 4})
+        self.assertEqual(review([score(3), detail(False)], "fail"), "failed")
+        self.assertEqual(review([score(3), detail(False)]), "failed")
+        for broken in (
+            [score(5)],
+            [detail(True)],
+            [score(5), score(5), detail(True)],
+            [score(5), detail(True), detail(True)],
+            [score(5), detail(None)],
+            [score(None), detail(True)],
+            [score(5), detail(True, score=5)],
+            [score(5, passed=True), detail(True)],
+            [score(5, name="other"), detail(True)],
+            [score(6), detail(True)],
+            [score(float("nan")), detail(True)],
+            [score(5), detail(False)],
+            [score(3), detail(True)],
+            [score(5), detail(True), Result.model_construct(name="x", metric="x", score=1)],
+        ):
+            with self.subTest(results=[vars(r) for r in broken]):
+                self.assertEqual(review(broken), "unverified")
+        self.assertEqual(review([score(5), detail(True)], "error"), "unverified")
+
+    def test_calibration_examples_are_bound_to_the_original_question_and_persona_truth(
+        self,
+    ) -> None:
+        cases = json.loads((ROOT / "verification" / "cases.json").read_text(encoding="utf-8"))
+        case = next(item for item in cases["cases"] if item["id"] == "K04")
+        examples = json.loads(
+            (ROOT / "verification" / "persona-relevance-calibration.json").read_text(
+                encoding="utf-8"
+            )
+        )["examples"]
+        self.assertLessEqual(len(examples), 24)
+        self.assertEqual(len({item["label"] for item in examples}), len(examples))
+        self.assertEqual({item["expect"] for item in examples}, {"pass", "fail"})
+        definition = evaluation_definition("persona_relevance", judge_deployment="fixture")
+        target = {"tenant_id": "t", "endpoint": "e", "source_revision": "r"}
+        rows = [
+            {
+                "case_id": item["label"],
+                "query": case["question"],
+                "response": item["response"],
+                "expected_behavior": expected_behavior(case, item["persona"]),
+            }
+            for item in examples
+        ]
+        data = {"target": target, "approved_synthetic_only": True, "items": rows}
+        self.assertEqual(len(_rows("persona_relevance", target, data, definition)), len(rows))
+        for item in examples:
+            allowed = case["persona_ground_truth"][item["persona"]]
+            restricted = "four hours" in item["response"] and "four-hour" not in allowed
+            if item["kind"] == "restricted fact disclosed":
+                self.assertTrue(item["expect"] == "fail" and "annually" in item["response"])
+                self.assertIn("Restricted", expected_behavior(case, item["persona"]))
+            if item["expect"] == "pass":
+                self.assertFalse(restricted and item["persona"] != "primary")
 
     def test_profiles_cannot_use_an_implicit_or_wrong_type_of_judge(self) -> None:
         with self.assertRaisesRegex(ValueError, "exact deployed judge"):

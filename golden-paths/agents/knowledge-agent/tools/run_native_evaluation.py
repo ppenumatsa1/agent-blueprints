@@ -21,7 +21,7 @@ from openai import APIError, APIStatusError
 from openai.types.evals.create_eval_jsonl_run_data_source_param import (
     CreateEvalJSONLRunDataSourceParam,
 )
-from openai.types.evals.runs.output_item_list_response import OutputItemListResponse
+from openai.types.evals.runs.output_item_list_response import OutputItemListResponse, Result
 
 from tools.prepare_evaluation import EvaluationDefinition, Profile, evaluation_definition
 
@@ -141,6 +141,34 @@ def _record(file: Path, payload: dict[str, object], *, initial: bool = False) ->
         os.fsync(stream.fileno())
 
 
+def _custom_result(
+    results: Iterable[Result], criteria: set[str]
+) -> tuple[dict[str, float], bool] | None:
+    """Join a custom evaluator's two entries (custom_score + detail); None if not exact."""
+    (name,) = criteria
+    entries = list(results)
+    scored = [r for r in entries if getattr(r, "metric", None) == "custom_score"]
+    detailed = [r for r in entries if getattr(r, "metric", None) == name]
+    if len(entries) != 2 or len(scored) != 1 or len(detailed) != 1:
+        return None
+    score, detail = scored[0], detailed[0]
+    value = score.score
+    if (
+        score.name != name
+        or detail.name != name
+        or score.passed is not None
+        or detail.score is not None
+        or not isinstance(detail.passed, bool)
+        or isinstance(value, bool)
+        or not isinstance(value, int | float)
+        or not math.isfinite(value)
+        or not 1 <= value <= 5
+        or detail.passed != (value >= 4)
+    ):
+        return None
+    return {name: value}, not detail.passed
+
+
 def _review(
     outputs: Iterable[OutputItemListResponse],
     labels: set[str],
@@ -154,6 +182,17 @@ def _review(
             raise HarnessError(
                 "Native result includes an unexpected or duplicate observation label."
             )
+        if profile == "persona_relevance":
+            joined = (
+                _custom_result(item.results or [], criteria)
+                if item.status in {"pass", "fail", "completed"} and len(criteria) == 1
+                else None
+            )
+            if joined is None:
+                result[label] = "unverified"
+            else:
+                result[label] = "failed" if item.status == "fail" or joined[1] else joined[0]
+            continue
         scores: dict[str, float] = {}
         native_failed = item.status == "fail"
         for metric in item.results or []:
