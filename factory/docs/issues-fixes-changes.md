@@ -177,6 +177,49 @@ verdict printed incomplete because its count check also applied to the
 reasoning activity record; the check is corrected offline (32 synthetic tests)
 and the retained receipt was not edited.
 
+The documentation workstream's next three-file batch was then integrated
+(commit `03d6d9e`: architecture, core acceptance report and core web
+acceptance). It records the bounded direct-IQ prevention result as met for
+K05's Employee B HR sub-check only (same request and K01 text: Employee A two
+HR documents, Employee B zero under distinct own delegated Search headers, with
+Employee B's Finance control positive); the full K05 case stays **partial**:
+the primary-user and A-denied matrix, missing, expired and wrong-user source
+context, and revocation are not run, web source-header propagation is not
+established, and the earlier web B whitespace outputs and the separate web A
+two-document 7/7-fact recovery are not tied to a header or empty-output cause.
+It keeps the retrieve component limits (activity warnings unretained, Finance
+at the three-document budget, the original incomplete-observation print, no
+claim of zero backend model inference), notes that the web annotation was a
+Search-host URL with no original links and that retrieve REST URI fields are not
+SDK citations, and corrects an earlier assertion: every current knowledge source
+is a Search-index source, per the most recent source receipt; an isolated
+managed indexed-SharePoint source is a proposal only and was not created,
+granted or authorized. Observed index statistics (5, 3, 3 and 2 documents
+against the 10000 service limit) do not establish storage, vector or
+knowledge-base and source quotas, which stay unknown.
+
+One further native boundary diagnostic then ran from the private, outside-Git
+harness with the web factory's client configuration (named agent, pinned
+version, 1500 output tokens, 60-second timeout, no retries, no overrides) and
+Employee A's own delegated Foundry-scope token (silent sign-in, verified tenant
+and principal). Exactly one plain K01 question was submitted to the native
+agent (one response request, no retry, no Employee B turn); it completed with
+one knowledge tool call (completed, no error, one query variant equal to the
+question) returning two HR documents, and the answer carried all three expected
+facts and two native URL annotations (usage 6068 in, 94 out). Both annotation
+URLs exactly equal the two tool-returned document URL fields (2 of 2) and all
+are Search-service document-read paths carrying a known source or index name and
+a query string; none is the knowledge-base endpoint or a SharePoint original
+URL, and the two metadata strings were short and not JSON, so no original-item
+URI key surfaced on this agent route even though the direct retrieve REST call
+returned original URI fields. No URL was opened or resolved, so whether the
+Search-owned URL is usable by a person is unknown. This is native-boundary
+evidence from a single run and persona and does not accept citation, K01 or the
+web path. The unchanged question, answer and the two documents' text were saved
+as a private one-row synthetic evaluation file (outside Git, not telemetry) for
+an evaluator-owned groundedness check; no judge was run by this step. The one
+created conversation was deleted and no process or credential file remained.
+
 ## 2026-12-17 - Knowledge Agent core-web scope and bounded hardening
 
 Integrated the separately authorized default-off native-output observer from
