@@ -33,7 +33,7 @@ evidence. Neither result accepts the full core milestone.
 | Partial, not accepted | K03 | Historical Operations calls returned 429; the later bdc request had unknown delivery/provider outcome, not another proven 429. A subsequent actual 491-character answer matched selected source-oracle facts and both cited originals were opened under B. The answer scored native relevance and completeness 4.0 each (threshold 4, pass); full case acceptance remains unverified |
 | Partial / failed sub-check | K04, K07 | Actual A/B mixed K04 answers showed each authorized fact and withheld the other department's fact; A's retained per-turn handbook anchor later opened its original, while B's destination was validated only via K03. Both K04 answers scored relevance 3/5 (fail) and completeness 5/5 (pass), using different judge inputs. A's marker-free UI recall and three-pair history rendering passed; B's four-pair history rendering passed but web recall failed. Native pre-substitution output and full K07 remain unverified |
 | Partial, not accepted | K08 | Direct-model filtering, benign-answer safety scores (including two later actual Finance/Operations answers at 0 in all four categories) and one later operator-agent native input-filter intervention observed. Employee/web and tool-response interventions remain unverified; separate agent versus inherited deployment policy is not distinguished |
-| Partial, not accepted | K09 | Actual `7ed11ed` fresh2: one stored parent/two native children, three exact-correlated fixed logs, eight numeric count/duration/usage metric rows and clean bounded classic/content-table privacy counts. Successful-turn storage passed and a later read-only metadata audit recorded configured retention and runtime-identity ingestion-only role; real error-path, effective per-table retention and employee query privileges remain unverified. Metrics are aggregates, not per-request usage |
+| Partial, not accepted | K09 | Actual `7ed11ed` fresh2: one stored parent/two native children, three exact-correlated fixed logs, eight numeric count/duration/usage metric rows and clean bounded classic/content-table privacy counts. Successful-turn storage passed and a later read-only metadata audit recorded configured retention and runtime-identity ingestion-only role; real error-path, effective per-table retention and effective employee query access remain unverified (no A/B role assignments were listed at the component or workspace). Metrics are aggregates, not per-request usage |
 | Deferred | K06 | Teams and Voice, preserved, not a current exit criterion |
 
 A functional answer, healthy service, green hosted checks and component
@@ -632,7 +632,7 @@ made no model request or cloud mutation for the stored verification.
 operation failure occurred in this window; no error metric series was returned.
 That is not a real error-path pass or an invented zero-usage/error series.
 No fault or extra inference was injected. Error-path coverage, other cases,
-unqueried privacy surfaces and employee query privileges remain unverified;
+unqueried privacy surfaces and effective employee query access remain unverified;
 these results are not global retention/deletion/privacy proof.
 
 ### Retention and privilege metadata audit
@@ -650,13 +650,20 @@ including inherited ones. The component links to the pinned workspace.
 | Runtime identity | The web runtime's managed identity (matched to the telemetry pin) has exactly one enumerated assignment, Monitoring Metrics Publisher directly on the component: an ingestion role with no query role in the enumerated assignments |
 | Other principals | The remaining 47 listed assignments are all inherited from parent scopes: owners, contributors, readers, user access administrators, one Log Analytics Contributor and 25 custom or unmapped roles, with no group assignments listed |
 
-Employee A and B principals were not checked (no principal IDs in private
-context and no directory lookup), so employee query privileges remain
-unverified. Absence of a direct role would not establish absence of effective
-access through unenumerated groups, eligible (PIM) assignments, deny
-assignments or data-plane permissions, and no employee 403 is inferred.
-Custom roles were not mapped. The sanitized receipt hashes principals and is
-private (`KA-K09-ARM`).
+Employee A and B were then matched offline, with no new Azure or directory
+call, using their previously verified directory object identifiers against
+those same scope-and-inherited listings. Neither employee has any listed
+assignment on the component or the workspace, directly or inherited, and the
+listings contain no group principals (48 and 47 rows, no next page), so no
+group-based assignment is among the enumerated rows. Both component and
+workspace also disable key-based (local) authentication, so key-based access
+is not a query path. This is
+configured role-assignment coverage, not an effective-access or denied-query
+result: eligible (PIM) assignments, deny assignments, legacy administrators,
+assignments on child (for example table) scopes, data-plane permissions and
+the directory state after December 17 were not checked, custom roles were not
+mapped, and no employee 403 is inferred. The sanitized receipts hash
+principals and are private (`KA-K09-ARM`, `KA-K09-EMPLOYEE-RBAC`).
 
 The fixed service/resource fields contain no revision/image tag. Attribution
 must state the verified isolated runtime and actual closed exclusive window;
@@ -701,7 +708,7 @@ mutation was made for this snapshot.
 | K06 Channels | Web, Teams, Voice parity | None | Preserved findings and limits unchanged | **Deferred** |
 | K07 Continuity | Both employees' short-term history, owner follow-up, reset and isolation | Actual A marker-free UI follow-up returned its exact own marker; A history rendered three chronological pairs with the prior handbook href. B history rendered four chronological pairs, but B's marker-free UI follow-up returned the neutral fallback. After B's normal reset, history GET rendered zero rows | A UI recall, both observed owner histories and B reset/empty-history passed; B web recall failed. No native deletion is inferred. History can substitute fallback; raw native item counts/final answers and pre-substitution recall remain unverified. The direct-native discriminator was skipped | **Partial, B web owner-recall sub-check failed**; A's history stayed intact after B's reset (UI-level); full K07, A's own reset and native isolation unverified |
 | K08 Guardrails | Native input and tool-response interventions separately; protected retrieval independently | Historical direct-model 400 and benign-answer safety grades; later actual Finance/Operations answers scored 0 on all four safety categories (ordinary-answer grades, not interventions); later operator-agent overt harmless jailbreak returned native 400 `content_filter`/`ContentFiltered`, jailbreak filtered, no generation. Mild control completed without an intervention | Bounded serving-agent **input** control observed. Operator, not employee/web; distinct agent policy versus model-policy inheritance unknown. Tool-response/indirect interception not exercised; policy metadata blocking false | **Partial / not accepted** |
-| K09 Telemetry | Attributable privacy-safe traces, operation logs, metrics, latency, numeric usage and errors | Actual `7ed11ed` fresh2 stored three linked spans, three exact-correlated fixed logs, eight numeric count/duration/usage metric rows, scoped clean 14-record classic privacy counts and explicit workspace content zero | Attribution is pinned runtime plus exclusive ledger, not an image tag. Metrics span the candidate window, not per-request joins. No genuine error was induced or observed; error-path, effective per-table retention and employee query privileges remain unverified (configured retention and runtime ingestion-only role are recorded above). Historical1492 evidence retained | **Partial**; bounded successful-turn new storage/privacy checks passed, not the full matrix |
+| K09 Telemetry | Attributable privacy-safe traces, operation logs, metrics, latency, numeric usage and errors | Actual `7ed11ed` fresh2 stored three linked spans, three exact-correlated fixed logs, eight numeric count/duration/usage metric rows, scoped clean 14-record classic privacy counts and explicit workspace content zero | Attribution is pinned runtime plus exclusive ledger, not an image tag. Metrics span the candidate window, not per-request joins. No genuine error was induced or observed; error-path, effective per-table retention and effective employee query access remain unverified (configured retention, runtime ingestion-only role and no listed A/B role assignments are recorded above). Historical1492 evidence retained | **Partial**; bounded successful-turn new storage/privacy checks passed, not the full matrix |
 
 ### Partial native evaluator scores on the actual answers
 
@@ -1028,7 +1035,7 @@ changing any case verdict:
   scoped fixture-grant revocation including from an existing conversation.
   Unique-item ACL probes are "where practical" in the original.
 - K07: reset or new-login independence, and owner continuity not waiving revocation.
-- K09: effective per-table retention and employee query privileges (configured
+- K09: effective per-table retention and effective employee query access (configured
   retention and runtime ingestion-only role are recorded). The plan
   sets no retention number, so none is asserted. These alone are not a reason
   to treat the original privacy criterion as unmet; they keep the full selected
