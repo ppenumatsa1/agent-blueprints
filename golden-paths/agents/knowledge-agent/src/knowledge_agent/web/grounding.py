@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import logging
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from knowledge_agent.iq_diagnostics import MAX_ITEMS, MAX_JSON_LENGTH, MAX_RECORDS
 from knowledge_agent.preflight import ReadFailure
@@ -14,6 +14,7 @@ logger = logging.getLogger(__name__)
 @dataclass(frozen=True)
 class NativeGrounding:
     record_count: int
+    records: tuple[Mapping[str, object], ...] = field(repr=False)
 
 
 def _unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
@@ -49,6 +50,7 @@ def native_grounding(
     found = False
     count = 0
     calls = 0
+    documents: list[Mapping[str, object]] = []
     for call in output:
         if call.get("type") != "mcp_call":
             continue
@@ -88,6 +90,7 @@ def native_grounding(
             ):
                 raise ReadFailure(None, "InvalidNativeGrounding")
             count += 1
+            documents.append(record)
     if not found:
         return None
     logger.info(
@@ -101,4 +104,30 @@ def native_grounding(
             separators=(",", ":"),
         ),
     )
-    return NativeGrounding(count)
+    return NativeGrounding(count, tuple(documents))
+
+
+def native_citation_sources(
+    grounding: NativeGrounding, annotation_url: str
+) -> tuple[Mapping[str, object], ...]:
+    matches = [record for record in grounding.records if record.get("url") == annotation_url]
+    sources: list[Mapping[str, object]] = []
+    for record in matches:
+        raw = record.get("content")
+        if not isinstance(raw, str):
+            return ()
+        try:
+            source = _json(raw)
+        except ReadFailure as error:
+            logger.warning("Native citation source rejected: %s.", error.code)
+            return ()
+        if not isinstance(source, dict):
+            logger.warning("Native citation source rejected: invalid source-data wrapper.")
+            return ()
+        for key in ("id", "content"):
+            value = source.get(key)
+            if not isinstance(value, str) or not value.strip():
+                logger.warning("Native citation source rejected: invalid source-data wrapper.")
+                return ()
+        sources.append(source)
+    return tuple(sources)

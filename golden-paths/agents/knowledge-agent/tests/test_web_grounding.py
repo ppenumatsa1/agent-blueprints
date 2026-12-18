@@ -2,9 +2,10 @@ import json
 
 from django.test import SimpleTestCase
 
+from knowledge_agent.iq_diagnostics import MAX_JSON_LENGTH
 from knowledge_agent.preflight import ReadFailure
-from knowledge_agent.web.grounding import native_grounding
-from knowledge_agent.web.services import citation_url
+from knowledge_agent.web.grounding import NativeGrounding, native_grounding
+from knowledge_agent.web.services import citation_url, native_original_url
 
 
 def call(payload: str) -> dict[str, object]:
@@ -30,6 +31,107 @@ def record(**changes: object) -> dict[str, object]:
 
 
 class NativeGroundingTests(SimpleTestCase):
+    def test_native_source_data_requires_exact_unique_annotation_document_url_binding(self) -> None:
+        lookup = (
+            "https://synthetic.search.windows.net/indexes/hr/docs/chunk%3Done?api-version=preview"
+        )
+        original = "https://synthetic.sharepoint.com/HR/Policy.pdf"
+        row = record(
+            url=lookup,
+            content=json.dumps(
+                {"id": "source-item", "content": "Supporting body.", "item_url": original}
+            ),
+        )
+        grounding = native_grounding([call(json.dumps({"documents": [row]}))])
+        annotation = {"url": lookup, "start_index": 0, "end_index": 1}
+        self.assertEqual(native_original_url(grounding, annotation, "A"), original)
+        for changed in (
+            lookup.replace("%3D", "%3d"),
+            lookup + "&extra=1",
+            lookup.replace("chunk%3Done", "source-item"),
+        ):
+            self.assertIsNone(native_original_url(grounding, annotation | {"url": changed}, "A"))
+        duplicate = native_grounding(
+            [call(json.dumps({"documents": [row]})), call(json.dumps({"documents": [row]}))]
+        )
+        self.assertEqual(native_original_url(duplicate, annotation, "A"), original)
+        conflicting_row = record(
+            url=lookup,
+            content=json.dumps(
+                {"id": "other-item", "content": "Other body.", "item_url": original + "-other"}
+            ),
+        )
+        conflicting = native_grounding([call(json.dumps({"documents": [row, conflicting_row]}))])
+        with self.assertLogs("knowledge_agent.web.services", level="WARNING") as logs:
+            self.assertIsNone(native_original_url(conflicting, annotation, "A"))
+        self.assertNotIn(original, "".join(logs.output))
+        for indices in (
+            {"start_index": -1},
+            {"end_index": 2},
+            {"start_index": True},
+            {"end_index": 0},
+            {"end_index": None},
+        ):
+            self.assertIsNone(native_original_url(grounding, annotation | indices, "A"))
+
+    def test_native_source_data_rejects_malformed_oversized_and_nested_wrappers(self) -> None:
+        lookup = "https://synthetic.search.windows.net/indexes/hr/docs/chunk?api-version=preview"
+        original = "https://synthetic.sharepoint.com/HR/Policy.pdf"
+        valid = {"id": "item", "content": "Body", "metadata_spo_item_weburi": original}
+        for content in (
+            "{broken",
+            json.dumps([valid]),
+            json.dumps(json.dumps(valid)),
+            json.dumps({"sourceData": valid}),
+            json.dumps(valid | {"id": ""}),
+            json.dumps(valid | {"content": None}),
+            '{"id":"item","content":"Body","content":"other","item_url":"private-canary"}',
+            '{"id":"item","content":NaN}',
+            "[" * 1000 + "0" + "]" * 1000,
+            "x" * (MAX_JSON_LENGTH + 1),
+        ):
+            with self.subTest(length=len(content)):
+                grounding = NativeGrounding(1, (record(url=lookup, content=content),))
+                with self.assertLogs("knowledge_agent.web.grounding", level="WARNING") as logs:
+                    self.assertIsNone(
+                        native_original_url(
+                            grounding, {"url": lookup, "start_index": 0, "end_index": 1}, "A"
+                        )
+                    )
+                self.assertNotIn(original, "".join(logs.output))
+                self.assertNotIn("private-canary", "".join(logs.output))
+
+    def test_native_source_data_rejects_untrusted_or_conflicting_original_urls(self) -> None:
+        lookup = "https://synthetic.search.windows.net/indexes/hr/docs/chunk?api-version=preview"
+        original = "https://synthetic.sharepoint.com/HR/Policy.pdf"
+        valid = {"id": "item", "content": "Body", "metadata_spo_item_weburi": original}
+        for fields in (
+            {"metadata_spo_item_weburi": "https://attacker.invalid/Policy.pdf"},
+            {"metadata_spo_item_weburi": original.replace("https:", "http:")},
+            {"metadata_spo_item_weburi": original.replace("https://", "https://user@")},
+            {"metadata_spo_item_weburi": original.replace(".com/", ".com:443/")},
+            {"metadata_spo_item_weburi": original + "#fragment"},
+            {"metadata_spo_item_weburi": original + "\n"},
+            {"item_url": original + "-other"},
+            {"item_url": None},
+        ):
+            with self.subTest(fields=fields):
+                grounding = NativeGrounding(
+                    1, (record(url=lookup, content=json.dumps(valid | fields)),)
+                )
+                self.assertIsNone(
+                    native_original_url(
+                        grounding, {"url": lookup, "start_index": 0, "end_index": 1}, "A"
+                    )
+                )
+        grounding = NativeGrounding(
+            1, (record(url=lookup, content=json.dumps(valid | {"item_url": original})),)
+        )
+        self.assertEqual(
+            native_original_url(grounding, {"url": lookup, "start_index": 0, "end_index": 1}, "A"),
+            original,
+        )
+
     def test_native_records_do_not_require_original_file_uris(self) -> None:
         rows = [record(), record(id="native-1", content="Second chunk.")]
         with self.assertLogs("knowledge_agent.web.grounding", level="INFO") as logs:

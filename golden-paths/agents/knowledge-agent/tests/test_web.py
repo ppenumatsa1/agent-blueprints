@@ -539,6 +539,89 @@ class WebBoundaryTests(TestCase):
 
     @patch("knowledge_agent.web.services.AIProjectClient")
     @patch("knowledge_agent.web.services.token")
+    @patch("knowledge_agent.web.views.documents", return_value=[])
+    def test_native_serialized_source_data_renders_only_exact_sdk_bound_original_links(
+        self, documents: Mock, token: Mock, project: Mock
+    ) -> None:
+        runtime = project.return_value.__enter__.return_value.get_openai_client.return_value
+        runtime = runtime.__enter__.return_value
+        runtime.conversations.create.return_value.id = "synthetic-conversation"
+        markers = ["\u30100:1\u2020source\u3011", "\u30100:2\u2020source\u3011"]
+        text = f"First claim {markers[0]}. Second claim {markers[1]}."
+        rows = []
+        annotations = []
+        for index, marker in enumerate(markers):
+            lookup = (
+                "https://synthetic.search.windows.net/indexes/hr/docs/"
+                f"chunk%3D{index}?$select=id%2Ccontent%2Cmetadata_spo_item_weburi"
+                "&api-version=2026-11-01-preview"
+            )
+            rows.append(
+                {
+                    "id": f"native-{index}",
+                    "url": lookup,
+                    "metadata": "opaque",
+                    "content": json.dumps(
+                        {
+                            "id": f"source-{index}",
+                            "content": "Synthetic supporting source passage.",
+                            "metadata_spo_item_name": f"Synthetic policy {index}.pdf",
+                            "metadata_spo_item_weburi": (
+                                f"https://synthetic.sharepoint.com/HR/Policy{index}.pdf"
+                            ),
+                        }
+                    ),
+                }
+            )
+            annotations.append(
+                {
+                    "type": "url_citation",
+                    "title": f"<em>Native title {index}</em>",
+                    "url": lookup,
+                    "start_index": text.index(marker),
+                    "end_index": text.index(marker) + len(marker),
+                }
+            )
+        tool = McpCall.model_validate(
+            {
+                "type": "mcp_call",
+                "id": "native-call",
+                "server_label": "knowledge",
+                "name": "knowledge_base_retrieve",
+                "arguments": '{"query_variants":["Question"]}',
+                "status": "completed",
+                "output": json.dumps({"documents": rows}),
+            }
+        )
+        message = ResponseOutputMessage.model_validate(
+            {
+                "id": "message",
+                "role": "assistant",
+                "type": "message",
+                "status": "completed",
+                "content": [{"type": "output_text", "text": text, "annotations": annotations}],
+            }
+        )
+        runtime.responses.create.return_value = SimpleNamespace(
+            status="completed", output_text=text, output=[tool, message]
+        )
+        with self.assertLogs("knowledge_agent.web.grounding", level="INFO") as logs:
+            response = self.client.post("/", {"question": "Question"})
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, text)
+        for index in range(2):
+            self.assertContains(
+                response, f'href="https://synthetic.sharepoint.com/HR/Policy{index}.pdf"'
+            )
+            self.assertContains(response, f"&lt;em&gt;Native title {index}&lt;/em&gt;")
+        self.assertNotContains(response, "synthetic.search.windows.net")
+        self.assertNotContains(response, "Synthetic supporting source passage")
+        self.assertNotIn("Policy", "".join(logs.output))
+        self.assertNotIn("sharepoint", "".join(logs.output))
+        runtime.responses.create.assert_called_once()
+
+    @patch("knowledge_agent.web.services.AIProjectClient")
+    @patch("knowledge_agent.web.services.token")
     def test_native_url_citations_are_safe_and_other_annotations_are_not_links(
         self, token: Mock, project: Mock
     ) -> None:

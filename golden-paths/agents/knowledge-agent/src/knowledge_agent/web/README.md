@@ -156,12 +156,29 @@ The observed named-agent IQ adapter returns `documents` containing native
 record IDs and supporting content. This envelope distinguishes a valid
 nonempty retrieval from an empty result; original-file URLs are not an answer
 gate. Record URLs, serialized metadata, document IDs, model-written markers,
-filenames, and passages are never promoted to SDK citation annotations.
+filenames, and passages never create SDK citation annotations.
+For the observed native serialized-source-data shape, a completed SDK
+`url_citation.url` can exactly match native `documents[].url` values.
+With a nonblank annotation title and valid text span, the app strictly
+decodes each matching record's `content` once as a bounded JSON object
+with nonempty `id` and `content` fields. Only the known top-level
+`metadata_spo_item_weburi` and `item_url` fields can supply an original link.
+Each supplied URI must pass the existing SharePoint-host HTTPS policy, and
+all matching records and their fields must agree on exactly one original
+URI. Repeated records with that same binding follow the existing link
+deduplication. No metadata recursion,
+marker/ID/title/ordinal join, URL construction, lookup, or extra credential
+is involved. Conflicting record URL matches, malformed or oversized JSON,
+double-encoded/nested wrappers and conflicting or untrusted original URIs
+yield no mapped link; source-decoding and ambiguous-binding warnings contain
+fixed reasons only. The answer, native marker text and annotation title remain
+unchanged. This adaptation does not infer a link for an unannotated record.
 
 That describes application rendering behavior, not acceptance. For this
 task's K01-K04 cases, require usable genuine native links to the exact original
 SharePoint items; a KB/MCP fallback link alone does not meet the stated
-requirement. The adapter's current evidence does not establish those bindings.
+requirement. Synthetic SDK-shaped regression tests establish the adaptation's
+local behavior, not deployed employee citation or authorization acceptance.
 
 Links require actual `url_citation` annotations on completed SDK response
 messages. The allowed targets are the configured SharePoint host or, when
@@ -176,7 +193,7 @@ index's native citation may point to its KB MCP endpoint rather than a file.
 No annotation means no supported link, not an unavailable answer. Native inline
 reference markers remain unchanged and are never guessed into links.
 
-Annotation-only link rendering is this application's selected safe path, not a
+SDK-annotation-bound link rendering is this application's selected safe path, not a
 claim that the platform supports no other citation contract. The first-party
 [IQ connection guide](https://learn.microsoft.com/azure/foundry/agents/how-to/foundry-iq-connect)
 documents native message/search/source markers and KB MCP fallback URLs, but
@@ -185,10 +202,11 @@ The [raw MCP contract](https://learn.microsoft.com/azure/search/agentic-retrieva
 instead shows JSON records with `ref_id` under text content, without the REST
 retrieve action's separate references array. Those distinct contracts must not
 be conflated. Retained structural evidence cannot establish how the adapter's
-record IDs or source-group indices bind to answer markers. Supporting another
-native mapping requires that documented binding and corresponding native
-evidence; marker ordinals, source-name matching, guessed IDs, or a common KB
-URL attached to every marker do not supply it.
+record IDs or source-group indices bind to answer markers. The serialized
+source-data adaptation above instead uses the observed exact unique
+annotation-URL/document-URL binding; it does not interpret opaque
+`documents[].metadata` as source data. Marker ordinals, source-name matching,
+guessed IDs, or a common KB URL attached to every marker do not supply a binding.
 
 Completed empty native output produces the fixed message "I couldn't find
 accessible information for that question" without protected document names.

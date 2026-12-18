@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from collections.abc import Callable
+import logging
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Literal
 from urllib.parse import SplitResult, quote, urlsplit
@@ -24,8 +25,14 @@ from knowledge_agent.web.diagnostics import (
     summarize_native_annotations,
     summarize_native_source_references,
 )
-from knowledge_agent.web.grounding import native_grounding
+from knowledge_agent.web.grounding import (
+    NativeGrounding,
+    native_citation_sources,
+    native_grounding,
+)
 from knowledge_agent.web.identity import DelegatedCredential, DownstreamConsentRequired, token
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -83,6 +90,39 @@ def citation_url(value: object) -> tuple[str, Literal["original_file", "knowledg
     ):
         return None
     return value, "knowledge_base"
+
+
+def native_original_url(
+    grounding: NativeGrounding | None, annotation: Mapping[str, object], text: str
+) -> str | None:
+    if grounding is None:
+        return None
+    url = annotation.get("url")
+    start, end = annotation.get("start_index"), annotation.get("end_index")
+    if (
+        not isinstance(url, str)
+        or _safe_https_parts(url) is None
+        or type(start) is not int
+        or type(end) is not int
+        or not 0 <= start < end <= len(text)
+    ):
+        return None
+    urls: set[str] = set()
+    for source in native_citation_sources(grounding, url):
+        source_urls: set[str] = set()
+        for key in ("metadata_spo_item_weburi", "item_url"):
+            if key in source:
+                original = source_url(source[key])
+                if original is None:
+                    return None
+                source_urls.add(original)
+        if len(source_urls) != 1:
+            return None
+        urls.update(source_urls)
+    if len(urls) > 1:
+        logger.warning("Native citation rejected: conflicting document URL bindings.")
+        return None
+    return next(iter(urls)) if len(urls) == 1 else None
 
 
 def annotation_url_observation(value: object) -> tuple[UrlHostClass, bool]:
@@ -267,6 +307,14 @@ def answer(
                         continue
                     source = citation_url(annotation.get("url"))
                     title = annotation.get("title")
+                    if (
+                        source is None
+                        and isinstance(title, str)
+                        and title.strip()
+                        and isinstance(text := content.get("text"), str)
+                        and (original := native_original_url(grounding, annotation, text))
+                    ):
+                        source = original, "original_file"
                     if source and isinstance(title, str) and title.strip():
                         url, kind = source
                         citation = Document(title, url, kind)
