@@ -414,6 +414,14 @@ are not all established; Primary is explicitly deferred.
 No 403, JSON-empty wrapper,
 resource-proof artifact, or new acceptance gate is imposed.
 
+A later fresh native HR pair attempt (December 18, 16:15:59-16:22:18Z) did not
+produce a verdict. Employee A's silent authentication succeeded, but Employee
+B's browser callback wait timed out (`auth_timeout`) because the interactive
+sign-in was interrupted, and the run stopped as `STOPPED_USER_AUTH` with zero
+POST attempts, no retries and no model calls. No retrieval was sent, so it
+adds no HR positive or negative result, and no MFA, consent or permission
+cause is inferred. The older incomplete-receipt qualification above is
+unchanged (private, hash-recorded: `KA-IQ-HR-PAIR-1`).
 Two later **actual native client** observations extend the component evidence:
 `native-a-denies-1` (December 18, 14:36-14:39Z) used Employee A's own Search
 token and the committed K02 (121-character) and K03 (262-character) questions.
