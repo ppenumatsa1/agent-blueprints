@@ -229,10 +229,31 @@ preserved environments or deleting a broad subscription/resource inventory.
 
 Implementation has progressed beyond the original planning checkpoint; current
 observations and remaining implementation/live gaps are recorded separately in
-[verification evidence](../verification/README.md). Deployment, native evaluations,
-telemetry export and independent live acceptance remain **unverified**.
-The target's documented CA incompatibility stops dependent indexed-SharePoint
-provisioning. Provisioning-client consent/sign-in, native Teams citations and
+[verification evidence](../verification/README.md) and the
+[core acceptance report](../verification/core-acceptance-report.md).
+
+**Observed, bounded.** An isolated web candidate was deployed beside the
+unchanged serving deployment. Against it, the dedicated fixture's native
+indexed sources and knowledge base answered selected actual employee web flows,
+and selected telemetry windows and one single-row native groundedness
+evaluation were stored. These are selected-flow observations, not acceptance of
+every case: K03 is unverified, and K01, K02, K04, K05, K07, K08 and K09 are
+partial (including a failed web owner-recall check).
+
+**Still unverified.** Full K01-K09 acceptance, the native evaluation set,
+per-request token attribution and the error path, and any reproducible rebuild
+from the committed source and infrastructure onto a clean target (the
+fixture's SharePoint site, libraries, uploads and permissions were set up
+administratively). The primary user is deferred because the tenant's sharing
+policy rejected that grant, and it was not changed. Teams, Voice and long-term
+memory remain deferred.
+
+The documented Conditional Access support limit remains a standing caveat for
+indexed SharePoint in this tenant. No service-side CA failure was observed, and
+native application-credential indexer runs completed for the fixture libraries,
+but that does not establish CA-enabled support; any new or extended indexed
+SharePoint provisioning still needs the compatibility check and no policy is
+weakened. Provisioning-client consent/sign-in, native Teams citations and
 exact voice delegation remain unresolved. No Phase 1 item is waived.
 
 ## Source references
