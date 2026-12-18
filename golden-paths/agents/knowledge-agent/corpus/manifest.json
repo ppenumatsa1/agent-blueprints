@@ -1,0 +1,93 @@
+{
+  "status": "source-ready-not-live-ingestion",
+  "required_document_count": 6,
+  "missing": [],
+  "documents": [
+    {
+      "name": "hr-employee-handbook.pdf",
+      "department": "HR",
+      "source": "https://raw.githubusercontent.com/Azure-Samples/azure-search-openai-demo/6ea003962ea1bd3569eaf0c7d78bc5a111da9219/data/employee_handbook.pdf",
+      "source_sha256": "e0fc3f863335820f7eb08f11db21bacd52f93e09910fb67bc346556c6faf869d",
+      "transform": "unchanged",
+      "output_sha256": "e0fc3f863335820f7eb08f11db21bacd52f93e09910fb67bc346556c6faf869d",
+      "license": "MIT",
+      "license_url": "https://raw.githubusercontent.com/Azure-Samples/azure-search-openai-demo/6ea003962ea1bd3569eaf0c7d78bc5a111da9219/LICENSE",
+      "features": ["digital-text-pdf", "synthetic-company-policy"],
+      "synthetic_evidence": "Page 2 explicitly identifies language-model-generated demonstration information."
+    },
+    {
+      "name": "hr-benefit-options.pdf",
+      "department": "HR",
+      "source": "https://raw.githubusercontent.com/Azure-Samples/azure-search-openai-demo/6ea003962ea1bd3569eaf0c7d78bc5a111da9219/data/Benefit_Options.pdf",
+      "source_sha256": "a242b97281efc72e1b691a3a3eb545d21e1566d3837381693d1ea0dbb26370b7",
+      "transform": "unchanged",
+      "output_sha256": "a242b97281efc72e1b691a3a3eb545d21e1566d3837381693d1ea0dbb26370b7",
+      "license": "MIT",
+      "license_url": "https://raw.githubusercontent.com/Azure-Samples/azure-search-openai-demo/6ea003962ea1bd3569eaf0c7d78bc5a111da9219/LICENSE",
+      "features": ["digital-text-pdf", "synthetic-benefit-policy"],
+      "synthetic_evidence": "Page 2 explicitly identifies language-model-generated demonstration information."
+    },
+    {
+      "name": "finance-scanned-invoice.pdf",
+      "department": "Finance",
+      "source": "https://raw.githubusercontent.com/Azure-Samples/azure-ai-content-understanding-assets/a95f72af368895292263f4981a4a0cf81c519a01/document/invoice.pdf",
+      "source_sha256": "4da941f20655cb852986df272a22f66aff47c97a18b103a1e8e44641cf581642",
+      "transform": "raster-144dpi",
+      "source_pages": [1],
+      "output_sha256": "960dde5e4eed9e8b324615184bddd3ab19e925069bcc7ca9aed713bd87673af2",
+      "license": "MIT",
+      "license_url": "https://raw.githubusercontent.com/Azure-Samples/azure-ai-content-understanding-assets/a95f72af368895292263f4981a4a0cf81c519a01/LICENSE.md",
+      "features": ["scan-only-pdf", "financial-tables"],
+      "synthetic_evidence": "First-party sample uses Contoso and placeholder street addresses. Visually inspected invoice INV-100; total 110.00 and amount due 610.00 are distinct fields."
+    },
+    {
+      "name": "finance-scanned-bank-statement.pdf",
+      "department": "Finance",
+      "source": "https://raw.githubusercontent.com/Azure-Samples/azure-ai-content-understanding-assets/a95f72af368895292263f4981a4a0cf81c519a01/document/mixed_financial_docs.pdf",
+      "source_sha256": "dacd225d4af0cb0ca4357af2cfcb5a777ab5e356f2c4aff0d6f12e69f5656361",
+      "transform": "raster-144dpi",
+      "source_pages": [2, 3],
+      "output_sha256": "68e187c8208322ac4ff9ae2438fbf93a7a1613780b4b7a3a931ea769b15cf430",
+      "license": "MIT",
+      "license_url": "https://raw.githubusercontent.com/Azure-Samples/azure-ai-content-understanding-assets/a95f72af368895292263f4981a4a0cf81c519a01/LICENSE.md",
+      "features": ["scan-only-pdf", "financial-tables", "multi-page-table"],
+      "synthetic_evidence": "Source page 3 explicitly says all data is fictitious and for design/testing. Only statement pages are retained; the unrelated loan application is excluded."
+    },
+    {
+      "name": "operations-epm-manual.docx",
+      "department": "Operations",
+      "source": "https://raw.githubusercontent.com/microsoft/sql-server-samples/f0c567a6bd948c94685f3b7fbe6fedbebfe1c883/samples/features/epm-framework/5.0/EPM%20Configuration%20Documentation%20v5.docx",
+      "source_sha256": "b5895e40fb0e8316843b123f76e22afa6a32de9412b3bad78fcc40e61b604152",
+      "transform": "unchanged",
+      "output_sha256": "b5895e40fb0e8316843b123f76e22afa6a32de9412b3bad78fcc40e61b604152",
+      "license": "MIT",
+      "license_url": "https://raw.githubusercontent.com/microsoft/sql-server-samples/f0c567a6bd948c94685f3b7fbe6fedbebfe1c883/license.txt",
+      "features": ["office-docx", "illustrated-operations-manual", "demo-server-hierarchy-diagram", "ordered-procedure"],
+      "synthetic_evidence": "First-party sample's illustrated Registered Servers tree uses WIN2008 demo instances, not customer business records. The seven embedded screenshots were inspected; image1.png shows the Development/Production/SOX hierarchy and image4.png illustrates selecting data-source Properties. This is a hierarchical diagram, not an architecture or flow diagram. This historical SQL sample is test content, not current operational guidance.",
+      "office_verification": {
+        "images": 7,
+        "text": ["Set up Central Management Server", "SQL Server management database to archive policy evaluation results"],
+        "image_sha256": {
+          "word/media/image1.png": "dd0f15eed4c0a7350b3fc01b1c792d846e7bf4aa3afe47f73fe068484e146aee"
+        }
+      }
+    },
+    {
+      "name": "operations-guest-wifi-procedure.docx",
+      "department": "Operations",
+      "source": "https://raw.githubusercontent.com/microsoft/agent-academy/848e4c6e6ee4b58db37260e7f384735a0556a3b7/docs/recruit-nextgen/04-build-a-custom-agent/assets/WordFile/Contoso_Guest_WiFi_Connection_Guide.docx",
+      "source_sha256": "a7048f7c56aa5d52f1720b2fd2cd4a15ba8a50ebd61ccf27f88efa8e5fdfaa20",
+      "transform": "unchanged",
+      "output_sha256": "a7048f7c56aa5d52f1720b2fd2cd4a15ba8a50ebd61ccf27f88efa8e5fdfaa20",
+      "license": "MIT",
+      "license_url": "https://raw.githubusercontent.com/microsoft/agent-academy/848e4c6e6ee4b58db37260e7f384735a0556a3b7/LICENSE",
+      "features": ["office-docx", "synthetic-company-procedure", "ordered-procedure"],
+      "synthetic_evidence": "Fictional Contoso guest network; credentials are placeholders provided by its IT team. The actual document contains sequential connection instructions and a four-hour session limit, with no embedded images. Operations visual coverage is provided by the separate EPM manual, not attributed to this guide. Original duplicated step numbering is preserved.",
+      "office_verification": {
+        "images": 0,
+        "text": ["Contoso Guest Wi-Fi Connection Guide", "Contact the Contoso IT team", "time limit of 4 hours per session"],
+        "image_sha256": {}
+      }
+    }
+  ]
+}

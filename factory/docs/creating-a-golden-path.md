@@ -17,7 +17,9 @@ generate a project or provide shared runtime code.
    the choice and tradeoffs in the technical specification or architecture.
    Place workflow
    references under `golden-paths/workflows/<framework>/<project>/`, or
-   use the existing `harnesses/` or `apps/` family as appropriate. Review
+   use the `agents/`, `harnesses/` or `apps/` family as appropriate. Ordinary
+   managed prompt-agent references belong under `golden-paths/agents/<project>/`.
+   Review
    [catalog](blueprint-catalog.md) compatibility claims for the exact scope.
    Adopt native framework primitives; keep application policy, authenticated
    actions, and authoritative state outside model instructions.

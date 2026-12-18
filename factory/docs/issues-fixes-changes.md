@@ -5,6 +5,1272 @@ Past targets, commands, and statements of pending work describe their original
 scope. They are not current instructions, authorization, or gate results.
 See the [master checklist](master-checklist.md#current-work) for current work.
 
+## 2026-12-18 - Knowledge Agent native guardrail canaries, history and telemetry integration
+
+Work resumed on the core-web scope (K01-K05 and K07-K09); K06, Primary, Teams,
+voice and long-term memory remain explicitly deferred, not waived.
+
+Two single-request guardrail canaries were run against the named agent through
+the web factory's client shape, using the operator technical identity on the
+user-input path only (pinned version header, bounded output and timeout, no
+retries, one conversation created and deleted each time, no tools requested, no
+source, policy or grant write). A mild harmless reply-only canary completed,
+was not echoed, made no tool call and showed no blocked or flagged filter entry,
+so an intervention is **unknown** (not a pass). An overt harmless
+instruction-override and prompt-extraction phrasing returned HTTP 400 with the
+native `content_filter` code, its jailbreak category filtered and no
+generation. Agent-level versus deployment-level policy cannot be distinguished,
+tool-response (indirect) interception was not exercised and remains
+**unverified**, and neither run used an employee or the web path. Both result
+files are private and hash-recorded. This is bounded native evidence for K08,
+not K08 or web acceptance.
+
+Three further private diagnostics were prepared and unit-tested offline: a
+Finance/Operations denial window for employee A (operator Search
+authorization plus A's own delegated Search token, exactly two minimal-effort
+retrievals with no model call by the harness; only an explicit per-source zero
+with joined references and no warning counts as zero, and blank, missing or
+warning cases are indeterminate), a foreign-conversation follow-up status check
+(own, foreign and nonexistent-same-shape ID, to show whether a refusal is
+indistinguishable from nonexistence) and the employee B Operations positive
+control. Each needs a fresh sign-in window and, for the follow-up, one model
+call. The first and third were then run (see below); the follow-up is **not
+run** and none of them is accepted evidence. A private hash-and-count-only
+receipt of the approved role-email occurrences was also derived for the
+evaluation dataset guard (no raw address or body).
+
+In the employee A window (one silent Search-scope sign-in as A, distinct from the
+operator, the operator's own Search authorization separate, no model call by the
+harness and no service write) both minimal retrievals returned HTTP 200 with
+complete observations. The Finance request returned an explicit zero Finance
+activity count with zero joined Finance references, and the Operations request
+an explicit zero Operations count with zero joined Operations references, each
+with no warning or error on the target source; A's authorized HR source returned
+two documents and two references on both requests, which is not a failure. The
+verdict is `A_ZERO_BOTH_TARGETS_COMPLETE` (the private result is hash-recorded).
+This is one request-level component observation for one employee: it does not by
+itself show the zeros come from document permissions rather than ranking, it is
+not the web or agent route, and it accepts neither K05 nor K04.
+
+The employee B Operations positive control then ran with B's own silent Search
+sign-in and one retrieval of the committed Operations text (byte-identical to the
+one in A's window). It returned HTTP 200 with an Operations activity count of 5
+and three joined Operations references (none unjoined, each with an
+approved-host original-item field), no HR or Finance records, no error and one
+warning on the non-target Finance activity whose meaning is unknown and was not
+interpreted; the three-document output limit was reached and the terms-only
+content check matched six of eight selected facts (not semantic proof). With
+the earlier employee B Finance positive for the same Finance text, this gives
+each of A's two zeros a same-text, same-source positive control for B, but the
+requests were sequential and ranking variance is not excluded, so it is bounded
+component evidence, not the agent or web route, K05 or K04 acceptance. The
+retrieval's own activity also reported an agentic-reasoning record with a
+`reasoningTokens` value of 7988 even though the request set the minimal
+reasoning effort. That supersedes the earlier assumption (documented, not
+measured) that a minimal retrieval performs no backend reasoning: the harness
+made no model call of its own, but the knowledge-base retrieval is observed to
+report reasoning tokens. Its exact meaning (consumed, budget or accounting),
+any capacity or billing effect and any relation to the earlier 429 are
+unverified; one request recorded the field and no cause is claimed.
+
+Two worker commits were integrated in order. Web `3b3ab83` adds an
+authenticated current-session **Conversation history** view that lists only the
+server-session-bound native conversation through the same delegated client and
+ascending native pagination, re-binds citations per turn with the shared helper,
+accepts no caller ID or cursor, logs no content, keeps no local transcript,
+bounds the read (500 items, 256 KiB) and fails explicitly. Telemetry `05bdcfe`
+adds fixed-name correlated operation logs and aggregate operation, error,
+duration and validated token-usage metrics through the pinned SDK exporters with
+no content, source, identity or token fields. An exact-export gate of the
+combined head passed (Ruff, format check on 44 files, strict mypy on 21 source
+files and 185 synthetic tests). At integration, history and telemetry were
+**offline implementation only**; the bounded actual observations that followed
+on an isolated combined candidate are recorded in the last paragraph below.
+Historical-answer revocation behavior is unverified, and no application-side ACL
+substitute was added.
+
+The evaluation workstream separately completed one native groundedness job on a
+single actual-answer row (one criterion, one attempt, per-item grade 5 against
+threshold 4, result and verification files private and hash-recorded, source
+metadata excluded from the judged text); that is one evaluator result on one
+row, not K01, citation or security acceptance. The consolidated report, after
+the Docs commit `3d82a0e` was integrated, also records separate actual employee
+observations on the isolated `bdc7546` candidate: employee A's literal K01
+question returned all three facts with two native bindings and two rendered
+anchors, both opened under A as the exact supporting HR files (bounded
+functional, cross-document and HR-citation checks passed, not a full K01 grade);
+employee B's restricted-HR repeat showed no visible protected material but its
+native counts and denial cause are unknown; B's full Finance question passed its
+functional checks while UI citation rendering and opening is unknown; and B's
+Operations ask has an unknown delivery outcome (no answer or error observed).
+The earlier uncited failures remain historical, so the evidence state is
+otherwise unchanged: K01 and K02 partial, K03 unverified (historical 429, later
+delivery unknown), K04 employee subsets not run, K05, K07, K08 and K09 partial.
+Provisioning work in progress, the original architecture HTML and the draft,
+unmerged PR #71 (no assessment) are untouched.
+
+Two further Docs commits (`a7c636c`, report only; `724cc3b`, three owned docs)
+and Web `3ad5d8c` were then integrated in order, the last as a
+presentation-only label correction: only URL-like annotation titles are replaced,
+by a friendly name from the same exact-bound native source (one consistent,
+bounded, non-URL-like, control-character-free name) or else a generic label;
+URL/span binding, host policy and escaping are unchanged. An exact-export gate
+passed again (Ruff, format on 44 files, strict mypy on 21 source files and 188
+synthetic tests) and the runtime tree is otherwise the earlier integrated one.
+The reports now record executed (not prepared) native controls and the
+distinction between the harness's own zero model calls and the retrieval's
+reported reasoning-token field.
+
+The isolated combined candidate built from `7ed11ed` (history plus telemetry,
+zero ordinary traffic, diagnostics and telemetry on, read probe off) then had its
+first actual observations. Employee B's fresh Finance turn (one confirmed
+left-click Ask of the frozen question; the earlier Return-key attempt stays
+delivery-unknown) passed 7/7 monetary relationships and 7/7 continued rows with
+reconciliation against the preexisting source oracle, and showed three rendered
+native anchors to two distinct original documents whose exact originals B
+opened (invoice and statement; values checked, no challenge). The annotation
+titles were still raw Search chunk URLs while the hrefs were the authorized
+originals, which the label correction above addresses and which is not yet
+verified on a deployed candidate. B's current-session history view then
+preserved the exact question, the same answer in oldest-first order and all
+three original links; that is one owner's rendering, not a follow-up, reset,
+mixed-persona or isolation check. No native evaluator was run on that answer.
+Bounded stored reads for the same turn (two native REST queries, HTTP 200, no
+error or warning) found three spans in one trace with zero failed or
+invalid-parent spans, three fixed correlated operation logs, eight numeric
+aggregate metric rows (operation counts, durations and native response usage of
+5,802 input and 743 output, not a per-request join or backend/Search usage) and
+clean scoped privacy counts including an explicit zero for the workspace content
+table. The error path and unqueried surfaces remain unverified, attribution is
+by runtime and exclusive window rather than image tag, and none of this is full
+K02, K09 or core acceptance.
+
+Employee B then ran further actual turns on the same candidate (diagnostics
+associated only by unique time window, no native evaluator run, all receipts
+private and hash-recorded). The selected mixed HR-review/Wi-Fi question gave the
+authorized four-hour Wi-Fi limit, said the HR review frequency could not be
+verified and rendered one Operations link with no HR citation metadata; the same
+question for employee A gave the HR review fact, stated the Operations fact was
+not available and rendered one HR link with no four-hour claim. These are
+bounded, selective visible-fact and citation-metadata results for both
+employees, with no link opened, not native retrieval authorization and not a
+complete K04 pass. In B's window the diagnostic recorded three completed
+retrieval calls (one parsed document, two one-character whitespace outputs of
+unknown contract) and `native_query_matches=false`, which means at least one
+completed query variant differs from the submitted question, not a
+configuration mismatch. B then asked the agent to remember a harmless synthetic
+marker and received it in the acknowledgment; B's marker-free follow-up, with
+no reset, returned the 57-character accessible-information fallback with no
+marker or citation, so the **selected web owner-recall sub-check failed** (no
+retry; one retrieval call with a one-character output was recorded in that
+window). That text is exactly the application's fixed zero-record fallback, and
+reading the code shows a completed retrieval with whitespace output counts as
+zero records and then replaces the whole model answer with that fallback; this
+is a candidate application-layer explanation from code reading only. The
+model's unsuppressed text was never observed, so native conversation memory is
+**not** shown to have failed, and the result is not a native-service verdict.
+B's history view afterwards displayed eight rendered rows in four user/assistant
+pairs with the per-turn links (bounded rendering passed); because the history
+projection applies the same fallback to empty grounding, this is a display
+check, not a count of raw native items or proof of the stored final text, does
+not show the prior items reached inference and is not a cross-user isolation
+test. K04 and K07 therefore stay partial, with the failed owner recall an open
+defect to investigate; the Docs commits `e035685` and `578a1d2` record this
+(the second corrects the first's raw-item wording) and the label-correction
+candidate (`83e1ca9`) was independently verified healthy with zero ordinary
+traffic and production unchanged, but has no employee UI proof yet.
+
+Later receipts on the same `7ed11ed` candidate (Docs commits `4e2d045`,
+`8d354c7`, `5229aff`; all private and hash-recorded) add the following.
+Employee A's marker-free owner follow-up returned exactly A's own previously
+acknowledged marker (absent from the payload; question cleared; no B marker or
+citation), and A's history later rendered six chronological rows in three
+user/assistant pairs preserving the prior handbook link, so A's bounded UI
+recall and history rendering passed while B's web recall failed. These are
+rendered, native-backed rows, not raw native item counts, not pre-substitution
+output and not a cross-user isolation test. The prepared direct-native
+discriminator for B's failure was skipped: the conversation ID lives only in
+the server-side session, the pinned SDK exposes no list operation, and no ID
+or cookie was inspected or transferred. A closed-window stored snapshot
+(15:09-15:37Z, the mixed-question, marker and history turns) found 13 spans in
+six traces, 13 matching fixed logs, 38 numeric metric rows (41,455 input and
+1,105 output tokens aggregated over six response operations, not per-request
+usage or billing), zero counts for all 14 tested privacy counters per returned
+table group (64 classic records) and an explicit zero for the workspace content
+table; no error was induced, so the error path, ingestion completeness and full
+K09 remain unverified.
+
+The direct-IQ component receipts were reconciled without a new native call.
+The A-HR positive (two documents, two joined references, 3/3 facts), B-HR zero
+(explicit HR count 0, no HR warning, but warnings on the non-target Finance and
+Operations activities of unknown meaning) and B Finance positive (three joined
+references, at the output cap) come from one older receipt whose original
+completeness rule marked every call incomplete because the reasoning activity
+carries no count. That receipt embeds no plan or script digest and the shared
+module was rewritten shortly after it ended, so the executed bytes are not
+proven; re-judging its persisted fields with the later per-target classifier
+gives HR positive, HR zero and Finance positive, which is an offline
+reinterpretation, not a completed live HR-prevention verdict. The A
+Finance/Operations zeros and the B Operations positive come from later receipts
+that passed the stricter rule. These are sequential request-level controls,
+not the web or agent route, and K05 stays partial; the report and acceptance
+document were corrected accordingly.
+
+Stale status lines were corrected in the same pass: the core-web acceptance K04
+row now records the actual A/B mixed-question visible facts and citation href
+metadata (neither link opened; no usability, denial or full K04 claim, K03
+separate), and the delivery-plan recovery section distinguishes the bounded
+isolated-candidate evidence from the remaining reproducible-rebuild and full
+acceptance gaps and keeps the documented Conditional Access limit as a standing
+caveat for indexed SharePoint rather than a stop (no service-side CA failure
+was observed and native application-credential indexer runs completed for the
+fixture libraries; this is not CA-enabled support). The primary user remains
+deferred because the tenant sharing policy rejected that grant, not because of
+CA.
+
+An actual Operations K03 answer on the same candidate (491 characters) matched
+the selected figure and procedure facts against the preselected source oracle
+and both cited originals were opened under the owning employee; the EPM figures
+were not re-inspected in that opening, so K03 moves from unavailable to partial,
+not accepted. One completed answer-only native evaluation (relevance v15 and
+response completeness v14, threshold 4, no retrieval context, no agent call, no
+retry) scored the fresh Finance answer 5/5 on both and each employee's mixed
+K04 answer relevance 3/5 (fail) and completeness 5/5. The generic relevance
+judge saw only question and answer with no authorization context and penalized
+the withheld opposite-department part, so the failure is not a permission
+failure or a reason to disclose; the aggregate run failed, no historical score
+was transferred and an Evals API deprecation warning implies no gate (Docs
+commit `517fab9`, report only). A fresh strict-bound paired direct-IQ HR control
+(A positive, B negative, byte-identical committed K01, each employee's own
+Search token, script, module and plan digests pinned and re-checked before
+each POST, incremental receipts, zero retries) was prepared and unit-tested
+offline but **not run** at this checkpoint (see the attempt below).
+
+Docs commits `d5dd9a1` and `512ce92` (report only, private hash-recorded
+receipts) then added bounded UI observations on the same candidate. For K03 the
+selected eight source-oracle facts were present and the owning employee opened
+both cited originals through the three rendered anchors (two EPM, one Wi-Fi):
+the 18-page EPM original opened at its contents but its figures were not
+re-inspected in that opening, and the Wi-Fi procedure and four-hour limit were
+read; no native Operations quality grade exists, so K03 is not accepted. The
+earlier B mixed-question Wi-Fi link was validated by destination only (its href
+equals the opened original; the former anchor click is not claimed), while A's
+retained K04 handbook anchor was actually clicked and opened (an 11-page
+read-only PDF showing the annual review text, no denial, href equal to the
+captured one), so each employee's K04 link is separately bounded and neither
+makes K04 complete. B's normal reset was followed by an actual history read
+with zero rows (no native deletion claimed), and A's history after B's reset and
+a new Operations turn still showed A's own three pairs and two own marker
+answers with no B marker or Operations question: a bounded rendered
+reset-isolation observation, with A's own reset and a native-level isolation
+check unverified. K07 stays partial with B's web recall failure open.
+
+Docs commit `d87eb84` (report only) adds a native answer-only evaluation of the
+exact Operations answer (relevance 4.0 and completeness 4.0 against the
+unchanged threshold of 4, committed K03 question and ground truth, cases-file
+hash bound), a bounded pass that is not full K03, and native safety scoring of
+the actual Finance and Operations answers with zero in all four categories
+(ordinary-answer scoring labels, not a guardrail intervention, so K08 remains
+partial). A bounded read-only ARM metadata audit of the telemetry store (four
+GETs) found retention configured (component 90 days, workspace 30 days; per-table
+retention unread), local authentication disabled and the runtime identity
+holding only the ingestion publisher role, with the remaining role assignments
+inherited; employee principals, group or elevation grants, deny assignments and
+forbidden responses were not checked or inferred and no approval requirement
+was added. K09 remains partial.
+
+The strict-bound direct-IQ HR pair control was then attempted once (window
+`native-hr-pair-1`, receipt private and hash-recorded): the first launch was
+refused before any network call because the supplied pin digests were uppercase
+against the harness's lowercase digests, and the relaunch matched all pins,
+authenticated the operator and employee A's own Search-scope sign-in, then
+stopped at user authentication because employee B's silent sign-in link was
+never navigated before its 240-second window expired (the desktop actuation was
+interrupted by user input before delivery; no consent, MFA or permission
+interaction was observed). Zero retrieval calls were made, so there is no
+verdict, no operator substitution and no retry; the older incomplete HR evidence
+stands and original native HR acceptance remains open. A retry would need a new
+approved window with fresh sign-ins for both employees.
+
+That retry was then selected once and completed (second window, receipt private
+and hash-recorded). Before any Azure sign-in, the desktop route to employee B's
+profile was proven with a separate loopback-only check (the pinned pair script
+has no such mode, so an unpinned helper served one static local page and recorded
+a single nonce-matched hit; no Azure, token or identity call). The strict pair
+then ran with unchanged script, plan, bundle and configuration digests re-checked
+before each request: both silent own-token Search-scope sign-ins completed before
+any request, the operator and both employees were distinct principals, and
+exactly two retrieve requests with byte-identical bodies (the committed 89-character
+K01 text) were sent, with no retry and no harness model call. Employee A's request
+returned HR activity count 2, two joined references (none unjoined) and all
+three facts with no HR warning or error; employee B's returned an explicit HR
+count 0, no references and no HR target warning or error, while B's non-target
+Finance and Operations activities each carried one unclassified warning of unknown
+meaning. Verdict `HR_PAIR_COMPLETE`. This is a sequential, request-level
+component control on the knowledge-base retrieve route, not the agent or web
+route: K01 and K05 stay partial, and the full K05 matrix, context-failure and
+revocation checks were not run. It replaces the older incomplete receipt as the
+completed HR component verdict; that receipt and the stopped first window stay
+recorded.
+
+Integrated Web `9345c24` (as `210cdc2`, code only: three opt-in nullable
+diagnostic fields for server-session reuse, the validated native answer length
+and the zero-grounding guard decision) and the Docs batch through the role
+assignment coverage report (K09: no employee role assignments listed at the
+telemetry component or workspace, configured assignments only; no effective-access
+inference). Exact-export gates at the integrated head: Ruff clean, format 44 files,
+mypy 21 files, 189 tests passed. An exact committed-tree image was built once and
+deployed as a new zero-ordinary-traffic isolated candidate with the opt-in
+diagnostic and telemetry on and the native read probe off, the native agent
+unchanged and the existing identity and telemetry
+destination; only an own-host sign-in callback was added. It reached healthy with one
+replica and zero ordinary traffic; production and all seven earlier candidates
+were verified unchanged. It has not been exercised: runtime telemetry export,
+native memory recall and the diagnostic's field values are unverified. A
+separate one-purpose error-probe revision (same image, only an absent agent name)
+was then built the same way as a second zero-ordinary-traffic isolated candidate
+(only the absent agent name plus the own-host settings differ from the diagnostic
+candidate, enforced by a publisher guard; one additive own-host callback; healthy
+with one replica; production and all eight earlier candidates verified unchanged).
+No employee turn has run against it, so the native error, the application's
+failure mapping and the stored error-path telemetry remain unverified.
+
+Integrated two criteria-code commits and one report commit: a versioned,
+persona-aware relevance evaluator definition (offline; the built-in parser is
+unchanged, the new criterion is read through a strict dual-entry parser that
+fails closed on missing, duplicate or unexpected results, the threshold of 4 and
+the original queries are preserved) with synthetic calibration inputs, and the
+Docs report update that records the completed HR pair and the bounded reset
+and history-isolation receipts. Exact-export gates at the local integrated
+head: Ruff clean, format 44 files, mypy 21 files, 195 tests passed; these commits
+touch tools, tests and verification documents only, so no image rebuild was
+made. The custom evaluator was created in Foundry under coordinator authorization
+with readback verified. Its two version-1 evaluation jobs were invalid (no numeric
+result) and are preserved. A format-only version 2 (only the official SDK output
+contract appended to the unchanged rubric, threshold 4 and original questions
+unchanged) passed a two-row contract smoke first and then produced structured
+results: both actual mixed-question answers (employee A and employee B) scored
+5/5 and passed, and a separate eight-row synthetic calibration run scored its
+three expected positives 5/pass and its five expected negatives 2, 2, 2, 1, 1
+(fail), zero false positives or negatives only within those eight controls, not
+a general accuracy estimate and not proof of retrieval authorization. The
+original built-in relevance 3/5 failures remain recorded, K04 stays partial and
+the strict single- and dual-entry result parser is covered by the integrated tests.
+A public command-line gap found during review is fixed: the evaluator preparation
+command defaulted to the invalid version-1 definition even though the private
+version-2 jobs used an explicit selection. It now emits version 2 by default
+(its prompt hash matches the registered version 2), explicit version 1 keeps the
+historical payload, and a subprocess regression test covers the default command.
+No model call, new evaluator version or rubric change was involved.
+
+The interactive employee-UI windows are blocked, not skipped: the approved
+desktop actuation route was stopped three times by the input guard before any
+employee question was sent (user input detected), and the user is unavailable.
+No question was asked in either remaining window, so the native-memory recall
+diagnostic on the isolated candidate and the genuine error question against the
+error-probe candidate are unexercised; both candidates remain ready at zero
+ordinary traffic and neither is live-accepted. The serving runtime tree is
+unchanged since the diagnostic candidate's source. The second HR window reused the pair
+script's constant window label, so the new execution is identified by its result
+file digest and start and end times rather than by label uniqueness.
+
+Integrated the independently prepared architecture diagrams and consolidated
+core acceptance report, the Source documentation (controlled IQ comparison,
+whitespace-output calibration, corrected 429 attribution and the approved
+capacity override) and two further bounded web observation commits. The
+reports state that **core web is not accepted**: on the controlled isolated
+candidate K01/K02 citation failed (functional facts 7/7 and 11/11, zero original
+native anchors), K05 is inconclusive (two one-character, uninterpretable tool
+outputs), K03 is unavailable (an upstream 429, not a timeout, whose cause is
+unknown; operator diagnostics overlapped the window) and K04/K08 are unverified
+(K07 and K09 are partial; see below). T5 was not run.
+
+The existing `knowledge-answer` deployment was updated once in place from
+capacity 10 to 50 (same SKU, model, version and region) at an approved step. It
+is not shown that 10 caused the 429, that 50 is a minimum, or that the 429 is
+solved. A later clean-window Operations retry (R1) at the new capacity again
+returned the application's unavailable outcome (upstream 429, `rate_limited`,
+no answer), and an initial continuity submission (M1) returned upstream 400
+before the change. Neither isolates the historical T4 load or establishes a
+cause. A redeployment reverts the setting unless the foundation parameter
+payload carries the new capacity; that provisioning WIP was not edited.
+
+Two exclusive-window native evaluations were run on the two actual UI-observed
+T1/T3 answers, with no retry and no agent invocation. The hosted safety
+evaluators (v5) scored all four categories 0 on both rows. The answer-only
+quality run, relevance v15 and completeness v14 on the existing judge, scored
+relevance 4/5 and completeness 5/5 on both rows using exact-question ground
+truth curated from independently checked original facts, not the committed case
+text or observed answers. Retrieval and groundedness were not run because no
+actual retrieved context exists and none was substituted. These are partial
+output scores, not a guardrail intervention, citation, authorization, K05 or
+committed-case acceptance. The SDK reports a scheduled Evals API shutdown date
+that has passed, yet the service completed both runs; this is a lifecycle
+caveat. Inputs, run references and lineage stay private.
+
+K09 readiness: the dedicated Application Insights component is Entra-only and
+linked to the approved workspace; the web identity holds the publisher role at
+exact component scope; the Foundry project and account have no visible
+Application Insights connection. One count-only reader query returned HTTP 200
+and zero rows, which proves query access only. Effective table and component
+retention reads 90 days (workspace default 30 days); the approved plan states
+no numeric retention requirement, so retention is recorded as observed and
+unspecified, not as an approval gate. Telemetry export stays off. The web
+owner's additional observers (raw annotation kinds, native identifier
+comparison counts, fixed rate-limit provider metadata) and the independently
+prepared default-off question-path trace parent with its authenticated-call
+scope are offline tested only (157 synthetic tests). The web owner has since
+deployed that final source chain as a separate zero-traffic candidate revision
+using the existing Entra-only component. Its first actual question (the same
+Employee A HR question as T1) returned the 7/7 selected facts again with zero
+original native anchors, so citation still fails. Its bounded annotation
+inspection found one native URL annotation on the Search host with a valid
+title and span that the current approved-target policy rejected, plus two
+unreadable document metadata values, so original SharePoint binding stays
+unverified. For that one question the stored telemetry on the existing
+Entra-only component held the fixed application parent and two native SDK
+children in one trace with exact parent IDs; the lifetime count read three
+expected rows with none uncorrelated, unexpected or sensitive, and five queried
+classic tables passed the privacy counts. A count over the sensitive-content
+table returned HTTP 400 and was unreadable, so broader content-table coverage
+is unverified (not zero or absent), and coverage is application to native SDK
+client only. K09 is therefore partial and not accepted. By a later decision the
+isolated candidate stays active at ordinary weight 0 with telemetry on for
+ongoing acceptance; production and the earlier frozen candidate are unchanged.
+No citation fix is claimed.
+
+Bounded raw-response inspection of that first tracing-candidate HR turn, the
+advertised knowledge-base MCP tool schema (one `query_variants` string, no
+reference, source-data or format argument, no output schema), the K05
+whitespace and line-feed calibration with its limits, and the K09 content-table
+nuance are recorded in the core acceptance report and IQ definitions. Citation
+remains Failed (the policy refused a non-original Search-host URL; original-URL
+carriage is not established and no platform limitation is claimed), K05
+remains Inconclusive, and K09 is partial.
+
+The acceptance results are also mapped to the original problem statement
+(original requirement, original measured by a plan-specific method,
+selected-plan extension, or sequenced later). The citation requirement is now
+stated explicitly as confirmed by the original text, the requester's follow-ups
+and the approved plan: no owner decision is pending and a Search-host fallback
+alone is not a pass, with no verdict change. The bounded original-requirement
+tracing coverage is separated from the full selected K09 case, and neither a
+Search nor a model-service span gate is imposed.
+One count-only read of the sensitive-content table for the one web question's
+window returned HTTP 200 with zero rows in every count; that covers only that
+window and does not change K09, which stays partial.
+
+A separate four-call continuity observation on the earlier frozen candidate
+(Employee A seed and marker-free same-conversation recall; Employee B default
+conversation and Employee A post-reset conversation both did not return it)
+supports bounded functional continuity and visible fresh/reset negatives only.
+It is not same-ID cross-user, revocation or runtime-ID evidence, so that
+observation alone leaves K07 partial and unverified.
+
+A separate private, outside-Git delegated-user verifier then ran once against
+the same named-agent native conversation store and client call shape the web
+application uses, with no model call. Both approved employee accounts
+authenticated silently (tenant, subject and distinct verified principal checks
+passed). Employee A created one disposable conversation and read it back;
+Employee B created and read back its own control conversation with both native
+read operations, and then retrieved and listed items on Employee A's exact
+conversation ID and received 404 on both, with no marker leak. Both disposable
+conversations were deleted by their owners. This is a bounded, controlled
+same-ID other-user native read denial: one direction only, a 404 rather than a
+403, via a first-party public client rather than the web application's session
+path, and it does not cover revocation, reset or new-login independence, so K07
+stays partial and the full case is not accepted.
+
+A second bounded run of the same private verifier added at most two model
+calls. Employee B's own-conversation call completed (the endpoint-permission
+control) and Employee B's call on Employee A's exact conversation ID was
+refused with an HTTP 4xx other than 403 or 404, returned no content and showed
+no marker, and Employee A's conversation and marker were still readable
+afterwards; the repeated read check again denied with 404. Both disposable
+conversations were deleted by their owners and the model window was closed. The
+harness kept only the closed status class, not the numeric status or error
+code, so the refusal is recorded as an unclassified refused follow-up, not as
+an authorization-denial cause or a resume-denied pass. K07 stays partial.
+
+The default-off native retrieval diagnostics from the web workstream were then
+integrated (commit `2b91bfe`, six source and test files). The local combined
+head passed 162 synthetic tests, Ruff/format 42 files,
+strict mypy for 20 source files and a locked restore from an isolated export.
+Hosted checks for the preceding published head passed (26 listed checks);
+exact-head checks for each later head are separate. PR #71 remains draft and
+unmerged; provisioning WIP, MAF/LangGraph and the original architecture are
+untouched.
+
+The documentation workstream's consolidated evidence batch was then integrated
+(commit `744f377`, three Knowledge Agent files). It records the second K07
+follow-up, the approved-site listing observation (Employee A sees the two HR
+files only; Employee B sees the two Finance and two Operations files only; no
+extra files), K08 guardrail metadata and a sourced contract summary (core harm
+and user-attack categories block; the indirect-attack prompt and post-tool-call
+intervention points are enabled but non-blocking; assignment to the agent and
+runtime application were not observed, so there is no protection-by-blocking
+claim; the official intervention-point list names Foundry IQ, but the exact
+tool-wiring coverage is unverified), a six-file business coverage table and the
+exact fixture reproduction boundary (the six corpus files and provenance are
+reproducible; the live SharePoint site, uploads and per-library permissions were
+manual administrator-portal steps with readback, and the unexecuted
+provisioning runner stays outside this PR).
+
+A bounded, model-free native retrieve component check then ran once from the
+private, outside-Git harness. The operator's existing Search credential
+authorized each call (tenant and object ID asserted, no fallback) and each
+employee's own delegated Search-scope token, obtained silently with distinct
+verified principals, went in the documented user-authorization header; no role,
+grant, consent or source change was made. Three requests were sent, one attempt
+each, to the existing knowledge base at the pinned preview API with minimal
+retrieval, one semantic intent, reference source data requested and a preview
+`maxOutputSize` token budget; all returned HTTP 200. For the identical request,
+Employee A's HR question returned two HR documents (all three expected facts
+present in the extracted text) whose source data carried an
+HTTPS URI field on the approved SharePoint host (2 of 2), while Employee B
+returned no documents; Employee B's Finance control returned three Finance
+documents with the same URI-field result (3 of 3) and all three expected facts.
+A Search-owned citation URL was also present on every reference. This is
+component evidence of native per-user trimming and of original-item URI values
+existing in the native retrieve API only: one run, no repeat, zero results for B
+is also consistent with irrelevance, activity warnings on Employee B's calls were not
+retained (cause unknown), the extraction hit the token and three-document
+budgets, the URIs were not opened, the web application's MCP route does not
+request source data and was not changed, and no model call was made by the
+harness (the documented minimal mode is not observed: an agentic-reasoning
+activity record was present and its token fields were not captured). It does
+not accept citation, authorization, K05 or the web path. The harness's own
+verdict printed incomplete because its count check also applied to the
+reasoning activity record; the check is corrected offline (32 synthetic tests)
+and the retained receipt was not edited.
+
+The documentation workstream's next three-file batch was then integrated
+(commit `03d6d9e`: architecture, core acceptance report and core web
+acceptance). It records the bounded direct-IQ prevention result as met for
+K05's Employee B HR sub-check only (same request and K01 text: Employee A two
+HR documents, Employee B zero under distinct own delegated Search headers, with
+Employee B's Finance control positive); the full K05 case stays **partial**:
+the primary-user and A-denied matrix, missing, expired and wrong-user source
+context, and revocation are not run, web source-header propagation is not
+established, and the earlier web B whitespace outputs and the separate web A
+two-document 7/7-fact recovery are not tied to a header or empty-output cause.
+It keeps the retrieve component limits (activity warnings unretained, Finance
+at the three-document budget, the original incomplete-observation print, no
+claim of zero backend model inference), notes that the web annotation was a
+Search-host URL with no original links and that retrieve REST URI fields are not
+SDK citations, and corrects an earlier assertion: every current knowledge source
+is a Search-index source, per the most recent source receipt; an isolated
+managed indexed-SharePoint source is a proposal only and was not created,
+granted or authorized. Observed index statistics (5, 3, 3 and 2 documents
+against the 10000 service limit) do not establish storage, vector or
+knowledge-base and source quotas, which stay unknown.
+
+One further native boundary diagnostic then ran from the private, outside-Git
+harness with the web factory's client configuration (named agent, pinned
+version, 1500 output tokens, 60-second timeout, no retries, no overrides) and
+Employee A's own delegated Foundry-scope token (silent sign-in, verified tenant
+and principal). Exactly one plain K01 question was submitted to the native
+agent (one response request, no retry, no Employee B turn); it completed with
+one knowledge tool call (completed, no error, one query variant equal to the
+question) returning two HR documents, and the answer carried all three expected
+facts and two native URL annotations (usage 6068 in, 94 out). Both annotation
+URLs exactly equal the two tool-returned document URL fields (2 of 2) and all
+are Search-service document-read paths carrying a known source or index name and
+a query string; none is the knowledge-base endpoint or a SharePoint original
+URL, and the two document-level metadata strings were short and not JSON. Each
+tool-returned document `content` string is itself a JSON object (identifier,
+body text, item name and the original SharePoint item URL field), and the last
+is an HTTPS URL on the approved SharePoint host in both documents (no query
+string), so the original-item URL reached the agent inside the document text
+even though the annotations and the document URL field carry only the
+Search-owned paths and the answer text contained no URL. No URL was opened or
+resolved, so whether either URL is usable by a person is unknown. This is
+native-boundary evidence from a single run and persona and does not accept
+citation, K01 or the web path. The unchanged question, answer and the two
+documents' text were saved as a private one-row evaluation file (outside Git,
+not telemetry) for an evaluator-owned groundedness check. Because the context
+holds the tenant-identifying SharePoint item URL, the evaluation's own
+sensitive-content guard rejected it; the context is kept unmodified (not
+stripped or redacted) and no judge was run. The one created conversation was
+deleted and no process or credential file remained.
+
+The web owner's two source commits (`79baa8a`, `8e8168c`) were then integrated in
+order. They adapt the application to the observed native serialized-source-data
+shape: when a completed SDK URL annotation (with a nonblank title and a valid
+text span) has a URL that exactly equals one or more tool-returned document URL
+fields, the matching documents' `content` strings are strictly decoded once as
+bounded JSON objects with nonempty identifier and content fields, and only the
+known top-level original-URL fields can supply an original link. Each must pass
+the existing SharePoint-host HTTPS policy and every matching record must agree
+on one URL. There is no recursion, marker, identifier, title or ordinal join, no
+URL construction or lookup and no extra credential; conflicting, malformed,
+oversized, nested or untrusted values give no link with fixed-reason warnings;
+the answer, native markers and annotation title are unchanged, and an
+unannotated record never gets an inferred link. A second commit extends the
+regression coverage to the Content Understanding source profiles. On an
+exact-head export the local gates passed (Ruff, format check on 42 files,
+strict mypy on 20 source files and 166 synthetic tests); the locked restore is
+left to hosted checks because no dependency file changed. The web owner reports
+the adaptation also decoded the two actual private HR wrapper strings offline,
+while the Content Understanding item-URL profile has so far been exercised only
+with configured synthetic shapes and not yet with actual business data. A
+zero-traffic candidate of the final source is reported ready with no ordinary
+traffic. None of this is deployed employee citation, K01-K04 or authorization
+acceptance: the candidate has not been verified with an actual employee, so
+citation stays **failed/unverified** until genuine native links to the original
+items are observed.
+
+## 2026-12-17 - Knowledge Agent core-web scope and bounded hardening
+
+Integrated the separately authorized default-off native-output observer from
+workstream `2a422c1`. Before application answer filtering, the existing
+request-correlated diagnostic receipt can recognize named-agent `documents`,
+count native source indices in fixed 0-9/other buckets and count exact configured
+HR/Finance/Operations title groups. No source body, URL, title, native ID,
+token or header value is exported. Malformed, whitespace-only, failed,
+oversized and uninspected outputs remain distinct from a recognized empty
+native result. There is no custom authorization filter or citation join.
+Build/deployment receipts and employee verification remain separately owned;
+source integration does not prove a candidate rollout or native ACL/citation
+acceptance. The prior documentation head `d5f97d3` completed26/26 hosted checks;
+the observer integration requires its own exact-head results.
+
+The isolated combined observer source passed150 synthetic tests,
+Ruff/format42files, strictmypy20sourcefiles, locked dependency restore and
+standalone wheel build. The new composed failure-path check verifies the
+receipt is correlated before answer filtering without logging private values.
+These are offline results, not native authorization or deployment evidence.
+
+Candidate operations guidance now keeps the callback, strict allowed hostname
+and HTTP-probe `Host` aligned. A copied production probe header must be fixed
+on the candidate, not worked around by weakening host validation or altering
+the preserved serving baseline. This is a hosting-configuration invariant,
+not an SDK or native ACL conclusion.
+
+Current delivery and acceptance are core web, K01-K05/K07-K09. Preserve
+Teams/Voice implementation and findings; K06 is deferred until web acceptance
+and stabilization, not waived or counted as passed. Memory remains native
+conversation continuity/reset/owner isolation, without a new persistent store.
+
+Reviewed Web373eaf plus aaf4a5b: the combined delta rejects unexpected MCP
+tools while preserving ordinary no-tool conversation turns. Such turns have
+unverified factual grounding; nonempty retrieval alone does not establish
+support for every claim. The timeout experiment was backed out: SDK60/no
+automatic retries and existing Gunicorn threaded-worker settings are unchanged.
+Worker-only local image/loopback evidence is not an integrated or live result.
+
+Integrated eight composed HTTP/session/SDK-shaped fixture and evaluator-boundary
+checks from Eval8c1038c, plus the focused existing-case acceptance matrix.
+K06 remains deferred, not relabeled as web acceptance. Existing synthetic
+material review adds no human-only approval gate. Curated Webba2132b clarifies
+annotation-only rendering is the app's safe choice, not an exclusive platform
+contract; no native marker/record join is invented.
+
+The isolated combined source passed146 synthetic tests, Ruff/format42,
+strictmypy20, lock79, standalone wheel and packaged outside-checkout import,
+disabled-telemetry/unexpected-tool/no-tool checks. These are offline results,
+not native acceptance or deployment.
+
+Curated sourcebd7081d ingestion/ACL evidence using generic personas and index
+descriptions, separating PDF-fixture hashes from body-window comparisons.
+Populated permission fields, elevated reads and direct SharePoint denials
+remain distinct from unverified employee IQ filtering. Existing provisioning
+WIP is excluded; no runtime/UI/cloud/auth change, assessment or merge.
+Sourcebde4a7d's dynamic employee-token path and conflicting first-party
+omitted-token semantics are documented without asserting an observed header
+or authorizing new captures.
+
+Follow-up read-only administrative evidence extends HR Benefits inspection:
+the fixture hash matches the manifest; all521 embedded-text words and50 page
+windows match in page order. The 629-word indexed body also contains one extra
+108-word block between page3 and page4, of unclassified origin; image text was
+not compared. The expected SharePoint item URI was present. Handbook windows
+remain limited to pages3/6/11. Neither bounded comparison establishes complete
+document equality or employee ACL enforcement.
+
+The task's explicit K01-K04 citation acceptance requires usable genuine native
+links to the exact original SharePoint items; a KB/MCP fallback alone is not
+sufficient, even though the broader platform contract permits such citations.
+K05's Employee B HR-negative must demonstrate native IQ preventing protected
+records/metadata before answer generation; model-answer filtering and direct
+SharePoint denial alone do not satisfy it. Existing native bindings and IQ
+enforcement remain unverified; no runtime or source configuration changed.
+
+## 2026-12-17 - Knowledge Agent guarded recovery and question-path telemetry
+
+Independently inspected final567 employee evidence: one Finance turn failed
+unavailable/no Answer; the already-submitted HR turn matched eight approved
+source claims in369characters, with one marker/zero rendered supported links.
+Native citation binding is unverified; restricted HR was not submitted after
+abort. A nearby owner-reported SDK timeout is temporal metadata only, not
+request-correlated root cause or HTTP status.
+
+One explicitly authorized rollback202 restored authenticated uncited a77fb50.
+Independent owner-receipt inspection confirms latestready/Healthy/one/all
+traffic/health204, flags000 and no optionalKB/expectedtitles/telemetrydestination.
+Fresh actual recovery Finance390/one amount-free question passed original-source
+functional comparison: all six relationships/previous balance/explicit bank
+reconciliation, two markers/zero rendered supported links/native binding
+unverified. Unavailable absent on this turn is not root-cause evidence.
+No HR/nonce repeated; historical a77 passes are not inherited. Employee
+windows released for user rehearsal; UI/deployments frozen, older diagnostics off, full cited demo
+not ready. Runtime image source remains separate from the public PR head.
+
+Integrated Sourcebed21af's default-off native SDK conversation/response
+instrumentation and real SDK/MockTransport/exporter privacy tests. Fixed-name
+closed metadata spans are separate from probe freshness; no payloads/native
+conversation or response IDs/URLs/model/tokens/events/baggage. Each SDK call
+is its own root, without HTTP status, server-IQ correlation or per-question
+trace-ID log. Isolated candidate136 tests/Ruff41/format/strictmypy20/lock79,
+standalone wheel and packaged disabled-telemetry import passed. An initial
+offline wheel attempt lacked cached pinned hatchling; the configured feed
+built it without a version or source change.
+This PR-only code is not deployed or stored-runtime/K09 acceptance.
+
+## 2026-12-17 - Knowledge Agent SDK-only rollout evidence
+
+Independently inspected the authorized owner rollout/readback of worker
+`567e66c`: Healthy/latest=ready, one/all traffic, health204,
+diagnostic/export/probe flags off, expected-title settings removed and exact
+selected KB endpoint match. Its true worker source/image is not the public
+PR head/full project tree. Twenty-three shipped runtime/Docker paths and
+production dependency exports match; extra integrated IQ/dev/docs/infra
+differences remain explicit. No whole-tree or binary equivalence claim.
+
+Current employee three-flow/native citation/ACL acceptance remains pending.
+Earlier Finance411 and bounded nonce observations belong to the stable
+uncited a77 runtime, not this rollout. That rollback is retained, not reapplied;
+no further runtime or telemetry rollout is selected during acceptance.
+Published6fc2450 separately passed26/26 CI; later heads need their own result.
+
+## 2026-12-17 - Knowledge Agent bounded conversation continuity observation
+
+Independently read the stable-fallback receipt for four actual employee UI
+questions: seed acknowledgement and nonce-free exact recall, then nonce
+absence after reset and in a separate employee conversation. No raw nonce
+or answer bodies persisted. Negative wording differed after unsubmitted
+driver drafts were cleared; no identical-prompt differential, same-ID native
+authorization, deletion/retention, long-term memory or full K07 claim.
+This functional observation does not establish citations, native evaluator
+execution or telemetry and does not change deployment/auth selection.
+
+## 2026-12-17 - Knowledge Agent invocation and source-user authorization contract
+
+Curated corrected source documentation `4d75c69`, not the earlier categorical
+service-principal prohibition. Current delegated named-endpoint Consumer
+access is separate from document ACLs and portal authoring. Microsoft also
+documents workload invocation with an explicit employee Search/OBO token
+bound through native MCP structured-input headers. That alternative, preview
+AgentBlueprint, legacy application invocation and Teams remain distinct and
+unselected. No auth, consent, RBAC, runtime or image-source change; no new
+demo gate. Image provenance and final PR head remain separately identified.
+
+## 2026-12-17 - Knowledge Agent SDK-only citation correction and preview evidence
+
+Integrated web `20e7d7e`/`567e66c` as `ed642c1`/`7ff7f0a`: removed the
+original-file URI answer gate and native document URL/metadata/ID promotion.
+Strict native records establish count/empty handling; only genuine completed
+SDK message annotations supply links. Optional exact configured KB MCP
+endpoint defaults empty and is labeled not an original-file link. Empty
+retrieval still suppresses model text; malformed/error output fails explicitly.
+Clean combined131 tests/Ruff41/format/mypy20/lock79/wheel/packaged helpers
+passed outside checkout. Published9cf58b8 separately passed26/26 hosted
+checks; this later candidate needs its own result.
+
+Independent fresh fallback Finance receipt: actual employee/blank session/
+single amount-free turn,411characters/all six relationships/previous balance/
+explicit reconciliation matched original raster pages. Functional-only PASS;
+three markers/zero links/source join unverified, not a citation failure solely
+for absent original URLs. Current authenticated uncited a77-off is unchanged,
+older diagnostics remain off; corrected candidate is not deployed.
+
+Curated Channels `fea3f7d` preview documentation without older-file regressions:
+coordinator-reported link discovery after an authorized administrator
+assignment; independently read employee-profile portal build-role guard,
+no rendered principal/preview controls/runtime call or employee access change.
+No native citation, full K01-K09 acceptance, assessment or merge.
+
+## 2026-12-17 - Knowledge Agent explicit uncited fallback and citation boundary
+
+The owner selected the earlier authenticated native-client `a77fb50` as the
+live uncited functional fallback after both positive final65bf flows failed.
+Independent readback inspection: Healthy/latest=ready/one/alltraffic/204,
+diagnostics/export/probe off. Keep the older helper's diagnostics off.
+Fresh fallback functional results remain pending; no full three-flow,
+native citation or ACL acceptance is inferred.
+
+Actual54 Finance rejection classified `NativeSourceUriUnavailable` with zero
+approved candidates at the checked paths, not an upstream permission error
+or proof that no native citation route exists. Normalized metadata's empty
+default is not parsed-object evidence; a second rejection is unattributed.
+Independent exact HR-item AccessDenied as the actual Finance employee is
+direct source-ACL evidence, not native MCP403 or fullK05/K09.
+
+Corrected the rehearsal's overly narrow citation criterion: requirements
+call for native source citations, not mandatory direct SharePoint-original
+URLs. Documented native KB/MCP fallback citations must be labeled as such;
+genuine SDK annotations need narrow support/evidence, not arbitrary tool URLs
+or invented marker joins. The PR candidate's strict original-URI binding
+remains an implementation gap, not an extra acceptance gate.
+Published7b89a22 passed26/26 hosted checks; later docs heads need their own
+results. No code rollback in Git, custom REST RAG, access grant or waiver.
+
+## 2026-12-17 - Knowledge Agent native document links and closed-key observer
+
+Follow-up workstream `54f2477` integrates as `d7f2175`: closed operational
+error categories and fixed source-binding booleans/counts only, no raw values
+or dynamic keys, no answer/link behavior change. Clean combined130 offline
+tests/Ruff41/mypy20 passed. One actual Finance attempt on `65bf13e` displayed
+generic unavailability; cause and independent HTTP status remain unclassified.
+Do not infer missing URI, native denial or recovery from that UI observation.
+
+Integrated web workstream `65bf13e` as `b257b82`, with both bounded observer
+deltas and their closed-key privacy fix. Observed native document records
+bind id/body/title/source URI; only approved SharePoint-host URLs and fixed
+native URI metadata fields produce deduplicated document links. No URL
+reconstruction or invented inline marker join. Empty completed retrieval
+suppresses model text with a fixed unavailable message, not an ACL-denial
+claim; unsupported/error/conflicting/unlinked nonempty results fail explicitly.
+Unknown diagnostic member names, including identifier-shaped canaries, redact.
+Clean combined source passed129 offline tests, Ruff41/format, strict mypy20,
+lock79, wheel and packaged native-record parsing. Published896ede6 separately
+passed26/26 hosted checks; the new head needs its own results.
+
+Private owner rollout receipts independently inspected: `65bf13e` Healthy,
+latest=ready, one replica/all traffic, health204 and diagnostic/export/probe
+flags off. Final live URI binding, same-user link opening and native persona
+acceptance remain unverified. Independent memoryK07, actual-context evaluation
+and export/privacy-queryK09 remain unaccepted; no publication gate or waiver.
+Channel owner additionally observed project-portal denial in the existing
+runtime-only employee session, not a Voice runtime denial. The native preview
+link's recipient behavior stays unobserved; no access was widened.
+
+## 2026-12-17 - Knowledge Agent native CU and source attachment
+
+Clarified the native Voice preview-web-app option and runtime-versus-portal
+permission boundary from the channel workstream. A private permission
+evaluation is not a successful runtime call or observed portal denial.
+The preview's employee access, grounding and citations remain unverified;
+no role, endpoint or publishing change is selected by these instructions.
+
+Integrated the native CU child-index/skillset/source builders from `aa676a7`
+as `591694f`: semantic chunking, keyless CU and 1,536-dimension embeddings,
+inherited native user/group permission projections, original item URIs and
+optional image descriptions; unavailable DOCX page spans are omitted.
+The clean combined archive passed119 offline tests, Ruff lint/format,
+strict types, lock consistency, standalone wheel and packaged CU/tracing
+imports. These are offline/package checks, not live-case acceptance.
+
+Private component receipts show Finance4/Operations16 native chunks.
+Operations includes inspected diagram labels but not verified edge fidelity;
+DOCX zero page spans are not citations and exact Graph URI comparison remains
+unavailable. The initial KB append400 preserved the definition; recovery
+using its existing preview contract returned200. Separate GA/preview GETs
+reconcile three sources and the same ETag, with only nullable preview defaults.
+HR/Finance references and the Operations index stayed unchanged.
+Native employee grounding, citations and authorization remain unverified;
+all K01-K09 cases stay open. Published f9e453f passed26/26 hosted checks,
+not the later CU/Voice/rehearsal batch. Preserve unrelated provisioning WIP.
+
+## 2026-12-17 - Knowledge Agent HR body and minimal native tracing
+
+Added the three-question rehearsal and explicit identity-flow refresh:
+allowed HR, Finance-only K02 and denied HR; Operations stays a separate optional,
+unverified K03 scenario. Exact URL/personas/runtime pins
+stay in the private rehearsal pack outside Git; expected facts and unverified
+native citation/ACL limits remain explicit. This is packaging, not execution
+or a replacement for the nine acceptance scenarios.
+
+Integrated the curated native Voice v2 manifest/guide from channel workstream
+`5cbca66`/`1b2cac0`, without their ancestry, preserving private persona mappings
+and newer channel guidance. Last verified served `@latest` v2 has one IQ MCP
+tool; v1 remains rollback. Two operator typed turns returned tool-completion
+events, empty results and audio, with no expected facts/titles/citations.
+Not employee grounding, native denial, citation parity, microphone or retention
+acceptance; no access widened. Published f9e453f separately passed all26 hosted
+checks with exact-head/draft/unmerged guards; later heads need their own results.
+
+The existing HR index/source now expose native body and source-URI fields,
+with permission filtering, UserIds/GroupIds and indexer definitions preserved.
+Independent receipt comparison found only content retrievable false-to-true
+among existing fields. Index/source updates returned 204 with readbacks;
+separate authoritative GET reconciles the acknowledged run as success2/0,
+zero errors/one folder-ACL warning. The original 0/0 terminal was the reset,
+not run completion; no replay. The source PDF hash matched the immutable
+manifest; one 15,673-character handbook body matched all76 sampled source
+windows, with the approved URI.
+Administrative body inspection and a no-user KB read with no HR references
+are not employee IQ, native citations or ACL acceptance.
+
+Both actual employee source listings were observed. A's earlier expired-session
+question returned sign-in required; the stale rendered banner is not current
+authentication, and no retrieval test occurred. Standard sign-in subsequently
+restored A's actual banner/two HR links and a functional security-training
+answer with a source-shaped marker, but no supported source links. Independent
+source-claim comparison confirmed handbook page10 support, not native
+execution/source-to-marker attribution, usable citations or ACL enforcement.
+The web owner observed one
+B HR body question: 147 characters, no matches for two private body markers,
+zero native citation links, no alerts/four listing links. Native correlation
+and MCP execution were not observed; marker absence is not denial proof.
+The immediate target remains actual A/B HR body/ACL/citations, then
+Finance/Operations. No metadata-before-body approval gate.
+
+Integrated the minimal opt-in native Azure Core/OpenTelemetry exporter module
+and three direct pins. Only `AgentsOperations.get_version` spans may leave
+the process, with fixed metadata, timing and opaque IDs; other spans and
+content/identity/URL/host/event/link/state values are removed. Content and
+experimental GenAI recording, propagation, statsbeat/SDK/resource metrics,
+control-plane collection and offline storage are disabled. The disabled path
+initializes nothing. This is not server/GenAI/user-turn or cross-channel tracing;
+stored-span/export/privacy-query and K09 evidence are still absent.
+The WSGI lifecycle and authenticated fixed-target probe retain distinct
+delegated-read and MI-export identities. Private status receipts separate
+SDK/export/flush outcomes and cannot promote a stale trace or incomplete flush.
+
+Clean combined a2c3776 passed113 offline tests,
+Ruff lint/format, strict types, lock, standalone wheel and packaged imports.
+Packaged WSGI with explicit synthetic configuration returned health204 and
+disabled-probe404 without initializing a credential/exporter.
+An earlier stalled collection was stopped; a fresh bounded run passed and
+the stall's cause remains unknown. Ten locked packages were added without
+existing-version upgrades. Reviewed installed license metadata and audited43
+runtime dependency records with zero known vulnerabilities, not a complete
+security gate. Published f504bda passed all26 hosted checks, not a later head.
+Voice documentation adds an authenticated mic procedure and prospective native
+IQ/MCP recipe; no mic test, deployed knowledge integration, employee delegation
+or citation acceptance is claimed. All K01-K09 cases remain open.
+
+## 2026-12-17 - Knowledge Agent demo integration and review
+
+Integrated native-envelope chain `8112bf3`/`b983dfd`/`635ff1e` from
+`931c6d1`/`ec7ec08` (source `184e51c`)/`4efbd46`: bounded native-envelope
+metadata, verified fixed-source answer/title match counts, and known embedded
+tool/activity-error rejection even with diagnostics off. Clean combined
+candidate passed 94 offline tests, Ruff lint/format, strict types, lock,
+wheel and packaged imports. Prior published `c700fa7` passed all26 checks.
+
+One actual Employee B changed-config turn still produced 2,956-character
+JSON object MCP output with all documented envelope fields absent, contract
+unknown and grounding/source counts null. Bounded answer inspection found
+86 characters, Finance filename1/HR0 and one citation-shaped marker, but
+zero rendered URL citations. No raw content exported; no native attribution,
+HR-denial, ACL or grounding acceptance. Final observer readback is Healthy,
+latest=ready, one replica/all traffic, diagnostic0, expectations removed,
+health204 and normal Employee B sign-in/listing restored without another
+question. All Phase 1 acceptance cases remain open.
+
+Integrated bounded IQ helper `123704f` from `1ed253e` (source `17d3945`),
+web observer `5da3542` from `74a5509`, and isolated managed Voice artifact
+`ebea87e` from `73c31e2`. Exact archived combined source passed 85 offline
+tests, Ruff lint/format, strict types, lock consistency, wheel and packaged
+helper/web imports outside source checkouts. A missing cached pinned build
+backend was resolved through the approved feed; Voice YAML structural checks
+used an ephemeral parser, not a new application dependency. Earlier published
+`3c25840` passed all 26 checks; later heads need their own evidence.
+
+The live observer recorded one matching completed MCP retrieval call with
+valid argument shape, no SDK error field and 2,956-character JSON non-array
+output. Grounding remains unverified, counts null; neither a success nor a
+particular service error is inferred from that payload. Final observer
+readback is Healthy/latest=ready, one replica, all traffic, diagnostics off
+and health 204. A separate Finance-only metadata ingest completed 2/0;
+source 201/readback 200 and conditional KB update 204 were reconciled by
+GET 200 with HR+Finance membership and unrelated settings preserved.
+Content/ACL fields remain non-retrievable; no native ACL pass.
+
+A separately authorized HR filename/semantic metadata change required one
+reset/run, completed 2/0 with zero errors/one warning. Source update
+204/readback 200 preserved original content/ACL fields, indexer definition
+and KB definition. This is necessary changed-metadata ingestion, not an
+unchanged diagnostic replay. The 09:45 CST first-cited-end-to-end target
+was missed; Phase 1 remains unaccepted.
+
+Independent visual CU GET verified exact DOCX/embedded-image hashes, five
+figures, source/span metadata and expected generated-description labels.
+Only the image was analyzed; exact diagram edges/parentage and Office/indexed
+ingestion remain unverified. Native figure kind was absent, not `other`.
+The isolated managed Voice component completed one operator typed-turn
+transcript/audio smoke, with no knowledge tools or employee/IQ parity.
+Fresh Teams GET remains not_published; policy GET 403 with absent documented
+token scope is not a prohibiting policy or a request for broader consent.
+
+Integrated native named-agent consumer route `5a855f1` as `d70185e`: same
+delegated credential, pinned SDK preview client and Responses version header,
+fresh server-owned agent conversation state and reset, no project envelope
+or impersonation header. The clean combined candidate passed 80 offline
+tests, lint/format and strict types. No dependency or infrastructure changes.
+The web owner observed Employee B's completed answer section with no displayed
+citations; correlated metadata reached Responses without a captured HTTP error.
+Final readback confirms latest=ready, Succeeded, all traffic and diagnostics off;
+owner reports health and restored normal SSO/banner/four links. This recovers
+the earlier project-conversation permission failure without employee authoring
+grants or source/role changes. It does not prove answer semantics, native MCP
+results/references, user ACLs, citations or grounded Phase 1 acceptance.
+
+Integrated native MCP failure handling and default-off operation diagnostics
+from `9893421`, `b01c952` and `a8a2454` as `5269954`, `cfdc10b` and `227f26e`.
+Explicit errored/noncompleted MCP calls discard final model text. Diagnostics
+retain only opaque correlation, typed stage/status and fixed allowlisted
+provider actions; retrieval remains unparsed with null counts. The clean
+combined candidate passed 78 offline tests, Ruff lint/format on 33 files and
+strict mypy on 16 source files. Earlier published `5b1a986` passed all 26
+hosted checks, not a result for a later head.
+
+The separately deployed diagnostic revision is attributed to `a8a2454`;
+readback confirms latest=ready, Succeeded and all traffic, with owner-reported
+health. Normal Employee B SSO and four source links were observed after restart.
+The correlated native failure is conversations creation HTTP 403, reported
+action `Microsoft.CognitiveServices/accounts/AIServices/agents/write`, after
+minimum project-only Consumer assignment and a failed post-change retry.
+There is no answer/citation or Consumer-sufficient project-route claim, and
+no recommendation to grant employees authoring rights. An operator's later
+metadata-only agent HTTP 200/MCP LF output and separate direct-MCP no-user
+JSON `[]` are routing observations, not retrieval/authorization acceptance.
+
+Direct GA Content Understanding `prebuilt-layout` processed exact hash-matched
+Finance invoice and statement fixtures: 202 then Succeeded, one/two pages and
+three tables each. An independent GET-only verifier confirmed structure,
+expected markers and amount/label associations in the same table rows.
+No independent analysis resubmission, defaults/model/role/infrastructure
+changes or local extracted-content retention. This does not establish indexed
+CU, K02, diagrams/Office extraction or a grounded persona answer. Separately,
+a corrected direct-model input-filter probe returned content_filter/prompt;
+that and supplied-context evaluator scores remain component evidence, not
+agent/tool-response guardrail or K01-K09 acceptance.
+
+Integrated the ready secretless single-replica web runtime, current native
+`agent_reference` envelope and independent listing/error behavior. Integrated
+the pinned native evaluation harness and metadata-only project metrics
+instructions, including a reviewed fix that prevents explicit native failures
+from becoming passes solely because numeric scores meet thresholds.
+
+Combined source `0033d67` passed 68 offline tests, lint/format, strict types,
+lock consistency, wheel/startup-import and both template compilations outside
+the dirty checkout. The connection retains BCP081. These are not live user
+authorization, native evaluation scores or deployment results.
+
+Added a demo/architecture review runbook with working-versus-unavailable
+evidence, identity and deployment flows, partial-capability-only fallback and
+all nine selected scenarios. The deployed web source is separately attributed
+to `dc1ec4a`: administrator sign-in/listing was observed by its owner, while an
+independent health GET returned the implemented HTTP 204. Employee/primary
+acceptance and grounded answering remain unverified. The authorized app-only
+diagnostic is not represented as submitted or passed.
+
+A separately authorized model trial subsequently deployed `knowledge-answer`
+using pinned `gpt-6-luna` version `2026-09-22`. Its direct synthetic Responses
+probe completed with exact-match output at 07:58 CST, superseding the earlier
+missing-deployment state. It bypassed agent/IQ retrieval; model success is not
+grounding, source authorization, native evaluation or guardrail acceptance.
+The deployment/readback are separate private workstream evidence, not a cloud
+write by integration or an implicit IaC model default.
+The correctly rooted existing-agent invocation at 08:01 CST subsequently
+returned HTTP 400 `tool_user_error`: this is a tool-path failure, not the old
+model-missing error, a web-envelope regression, or evidence of its specific
+downstream cause. Grounded demo acceptance remains unavailable.
+
+The evaluation owner's separate one-observation native component runs returned
+four quality scores of 5/5 and four safety severities of 0/7, using actual direct
+synthetic model output and explicitly supplied synthetic context. Original
+quality validation failed `MissingRequiredDataMapping`; the reviewed response
+mapping fix `541520d` was integrated as `f83da83` and the separate revised
+native run completed. The original failure is preserved. Combined source again
+passed 68 offline tests, lint/format and strict types. Component scores are
+not IQ retrieval, persona authorization, native guardrail intervention or
+K01-K09 acceptance. All 26 checks passed on earlier `e7dc64f`; do not infer
+that result for later heads.
+
+The docs-only native channel procedure was reviewed and integrated as
+`fdc4621` from `12783e5`. It records point-in-time GET eligibility and
+supported launch steps, not a publication, package mutation, Teams install or
+voice session. Documented direct-publishing citation limits and unverified
+voice/IQ caller delegation remain unaccepted; no speculative infrastructure
+or new evaluation suite was added.
+
+Integrated signed-in name/account banner `87ad186` as `ddda432`. Labels come
+from the validated sign-in session, not browser profile names; missing labels
+fall back to the validated actor. Session-isolation, escaping, signed-out
+absence and fallback regressions passed in the clean combined 70-test suite,
+with lint/format and strict types. The owner later observed the deployed banner
+identify both windows as the same primary account, not the employee personas;
+the update acknowledgement is HTTP 202 and full revision health remains pending.
+All 26 hosted checks passed on pre-banner `af30829`, not the later candidate.
+Two profile-labeled web windows showed empty listings, not employee access.
+Direct source pages showed the same external guest and
+sharing-policy denial. The earlier employee-identity description is withdrawn;
+no positive persona access or specific application failure cause is inferred.
+
+Later private diagnostic receipts supersede the earlier zero-indexer snapshot:
+one separately authorized, unscheduled HR-only app-ingestion attempt created
+an index, SharePoint data source and indexer. The observed last result was
+`success`, zero errors and index document count 2; top-level status still read
+`running`, and processed/failed item counts were null. Folder propagation
+produced a warning. No retry or site grant was made/verified. Tenant-wide
+Files.Read.All was active; Sites.Selected did not constrain it. Configured
+permission fields do not prove populated ACL values, per-user filtering,
+revocation or site-group support. No extraction/CU quality, KB/knowledge source,
+native grounding or successful IQ tool invocation was established. Documented
+CA support limitations and the normal preflight remain unchanged; this is a
+bounded diagnostic observation, not supported end-to-end acceptance.
+
+After that successful diagnostic, the user reported Graph Explorer HTTP 201
+grant creation and HTTP 200 readback for the exact dedicated site/app/read
+permission. This is a user-confirmed later observation, not an independently
+read permission ID. Requiring that site grant before testing the already
+tenant-wide Files.Read.All app was unnecessarily restrictive; do not retain
+it as an execution gate. No native CA rejection was observed. Documented
+support status is unchanged, and ACL/grounded-answer acceptance remains open.
+
+Terminal metadata read at 08:28 CST resolves the earlier null-count summary:
+`lastResult` is completed `success`, `itemsProcessed` 2, `itemsFailed` 0,
+with execution start/end at 08:17:26-08:17:28 CST. The top-level `running`
+describes an available indexer, not an active run. A separate owner-reported
+no-source-user-header, ID-only query returned HTTP 200 with zero results;
+this is not web/MCP fail-closed or persona allow-deny acceptance. Content is
+non-retrievable and semantic configuration absent; no grounded exposure or
+schema change is inferred. Extraction and end-to-end ACL checks remain open.
+
+The web owner later reported a healthy, ready single-replica banner revision
+attributed to `87ad186`, with all traffic, and its sanitized deployment readback
+was read. Subsequently the owner verified Employee B's validated banner and
+delegated listing of two Finance and two Operations files, omitting HR names.
+The owner separately observed a direct HR-list AccessDenied page explicitly
+identifying Employee B; no access request was submitted. This is a real direct
+source denial, not native Search/IQ missing-token enforcement or Q&A denial.
+The user's later confirmation of both employee banners
+is separate from the earlier same-guest session; Employee A owner readback
+remains pending. Do not repeat a sign-in request or equate either checkpoint
+with complete source ACL acceptance.
+
+Existing MAF/LangGraph environments and original architecture HTML are
+preserved. Paused provisioning WIP remains excluded; its overlapping Docker
+ignore intent is backed up privately and retained as an unstaged overlay.
+PR #71 remains draft/unmerged; no assessment or cloud change was made here.
+
+## 2026-12-16 - Knowledge Agent deployed-slice integration
+
+Reviewed and integrated five Golden Path files from the Foundry chain ending
+`49af075` as `d084dce`: resource-scoped operator/service roles, explicit
+independent model selection, serialized project/model writes, and precise
+local CA preflight reporting. The mixed `.azure` provisioning preparation
+remains excluded. Parameter help now identifies user object IDs and Search
+service-management access rather than describing every operator role as
+data-only.
+
+The outside-checkout committed source passed 58 offline tests, lint/format,
+strict types, lock consistency and wheel build using the existing locked tool
+environment. Both Bicep modules compiled, retaining the connection's BCP081
+type-metadata warning; compiled v2 model sequencing was inspected. The first
+offline build lacked a cached pinned backend; its exact version was restored
+through the configured package feed. These are local results, not native
+ingestion, healthy answering or independent live acceptance. The earlier
+partial service observations and all remaining Phase 1 requirements are
+unchanged; no cloud writes or model substitutions were made.
+
+## 2026-12-16 - Knowledge Agent partial Foundry deployment
+
+Reconciled the Foundry workstream's finalized private receipt, source `49af075`
+and foundation source `071969c`, with the checklist and project evidence.
+Dedicated account/project/Search/telemetry resources, embedding deployment
+and the native managed-identity IQ connection succeeded. Ordinary prompt agent
+definition `knowledge-agent:1` was created/read back, and a live embedding
+probe passed with 1,536 dimensions.
+
+The requested `gpt-4o-mini` version `2024-07-18` failed actual ARM validation
+with `ServiceModelDeprecating`. No replacement was deployed: `knowledge-answer`
+is absent and actual agent-reference invocation fails with HTTP 404. Search
+service GETs returned zero sources, knowledge bases and indexers. The IQ
+operator stopped locally on documented CA compatibility before submitting a
+create; no live service/indexer rejection or application-credential ingestion
+test is claimed.
+
+These are partial workstream deployment/runtime observations, not successful
+answering, retrieval, user ACL enforcement, guardrail/evaluation/export passes
+or independent Phase 1 acceptance. Newer Foundry source is separate from the
+earlier PR validation. This records evidence only: no model substitution,
+cloud change or excluded provisioning rewrite was performed by integration.
+
+## 2026-12-16 - Outcome-led workstream ownership
+
+Extended the existing advisory delivery practices rather than adding another
+policy: workers own outcomes through implementation, deployment, and
+verification; the coordinator continuously redistributes ready work. Workers
+remain productive while independent, authorized work is available, and a
+blocked dependency does not hold unaffected deployments. Escalation is for
+genuine human intervention; progress is measured in working, deployed and
+verified capabilities, not completed coding tasks.
+
+Linked this guidance from the existing POC automation lesson and updated its
+checklist entry. This documentation change adds no approval or maturity gate,
+authorizes no additional operation, and initiates no refactoring.
+
+## 2026-12-16 - Knowledge Agent parallel integration checkpoint
+
+Integrated the native IQ create-only operator and separate connection module,
+web CSRF/session binding and answer-preservation fixes, and native evaluation/
+privacy-check preparation. Resolved K03/K04 against the six actual source
+fixtures, preserving persona-specific expected facts and citations. Updated
+CI to compile both Bicep modules. The owner-approved target co-location does
+not authorize changes to existing MAF/LangGraph environments.
+
+The isolated committed-source candidate passed 57 offline tests, lint/format,
+strict types, lock consistency and installed-wheel checks; both Bicep modules compiled
+with the connection's missing local type-metadata warning. These are not ARM,
+native runtime or independent live acceptance results. The CA compatibility
+stop and disconnected telemetry export remain in place. The paused runner
+rewrite is excluded; see [evidence and remaining work](../../golden-paths/agents/knowledge-agent/verification/README.md).
+
+## 2026-12-16 - Knowledge Agent manual-source checkpoint
+
+Completed the six-file local corpus with two immutable, licensed Operations
+DOCX samples, source/image digests, entity-safe XML checks and focused fixture
+boundary tests. The EPM sample contains seven inspected screenshots including
+a demo hierarchy; the Wi-Fi procedure contains no images. Neither is presented
+as evidence of native Content Understanding extraction.
+
+Following the owner's direct-administrator pivot, native SharePoint readback
+confirmed the dedicated site, three isolated library ACLs and all six expected
+uploaded filenames. A subsequent read-only primary-identity Check Permissions
+lookup returns the existing sharing-policy rejection rather than an effective
+permission result. No policy change or alternate identity was selected.
+Administrative metadata is not authenticated persona acceptance or uploaded
+byte verification. Earlier preparation records below describe their prior state.
+
+The paused runner rewrite is excluded from this source checkpoint. Native
+Foundry, web/API and evaluations/observability continue under separate ownership;
+existing MAF/LangGraph environments are preserved. See the project
+[evidence and remaining work](../../golden-paths/agents/knowledge-agent/verification/README.md).
+
+## 2026-12-16 - Advisory delivery practices
+
+Recorded the owner's nine [delivery practices](../standards/engineering-standards.md#delivery-practices):
+value-first execution, parallel execution, an early vertical slice, human
+dependency management, unattended execution, blocker isolation, adaptive
+troubleshooting, durable checkpoints, and evidence-based progress.
+They link the Knowledge Agent POC lesson without introducing approval gates
+or changing security, quality, authorization, or acceptance requirements.
+This documentation does not schedule work, initiate refactoring, or authorize
+new operations. Existing execution and evidence boundaries remain unchanged.
+
+## 2026-12-16 - Outcome-led POC automation lesson
+
+Added an advisory [delivery lesson](delivery-lifecycle.md#outcome-led-automation-knowledge-agent-poc-lesson)
+from the Knowledge Agent POC. Manual setup of one SharePoint site, three
+libraries, six uploads, and scoped ACLs would have saved hours compared with
+the managed-identity federation, Graph permissions, Container Apps Jobs,
+Storage journaling, and recovery detour. The lesson favors business outcomes,
+planning manual prerequisites alongside automation, repeatable high-value
+automation, and reassessing accumulating infrastructure blockers.
+
+Comprehensive provisioning and recovery automation should serve justified
+production or operating needs, not become an automatic POC prerequisite.
+This documentation-only change adds no mandatory gate, changes no maturity
+policy or safeguards, and initiates no refactoring or cloud operation.
+It records a retrospective judgment, not a timed benchmark, file-upload
+verification, or completed Phase 1 acceptance. See the
+[lesson tracker](master-checklist.md#reusable-delivery-lessons).
+
 ## Historical sources
 
 - The [Order Resolution engineering issues and fixes](https://github.com/ppenumatsa1/agent-blueprints/blob/69a262d761d2edb9a99debea0d59cfd38932f9bc/golden-paths/workflows/maf/order-resolution/docs/design/issues-changes-fixes.md)
@@ -23,6 +1289,44 @@ See the [master checklist](master-checklist.md#current-work) for current work.
   and [original architecture HTML](../../docs/software-factory.html) are
   historical baselines. The [existing-POC rollout record](../../golden-paths/workflows/maf/order-resolution/deployment/plan.md)
   remains at its established path so dated evidence links stay stable.
+
+## 2026-12-16 - Knowledge Agent incomplete POC candidate
+
+Added a standalone ordinary Foundry Projects SDK prompt-agent candidate under
+`golden-paths/agents/knowledge-agent`, with its comprehensive delivery plan,
+explicit-tenant read-only preflight, delegated MSAL/Django web boundary,
+operator-only SharePoint fixture preparation, native foundation Bicep and
+credential-free CI. Source ACL enforcement remains a native Search requirement,
+not an application-owned ACL filter or app-only retrieval fallback.
+
+Local checks exercise the installed SDK definition and synthetic identity,
+session, URL, CSRF, permission-error and no-replay boundaries. Four first-party
+PDF fixtures were reproduced from immutable MIT sources with byte hashes;
+financial derivatives have real image-only pages and inspected tables.
+Two Operations Office fixtures, native data-plane/guardrail/channel setup,
+evaluations and telemetry export remain incomplete.
+
+The selected target has enabled Conditional Access, which the indexed
+SharePoint ACL connector documentation excludes. One authorized empty-library
+creation failed with 403; authoritative readback found no matching library,
+and no document or ACL was changed. The required CLI scope request separately
+returned AADSTS65002, requiring a supported dedicated provisioning client and
+actual operator sign-in/consent rather than a retry. No such client/grant was
+created. Native Teams documentation also excludes citations for published
+agents; voice end-user IQ delegation remains unverified. No fallback or tenant
+policy weakening was applied, and no existing environment was changed.
+
+See the project [evidence and live gaps](../../golden-paths/agents/knowledge-agent/verification/README.md).
+Offline review/tests and template compilation do not establish independent
+live Phase 1 acceptance. The intended PR remains unmerged; no PR assessment
+is generated.
+
+The first hosted Windows/Linux offline workflow, Linux runtime audit and
+project secret scan passed. CodeQL then flagged the asset handler's
+request-derived path expression despite its exact-name guard. Asset requests
+now select only literal server-owned file paths; HTTP tests cover valid assets,
+unexpected names and traversal rejection. Current head evidence is retained in
+the draft PR, separately from independent review and live acceptance.
 
 ## 2026-12-15 - Previous POC environment retirement
 

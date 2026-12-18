@@ -46,6 +46,49 @@ and recovery during verification, deployment and handoff.
 | 11. Observability and operations | Live evidence, telemetry plan and operating constraints | Check relevant exported signals and redaction when selected or required, correlate to the case and revision where possible, and determine detection and recovery limits. | Privacy-safe evidence, known visibility gaps, runbook, recovery and escalation paths, and backlog for missing controls. | Operating owner |
 | 12. Owner handoff | Delivered source, evidence, runbook, and open risks | Demonstrate scoped results, record decisions and gaps, and transfer ownership for support and follow-up. Separate a demo from readiness, release, or customer approval. | Named owner, operating instructions, evidence and decision references, known risks, and next actions. | Project and operating owners; authorized customer representative for any customer acceptance |
 
+## Outcome-led automation: Knowledge Agent POC lesson
+
+This is advisory planning guidance from a delivery retrospective, not a new
+policy, mandatory gate, or instruction to refactor existing implementations.
+The objective is a working, verified business outcome, not 100% automation.
+
+The Knowledge Agent POC needed one dedicated SharePoint site, three libraries,
+six document uploads, and scoped access controls. Using the existing authorized
+SharePoint administrator for this small, one-time setup would have saved hours
+compared with the attempted provisioning automation: managed-identity
+federation, Graph permissions, Container Apps Jobs, Storage journaling, and
+recovery orchestration. This is a retrospective judgment, not a measured
+execution-time benchmark or a claim that upload, access, or agent acceptance
+checks passed.
+
+Apply the lesson when choosing a delivery approach:
+
+- Compare documented manual setup with automation during planning, considering
+  setup effort, frequency, risk, maintenance, and the business capability it
+  enables. A simple, documented one-time POC prerequisite is a valid option.
+- Automate repeatable, high-value operations. Reproducibility can include clear
+  operator prerequisites and verification; it need not mean unattended
+  provisioning of every external dependency.
+- When infrastructure blockers accumulate, reassess the approach against the
+  outcome instead of adding another layer of infrastructure by default.
+  Preserve completed work and reconcile uncertain writes before changing paths.
+- Reserve comprehensive provisioning and recovery automation for production
+  or operating needs that justify it. If unattended or concurrent provisioning
+  is actually selected, its required recovery and authorization safeguards
+  still apply; manual setup is not a reason to weaken them.
+- Verify the resulting files, permissions, and intended user behavior.
+  Documented steps, administrator metadata, and a user-reported upload are not
+  substitutes for the applicable live acceptance evidence.
+
+Apply the same outcome-led approach to delegation using the
+[delivery practices](../standards/engineering-standards.md#delivery-practices):
+assign end-to-end outcomes and keep independent, authorized work moving,
+rather than treating completed coding tasks as delivered capabilities.
+
+This lesson changes no maturity controls, consent or sharing policies, security
+requirements, or acceptance criteria. Any implementation or cloud changes
+remain separately scoped and authorized.
+
 ## Traceability and reporting
 
 Keep the chain visible: **requirement ID → case/check → implementation
