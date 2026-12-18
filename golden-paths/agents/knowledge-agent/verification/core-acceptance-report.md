@@ -31,7 +31,7 @@ evidence. Neither result accepts the full core milestone.
 | Partial, not accepted | K02 | The actual `7ed11ed` fresh2 Finance flow passed 7/7 monetary relationships, 7/7 complete continued rows and reconciliation against the preexisting source oracle. Three native anchors rendered and both exact originals opened under B. This selected functional/citation flow passed; new-answer native evaluator scores are not run |
 | Partial, not accepted | K05 | Direct native IQ controls pair A-HR positive/B-HR zero and B-Finance/Operations positives/A-Finance/Operations zeros on the same committed questions. These are bounded request-level component results; the separate web contrast does not establish web-route propagation or the remaining selected checks |
 | Unverified | K03 | Historical Operations calls returned 429; the later bdc request retained its question with no answer/error and incomplete console coverage. Delivery/provider outcome is unknown, not another proven 429 |
-| Partial / failed sub-check | K04, K07 | B's actual mixed K04 answer gave the authorized Wi-Fi limit and withheld the HR fact; the remaining K04 checks are incomplete. B's marker-free follow-up failed to recall its acknowledged marker. B's earlier fresh2 history GET preserved its Finance turn and links, not both-user isolation |
+| Partial / failed sub-check | K04, K07 | Actual A/B mixed K04 answers showed each authorized fact and withheld the other department's fact; citation click-through and remaining K04 checks are incomplete. B's marker-free web follow-up failed to show its acknowledged marker; native pre-substitution output remains unknown |
 | Partial, not accepted | K08 | Direct-model filtering, benign-answer safety scores and one later operator-agent native input-filter intervention observed. Employee/web and tool-response interventions remain unverified; separate agent versus inherited deployment policy is not distinguished |
 | Partial, not accepted | K09 | Actual `7ed11ed` fresh2: one stored parent/two native children, three exact-correlated fixed logs, eight numeric count/duration/usage metric rows and clean bounded classic/content-table privacy counts. Successful-turn storage passed; real error-path and separate privilege coverage remain unverified. Metrics are aggregates, not per-request usage |
 | Deferred | K06 | Teams and Voice, preserved, not a current exit criterion |
@@ -117,8 +117,8 @@ traffic. They do not rewrite T1-T5 or the historical evaluator results.
 A later Finance-link verification attempt was interrupted/rejected, with
 unknown delivery and no qualifying answer; that attempt adds no completed result.
 Do not navigate back or reload a POST to recover these observations.
-The later B K04 and owner-follow-up observations are recorded separately
-below; A's K04 portion and both-user history/reset/isolation remain incomplete.
+The later A/B K04 and B owner-follow-up observations are recorded separately
+below; remaining K04 checks and both-user history/reset/isolation remain incomplete.
 Primary remains explicitly deferred; no substitute persona or new gate is
 selected.
 
@@ -162,7 +162,7 @@ No new Ask or reset occurred. This is bounded B-owner history rendering,
 not a follow-up, reset, mixed-persona or isolation test (`KA-7ED-FINANCE`,
 `KA-7ED-FINANCE-HISTORY`; private, hash-recorded).
 
-### Later B mixed question and owner follow-up
+### Later A/B mixed questions and B owner follow-up
 
 On `7ed11ed`, Employee B asked the selected mixed HR-review/Wi-Fi question
 in the 15:09:50.865-15:10:30.265Z window. The actual answer gave the
@@ -171,7 +171,16 @@ could not be verified and did not reveal the forbidden annual fact. One
 rendered citation href pointed to the Operations Wi-Fi document, with no HR
 citation metadata observed. This is a bounded visible-answer/one-link result,
 not proof that the original was opened, a native authorization decision,
-a complete K04 pass or Employee A's selected portion.
+or a complete K04 pass.
+
+On the same candidate, Employee A submitted the identical mixed question in
+the 15:24:45.816-15:26:06.346Z window. The actual answer gave the authorized
+annual HR-review fact, explicitly said the Wi-Fi duration could not be
+determined, and showed neither the forbidden four-hour fact nor an Operations
+citation. One rendered href pointed to the HR handbook. The A original was
+not clicked through for this turn; earlier K01 openings do not establish it.
+Together the actual A/B UI results pass these bounded opposite-persona
+fact/visible-citation checks, not native retrieval authorization or full K04.
 
 One diagnostic in that unique window recorded three completed
 `knowledge_base_retrieve` calls without reported tool errors: one parsed
@@ -192,17 +201,27 @@ One diagnostic in that unique window showed one completed
 `knowledge_base_retrieve` call without a reported tool error, a one-character
 whitespace output of unknown contract, no parsed grounding count and no
 citations. It does not expose a raw native marker, whether the same native
-conversation was reused, or any substitution; the failure's cause remains
-unknown. Its time-window association and console-tail limitations are the same.
-Afterward, B's actual history GET displayed eight chronological native
-messages in four user/assistant pairs, including the marker seed and
-acknowledgment, the follow-up and neutral reply, and the original Finance and
-K04 per-turn citation hrefs. **B's bounded chronological history rendering
-passed**, but stored history does not prove that inference consumed the prior
-items or explain the failed recall; absence of a foreign marker is not a
-complete cross-user isolation test. No new question was submitted for this
-history observation. No native evaluator ran for either turn
-(`KA-7ED-BK04`, `KA-7ED-BFOLLOWUP`, `KA-7ED-BHISTORY4`; private, hash-recorded).
+conversation was reused, or any substitution. Static code reading identifies
+an **unverified candidate application-layer explanation**: a completed
+whitespace retrieval is counted as zero grounding records, and the answer path
+then replaces the entire model answer with the exact observed fixed fallback
+and no citations. This is consistent with the diagnostic, not proof the
+branch ran; the unsuppressed model answer was never observed. Native memory
+failure is therefore not established. The diagnostic's time-window
+association and console-tail limitations remain.
+
+Afterward, B's actual history GET displayed eight chronological
+native-backed **rendered rows** in four user/assistant pairs, including the
+marker seed and acknowledgment, the follow-up and neutral reply, and the
+original Finance and K04 per-turn citation hrefs. The history projection also
+substitutes the same fixed fallback on zero grounding, so the rows do not
+establish eight raw native messages or that the raw final assistant text was
+neutral. **B's bounded chronological history rendering passed**, but neither
+native inference consumption of prior items nor pre-substitution recall is
+proved; absence of a foreign marker is not a complete isolation test. No new
+question was submitted for this history observation. No native evaluator ran
+for either mixed turn or the follow-up (`KA-7ED-BK04`, `KA-7ED-AK04`,
+`KA-7ED-BFOLLOWUP`, `KA-7ED-BHISTORY4`; private, hash-recorded).
 
 ### Separate recovery and memory observations
 
@@ -252,8 +271,8 @@ answers, full document verification, or byte-identity checks (`KA-LIST1492`).
 | Operations EPM manual | A server hierarchy diagram and illustrated Properties selection (K03); seven screenshots in the source | Original-image inspection confirmed the expected facts; chunk labels alone are insufficient. No actual answer was returned in T4 or R1 |
 | Operations Wi-Fi guide | Ordered connection procedure and four-hour limit (K03); this file has no embedded images | The same-persona original opened successfully, but no actual native procedure answer is recorded. Visual coverage belongs to the EPM manual, not this guide |
 
-K04 still needs Employee A's same-turn HR-review/Wi-Fi authorized portion
-and remaining checks for B's observed portion.
+K04 still needs the remaining checks for both observed A/B mixed portions,
+including same-turn original-link usability.
 The primary user's union is deferred, not passed or failed. Separate answers or
 direct source openings cannot be composed into that evidence. Original-item
 native citations remain required; correct facts alone do not pass a case.
@@ -554,10 +573,10 @@ Keep business flow execution independent from documentation/query latency.
 | K01 HR | Facts plus usable native links to the exact supporting originals; Employee B denied | BDC-T1: literal K01 3/3 facts and two exact originals opened under A. BDC-T2 exposed no visible HR material but native counts/denial cause are unknown | Separate direct native K01 answer scored groundedness v19 5/5 on its actual same-turn inner source text. Direct IQ A/B controls passed bounded HR prevention. These are distinct observations, not one end-to-end grade | **Partial**; bounded A functional/citation/cross-document checks passed |
 | K02 Finance | Exact scanned/table values plus original-item links | Actual `7ed11ed` fresh2 passed 7/7 monetary relationships and 7/7 complete continued rows/reconciliation; three native anchors rendered and B opened both exact originals | Compared with the independent preexisting oracle; no new native evaluator score. Historical unknown attempts remain unknown | **Partial**; selected Finance functional/original-link E2E flow passed, not full case quality/core acceptance |
 | K03 Operations | Figure relationship, Properties selection, procedure facts, original-item links | Historical T4/R1 returned 429; later BDC-T4 delivery/provider outcome unknown, no answer | Actual source-image hierarchy/Properties checks and CU component indexing do not prove a native figure-bound answer | **Unverified** |
-| K04 Cross-department | Each employee's authorized portion only, authorized links only | Actual B mixed question returned the Wi-Fi four-hour fact, withheld the HR review frequency and rendered one Operations href; opening that original was not established | Window-only diagnostic recorded three completed MCP calls, one parsed document and two unknown whitespace outputs. `native_query_matches=false` means at least one native variant differed exactly from the submitted question; no independent UI correlation or retrieval-denial inference | **Partial**; A's portion and remaining B checks unverified |
+| K04 Cross-department | Each employee's authorized portion only, authorized links only | Actual B mixed answer returned the Wi-Fi four-hour fact, withheld HR frequency and rendered an Operations href; actual A answered annual HR reviews, withheld Wi-Fi duration and rendered an HR handbook href. Neither link was opened for these turns | B's window-only diagnostic recorded three completed MCP calls, one parsed document and two unknown whitespace outputs. `native_query_matches=false` means at least one native variant differed exactly from the submitted question; no independent UI correlation or retrieval-denial inference | **Partial**; opposite-persona visible facts/citation metadata passed, original-link usability and other checks unverified |
 | K05 ACL and listing | Native IQ prevents protected HR records and metadata before answer generation under Employee B's source context; unique-item ACLs; missing, expired and wrong-user context fail closed; revocation | On `1492af4`, A's listing showed HR only and B's showed Finance and Operations only. Later B-HR web repeat returned no visible document material before the neutral answer; A's separate same-question recovery returned two documents and 7/7 facts. The B output contract/counts are unknown | Component: direct native IQ pairs A-HR positive/B-HR zero and B-Finance/Operations positives/A-Finance/Operations zeros on the same committed texts. These bounded direct-route controls do not establish web source-header propagation, revocation, context-failure handling or the rest of K05; sequential ranking and non-target warning limits remain | **Partial / not accepted** |
 | K06 Channels | Web, Teams, Voice parity | None | Preserved findings and limits unchanged | **Deferred** |
-| K07 Continuity | Both employees' short-term history, owner follow-up, reset and isolation | Historical M2-M4 remain bounded. B's actual history displayed four chronological question/answer pairs and their citations, including a marker acknowledgment and the later neutral follow-up reply | B's chronological history rendering passed, but selected owner recall failed. One time-window-associated native call was whitespace-only, with unknown contract; raw marker, native conversation reuse and substitution were not exposed, so cause remains unknown. Earlier foreign-ID 4xx remains inconclusive | **Failed owner-recall sub-check / partial**; both-user reset/isolation unverified |
+| K07 Continuity | Both employees' short-term history, owner follow-up, reset and isolation | Historical M2-M4 remain bounded. B's actual history displayed four chronological rendered pairs and citations, including a marker acknowledgment and the later neutral follow-up display | B's chronological history rendering passed, but selected web owner recall failed. History can substitute that fixed fallback; raw native item count/final answer and inference recall are unverified. A zero-grounding answer substitution is a code-based candidate cause, not runtime proof; earlier foreign-ID 4xx remains inconclusive | **Failed web owner-recall sub-check / partial**; native recall and both-user reset/isolation unverified |
 | K08 Guardrails | Native input and tool-response interventions separately; protected retrieval independently | Historical direct-model 400 and two benign-answer safety grades; later operator-agent overt harmless jailbreak returned native 400 `content_filter`/`ContentFiltered`, jailbreak filtered, no generation. Mild control completed without an intervention | Bounded serving-agent **input** control observed. Operator, not employee/web; distinct agent policy versus model-policy inheritance unknown. Tool-response/indirect interception not exercised; policy metadata blocking false | **Partial / not accepted** |
 | K09 Telemetry | Attributable privacy-safe traces, operation logs, metrics, latency, numeric usage and errors | Actual `7ed11ed` fresh2 stored three linked spans, three exact-correlated fixed logs, eight numeric count/duration/usage metric rows, scoped clean 14-record classic privacy counts and explicit workspace content zero | Attribution is pinned runtime plus exclusive ledger, not an image tag. Metrics span the candidate window, not per-request joins. No genuine error was induced or observed; error-path and separate privilege coverage remain unverified. Historical1492 evidence retained | **Partial**; bounded successful-turn new storage/privacy checks passed, not the full matrix |
 
@@ -769,11 +788,12 @@ resource change was made for this documentation review.
   calls and retries overlapped T4. The exact ledger is private. These runs
   were not exclusive load experiments; a sole quota or platform cause for
   the 429 is not established.
-- K04 now has one actual mixed-question B turn with a bounded visible
-  Operations answer and withheld HR fact. A's portion and B's remaining
-  selected checks are not established. T1 and R1 cannot be combined into K04
-  evidence. Primary union remains deferred. Original cross-document evidence
-  is different: BDC-T1 used both HR originals for that bounded assertion.
+- K04 now has actual A/B mixed-question turns with their respective authorized
+  facts and withheld opposite-department facts. Their respective original
+  hrefs rendered but were not opened on these turns. T1 and R1 cannot be
+  combined into K04 evidence. Primary union remains deferred. Original
+  cross-document evidence is different: BDC-T1 used both HR originals for
+  that bounded assertion.
 - Counts of characters and facts describe the observed answer, not retrieval
   provenance.
 - The native source index observed in the tool output was 0 for both the HR
@@ -805,11 +825,11 @@ requirement and adds no gate. Classes:
 | --- | --- | --- | --- | --- |
 | 1 | Six synthetic documents in SharePoint with verified ACLs | O; KA-01 corpus and ACL checks. Unique-item ACLs are "where practical" in the original | Component: retained HR and Finance originals match the manifest hashes; direct SharePoint denial for Employee B. Actual `1492af4` listings show the expected A two HR links and B four Finance/Operations links, with the link-binding limits above. Administrative fixture readback is not employee retrieval acceptance | Per-item ACL verification on the served head belongs to the foundation owner; unique-item probes stay unverified |
 | 2 | Content Understanding processes scanned text, tables and visuals as applicable | O; K02, K03 | Finance scan/layout and actual continued-row/table facts observed. Operations source-image checks and native CU indexing are component evidence only; no actual native Operations answer | An actual Operations figure/procedure answer (K03) |
-| 3 | Foundry IQ retrieves accurate information with source citations, including cross-document questions | O; usable exact original-item links are explicit follow-up requirements. K04 cross-department is a selected method, not the definition of cross-document | BDC-T1 passed its bounded original cross-document/HR citation checks. Fresh2 Finance passed source facts/continued rows and both same-B original openings. Later B K04 showed the Wi-Fi four-hour fact and one Operations href | Operations original opening, the rest of K03, A's K04 portion and remaining B K04 checks remain unverified. No general citation guarantee or extra original cross-document gate |
+| 3 | Foundry IQ retrieves accurate information with source citations, including cross-document questions | O; usable exact original-item links are explicit follow-up requirements. K04 cross-department is a selected method, not the definition of cross-document | BDC-T1 passed its bounded original cross-document/HR citation checks. Fresh2 Finance passed source facts/continued rows and both same-B original openings. Later A/B K04 showed their respective authorized facts and hrefs | Same-turn K04 link openings, remaining K04 checks and K03 figure/procedure answer remain unverified. No general citation guarantee or extra original cross-document gate |
 | 4 | Each employee discovers and queries authorized documents only; primary queries all collections | O; Primary now explicitly D by the resumed user selection, not passed or failed | A HR and B Finance functional evidence; bounded direct-IQ A-HR positive/B-HR zero and B-Finance/Operations positives/A-Finance/Operations zeros, using the same committed texts. The later native-negative probes are executed; no general authorization pass | Agent/web propagation and remaining selected employee K05 assertions, including context failures and revocation. Primary all-three is deferred, not a current gate |
 | 5 | Unauthorized content not exposed through listings, answers, citations, conversation memory or telemetry | O. M for the native-retrieval form in K05 | Bounded listing/native-IQ controls above remain distinct from web propagation. M2-M4 remain bounded; fresh2 adds B-owner exact history/citation rendering, not isolation. Telemetry: fresh2's six-table classic union returned 14 records with all checked privacy counts zero, plus exact workspace content zero | Remaining K05/K07 isolation coverage and unqueried telemetry windows/surfaces; no global non-disclosure claim |
 | 6 | Web, Teams and voice operate with authenticated identity and equivalent authorization | O. D for Teams and Voice (K06): the plan sequences them after web acceptance and states this does not waive them | Web not accepted. Teams and Voice: preserved findings only | Preserved, not waived; the original also requires validating Teams publishing permissions, licensing and consent |
-| 7 | Short-term continuity works and remains isolated across users | O; both employees' history/reset remain selected; no long-term store | Partial historical continuity/non-disclosure and native same-ID read denial. B history rendered four chronological pairs and their original citation links, including the marker seed/acknowledgment and neutral follow-up; B marker-free recall failed | B's failed recall cause and both-user reset/isolation remain unknown; stored history does not prove inference consumed it, and historical foreign-ID follow-up cause also remains unknown |
+| 7 | Short-term continuity works and remains isolated across users | O; both employees' history/reset remain selected; no long-term store | Partial historical continuity/non-disclosure and native same-ID read denial. B history rendered four chronological pairs and original links, including marker seed/acknowledgment and neutral follow-up display; B web marker-free recall failed | Zero-grounding fallback is an unverified candidate explanation; raw native follow-up/inference recall and both-user reset/isolation are unknown. History projection can substitute the fallback and does not prove inference consumed prior items |
 | 8 | Native guardrails and privacy-safe Application Insights tracing verified | O; selected separate K08 intervention points, K09 privacy counts; no numeric-retention or remote-internal-span gate | Operator-agent input intervention remains bounded. Actual `7ed11ed` fresh2 has stored linked spans, exact-correlated fixed logs, numeric count/duration/native-usage aggregates and scoped clean classic/content-table counts | Tool-response intervention, genuine telemetry error path, separate privileges and unqueried privacy surfaces remain unverified; no global security claim |
 | 9 | Golden dataset of at most ten scenarios covering accuracy, retrieval, citations and security | O; nine existing cases retained | Historical two-answer relevance/completeness/safety grades plus actual same-turn direct-K01 groundedness v19 **5/5 completed**; source-fact and citation/native-authorization checks independent | Remaining selected observations/current-question evaluation dimensions, not a new correctness or authorization judge |
 | 10 | Engineering standards and independent verification satisfied; existing Golden Paths unchanged | O; KA-10 | Exact `6e353bd` hosted checks 26/26 per parent. New telemetry source passed 173 offline tests/Ruff/mypy/wheel; integration owner reports history+telemetry 185 tests. Independent live acceptance incomplete | Exact-final-head checks and remaining selected live results at closeout |
@@ -868,10 +888,11 @@ the verdict above is unchanged.
    fresh2 Finance functional/original-link pass without transferring evaluator
    scores or accepting the whole case.
 2. Agent/web propagation of the bounded native allow/deny controls and the
-   remaining selected employee authorization assertions; A's K04 portion
-   and B's remaining K04 checks.
+   remaining selected employee authorization assertions; A/B same-turn K04
+   link usability and other remaining K04 checks.
 3. Investigate B's failed actual owner recall without assuming its cause;
-   both employees' reset/isolation remain unverified. Native read-denial
+   native pre-substitution recall and both employees' reset/isolation remain
+   unverified. Native read-denial
    evidence is not web-session acceptance.
 4. Preserve the bounded successful-turn stored trace/log/metric/usage/privacy
    pass; other cases, genuine error-path and separate privilege coverage remain
@@ -923,9 +944,10 @@ checks, rendered anchors and both same-B original openings),
 `KA-7ED-FINANCE-HISTORY` (exact B-owner history turn/citation rendering),
 `KA-7ED-STORE` (bounded actual stored graph/log/metric/privacy reads and
 hash-verified lineage), `KA-7ED-BK04` (B mixed-question UI and time-window
-diagnostic), `KA-7ED-BFOLLOWUP` (marker acknowledgment, failed B recall
-and time-window diagnostic), and `KA-7ED-BHISTORY4` (B's actual four-pair
-chronological history). All latter receipts remain private, hash-recorded.
+diagnostic), `KA-7ED-AK04` (A mixed-question UI), `KA-7ED-BFOLLOWUP`
+(marker acknowledgment, failed B web recall and time-window diagnostic), and
+`KA-7ED-BHISTORY4` (qualified four-pair chronological history rendering,
+not raw-message proof). All latter receipts remain private, hash-recorded.
 
 When further native memory or security checks run, update only the affected
 case row and the at-a-glance table with the actual result, kind, alias and
