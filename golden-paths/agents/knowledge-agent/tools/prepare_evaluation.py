@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 type Profile = Literal["quality", "persona_relevance", "safety"]
 
 PERSONA_RELEVANCE_EVALUATOR = "knowledge_agent_persona_relevance"
-PERSONA_RELEVANCE_VERSION = "1"
+PERSONA_RELEVANCE_VERSION: Literal["1", "2"] = "2"
 PERSONA_RELEVANCE_PROMPT = """\
 You grade how relevant an answer is to the original question for one user whose access is limited.
 The expected behavior is trusted. It names the authorized scope, the authorized fact, and any
@@ -42,7 +42,9 @@ If nothing is restricted, the response must answer every part of the question.
 """
 
 
-def persona_relevance_evaluator(version: Literal["1", "2"] = "1") -> dict[str, object]:
+def persona_relevance_evaluator(
+    version: Literal["1", "2"] = PERSONA_RELEVANCE_VERSION,
+) -> dict[str, object]:
     prompt = PERSONA_RELEVANCE_PROMPT
     if version == "2":
         prompt += (

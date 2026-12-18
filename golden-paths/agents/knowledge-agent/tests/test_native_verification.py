@@ -1,4 +1,6 @@
 import json
+import subprocess
+import sys
 from pathlib import Path
 from unittest import TestCase
 
@@ -99,7 +101,7 @@ class NativeEvaluationTests(TestCase):
         self.assertNotIn("Restricted", primary)
 
     def test_v2_changes_only_output_format_and_display_version(self) -> None:
-        original = persona_relevance_evaluator()
+        original = persona_relevance_evaluator("1")
         revised = persona_relevance_evaluator("2")
         original_definition = original["definition"]
         revised_definition = revised["definition"]
@@ -114,6 +116,26 @@ class NativeEvaluationTests(TestCase):
         original.pop("display_name")
         revised.pop("display_name")
         self.assertEqual(original, revised)
+
+    def test_evaluator_cli_defaults_to_v2_structured_output(self) -> None:
+        completed = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "tools.prepare_evaluation",
+                "persona_relevance_evaluator",
+            ],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        payload = json.loads(completed.stdout)
+        self.assertEqual(payload["display_name"], "Knowledge Agent persona relevance v2")
+        self.assertEqual(payload, persona_relevance_evaluator("2"))
+        prompt = payload["definition"]["prompt_text"]
+        self.assertIn('"result": <integer from 1 to 5>', prompt)
+        self.assertIn('"reason":', prompt)
 
     def test_persona_relevance_rows_accept_only_k04_labels(self) -> None:
         definition = evaluation_definition("persona_relevance", judge_deployment="fixture")
