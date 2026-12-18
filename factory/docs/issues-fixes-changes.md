@@ -244,7 +244,7 @@ commit `517fab9`, report only). A fresh strict-bound paired direct-IQ HR control
 (A positive, B negative, byte-identical committed K01, each employee's own
 Search token, script, module and plan digests pinned and re-checked before
 each POST, incremental receipts, zero retries) was prepared and unit-tested
-offline but **not run** at this checkpoint.
+offline but **not run** at this checkpoint (see the attempt below).
 
 Docs commits `d5dd9a1` and `512ce92` (report only, private hash-recorded
 receipts) then added bounded UI observations on the same candidate. For K03 the
@@ -264,6 +264,33 @@ a new Operations turn still showed A's own three pairs and two own marker
 answers with no B marker or Operations question: a bounded rendered
 reset-isolation observation, with A's own reset and a native-level isolation
 check unverified. K07 stays partial with B's web recall failure open.
+
+Docs commit `d87eb84` (report only) adds a native answer-only evaluation of the
+exact Operations answer (relevance 4.0 and completeness 4.0 against the
+unchanged threshold of 4, committed K03 question and ground truth, cases-file
+hash bound), a bounded pass that is not full K03, and native safety scoring of
+the actual Finance and Operations answers with zero in all four categories
+(ordinary-answer scoring labels, not a guardrail intervention, so K08 remains
+partial). A bounded read-only ARM metadata audit of the telemetry store (four
+GETs) found retention configured (component 90 days, workspace 30 days; per-table
+retention unread), local authentication disabled and the runtime identity
+holding only the ingestion publisher role, with the remaining role assignments
+inherited; employee principals, group or elevation grants, deny assignments and
+forbidden responses were not checked or inferred and no approval requirement
+was added. K09 remains partial.
+
+The strict-bound direct-IQ HR pair control was then attempted once (window
+`native-hr-pair-1`, receipt private and hash-recorded): the first launch was
+refused before any network call because the supplied pin digests were uppercase
+against the harness's lowercase digests, and the relaunch matched all pins,
+authenticated the operator and employee A's own Search-scope sign-in, then
+stopped at user authentication because employee B's silent sign-in link was
+never navigated before its 240-second window expired (the desktop actuation was
+interrupted by user input before delivery; no consent, MFA or permission
+interaction was observed). Zero retrieval calls were made, so there is no
+verdict, no operator substitution and no retry; the older incomplete HR evidence
+stands and original native HR acceptance remains open. A retry would need a new
+approved window with fresh sign-ins for both employees.
 
 Integrated the independently prepared architecture diagrams and consolidated
 core acceptance report, the Source documentation (controlled IQ comparison,
