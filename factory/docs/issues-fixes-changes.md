@@ -83,10 +83,11 @@ adds fixed-name correlated operation logs and aggregate operation, error,
 duration and validated token-usage metrics through the pinned SDK exporters with
 no content, source, identity or token fields. An exact-export gate of the
 combined head passed (Ruff, format check on 44 files, strict mypy on 21 source
-files and 185 synthetic tests). History and telemetry are **offline
-implementation only**: nothing is deployed or verified with an actual employee
-or in a stored telemetry store yet, historical-answer revocation behavior is
-unverified, and no application-side ACL substitute was added.
+files and 185 synthetic tests). At integration, history and telemetry were
+**offline implementation only**; the bounded actual observations that followed
+on an isolated combined candidate are recorded in the last paragraph below.
+Historical-answer revocation behavior is unverified, and no application-side ACL
+substitute was added.
 
 The evaluation workstream separately completed one native groundedness job on a
 single actual-answer row (one criterion, one attempt, per-item grade 5 against
@@ -108,7 +109,41 @@ delivery unknown), K04 employee subsets not run, K05, K07, K08 and K09 partial.
 Provisioning work in progress, the original architecture HTML and the draft,
 unmerged PR #71 (no assessment) are untouched.
 
-## 2026-12-17 - Knowledge Agent controlled employee evidence and partial native evaluations
+Two further Docs commits (`a7c636c`, report only; `724cc3b`, three owned docs)
+and Web `3ad5d8c` were then integrated in order, the last as a
+presentation-only label correction: only URL-like annotation titles are replaced,
+by a friendly name from the same exact-bound native source (one consistent,
+bounded, non-URL-like, control-character-free name) or else a generic label;
+URL/span binding, host policy and escaping are unchanged. An exact-export gate
+passed again (Ruff, format on 44 files, strict mypy on 21 source files and 188
+synthetic tests) and the runtime tree is otherwise the earlier integrated one.
+The reports now record executed (not prepared) native controls and the
+distinction between the harness's own zero model calls and the retrieval's
+reported reasoning-token field.
+
+The isolated combined candidate built from `7ed11ed` (history plus telemetry,
+zero ordinary traffic, diagnostics and telemetry on, read probe off) then had its
+first actual observations. Employee B's fresh Finance turn (one confirmed
+left-click Ask of the frozen question; the earlier Return-key attempt stays
+delivery-unknown) passed 7/7 monetary relationships and 7/7 continued rows with
+reconciliation against the preexisting source oracle, and showed three rendered
+native anchors to two distinct original documents whose exact originals B
+opened (invoice and statement; values checked, no challenge). The annotation
+titles were still raw Search chunk URLs while the hrefs were the authorized
+originals, which the label correction above addresses and which is not yet
+verified on a deployed candidate. B's current-session history view then
+preserved the exact question, the same answer in oldest-first order and all
+three original links; that is one owner's rendering, not a follow-up, reset,
+mixed-persona or isolation check. No native evaluator was run on that answer.
+Bounded stored reads for the same turn (two native REST queries, HTTP 200, no
+error or warning) found three spans in one trace with zero failed or
+invalid-parent spans, three fixed correlated operation logs, eight numeric
+aggregate metric rows (operation counts, durations and native response usage of
+5,802 input and 743 output, not a per-request join or backend/Search usage) and
+clean scoped privacy counts including an explicit zero for the workspace content
+table. The error path and unqueried surfaces remain unverified, attribution is
+by runtime and exclusive window rather than image tag, and none of this is full
+K02, K09 or core acceptance.
 
 Integrated the independently prepared architecture diagrams and consolidated
 core acceptance report, the Source documentation (controlled IQ comparison,
