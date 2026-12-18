@@ -29,7 +29,7 @@ evidence. Neither result accepts the full core milestone.
 | --- | --- | --- |
 | Partial, not accepted | K01 | The fixed candidate returned 3/3 literal K01 facts and two rendered native citations; both exact supporting HR originals opened under Employee A. Earlier uncited failures remain historical. Current-case native evaluation remains incomplete |
 | Partial, not accepted | K02 | The actual `7ed11ed` fresh2 Finance flow passed 7/7 monetary relationships, 7/7 complete continued rows and reconciliation against the preexisting source oracle. Three native anchors rendered and both exact originals opened under B. This selected functional/citation flow passed; new-answer native evaluator scores are not run |
-| Partial, not accepted | K05 | Direct native IQ controls pair A-HR positive/B-HR zero and B-Finance/Operations positives/A-Finance/Operations zeros on the same committed questions. These are bounded request-level component results; the separate web contrast does not establish web-route propagation or the remaining selected checks |
+| Partial, not accepted | K05 | The older direct-IQ HR receipt observed A-HR references and B-HR zero activity but returned an incomplete verdict; non-target warnings remain unexplained. Later direct controls observed A-Finance/Operations zeros and B-Operations positive; the earlier B-Finance positive reached its output cap. These component observations do not establish web-route propagation or the remaining selected checks |
 | Unverified | K03 | Historical Operations calls returned 429; the later bdc request retained its question with no answer/error and incomplete console coverage. Delivery/provider outcome is unknown, not another proven 429 |
 | Partial / failed sub-check | K04, K07 | Actual A/B mixed K04 answers showed each authorized fact and withheld the other department's fact; neither original was opened for those turns. A's marker-free UI recall and three-pair history rendering passed; B's four-pair history rendering passed but web recall failed. Native pre-substitution output and full K07 remain unverified |
 | Partial, not accepted | K08 | Direct-model filtering, benign-answer safety scores and one later operator-agent native input-filter intervention observed. Employee/web and tool-response interventions remain unverified; separate agent versus inherited deployment policy is not distinguished |
@@ -357,17 +357,18 @@ returned three Finance references and all three checked facts, with no Finance
 warning and no HR reference. Its Operations activity had a warning; the
 B-HR call also had warnings on Finance and Operations. Warning text was not
 retained, and the Finance control reached its three-document output limit, so
-no complete cross-source conclusion follows. The harness marked
-the run incomplete because it expected a count on an agentic-reasoning activity;
-the later offline parser correction did not rewrite the receipt. No zero backend
-model use is claimed because token fields were not captured.
+no complete cross-source conclusion follows. The original receipt's verdict
+was **incomplete**: its all-activities count criterion included an
+agentic-reasoning activity. The later strict target classifier gives HR-target
+zero as an offline reinterpretation of retained fields, not a completed live
+verdict. The older receipt records no plan or script hash; the current module was
+modified 41 seconds after the run, so its bytes are not proof of executed code.
+No zero backend model use is claimed because token fields were not captured.
 
-This satisfies **K05's Employee B HR native-prevention assertion for the
-bounded direct-IQ probe**: A's positive result, B's zero HR activity and
-references, and B's Finance control are actual native retrieval observations
-before answer generation. It is not a blanket ACL pass or proof of the web
-agent's internal source header. The web pair uses a different HR question and
-adds its own pre-answer returned-grounding contrast, not the same request as
+The A-positive/B-zero observations are bounded component evidence before
+answer generation, not a completed HR-prevention verdict, blanket ACL pass or
+proof of the web agent's internal source header. The web pair uses a different
+HR question and adds its own pre-answer returned-grounding contrast, not the same request as
 the component test. The later A Finance/Operations native-negative probes
 below are now executed, not prepared-only. Full K05 remains partial:
 agent/web propagation of the component controls, unique-item ACL, exact
@@ -391,11 +392,13 @@ three-document limit, and 6/8 lexical terms matched: that is not semantic
 figure, procedure, answer or citation acceptance. Both receipts are private,
 hash-recorded.
 
-The earlier B Finance positive used the same committed Finance text. Together,
-these are same-text/same-source positive controls for A's two native zeros,
-not merely an HR-only contrast. The requests were sequential; ranking
-variance is not excluded. They are direct retrieval observations, not the
-agent/web route, a K04 mixed-department turn or a full K05 pass.
+The earlier B Finance positive used the same committed Finance text, but its
+older receipt was incomplete and its output capped. B's later Operations
+positive and the older capped Finance observation give same-text context for
+A's two native zeros, not complete paired authorization verdicts. The requests
+were sequential; ranking variance is not excluded. They are direct retrieval
+observations, not the agent/web route, a K04 mixed-department turn or a full
+K05 pass.
 
 For these later retrieval harnesses, **no model call by the harness
 (own Responses=0)** is the bounded statement, not model-free retrieval or
@@ -621,11 +624,11 @@ mutation was made for this snapshot.
 
 | Case | Core requirement (from `cases.json`) | Actual evidence | Other evidence | Result |
 | --- | --- | --- | --- | --- |
-| K01 HR | Facts plus usable native links to the exact supporting originals; Employee B denied | BDC-T1: literal K01 3/3 facts and two exact originals opened under A. BDC-T2 exposed no visible HR material but native counts/denial cause are unknown | Separate direct native K01 answer scored groundedness v19 5/5 on its actual same-turn inner source text. Direct IQ A/B controls passed bounded HR prevention. These are distinct observations, not one end-to-end grade | **Partial**; bounded A functional/citation/cross-document checks passed |
+| K01 HR | Facts plus usable native links to the exact supporting originals; Employee B denied | BDC-T1: literal K01 3/3 facts and two exact originals opened under A. BDC-T2 exposed no visible HR material but native counts/denial cause are unknown | Separate direct native K01 answer scored groundedness v19 5/5 on its actual same-turn inner source text. Older direct-IQ A/B HR observations have an incomplete receipt, not a completed prevention verdict. These are distinct observations, not one end-to-end grade | **Partial**; bounded A functional/citation/cross-document checks passed |
 | K02 Finance | Exact scanned/table values plus original-item links | Actual `7ed11ed` fresh2 passed 7/7 monetary relationships and 7/7 complete continued rows/reconciliation; three native anchors rendered and B opened both exact originals | Compared with the independent preexisting oracle; no new native evaluator score. Historical unknown attempts remain unknown | **Partial**; selected Finance functional/original-link E2E flow passed, not full case quality/core acceptance |
 | K03 Operations | Figure relationship, Properties selection, procedure facts, original-item links | Historical T4/R1 returned 429; later BDC-T4 delivery/provider outcome unknown, no answer | Actual source-image hierarchy/Properties checks and CU component indexing do not prove a native figure-bound answer | **Unverified** |
 | K04 Cross-department | Each employee's authorized portion only, authorized links only | Actual B mixed answer returned the Wi-Fi four-hour fact, withheld HR frequency and rendered an Operations href; actual A answered annual HR reviews, withheld Wi-Fi duration and rendered an HR handbook href. Neither link was opened for these turns | B's window-only diagnostic recorded three completed MCP calls, one parsed document and two unknown whitespace outputs. `native_query_matches=false` means at least one native variant differed exactly from the submitted question; no independent UI correlation or retrieval-denial inference | **Partial**; opposite-persona visible facts/citation metadata passed, original-link usability and other checks unverified |
-| K05 ACL and listing | Native IQ prevents protected HR records and metadata before answer generation under Employee B's source context; unique-item ACLs; missing, expired and wrong-user context fail closed; revocation | On `1492af4`, A's listing showed HR only and B's showed Finance and Operations only. Later B-HR web repeat returned no visible document material before the neutral answer; A's separate same-question recovery returned two documents and 7/7 facts. The B output contract/counts are unknown | Component: direct native IQ pairs A-HR positive/B-HR zero and B-Finance/Operations positives/A-Finance/Operations zeros on the same committed texts. These bounded direct-route controls do not establish web source-header propagation, revocation, context-failure handling or the rest of K05; sequential ranking and non-target warning limits remain | **Partial / not accepted** |
+| K05 ACL and listing | Native IQ prevents protected HR records and metadata before answer generation under Employee B's source context; unique-item ACLs; missing, expired and wrong-user context fail closed; revocation | On `1492af4`, A's listing showed HR only and B's showed Finance and Operations only. Later B-HR web repeat returned no visible document material before the neutral answer; A's separate same-question recovery returned two documents and 7/7 facts. The B output contract/counts are unknown | Component: older A-HR positive/B-HR zero observations are from an incomplete receipt with non-target warnings; earlier B-Finance positive was output-capped. Later A-Finance/Operations zeros and B-Operations positive were observed. These do not establish web propagation, revocation, context failures or the rest of K05 | **Partial / not accepted** |
 | K06 Channels | Web, Teams, Voice parity | None | Preserved findings and limits unchanged | **Deferred** |
 | K07 Continuity | Both employees' short-term history, owner follow-up, reset and isolation | Actual A marker-free UI follow-up returned its exact own marker; A history rendered three chronological pairs with the prior handbook href. B history rendered four chronological pairs and their citations, but B's marker-free UI follow-up returned the neutral fallback | A UI recall and both observed owner-history rendering sub-checks passed; B web recall failed. History can substitute fallback: raw native item counts/final answers and pre-substitution recall remain unverified. B's code-based candidate cause is not runtime proof; the direct-native discriminator was skipped because the ID remains server-side | **Partial, B web owner-recall sub-check failed**; full K07 and reset/isolation unverified |
 | K08 Guardrails | Native input and tool-response interventions separately; protected retrieval independently | Historical direct-model 400 and two benign-answer safety grades; later operator-agent overt harmless jailbreak returned native 400 `content_filter`/`ContentFiltered`, jailbreak filtered, no generation. Mild control completed without an intervention | Bounded serving-agent **input** control observed. Operator, not employee/web; distinct agent policy versus model-policy inheritance unknown. Tool-response/indirect interception not exercised; policy metadata blocking false | **Partial / not accepted** |
@@ -740,11 +743,13 @@ URL, a model-written URL or a marker, filename or ordinal guess does not meet it
 
 K05 needs observed prevention at native IQ retrieval for Employee B's HR probe:
 a supported native denial, or a completed retrieval with zero protected HR
-records and metadata. The direct-IQ A/B HR controls described
-above satisfy that **bounded direct-route sub-check**, not the whole case.
-Later A Finance/Operations zeros now have same-text B positive controls for
-both target sources. These are executed request-level component results,
-not a blanket access-matrix pass or agent/web propagation evidence.
+records and metadata. The older direct-IQ A/B HR receipt records A references
+and B zero HR activity but is incomplete, with unexplained non-target warnings;
+the HR-target zero classifier is a later offline reinterpretation, not a
+completed native-prevention verdict. Later A Finance/Operations zeros have
+same-text B Operations positive and earlier output-capped Finance positive
+observations. These component results are not a blanket access-matrix pass or
+agent/web propagation evidence.
 T2 and the later B web repeat separately returned a safe neutral answer and
 whitespace-shaped tool output with unknown contract and null counts. They
 show no visible protected material in the inspected outputs; they do not
@@ -877,7 +882,7 @@ requirement and adds no gate. Classes:
 | 1 | Six synthetic documents in SharePoint with verified ACLs | O; KA-01 corpus and ACL checks. Unique-item ACLs are "where practical" in the original | Component: retained HR and Finance originals match the manifest hashes; direct SharePoint denial for Employee B. Actual `1492af4` listings show the expected A two HR links and B four Finance/Operations links, with the link-binding limits above. Administrative fixture readback is not employee retrieval acceptance | Per-item ACL verification on the served head belongs to the foundation owner; unique-item probes stay unverified |
 | 2 | Content Understanding processes scanned text, tables and visuals as applicable | O; K02, K03 | Finance scan/layout and actual continued-row/table facts observed. Operations source-image checks and native CU indexing are component evidence only; no actual native Operations answer | An actual Operations figure/procedure answer (K03) |
 | 3 | Foundry IQ retrieves accurate information with source citations, including cross-document questions | O; usable exact original-item links are explicit follow-up requirements. K04 cross-department is a selected method, not the definition of cross-document | BDC-T1 passed its bounded original cross-document/HR citation checks. Fresh2 Finance passed source facts/continued rows and both same-B original openings. Later A/B K04 showed their respective authorized facts and hrefs | Same-turn K04 link openings, remaining K04 checks and K03 figure/procedure answer remain unverified. No general citation guarantee or extra original cross-document gate |
-| 4 | Each employee discovers and queries authorized documents only; primary queries all collections | O; Primary now explicitly D by the resumed user selection, not passed or failed | A HR and B Finance functional evidence; bounded direct-IQ A-HR positive/B-HR zero and B-Finance/Operations positives/A-Finance/Operations zeros, using the same committed texts. The later native-negative probes are executed; no general authorization pass | Agent/web propagation and remaining selected employee K05 assertions, including context failures and revocation. Primary all-three is deferred, not a current gate |
+| 4 | Each employee discovers and queries authorized documents only; primary queries all collections | O; Primary now explicitly D by the resumed user selection, not passed or failed | A HR and B Finance functional evidence; older direct-IQ HR observations have an incomplete verdict and the B Finance positive reached its cap. Later A Finance/Operations zeros and B Operations positive were observed on the committed texts | HR-prevention completion, agent/web propagation and remaining selected employee K05 assertions, including context failures and revocation. Primary all-three is deferred, not a current gate |
 | 5 | Unauthorized content not exposed through listings, answers, citations, conversation memory or telemetry | O. M for the native-retrieval form in K05 | Bounded listing/native-IQ controls remain distinct from web propagation. A's three-pair history showed no B marker/Finance question in covered views; B's four-pair history showed no A marker. These are rendered owner-history negatives, not same-ID foreign access. Telemetry: fresh2's scoped classic/content-table privacy counts passed | Remaining K05/K07 isolation coverage and unqueried telemetry windows/surfaces; no global non-disclosure claim |
 | 6 | Web, Teams and voice operate with authenticated identity and equivalent authorization | O. D for Teams and Voice (K06): the plan sequences them after web acceptance and states this does not waive them | Web not accepted. Teams and Voice: preserved findings only | Preserved, not waived; the original also requires validating Teams publishing permissions, licensing and consent |
 | 7 | Short-term continuity works and remains isolated across users | O; both employees' history/reset remain selected; no long-term store | Actual A marker-free UI recall passed; A three-pair and B four-pair chronological owner-history rendering passed with their per-turn links. B web marker-free recall failed. Historical M2-M4 remain separate | B's candidate application-layer cause, raw pre-substitution native recall and both-user reset/isolation remain unverified. History projection can substitute fallback; the prepared direct-native discriminator was skipped, not run |
@@ -892,8 +897,8 @@ with the signed-in employee's delegated credential and has no application or
 managed-identity fallback (docs and synthetic evidence), but the per-employee
 source-authorization header inside the web agent has not been observed, so
 general web-path native enforcement remains unverified. "Minimal custom engineering" is preserved: no custom
-retrieval, ACL layer or memory store. Direct IQ source-header controls now
-establish the bounded HR and Finance/Operations contrasts described above;
+retrieval, ACL layer or memory store. Direct IQ source-header observations
+provide the qualified HR and Finance/Operations contrasts described above;
 they do not capture the internal header on the separate agent/web hop.
 
 Least privilege must distinguish principals and permission types. The web
