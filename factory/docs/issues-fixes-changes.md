@@ -228,6 +228,24 @@ fixture libraries; this is not CA-enabled support). The primary user remains
 deferred because the tenant sharing policy rejected that grant, not because of
 CA.
 
+An actual Operations K03 answer on the same candidate (491 characters) matched
+the selected figure and procedure facts against the preselected source oracle
+and both cited originals were opened under the owning employee; the EPM figures
+were not re-inspected in that opening, so K03 moves from unavailable to partial,
+not accepted. One completed answer-only native evaluation (relevance v15 and
+response completeness v14, threshold 4, no retrieval context, no agent call, no
+retry) scored the fresh Finance answer 5/5 on both and each employee's mixed
+K04 answer relevance 3/5 (fail) and completeness 5/5. The generic relevance
+judge saw only question and answer with no authorization context and penalized
+the withheld opposite-department part, so the failure is not a permission
+failure or a reason to disclose; the aggregate run failed, no historical score
+was transferred and an Evals API deprecation warning implies no gate (Docs
+commit `517fab9`, report only). A fresh strict-bound paired direct-IQ HR control
+(A positive, B negative, byte-identical committed K01, each employee's own
+Search token, script, module and plan digests pinned and re-checked before
+each POST, incremental receipts, zero retries) was prepared and unit-tested
+offline but **not run** at this checkpoint.
+
 Integrated the independently prepared architecture diagrams and consolidated
 core acceptance report, the Source documentation (controlled IQ comparison,
 whitespace-output calibration, corrected 429 attribution and the approved
