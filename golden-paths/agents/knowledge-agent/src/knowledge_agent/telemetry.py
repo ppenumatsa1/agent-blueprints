@@ -12,10 +12,23 @@ from threading import Lock
 from azure.ai.projects.telemetry import AIProjectInstrumentor
 from azure.core.credentials import TokenCredential
 from azure.core.settings import settings as azure_settings
-from azure.monitor.opentelemetry.exporter import AzureMonitorTraceExporter
+from azure.monitor.opentelemetry.exporter import (
+    AzureMonitorLogExporter,
+    AzureMonitorMetricExporter,
+    AzureMonitorTraceExporter,
+)
 from opentelemetry import trace
+from opentelemetry._logs import SeverityNumber
 from opentelemetry.propagate import set_global_textmap
 from opentelemetry.propagators.composite import CompositePropagator
+from opentelemetry.sdk._logs import LoggerProvider, ReadableLogRecord
+from opentelemetry.sdk._logs.export import BatchLogRecordProcessor, LogRecordExportResult
+from opentelemetry.sdk.metrics import MeterProvider
+from opentelemetry.sdk.metrics.export import (
+    MetricExportResult,
+    MetricsData,
+    PeriodicExportingMetricReader,
+)
 from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import ReadableSpan, TracerProvider
 from opentelemetry.sdk.trace.export import (
@@ -48,6 +61,7 @@ _QUESTION_SPANS = {
     "create_conversation": "native.conversation.create",
     "responses": "native.response.create",
 }
+_TOKEN_COUNTS = ("gen_ai.usage.input_tokens", "gen_ai.usage.output_tokens")
 # SDK-owned exception class names only; messages and stack traces are never exported.
 _ERROR_TYPES = frozenset(
     {
@@ -69,13 +83,143 @@ _ERROR_TYPES = frozenset(
 _EXPORT_LOGGERS = (
     "azure.monitor.opentelemetry.exporter.export._base",
     "azure.monitor.opentelemetry.exporter.export.trace._exporter",
+    "azure.monitor.opentelemetry.exporter.export.logs._exporter",
+    "azure.monitor.opentelemetry.exporter.export.metrics._exporter",
 )
 
 
 class _SuppressExporterDetails(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
-        # Native rejection logs can include the full envelope; emit our fixed failure instead.
-        return False
+        # Native rejection logs can include the full envelope.
+        if record.levelno < logging.WARNING:
+            return False
+        record.msg = "Native telemetry transport failed; provider details suppressed."
+        record.args = ()
+        record.exc_info = None
+        record.exc_text = None
+        record.stack_info = None
+        return True
+
+
+class _OperationLogExporter(AzureMonitorLogExporter):
+    last_result: LogRecordExportResult | None = None
+
+    def export(self, batch: Sequence[ReadableLogRecord], **kwargs: object) -> LogRecordExportResult:
+        try:
+            self.last_result = super().export(batch, **kwargs)
+        except Exception:
+            self.last_result = LogRecordExportResult.FAILURE
+        if self.last_result is not LogRecordExportResult.SUCCESS:
+            _LOG.error("Native operation log export failed; provider details suppressed.")
+        return self.last_result
+
+
+class _OperationMetricExporter(AzureMonitorMetricExporter):
+    last_result: MetricExportResult | None = None
+
+    def export(
+        self, metrics_data: MetricsData, timeout_millis: float = 10000, **kwargs: object
+    ) -> MetricExportResult:
+        try:
+            self.last_result = super().export(metrics_data, timeout_millis, **kwargs)
+        except Exception:
+            self.last_result = MetricExportResult.FAILURE
+        if self.last_result is not MetricExportResult.SUCCESS:
+            _LOG.error("Native operation metric export failed; provider details suppressed.")
+        return self.last_result
+
+
+class OperationSignals:
+    """Emit only already-projected operation metadata, never application logs."""
+
+    def __init__(self, *, connection_string: str, credential: TokenCredential) -> None:
+        self.log_exporter = _OperationLogExporter(
+            connection_string=connection_string,
+            credential=credential,
+            disable_offline_storage=True,
+            logging_enable=False,
+            retry_total=0,
+        )
+        try:
+            self.metric_exporter = _OperationMetricExporter(
+                connection_string=connection_string,
+                credential=credential,
+                disable_offline_storage=True,
+                logging_enable=False,
+                retry_total=0,
+            )
+        except Exception:
+            self.log_exporter.shutdown()
+            raise RuntimeError("Native operation telemetry initialization failed.") from None
+        self.logs = LoggerProvider(resource=_RESOURCE, shutdown_on_exit=False)
+        self.logs.add_log_record_processor(
+            BatchLogRecordProcessor(
+                self.log_exporter,
+                max_export_batch_size=32,
+                max_queue_size=128,
+                schedule_delay_millis=1000,
+            )
+        )
+        self.logger = self.logs.get_logger("knowledge_agent.telemetry.operations")
+        self.metrics = MeterProvider(
+            resource=_RESOURCE,
+            metric_readers=[PeriodicExportingMetricReader(self.metric_exporter)],
+            shutdown_on_exit=False,
+        )
+        meter = self.metrics.get_meter("knowledge_agent.telemetry.operations")
+        self.operations = meter.create_counter("knowledge.operation.count", unit="{operation}")
+        self.errors = meter.create_counter("knowledge.operation.errors", unit="{error}")
+        self.duration = meter.create_histogram("knowledge.operation.duration", unit="s")
+        self.input_tokens = meter.create_counter("knowledge.usage.input_tokens", unit="{token}")
+        self.output_tokens = meter.create_counter("knowledge.usage.output_tokens", unit="{token}")
+
+    def emit(self, span: ReadableSpan) -> None:
+        failed = span.status.status_code is StatusCode.ERROR
+        context = (
+            trace.set_span_in_context(trace.NonRecordingSpan(span.context))
+            if span.context is not None
+            else None
+        )
+        attributes = dict(span.attributes or {})
+        attributes["native.operation"] = span.name
+        self.logger.emit(
+            timestamp=span.end_time,
+            context=context,
+            severity_number=SeverityNumber.ERROR if failed else SeverityNumber.INFO,
+            body="Native operation failed." if failed else "Native operation completed.",
+            attributes=attributes,
+        )
+        dimensions = {"native.operation": span.name}
+        self.operations.add(1, dimensions)
+        if failed:
+            self.errors.add(1, dimensions)
+        if (
+            span.start_time is not None
+            and span.end_time is not None
+            and span.end_time >= span.start_time
+        ):
+            self.duration.record((span.end_time - span.start_time) / 1e9, dimensions)
+        for key, counter in (
+            ("gen_ai.usage.input_tokens", self.input_tokens),
+            ("gen_ai.usage.output_tokens", self.output_tokens),
+        ):
+            count = attributes.get(key)
+            if type(count) is int:
+                counter.add(count, dimensions)
+
+    def force_flush(self, timeout_millis: int = 10000) -> bool:
+        logs = self.logs.force_flush(timeout_millis=timeout_millis)
+        metrics = self.metrics.force_flush(timeout_millis=timeout_millis)
+        return (
+            logs
+            and metrics
+            and self.log_exporter.last_result is not LogRecordExportResult.FAILURE
+            and self.metric_exporter.last_result is not MetricExportResult.FAILURE
+        )
+
+    def shutdown(self) -> None:
+        self.logs.shutdown()
+        self.metrics.shutdown()
 
 
 def _context(value: SpanContext | None) -> SpanContext | None:
@@ -128,6 +272,11 @@ def _metadata_span(span: ReadableSpan, question_name: str | None = None) -> Read
     if question_name is not None and isinstance(error_type, str) and error_type in _ERROR_TYPES:
         # The exporter omits the semantic-convention error.type key, so use a fixed custom key.
         attributes["native.error.type"] = error_type
+    if question_name == "native.response.create":
+        for key in _TOKEN_COUNTS:
+            count = original.get(key)
+            if type(count) is int and 0 <= count <= 2**63 - 1:
+                attributes[key] = count
     return ReadableSpan(
         name=name,
         context=_context(span.context),
@@ -151,8 +300,9 @@ class MetadataOnlyExporter(SpanExporter):
     parent, so one never stands in for the other.
     """
 
-    def __init__(self, delegate: SpanExporter) -> None:
+    def __init__(self, delegate: SpanExporter, signals: OperationSignals | None = None) -> None:
         self.delegate = delegate
+        self.signals = signals
         self.last_result: SpanExportResult | None = None
         self.last_trace_id: str | None = None
         self.last_http_status: int | None = None
@@ -160,6 +310,12 @@ class MetadataOnlyExporter(SpanExporter):
         self.question_span_count = 0
         self.last_question_result: SpanExportResult | None = None
         self.probe_export = False
+
+    def _send(self, spans: Sequence[ReadableSpan]) -> SpanExportResult:
+        try:
+            return self.delegate.export(spans)
+        except Exception:
+            return SpanExportResult.FAILURE
 
     def export(self, spans: Sequence[ReadableSpan]) -> SpanExportResult:
         probe = [
@@ -176,12 +332,18 @@ class MetadataOnlyExporter(SpanExporter):
                 self.last_trace_id = format(probe[0].context.trace_id, "032x")
             self.probe_export = True
             try:
-                self.last_result = self.delegate.export(probe)
+                self.last_result = self._send(probe)
             finally:
                 self.probe_export = False
             outcome = self.last_result
         if question or application:
-            self.last_question_result = self.delegate.export([*question, *application])
+            self.last_question_result = self._send([*question, *application])
+            if self.signals is not None:
+                try:
+                    for span in (*question, *application):
+                        self.signals.emit(span)
+                except Exception:
+                    self.last_question_result = SpanExportResult.FAILURE
             self.question_span_count += len(question)
             if outcome is SpanExportResult.SUCCESS:
                 outcome = self.last_question_result
@@ -190,7 +352,11 @@ class MetadataOnlyExporter(SpanExporter):
         return outcome
 
     def shutdown(self) -> None:
-        self.delegate.shutdown()
+        try:
+            self.delegate.shutdown()
+        finally:
+            if self.signals is not None:
+                self.signals.shutdown()
 
 
 @dataclass(frozen=True)
@@ -200,7 +366,9 @@ class TelemetryHandle:
 
     def force_flush(self, timeout_millis: int = 10000) -> bool:
         flushed = self.provider.force_flush(timeout_millis=timeout_millis)
-        return flushed and self.exporter.last_result is SpanExportResult.SUCCESS
+        signals = self.exporter.signals
+        other_flushed = signals.force_flush(timeout_millis) if signals is not None else True
+        return flushed and other_flushed and self.exporter.last_result is SpanExportResult.SUCCESS
 
     def shutdown(self) -> None:
         self.provider.shutdown()
@@ -243,7 +411,7 @@ def configure_native_tracing(
     """Initialize once per worker with a managed-identity exporter credential.
 
     The web owner supplies configuration; never pass a delegated user credential.
-    No incoming HTTP, log or metric instrumentation is installed. Only the SDK's own
+    No incoming HTTP or general application-log instrumentation is installed. Only the SDK's own
     conversation/response instrumentation is enabled, with content, trace-context and
     baggage disabled; the exporter then keeps a closed set of fixed fields.
     """
@@ -298,7 +466,12 @@ def configure_native_tracing(
             )
         except ValueError:
             raise ValueError("Invalid native telemetry configuration.") from None
-        exporter = MetadataOnlyExporter(delegate)
+        try:
+            signals = OperationSignals(connection_string=connection_string, credential=credential)
+        except Exception:
+            delegate.shutdown()
+            raise RuntimeError("Native operation telemetry initialization failed.") from None
+        exporter = MetadataOnlyExporter(delegate, signals)
         provider = TracerProvider(resource=_RESOURCE)
         provider.add_span_processor(
             BatchSpanProcessor(
@@ -309,13 +482,16 @@ def configure_native_tracing(
         azure_settings.tracing_implementation = "opentelemetry"
         set_global_textmap(CompositePropagator(()))
         instrumentor = AIProjectInstrumentor()
-        instrumentor.instrument(
-            enable_content_recording=False,
-            enable_trace_context_propagation=False,
-            enable_baggage_propagation=False,
-        )
-        if not instrumentor.is_instrumented():
+        try:
+            instrumentor.instrument(
+                enable_content_recording=False,
+                enable_trace_context_propagation=False,
+                enable_baggage_propagation=False,
+            )
+            if not instrumentor.is_instrumented():
+                raise RuntimeError("Native SDK instrumentation did not initialize.")
+        except Exception:
             provider.shutdown()
-            raise RuntimeError("Native SDK instrumentation did not initialize.")
+            raise RuntimeError("Native SDK instrumentation did not initialize.") from None
         _HANDLE = TelemetryHandle(provider, exporter)
         return _HANDLE

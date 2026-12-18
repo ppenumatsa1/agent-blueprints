@@ -1,4 +1,5 @@
 import json
+import logging
 import os
 import time
 import unittest
@@ -23,6 +24,11 @@ from knowledge_agent import telemetry
 
 
 class TelemetryTests(unittest.TestCase):
+    def setUp(self) -> None:
+        signals = patch("knowledge_agent.telemetry.OperationSignals")
+        signals.start()
+        self.addCleanup(signals.stop)
+
     def test_native_span_is_reduced_before_delegate_sees_it(self) -> None:
         context = SpanContext(10, 20, False, trace_state=TraceState([("private", "secret")]))
         span = ReadableSpan(
@@ -268,6 +274,7 @@ class NativeQuestionPathTests(unittest.TestCase):
         )
         assert self.handle is not None
         self.envelopes: list[dict[str, object]] = []
+        self.signal_envelopes: list[dict[str, object]] = []
         self.output = ""
 
         def track(items: list[Any], **_: object) -> SimpleNamespace:
@@ -275,6 +282,14 @@ class NativeQuestionPathTests(unittest.TestCase):
             return SimpleNamespace(errors=[], items_received=len(items), items_accepted=len(items))
 
         self.handle.exporter.delegate.client.track = track
+        assert self.handle.exporter.signals is not None
+
+        def track_signals(items: list[Any], **_: object) -> SimpleNamespace:
+            self.signal_envelopes.extend(item.as_dict() for item in items)
+            return SimpleNamespace(errors=[], items_received=len(items), items_accepted=len(items))
+
+        self.handle.exporter.signals.log_exporter.client.track = track_signals
+        self.handle.exporter.signals.metric_exporter.client.track = track_signals
 
     def _reset(self) -> None:
         self.handle.shutdown()
@@ -355,6 +370,7 @@ class NativeQuestionPathTests(unittest.TestCase):
                 if not deny or propagate_denial:
                     raise
         self.handle.provider.force_flush()
+        self.handle.exporter.signals.force_flush()
 
     def _dependencies(self) -> dict[str, dict[str, Any]]:
         found: dict[str, dict[str, Any]] = {}
@@ -373,7 +389,11 @@ class NativeQuestionPathTests(unittest.TestCase):
             self.assertTrue(data["success"])
         self.assertEqual(
             found["native.response.create"]["properties"],
-            {"gen_ai.operation.name": "responses"},
+            {
+                "gen_ai.operation.name": "responses",
+                "gen_ai.usage.input_tokens": "5",
+                "gen_ai.usage.output_tokens": "7",
+            },
         )
         serialized = json.dumps(self.envelopes)
         for canary in self.CANARIES:
@@ -401,6 +421,93 @@ class NativeQuestionPathTests(unittest.TestCase):
             self.assertNotIn(canary, serialized)
         self.assertNotIn("exception", serialized.lower())
         self.assertNotIn("Traceback", serialized)
+
+    def test_native_logs_and_metrics_are_projected_and_logs_match_span_context(self) -> None:
+        with telemetry.question_trace():
+            self._ask(deny=False)
+        self.handle.provider.force_flush()
+        self.handle.exporter.signals.force_flush()
+        log_records = [
+            item for item in self.signal_envelopes if item["data"]["baseType"] == "MessageData"
+        ]
+        self.assertEqual(len(log_records), 3)
+        native_spans = {item["data"]["baseData"]["name"]: item for item in self.envelopes}
+        for item in log_records:
+            data = item["data"]["baseData"]
+            self.assertEqual(data["message"], "Native operation completed.")
+            name = data["properties"]["native.operation"]
+            self.assertEqual(
+                item["tags"]["ai.operation.id"],
+                native_spans[name]["tags"]["ai.operation.id"],
+            )
+            self.assertEqual(
+                item["tags"]["ai.operation.parentId"],
+                native_spans[name]["data"]["baseData"]["id"],
+            )
+        metrics = {
+            item["data"]["baseData"]["metrics"][0]["name"]: item["data"]["baseData"]
+            for item in self.signal_envelopes
+            if item["data"]["baseType"] == "MetricData"
+        }
+        self.assertIn("knowledge.operation.duration", metrics)
+        for name, value in (("input", 5), ("output", 7)):
+            self.assertEqual(
+                metrics[f"knowledge.usage.{name}_tokens"]["metrics"][0]["value"], value
+            )
+        serialized = json.dumps(self.signal_envelopes)
+        for canary in self.CANARIES:
+            self.assertNotIn(canary, serialized)
+        for item in self.signal_envelopes:
+            self.assertEqual(item["tags"]["ai.cloud.roleInstance"], "managed-runtime")
+
+    def test_failed_native_operation_emits_fixed_correlated_error_and_counter(self) -> None:
+        self._ask(deny=True)
+        failures = [
+            item
+            for item in self.signal_envelopes
+            if item["data"]["baseType"] == "MessageData"
+            and item["data"]["baseData"]["message"] == "Native operation failed."
+        ]
+        self.assertEqual(len(failures), 1)
+        self.assertEqual(
+            failures[0]["data"]["baseData"]["properties"]["native.error.type"],
+            "openai.PermissionDeniedError",
+        )
+        self.assertTrue(
+            any(
+                item["data"]["baseType"] == "MetricData"
+                and item["data"]["baseData"]["metrics"][0]["name"] == "knowledge.operation.errors"
+                and item["data"]["baseData"]["metrics"][0]["value"] == 1
+                for item in self.signal_envelopes
+            )
+        )
+        self.assertFalse(
+            any(
+                item["data"]["baseType"] == "MetricData"
+                and item["data"]["baseData"]["metrics"][0]["name"].startswith("knowledge.usage.")
+                for item in self.signal_envelopes
+            )
+        )
+        serialized = json.dumps(self.signal_envelopes)
+        for canary in self.CANARIES:
+            self.assertNotIn(canary, serialized)
+
+    def test_signal_transport_failures_are_reported_without_payloads(self) -> None:
+        signals = self.handle.exporter.signals
+        for exporter in (signals.log_exporter, signals.metric_exporter):
+            with self.subTest(exporter=type(exporter).__name__):
+                with (
+                    patch.object(
+                        exporter.client,
+                        "track",
+                        side_effect=RuntimeError("private-token-canary"),
+                    ),
+                    self.assertLogs("knowledge_agent.telemetry", level="ERROR") as logged,
+                ):
+                    self._ask(deny=False)
+                    self.assertFalse(signals.force_flush())
+                self.assertNotIn("private-token-canary", str(logged.output))
+                self.assertIn("export failed", str(logged.output))
 
     def test_question_parent_correlates_native_sdk_spans_without_content(self) -> None:
         memory = InMemorySpanExporter()
@@ -485,6 +592,75 @@ class QuestionSelectionTests(unittest.TestCase):
         self.assertEqual(flags, [False, True, False])
         self.assertFalse(exporter.probe_export)
 
+    def test_export_boundaries_report_failure_without_swallowing_operation_signals(self) -> None:
+        question = self._span(
+            "responses",
+            2,
+            **{"gen_ai.provider.name": "microsoft.foundry", "gen_ai.operation.name": "responses"},
+        )
+        for failing in ("trace", "signals"):
+            with self.subTest(failing=failing):
+                delegate = Mock(spec=SpanExporter)
+                delegate.export.return_value = SpanExportResult.SUCCESS
+                signals = Mock()
+                if failing == "trace":
+                    delegate.export.side_effect = RuntimeError("private-token-canary")
+                else:
+                    signals.emit.side_effect = RuntimeError("private-token-canary")
+                exporter = telemetry.MetadataOnlyExporter(delegate, signals)
+                with self.assertLogs("knowledge_agent.telemetry", level="ERROR") as logged:
+                    self.assertIs(exporter.export([question]), SpanExportResult.FAILURE)
+                signals.emit.assert_called_once()
+                self.assertNotIn("private-token-canary", str(logged.output))
+                self.assertIs(exporter.last_question_result, SpanExportResult.FAILURE)
+
+    def test_usage_counts_require_native_response_and_nonnegative_integers(self) -> None:
+        delegate = Mock(spec=SpanExporter)
+        delegate.export.return_value = SpanExportResult.SUCCESS
+        exporter = telemetry.MetadataOnlyExporter(delegate)
+        for invalid in (-1, True, 1.5, "private-token-count", 2**63):
+            with self.subTest(invalid=invalid):
+                exporter.export(
+                    [
+                        self._span(
+                            "responses",
+                            1,
+                            **{
+                                "gen_ai.provider.name": "microsoft.foundry",
+                                "gen_ai.operation.name": "responses",
+                                "gen_ai.usage.input_tokens": invalid,
+                                "gen_ai.usage.output_tokens": 0,
+                                "gen_ai.usage.private": "private",
+                            },
+                        )
+                    ]
+                )
+                attributes = delegate.export.call_args.args[0][0].attributes
+                self.assertEqual(
+                    dict(attributes),
+                    {"gen_ai.operation.name": "responses", "gen_ai.usage.output_tokens": 0},
+                )
+        exporter.export(
+            [
+                self._span(
+                    "AgentsOperations.get_version",
+                    2,
+                    **{"gen_ai.usage.input_tokens": 5},
+                ),
+                self._span(
+                    "create_conversation",
+                    3,
+                    **{
+                        "gen_ai.provider.name": "microsoft.foundry",
+                        "gen_ai.operation.name": "create_conversation",
+                        "gen_ai.usage.input_tokens": 5,
+                    },
+                ),
+            ]
+        )
+        for batch in (call.args[0] for call in delegate.export.call_args_list[-2:]):
+            self.assertNotIn("gen_ai.usage.input_tokens", batch[0].attributes)
+
     def test_only_native_foundry_client_spans_and_known_errors_are_selected(self) -> None:
         delegate = Mock(spec=SpanExporter)
         exporter = telemetry.MetadataOnlyExporter(delegate)
@@ -524,8 +700,9 @@ class QuestionSelectionTests(unittest.TestCase):
 
     @patch("knowledge_agent.telemetry.AIProjectInstrumentor")
     @patch("knowledge_agent.telemetry.AzureMonitorTraceExporter")
+    @patch("knowledge_agent.telemetry.OperationSignals")
     def test_missing_sdk_instrumentation_fails_closed(
-        self, exporter: Mock, instrumentor: Mock
+        self, signals: Mock, exporter: Mock, instrumentor: Mock
     ) -> None:
         instrumentor.return_value.is_instrumented.return_value = False
         trace._TRACER_PROVIDER = None
@@ -537,10 +714,43 @@ class QuestionSelectionTests(unittest.TestCase):
                         enabled=True, connection_string="synthetic", credential=Mock()
                     )
                 self.assertIsNone(telemetry._HANDLE)
+            signals.return_value.shutdown.assert_called_once()
+            exporter.return_value.shutdown.assert_called_once()
         finally:
             trace._TRACER_PROVIDER = None
             trace._TRACER_PROVIDER_SET_ONCE = Once()
             azure_settings.tracing_implementation = None
+
+
+class SignalLifecycleTests(unittest.TestCase):
+    @patch("knowledge_agent.telemetry._OperationMetricExporter")
+    @patch("knowledge_agent.telemetry._OperationLogExporter")
+    def test_failed_signal_initialization_closes_created_exporter(
+        self, logs: Mock, metrics: Mock
+    ) -> None:
+        metrics.side_effect = ValueError("private-token-canary")
+        with self.assertRaisesRegex(
+            RuntimeError, "^Native operation telemetry initialization failed.$"
+        ) as raised:
+            telemetry.OperationSignals(connection_string="synthetic", credential=Mock())
+        self.assertIsNone(raised.exception.__cause__)
+        self.assertTrue(raised.exception.__suppress_context__)
+        logs.return_value.shutdown.assert_called_once()
+
+    def test_exporter_diagnostic_redacts_arguments_tracebacks_and_stack(self) -> None:
+        record = logging.LogRecord(
+            "native-exporter",
+            logging.ERROR,
+            __file__,
+            1,
+            "private-token-canary %s",
+            ("private-token-canary",),
+            None,
+        )
+        record.exc_text = "private-token-canary"
+        record.stack_info = "private-token-canary"
+        self.assertTrue(telemetry._SuppressExporterDetails().filter(record))
+        self.assertNotIn("private-token-canary", logging.Formatter().format(record))
 
 
 if __name__ == "__main__":
