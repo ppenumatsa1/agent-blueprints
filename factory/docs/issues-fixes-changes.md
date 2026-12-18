@@ -210,15 +210,22 @@ facts and two native URL annotations (usage 6068 in, 94 out). Both annotation
 URLs exactly equal the two tool-returned document URL fields (2 of 2) and all
 are Search-service document-read paths carrying a known source or index name and
 a query string; none is the knowledge-base endpoint or a SharePoint original
-URL, and the two metadata strings were short and not JSON, so no original-item
-URI key surfaced on this agent route even though the direct retrieve REST call
-returned original URI fields. No URL was opened or resolved, so whether the
-Search-owned URL is usable by a person is unknown. This is native-boundary
-evidence from a single run and persona and does not accept citation, K01 or the
-web path. The unchanged question, answer and the two documents' text were saved
-as a private one-row synthetic evaluation file (outside Git, not telemetry) for
-an evaluator-owned groundedness check; no judge was run by this step. The one
-created conversation was deleted and no process or credential file remained.
+URL, and the two document-level metadata strings were short and not JSON. Each
+tool-returned document `content` string is itself a JSON object (identifier,
+body text, item name and the original SharePoint item URL field), and the last
+is an HTTPS URL on the approved SharePoint host in both documents (no query
+string), so the original-item URL reached the agent inside the document text
+even though the annotations and the document URL field carry only the
+Search-owned paths and the answer text contained no URL. No URL was opened or
+resolved, so whether either URL is usable by a person is unknown. This is
+native-boundary evidence from a single run and persona and does not accept
+citation, K01 or the web path. The unchanged question, answer and the two
+documents' text were saved as a private one-row evaluation file (outside Git,
+not telemetry) for an evaluator-owned groundedness check. Because the context
+holds the tenant-identifying SharePoint item URL, the evaluation's own
+sensitive-content guard rejected it; the context is kept unmodified (not
+stripped or redacted) and no judge was run. The one created conversation was
+deleted and no process or credential file remained.
 
 ## 2026-12-17 - Knowledge Agent core-web scope and bounded hardening
 
