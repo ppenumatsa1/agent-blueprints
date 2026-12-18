@@ -342,13 +342,29 @@ fails closed on missing, duplicate or unexpected results, the threshold of 4 and
 the original queries are preserved) with synthetic calibration inputs, and the
 Docs report update that records the completed HR pair and the bounded reset
 and history-isolation receipts. Exact-export gates at the local integrated
-head: Ruff clean, format 44 files, mypy 21 files, 194 tests passed; these commits
+head: Ruff clean, format 44 files, mypy 21 files, 195 tests passed; these commits
 touch tools, tests and verification documents only, so no image rebuild was
 made. The custom evaluator was created in Foundry under coordinator authorization
-with readback verified; its two version-1 evaluation jobs were both invalid and
-returned no numeric result, so nothing is graded and a format-only second version
-awaits official-contract proof and a two-row smoke first, with no rubric tuning or
-threshold change. The second HR window reused the pair
+with readback verified. Its two version-1 evaluation jobs were invalid (no numeric
+result) and are preserved. A format-only version 2 (only the official SDK output
+contract appended to the unchanged rubric, threshold 4 and original questions
+unchanged) passed a two-row contract smoke first and then produced structured
+results: both actual mixed-question answers (employee A and employee B) scored
+5/5 and passed, and a separate eight-row synthetic calibration run scored its
+three expected positives 5/pass and its five expected negatives 2, 2, 2, 1, 1
+(fail), zero false positives or negatives only within those eight controls, not
+a general accuracy estimate and not proof of retrieval authorization. The
+original built-in relevance 3/5 failures remain recorded, K04 stays partial and
+the strict single- and dual-entry result parser is covered by the integrated tests.
+
+The interactive employee-UI windows are blocked, not skipped: the approved
+desktop actuation route was stopped three times by the input guard before any
+employee question was sent (user input detected), and the user is unavailable.
+No question was asked in either remaining window, so the native-memory recall
+diagnostic on the isolated candidate and the genuine error question against the
+error-probe candidate are unexercised; both candidates remain ready at zero
+ordinary traffic and neither is live-accepted. The serving runtime tree is
+unchanged since the diagnostic candidate's source. The second HR window reused the pair
 script's constant window label, so the new execution is identified by its result
 file digest and start and end times rather than by label uniqueness.
 

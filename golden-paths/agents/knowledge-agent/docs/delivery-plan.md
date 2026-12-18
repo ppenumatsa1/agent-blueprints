@@ -244,7 +244,10 @@ direct-IQ HR component control completed for the committed K01 text (A positive,
 B explicit zero); it is a request-level control on the retrieve route, not the
 agent/web route. An isolated candidate carrying a code-only opt-in diagnostic
 for the recall question is deployed at zero ordinary traffic and has not yet
-been exercised.
+been exercised. Two selected employee-UI windows (native-memory recall and one
+genuine error question) are blocked by the desktop input guard with the user
+unavailable, and no question was sent; the error-probe candidate is ready at
+zero ordinary traffic and is not live-accepted.
 
 **Still unverified.** Full K01-K09 acceptance, the native evaluation set,
 per-request token attribution and the error path, and any reproducible rebuild
