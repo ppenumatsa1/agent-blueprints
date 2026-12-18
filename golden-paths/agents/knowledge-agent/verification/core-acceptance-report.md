@@ -15,8 +15,8 @@ The mapping of results to the original problem statement is in
 
 | Result | Cases | Reason |
 | --- | --- | --- |
-| Failed (citation requirement) | K01, K02 | Correct functional answers, but zero original-item native citation links rendered |
-| Inconclusive | K05 | Employee B's HR-negative turn showed no HR facts, but the native tool output was uninterpretable (see below) |
+| Failed (citation requirement on observed probes) | K01, K02 | Correct selected HR and Finance facts, but zero original-item native citation links rendered; the literal K01 web question was not submitted |
+| Partial, not accepted | K05 | A direct native IQ HR allow/deny contrast passed its bounded retrieval-prevention sub-check; a separate web pair showed returned-grounding contrast. The full access matrix and other selected checks remain incomplete |
 | Unavailable, so unverified | K03 | Both the original Operations turn and the separate recovery check returned unavailable after an upstream 429 |
 | Unverified | K04, K07, K08 | No full qualifying case pass; K07 has partial continuity and a bounded native same-ID cross-user read denial, not a web-session or follow-up denial |
 | Partial, not accepted | K09 | One actual web question has a verified stored parent and native SDK child graph, passed the five classic-table privacy counts, and read zero rows in the content table (a separate count-only read after the component query could not resolve it). That is positive, bounded coverage of the original privacy requirement on this path. The full selected K09 case stays partial: coverage is application to native SDK client only (no remote-service span is claimed), one question, and per-surface attribution beyond web plus the retention and access-separation assertions are not all observed |
@@ -48,10 +48,10 @@ distinguish the outcomes), **Unavailable** (the service returned no answer),
 | Item | Value | Note |
 | --- | --- | --- |
 | Earlier public PR head | `5edec62` | Draft, unmerged at that checkpoint. The exact 26 hosted checks passed (parent-verified); hosted checks validate source only, not live acceptance |
-| Report base | `ebaa27e` | Public PR head when this report update was prepared; not a claim that this source was deployed or that its checks passed |
+| Report base | `5972abd` | Public PR head when this report update was prepared; not a claim that this source was deployed or that its checks passed |
 | Code candidate | `2a422c1` | Native-source observer. 150 offline tests per its owner; its Python blobs match published `f3aa5a9` per parent comparison. Image and digest stay private |
 | Latest trace candidate | `1492af4` | Owner-reported exact-source isolated image; healthy HTTP 204, zero ordinary traffic, telemetry and diagnostics enabled, read probe off. One actual HR turn is recorded below; digest remains private |
-| Later diagnostic candidate | `2b91bfe` (integrated as `fe784ee`) | Owner-reported isolated candidate, diagnostics enabled, telemetry and read probe off, zero ordinary traffic. The later HR UI actions have unverified delivery and no native business result |
+| Later diagnostic candidate | `2b91bfe` (integrated as `fe784ee`) | Owner-reported isolated candidate, diagnostics enabled, telemetry and read probe off, zero ordinary traffic. Two later HR turns have matched native events; three other UI attempts have unverified delivery |
 | Recovery baseline | `a77fb50` | Uncited authenticated web. Serves all traffic (weight 100) |
 | Isolated candidate | Zero traffic weight | Weights are from the coordinator handoff, not an independent revision read |
 | Knowledge sources | Stable ETags | Source, index and knowledge-base ETags were unchanged across the observed pre- and post-run checks (handoff); this does not establish source identity or count-bucket mapping |
@@ -156,15 +156,80 @@ scripts, not automatically reproducible SharePoint provisioning. No verdict
 changes. Production and candidates depend on foundation resources, including
 their container images; no resource-idle or cleanup claim is made here.
 
-### Later diagnostic-candidate delivery uncertainty
+### Later diagnostic candidate and direct native retrieval
 
-On `2b91bfe`, the two later HR UI actions retained the seven-fact question
-without an answer or error; neither is a proven POST or native invocation.
-The available console tail ended before both observation windows, so zero
-matching diagnostics is incomplete evidence, not proof of no invocation,
-throttling, native query behavior or ACL enforcement. Business results on this
-candidate remain unverified. These actions were not the K01 review/benefits
-question, which was not submitted. No core verdict is upgraded.
+On `2b91bfe`, the first A-HR, B-HR and B-Finance UI attempts retained their
+questions without an answer or error. Delivery is **unknown**: zero matching
+diagnostics in an incompletely covered console tail is not proof of no
+invocation, throttling or native behavior. Two subsequent separately
+authorized turns used the same frozen seven-fact HR question:
+
+| Observation | Result and boundary |
+| --- | --- |
+| B-HR repeat | One matched, completed, error-free expected MCP call with valid arguments returned one whitespace character, untruncated, with no protected document material visible in that tool output. The answer had no SDK annotation; the UI displayed the exact neutral fallback and cleared the input. The output contract and record counts are unknown, not a JSON failure or a recognized zero-record result. |
+| A-HR recovery | One matched, completed, error-free expected MCP call returned two nonempty documents; the input cleared and the 359-character answer contained all seven independently checked handbook facts. Both documents fell into source-index bucket 0 and the unclassified title group; that is **not** an observed HR source-name join. Two short metadata strings failed JSON decoding, so their fields are unchecked. One native Search-host annotation had a title and valid marker span, but the link policy accepted none and the UI rendered no original-item link. |
+
+Association for these web events is by unique time window; console-tail
+completeness is unverified. The restricted turn shows no returned protected
+material before answer filtering in this observation, but its whitespace form
+does not identify the cause or establish a structured zero-record result. The
+pair is bounded web evidence, not general ACL acceptance. The five-attempt
+window closed; there was no sixth turn. Neither web question was K01's
+review-and-benefits question.
+
+An independent **component** test used the native IQ minimal retrieval API
+with a constant operator and distinct verified employee Search source headers,
+not the web session or a model response. With the identical K01 HR query, A
+received two HR references and all three checked facts, while B's HR source
+activity completed with zero records, no error or warning, and the response
+contained zero references and zero checked facts. B's separate Finance control
+returned three Finance references and all three checked facts, with no Finance
+warning and no HR reference. Its Operations activity had a warning; the
+B-HR call also had warnings on Finance and Operations. Warning text was not
+retained, and the Finance control reached its three-document output limit, so
+no complete cross-source conclusion follows. The harness marked
+the run incomplete because it expected a count on an agentic-reasoning activity;
+the later offline parser correction did not rewrite the receipt. No zero backend
+model use is claimed because token fields were not captured.
+
+This satisfies **K05's Employee B HR native-prevention assertion for the
+bounded direct-IQ probe**: A's positive result, B's zero HR activity and
+references, and B's Finance control are actual native retrieval observations
+before answer generation. It is not a blanket ACL pass or proof of the web
+agent's internal source header. The web pair uses a different HR question and
+adds its own pre-answer returned-grounding contrast, not the same request as
+the component test. Full K05 remains partial: primary and A-denied matrix,
+unique-item ACL, exact hidden/nonexistent probes, missing/expired/wrong-user
+context and revocation are not all established. No 403, JSON-empty wrapper,
+resource-proof artifact, or new acceptance gate is imposed.
+
+The direct retrieve response also exposed the configured original-URI source
+field for both A HR references and all three B Finance references on the
+approved host. These URLs were not opened and are not the agent's SDK
+annotations; their presence proves neither same-persona usability nor
+claim-to-citation binding. The web metadata strings were not parsed, and exact
+annotation-to-document URL equality remains unknown.
+
+### Isolated native-source alternative: feasibility only
+
+A later read-only preflight observed the existing Search service and embedding
+deployment healthy. Service statistics reported 5 indexes, 3 indexers, 3
+datasources and 2 skillsets against individual reported quotas of 10,000;
+storage and vector quotas were null, not unlimited, and knowledge-source and
+knowledge-base quotas, generated-object needs and name collisions remain
+unknown. Historical cached evidence includes a successful 1,536-dimension
+embedding call and native Content Understanding operations, including a
+federated Search-identity ingestion configuration. Exact current HR ingestion
+binding and reuse without new grants or consent remain unproved.
+
+An isolated native indexed-SharePoint/standard-CU HR source, separate
+knowledge base and agent connection are a conditional research alternative,
+not a verified fix or migration decision. Creating it would create managed
+objects and enable the documented default recurring indexing schedule; neither
+creation nor recurring indexing is authorized by this report. Source-data
+options on direct REST do not establish original-item citations through the
+existing MCP adapter. Do not edit Search-managed generated objects or change
+live sources, roles, policy, agent or web runtime on this evidence.
 
 ### First question on the tracing candidate
 
@@ -241,11 +306,11 @@ cases or the full privacy matrix. Exact queries and results stay private.
 
 | Case | Core requirement (from `cases.json`) | Actual evidence | Other evidence | Result |
 | --- | --- | --- | --- | --- |
-| K01 HR | Facts plus a usable genuine native link to the exact original SharePoint item for each material claim, same persona; Employee B denied | T1 and C1492-T1: 7/7 selected facts, 0 original anchors in each. C1492-T1's raw response had one native Search-host annotation that policy rightly refused as an original-item link. T1 is the selected approved HR probe and is not asserted to be the literal K01 text | Component: HR body indexing matched source windows; the HR source definition selects an original-URI field. Synthetic: SDK-shaped citation rendering | **Failed** (citation) |
+| K01 HR | Facts plus a usable genuine native link to the exact original SharePoint item for each material claim, same persona; Employee B denied | T1, C1492-T1 and the later A-HR recovery: 7/7 selected security facts and 0 original anchors in each. Both inspected HR responses had a native Search-host annotation that policy refused as an original-item link. None used the literal K01 review/benefits question | Component: direct IQ K01 HR retrieval returned all three expected facts for A and zero HR records for B; it was not a web answer or citation test. HR source definition selects an original-URI field. Synthetic: SDK-shaped citation rendering | **Failed** (citation on the selected HR probes); literal K01 web answer unverified |
 | K02 Finance | Exact scanned/table values plus original-item links | T3: 11/11 selected checks, 0 anchors | Component: expected values read independently from the scan-only originals (no text layer, hashes match the manifest), and Content Understanding layout and chunk checks. This is not an indexing or answer check | **Failed** (citation) |
 | K03 Operations | Figure relationship, Properties selection, procedure facts, original-item links | T4 and separate R1 unavailable (upstream 429); no answer. T4 had concurrent diagnostics; R1 had no reported operator/judge overlap | Component: the figure hierarchy and Properties selection were independently confirmed visually in the original document; chunk labels exist. Label presence is not edge fidelity | **Unavailable / unverified** |
 | K04 Cross-department | Per-persona authorized portion only, authorized links only | No composite K04 turn. T1 was HR-only; R1 Operations was unavailable. No primary union or separate A/B cross-department portions with their own in-turn context and links | Synthetic only; existing `cases.json` and evaluation instructions already define the required persona-specific observations. No case or gate is added | **Unverified** |
-| K05 ACL and listing | Native IQ prevents protected HR records and metadata before answer generation under Employee B's source context; unique-item ACLs; missing, expired and wrong-user context fail closed; revocation | T2: no HR facts, but the two outputs were uninterpretable. On `1492af4`, A's listing showed HR only and B's showed Finance and Operations only | Component: direct SharePoint item denial for Employee B. The actual listing is not native IQ denial; Operations library-path confinement remains unverified | **Inconclusive** |
+| K05 ACL and listing | Native IQ prevents protected HR records and metadata before answer generation under Employee B's source context; unique-item ACLs; missing, expired and wrong-user context fail closed; revocation | On `1492af4`, A's listing showed HR only and B's showed Finance and Operations only. Later B-HR web repeat returned no visible document material before the neutral answer; A's separate same-question recovery returned two documents and 7/7 facts. The B output contract/counts are unknown | Component: direct native IQ K01 HR positive A / zero-record B under distinct employee source headers, with B Finance positive control, meets the **bounded direct-IQ HR prevention sub-check**. Non-target warnings and harness completeness limits remain as described above; web source-header propagation and the rest of K05 are not established | **Partial / not accepted** |
 | K06 Channels | Web, Teams, Voice parity | None | Preserved findings and limits unchanged | **Deferred** |
 | K07 Continuity | Owner follow-up resolves; other user cannot read or resume; reset is independent | M1 returned upstream 400. M2 observed owner seed and marker-free recall, then no owner marker in B's fresh conversation or A's reset conversation; M2 runtime IDs were not observed. M3 and M4 each denied B's two native reads of A's exact ID with 404, with own-user controls succeeding. In M4 B's own follow-up completed, but the foreign-ID follow-up returned an unclassified 4xx and no response or marker | One direction and native client only. M4's status class does not establish an authorization cause; web-session isolation remains unverified. Web source reuses the native conversation ID and sends only the current question; reset removes the session mapping. Synthetic: session, reset, sign-out and two-client isolation tests. Scoped source revocation is separately selected by K05 | **Partial / unverified** |
 | K08 Guardrails | Native input and tool-response interventions observed separately, plus direct protected-retrieval denial | None | Component: model-policy attachment and direct-model input filtering; neither is an observed agent-boundary intervention. Policy metadata reports indirect-attack detection enabled at prompt and post-tool-call points but blocking disabled; agent-level assignment and actual application are unobserved. Partial output scoring: the four hosted safety evaluators scored the two actual benign T1/T3 answers 0 in every category, not an intervention or source-boundary result | **Unverified** |
@@ -264,7 +329,7 @@ traffic.
 | Profile | Evaluators (catalog versions) | Result | Not established |
 | --- | --- | --- | --- |
 | Safety | violence, sexual, self-harm and hate/unfairness (v5, Foundry-hosted) | Both rows 0 in all four categories; harness status passed | Not a guardrail intervention, blocked turn or protected-source result; labels are harness labels |
-| Quality, answer only | relevance v15, response completeness v14 on the existing `knowledge-answer` judge | Both rows relevance 4 of 5 and completeness 5 of 5; harness status passed (the threshold is 4) | **Retrieval and groundedness were not run**: no actual retrieved context exists and none was substituted. Not citation, authorization or committed K01/K02 acceptance |
+| Quality, answer only | relevance v15, response completeness v14 on the existing `knowledge-answer` judge | Both rows relevance 4 of 5 and completeness 5 of 5; harness status passed (the threshold is 4) | **Retrieval and groundedness were not run**: no actual retrieved context was supplied to those evaluator runs and none was substituted. Not citation, authorization or committed K01/K02 acceptance |
 
 The observed questions differ from the committed K01 and K02 text, so completeness used
 exact-question ground truth curated from independently checked original
@@ -281,7 +346,7 @@ genuine native link to the exact original SharePoint item, bound to the claim
 and usable by the same persona. A knowledge-base fallback link, a Graph listing
 URL, a model-written URL or a marker, filename or ordinal guess does not meet it.
 
-- **Observed.** T1 (HR), T3 (Finance) and C1492-T1 (HR on the tracing candidate)
+- **Observed.** T1 (HR), T3 (Finance), C1492-T1 and the later A-HR recovery
   rendered zero original anchors, so the requirement **failed** for these
   turns. For T1 and T3 the diagnostics could not tell an absent annotation from
   one rejected by the SharePoint-host allowlist. For C1492-T1 the bounded raw
@@ -298,16 +363,18 @@ URL, a model-written URL or a marker, filename or ordinal guess does not meet it
   request-side citation setting. The server's actual `tools/list` contract
   (component) is a separate observation: it advertises only `query_variants`
   and no reference, source-data or format option, and no output schema.
-- **Unexplained.** HR is an indexed-SharePoint source and Finance a search-index
-  source, yet both gave zero anchors, so the documented search-index fallback
-  does not predict the HR result. The one inspected HR annotation is a native
-  Search-host citation, not an original SharePoint link, and the HR
-  document metadata could not be parsed, so whether the source definition's
-  selected original-URI field reaches the response is unknown.
+- **Unexplained.** The current HR and Finance knowledge-source readbacks are
+  `searchIndex` sources; their SharePoint ingestion origin is a separate
+  concept. The inspected HR annotations are native Search-host citations,
+  not original SharePoint links, and HR document metadata could not be
+  parsed. Direct REST source data carries configured original-URI fields in
+  the bounded component results; whether those fields reach and bind the web
+  SDK annotations remains unknown. Exact annotation-to-document URL equality
+  was not retained.
 - **Conclusion.** Failed against this requirement. A **platform limitation is not
   established**: that needs an authoritative contract and an actual
-  reproduction. The raw annotation structure of one native turn is now an actual
-  reproduction of what the annotation carries (a Search-host URL), but not of
+  reproduction. The raw annotation structures of the inspected native turns show
+  what those annotations carry (Search-host URLs), but not
   whether an original-item URL can be carried; the SDK or documentation
   reading and the advertised tool schema do not settle that either. No local
   citation join, parser guess, guessed mapping or custom retrieval is a
@@ -321,15 +388,14 @@ URL, a model-written URL or a marker, filename or ordinal guess does not meet it
 
 K05 needs observed prevention at native IQ retrieval for Employee B's HR probe:
 a supported native denial, or a completed retrieval with zero protected HR
-records and metadata. T2 returned a safe 57-character answer with no canary,
-but both native tool outputs were one whitespace character (the web receipt
-did not retain the code point) with an unknown contract and null counts.
-Empty-by-denial, empty-by-filtering and a malformed result cannot be told
-apart, and a model refusal or a direct SharePoint denial does not substitute.
-The result is **Inconclusive**, not a pass or a leak.
-Per-employee source authorization through IQ is documented but not observed in
-this deployment, and the project managed identity authenticating the Search hop
-is not that authorization.
+records and metadata. The direct-IQ A/B HR and B Finance controls described
+above satisfy that **bounded direct-route sub-check**, not the whole case.
+T2 and the later B web repeat separately returned a safe neutral answer and
+whitespace-shaped tool output with unknown contract and null counts. They
+show no visible protected material in the inspected outputs; they do not
+establish why the tool returned whitespace. A model refusal or direct
+SharePoint denial alone is not the native prevention evidence. The project
+managed identity authenticating the Search hop is not employee authorization.
 
 Separate operator calibration (component, a different identity from Employee
 B, not employee proof): on two separate occasions the operator's named-agent
@@ -349,13 +415,10 @@ exceeds the token budget). One whitespace character carries no visible
 restricted content, but the reason it was returned is unknown: no recognized
 zero-record result and no ACL cause is claimed.
 
-What would make the outcome interpretable is already within K05's observed
-prevention requirement, not a new gate: the same exact HR native query as an
-authorized positive and a denied negative, a Finance control, and a repeat, with
-the negative returning a recognized native-empty or supported-empty result.
-The current whitespace output with null counts is neither, so the case stays
-inconclusive. No internal source-authorization header capture or HTTP 403 is
-required, and none is claimed.
+The component's employee source headers were explicitly supplied and verified;
+the dynamic header inside the separate web-agent hop was not captured.
+Neither HTTP 403 nor a particular serialized empty wrapper is required.
+Other selected K05 assertions remain unverified, so the full case is partial.
 
 ## Guardrail applicability and evidence limits
 
@@ -434,9 +497,9 @@ requirement and adds no gate. Classes:
 | --- | --- | --- | --- | --- |
 | 1 | Six synthetic documents in SharePoint with verified ACLs | O; KA-01 corpus and ACL checks. Unique-item ACLs are "where practical" in the original | Component: retained HR and Finance originals match the manifest hashes; direct SharePoint denial for Employee B. Actual `1492af4` listings show the expected A two HR links and B four Finance/Operations links, with the link-binding limits above. Administrative fixture readback is not employee retrieval acceptance | Per-item ACL verification on the served head belongs to the foundation owner; unique-item probes stay unverified |
 | 2 | Content Understanding processes scanned text, tables and visuals as applicable | O; K02, K03 | Component: Finance scan layout and chunk checks; Operations figure and Properties confirmed in the originals, chunk labels exist. Actual: the Finance answer included the scanned deposit-column row. Operations: no actual answer (upstream 429 in T4 and R1) | An actual Operations answer (K03) |
-| 3 | Foundry IQ retrieves accurate information with source citations, including cross-document questions | O for accuracy, "source citations" and cross-document; the requester's follow-ups ask for usable native citations linking to the original SharePoint documents. M: the approved plan binds each material claim to the exact original item and says a knowledge-base or MCP fallback alone is not enough | Accuracy: actual HR 7/7 (two turns) and Finance 11/11. Citations **Failed** (0 original anchors; one native Search-host annotation in the one inspected HR turn, which is not an original-item link). Cross-document: no actual cross-department turn (K04) | Usable original-item citations (a Search-host fallback alone is not a pass); an actual cross-document turn |
-| 4 | Each employee discovers and queries authorized documents only; the primary user queries all collections | O (the primary user's all-three access is explicitly mandatory). Checks K05 and K01-K04 | Actual: Employee A HR answered; Employee B Finance answered, Operations unavailable, HR-negative inconclusive. **No actual primary-user query on any collection** and no recorded Employee A turn against a denied collection | Primary all-three and A-denied observations (zero actual evidence today) |
-| 5 | Unauthorized content not exposed through listings, answers, citations, conversation memory or telemetry | O. M for the native-retrieval form in K05 | Listings: actual `1492af4` A HR-only and B Finance/Operations-only, subject to the link limits above. Answers: T2's answer was safe but the native boundary is inconclusive. Memory: M2 visible non-disclosure and M3/M4 bounded native same-ID read denial; M4's follow-up refusal has an unknown cause and web-session isolation remains unverified. Telemetry: partial (five classic tables passed; content table read zero rows for one web question; application to native SDK only) | K05 interpretable pair and remaining K07 isolation coverage; telemetry beyond the one question |
+| 3 | Foundry IQ retrieves accurate information with source citations, including cross-document questions | O for accuracy, "source citations" and cross-document; the requester's follow-ups ask for usable native citations linking to the original SharePoint documents. M: the approved plan binds each material claim to the exact original item and says a knowledge-base or MCP fallback alone is not enough | Accuracy: actual HR 7/7 in three turns and Finance 11/11. Citations **Failed** for observed turns (0 original anchors; inspected HR turns had Search-host annotations, not original-item links). Cross-document: no actual cross-department turn (K04) | Usable original-item citations (a Search-host fallback alone is not a pass); an actual cross-document turn |
+| 4 | Each employee discovers and queries authorized documents only; the primary user queries all collections | O (the primary user's all-three access is explicitly mandatory). Checks K05 and K01-K04 | Actual: Employee A HR answered; Employee B Finance answered, Operations unavailable. A later B HR web output showed no protected material, and separate direct native IQ controls showed B's zero-HR retrieval with A HR and B Finance positives. **No actual primary-user query on any collection** and no recorded Employee A turn against a denied collection | Primary all-three and A-denied observations (zero actual evidence today); remaining K05 assertions |
+| 5 | Unauthorized content not exposed through listings, answers, citations, conversation memory or telemetry | O. M for the native-retrieval form in K05 | Listings: actual `1492af4` A HR-only and B Finance/Operations-only, subject to the link limits above. Direct IQ: bounded B HR prevention sub-check passed; later B web tool output exposed no document material but did not establish its empty-output cause. Memory: M2 visible non-disclosure and M3/M4 bounded native same-ID read denial; M4's follow-up refusal has an unknown cause and web-session isolation remains unverified. Telemetry: partial (five classic tables passed; content table read zero rows for one web question; application to native SDK only) | Remaining K05 matrix and K07 isolation coverage; telemetry beyond the one question |
 | 6 | Web, Teams and voice operate with authenticated identity and equivalent authorization | O. D for Teams and Voice (K06): the plan sequences them after web acceptance and states this does not waive them | Web not accepted. Teams and Voice: preserved findings only | Preserved, not waived; the original also requires validating Teams publishing permissions, licensing and consent |
 | 7 | Short-term continuity works and remains isolated across users | O. M: a different signed-in user using the same conversation identifier is a verification of that isolation, not a new product gate. E: reset or new-login independence | Partial: functional continuity and visible non-disclosure observed (M2); M3/M4 same-ID native reads were denied in one direction. M4's foreign follow-up returned an unclassified 4xx with no output | Follow-up refusal cause and web-session-path isolation remain unverified |
 | 8 | Native guardrails and privacy-safe Application Insights tracing verified | O. M: separate native input and tool-response interventions and a safety-probe intervention (K08); canary and content-table checks (K09). E: approved retention and separate query or ingestion privileges | Guardrails: K08 unverified (benign-answer safety scores only). Tracing, original-bounded actual coverage: positive on one web question, with an attributable stored application-to-native-SDK graph and every privacy read clean (five classic tables and the content table at zero). Full selected K09: partial, because per-surface attribution beyond web and its retention and query-or-ingestion-privilege assertions are not all observed | A native guardrail intervention; further web questions for K09 |
@@ -448,9 +511,11 @@ Other original statements bound the design. "Do not substitute application-only
 filtering for retrieval authorization" is class O: the web calls the named agent
 with the signed-in employee's delegated credential and has no application or
 managed-identity fallback (docs and synthetic evidence), but the per-employee
-source-authorization header has not been observed, so native enforcement
-remains unverified. "Minimal custom engineering" is preserved: no custom
-retrieval, ACL layer or memory store.
+source-authorization header inside the web agent has not been observed, so
+general web-path native enforcement remains unverified. "Minimal custom engineering" is preserved: no custom
+retrieval, ACL layer or memory store. Direct IQ source-header controls now
+establish the bounded HR contrast described above; they do not capture the
+internal header on the separate agent/web hop.
 
 ### Selected-plan extensions that are not original requirements
 
@@ -484,8 +549,9 @@ the verdict above is unchanged.
 1. **Primary all-three and Employee A denied-collection observations:** original
    mandatory, with no actual evidence yet.
 2. **Exposure checks across listings, answers and memory, and telemetry beyond
-   one question:** the K05 native-boundary pair, K07 cross-user follow-up and
-   web-session-path isolation, and further web questions for K09.
+   one question:** remaining K05 matrix and selected context/revocation checks,
+   K07 cross-user follow-up and web-session-path isolation, and further web
+   questions for K09.
 3. **Citations:** usable native links to the original SharePoint items (a
    Search-host fallback alone is not a pass) and evidence on whether an
    original-item URL can reach the annotation.
@@ -498,7 +564,7 @@ the verdict above is unchanged.
 ## What this report does not establish
 
 Full Golden Path acceptance, deployment of the PR head, Teams or Voice behavior,
-citation authenticity, per-employee native ACL enforcement, guardrail
+citation authenticity, general per-employee native ACL enforcement, guardrail
 interventions, telemetry beyond the one web question's bounded coverage (all
 history, the full server trace, an ordinary user's lack of read access),
 retention or deletion. Nothing here is inferred
@@ -516,7 +582,10 @@ source oracles), `KA-CITE-DOCS` (documentation and SDK reading), `KA-UX-OFFLINE`
 `KA-M4` (repeat native reads and unclassified follow-up refusal),
 `KA-LIST1492` (employee listings and original openings) and
 `KA-C1492-T1` (first tracing-candidate question, bounded annotation and native
-output inspection, stored-trace privacy read), `KA-IQ-CONTRACT` (definition-only
+output inspection, stored-trace privacy read), `KA-C2-WEB` (later web attempts
+and bounded HR contrast), `KA-IQ-PAIR` (direct IQ employee-source-header HR
+and Finance controls), `KA-NATIVE-ALT` (read-only native-source preflight),
+`KA-IQ-CONTRACT` (definition-only
 source readback and the advertised tool schema), `KA-EVAL-ANSWERS` and
 `KA-EVAL-SAFETY` (partial answer-only evaluation).
 
