@@ -92,9 +92,33 @@ def citation_url(value: object) -> tuple[str, Literal["original_file", "knowledg
     return value, "knowledge_base"
 
 
-def native_original_url(
+def _url_like_citation_label(value: str) -> bool:
+    return value.strip().casefold().startswith(("https://", "http://", "//", "www."))
+
+
+def _native_source_label(source: Mapping[str, object]) -> str | None:
+    names: set[str] = set()
+    for key in ("metadata_spo_item_name", "title"):
+        if key not in source:
+            continue
+        value = source[key]
+        if not isinstance(value, str):
+            return None
+        name = value.strip()
+        if (
+            not name
+            or len(name) > 512
+            or any(ord(character) < 32 or ord(character) == 127 for character in name)
+            or _url_like_citation_label(name)
+        ):
+            return None
+        names.add(name)
+    return next(iter(names)) if len(names) == 1 else None
+
+
+def _native_original_source(
     grounding: NativeGrounding | None, annotation: Mapping[str, object], text: str
-) -> str | None:
+) -> tuple[str, str | None] | None:
     if grounding is None:
         return None
     url = annotation.get("url")
@@ -108,6 +132,7 @@ def native_original_url(
     ):
         return None
     urls: set[str] = set()
+    names: set[str | None] = set()
     for source in native_citation_sources(grounding, url):
         source_urls: set[str] = set()
         for key in ("metadata_spo_item_weburi", "item_url"):
@@ -119,10 +144,20 @@ def native_original_url(
         if len(source_urls) != 1:
             return None
         urls.update(source_urls)
+        names.add(_native_source_label(source))
     if len(urls) > 1:
         logger.warning("Native citation rejected: conflicting document URL bindings.")
         return None
-    return next(iter(urls)) if len(urls) == 1 else None
+    if len(urls) != 1:
+        return None
+    return next(iter(urls)), next(iter(names)) if len(names) == 1 else None
+
+
+def native_original_url(
+    grounding: NativeGrounding | None, annotation: Mapping[str, object], text: str
+) -> str | None:
+    source = _native_original_source(grounding, annotation, text)
+    return source[0] if source is not None else None
 
 
 def annotation_url_observation(value: object) -> tuple[UrlHostClass, bool]:
@@ -167,16 +202,24 @@ def native_citations(
                     continue
                 source = citation_url(annotation.get("url"))
                 title = annotation.get("title")
+                native_name = None
                 if (
                     source is None
                     and isinstance(title, str)
                     and title.strip()
                     and isinstance(text := content.get("text"), str)
-                    and (original := native_original_url(grounding, annotation, text))
+                    and (original := _native_original_source(grounding, annotation, text))
                 ):
-                    source = original, "original_file"
+                    source = original[0], "original_file"
+                    native_name = original[1]
                 if source and isinstance(title, str) and title.strip():
                     url, kind = source
+                    if _url_like_citation_label(title):
+                        title = native_name or (
+                            "Open source document"
+                            if kind == "original_file"
+                            else "Open knowledge base citation"
+                        )
                     citation = Document(title, url, kind)
                     if citation not in citations:
                         citations.append(citation)

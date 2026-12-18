@@ -198,8 +198,15 @@ marker/ID/title/ordinal join, URL construction, lookup, or extra credential
 is involved. Conflicting record URL matches, malformed or oversized JSON,
 double-encoded/nested wrappers and conflicting or untrusted original URIs
 yield no mapped link; source-decoding and ambiguous-binding warnings contain
-fixed reasons only. The answer, native marker text and annotation title remain
-unchanged. This adaptation does not infer a link for an unannotated record.
+fixed reasons only. The answer and native marker text remain unchanged.
+Human-readable native annotation titles are preserved. When the annotation
+title is itself URL-like, the link instead uses one bounded, non-URL
+`metadata_spo_item_name` or `title` from those same exactly bound source records.
+Missing, invalid or conflicting names use a descriptive generic citation label,
+not inferred document metadata. Names never join or authorize sources. Existing
+deduplication can collapse multiple chunks with the same original URI and
+friendly name into one document link; inline markers remain untouched.
+This adaptation does not infer a link for an unannotated record.
 
 That describes application rendering behavior, not acceptance. For this
 task's K01-K04 cases, require usable genuine native links to the exact original

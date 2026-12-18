@@ -5,7 +5,12 @@ from django.test import SimpleTestCase
 from knowledge_agent.iq_diagnostics import MAX_JSON_LENGTH
 from knowledge_agent.preflight import ReadFailure
 from knowledge_agent.web.grounding import NativeGrounding, native_grounding
-from knowledge_agent.web.services import citation_url, native_original_url
+from knowledge_agent.web.services import (
+    Document,
+    citation_url,
+    native_citations,
+    native_original_url,
+)
 
 
 def call(payload: str) -> dict[str, object]:
@@ -31,6 +36,102 @@ def record(**changes: object) -> dict[str, object]:
 
 
 class NativeGroundingTests(SimpleTestCase):
+    def test_url_labels_use_only_valid_unambiguous_names_from_exact_bound_sources(self) -> None:
+        lookup = "https://synthetic.search.windows.net/document"
+        original = "https://synthetic.sharepoint.com/Finance/Statement.pdf"
+        source = {"chunk_id": "chunk", "chunk": "Body", "item_url": original}
+        output = [
+            {
+                "type": "message",
+                "status": "completed",
+                "content": [
+                    {
+                        "type": "output_text",
+                        "text": "A",
+                        "annotations": [
+                            {
+                                "type": "url_citation",
+                                "url": lookup,
+                                "title": lookup,
+                                "start_index": 0,
+                                "end_index": 1,
+                            }
+                        ],
+                    }
+                ],
+            }
+        ]
+        for fields, expected in (
+            ([{"title": "Statement.pdf"}], "Statement.pdf"),
+            ([{"metadata_spo_item_name": "Statement.pdf"}], "Statement.pdf"),
+            ([{"title": "Statement.pdf"}, {"title": "Statement.pdf"}], "Statement.pdf"),
+            ([{}], "Open source document"),
+            ([{"title": None}], "Open source document"),
+            ([{"title": lookup}], "Open source document"),
+            ([{"title": "bad\nname"}], "Open source document"),
+            ([{"title": "x" * 513}], "Open source document"),
+            ([{"title": "One.pdf", "metadata_spo_item_name": "Other.pdf"}], "Open source document"),
+            ([{"title": "One.pdf"}, {"title": "Other.pdf"}], "Open source document"),
+            ([{"title": "One.pdf"}, {}], "Open source document"),
+        ):
+            with self.subTest(fields=fields):
+                grounding = NativeGrounding(
+                    len(fields),
+                    tuple(
+                        record(url=lookup, content=json.dumps(source | values)) for values in fields
+                    ),
+                )
+                self.assertEqual(
+                    native_citations(output, grounding), (Document(expected, original),)
+                )
+        output[0]["content"][0]["annotations"][0]["title"] = "Ordinary native title"
+        grounding = NativeGrounding(
+            1, (record(url=lookup, content=json.dumps(source | {"title": "Other title"})),)
+        )
+        self.assertEqual(
+            native_citations(output, grounding), (Document("Ordinary native title", original),)
+        )
+
+    def test_friendly_labels_deduplicate_chunks_of_the_same_original_document(self) -> None:
+        original = "https://synthetic.sharepoint.com/Finance/Statement.pdf"
+        records = []
+        annotations = []
+        for index in range(2):
+            lookup = f"https://synthetic.search.windows.net/document-{index}"
+            records.append(
+                record(
+                    url=lookup,
+                    content=json.dumps(
+                        {
+                            "chunk_id": f"chunk-{index}",
+                            "chunk": "Body",
+                            "title": "Statement.pdf",
+                            "item_url": original,
+                        }
+                    ),
+                )
+            )
+            annotations.append(
+                {
+                    "type": "url_citation",
+                    "title": lookup,
+                    "url": lookup,
+                    "start_index": index,
+                    "end_index": index + 1,
+                }
+            )
+        output = [
+            {
+                "type": "message",
+                "status": "completed",
+                "content": [{"type": "output_text", "text": "AB", "annotations": annotations}],
+            }
+        ]
+        self.assertEqual(
+            native_citations(output, NativeGrounding(2, tuple(records))),
+            (Document("Statement.pdf", original),),
+        )
+
     def test_native_source_data_requires_exact_unique_annotation_document_url_binding(self) -> None:
         lookup = (
             "https://synthetic.search.windows.net/indexes/hr/docs/chunk%3Done?api-version=preview"

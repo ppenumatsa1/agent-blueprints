@@ -32,7 +32,7 @@ def message(role: str, text: str, annotations: list | None = None) -> dict:
     }
 
 
-def retrieval(original: str) -> dict:
+def retrieval(original: str, title: str | None = None) -> dict:
     return {
         "type": "mcp_call",
         "name": "knowledge_base_retrieve",
@@ -50,6 +50,7 @@ def retrieval(original: str) -> dict:
                                 "chunk_id": "not-a-join",
                                 "chunk": "Private tool text must not be shown",
                                 "item_url": original,
+                                **({"title": title} if title is not None else {}),
                             }
                         ),
                     }
@@ -103,6 +104,36 @@ class WebHistoryTests(TestCase):
         self.assertEqual(result[3].citations, ())
         self.assertNotIn("Private tool", repr(result))
         self.assertNotIn("Hidden reasoning", repr(result))
+
+    @patch("knowledge_agent.web.views.conversation_history")
+    def test_url_labels_use_escaped_native_names_only_from_the_current_turn(
+        self, history: Mock
+    ) -> None:
+        url_annotation = annotation()
+        url_annotation["title"] = url_annotation["url"]
+        result = history_messages(
+            [
+                message("user", "First question"),
+                retrieval("https://synthetic.sharepoint.com/first", "<script>First.pdf</script>"),
+                message("assistant", "First answer", [url_annotation]),
+                message("user", "Second question"),
+                retrieval("https://synthetic.sharepoint.com/second", "Second.pdf"),
+                message("assistant", "Second answer", [url_annotation]),
+                message("user", "Third question"),
+                message("assistant", "Third answer", [url_annotation]),
+            ]
+        )
+        self.assertEqual(result[1].citations[0].name, "<script>First.pdf</script>")
+        self.assertEqual(result[1].citations[0].url, "https://synthetic.sharepoint.com/first")
+        self.assertEqual(result[3].citations[0].name, "Second.pdf")
+        self.assertEqual(result[3].citations[0].url, "https://synthetic.sharepoint.com/second")
+        self.assertEqual(result[5].citations, ())
+        history.return_value = result
+        response = self.client.get("/history")
+        self.assertContains(response, "&lt;script&gt;First.pdf&lt;/script&gt;")
+        self.assertContains(response, "Second.pdf")
+        self.assertNotContains(response, "<script>First.pdf</script>")
+        self.assertNotContains(response, "synthetic.search.windows.net")
 
     @patch("knowledge_agent.web.history.token")
     @patch("knowledge_agent.web.history.AIProjectClient")
