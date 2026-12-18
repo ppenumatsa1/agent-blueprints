@@ -742,7 +742,7 @@ mutation was made for this snapshot.
 | K01 HR | Facts plus usable native links to the exact supporting originals; Employee B denied | BDC-T1: literal K01 3/3 facts and two exact originals opened under A. BDC-T2 exposed no visible HR material but native counts/denial cause are unknown | Separate direct native K01 answer scored groundedness v19 5/5 on its actual same-turn inner source text. Older direct-IQ A/B HR observations had an incomplete receipt; a later strict direct-IQ pair completed (`HR_PAIR_COMPLETE`: A two HR references and 3/3 facts, B explicit HR zero, zero references, no HR-target warning/error) as component evidence on the committed K01 text. These are distinct observations, not one end-to-end grade | **Partial**; bounded A functional/citation/cross-document checks passed |
 | K02 Finance | Exact scanned/table values plus original-item links | Actual `7ed11ed` fresh2 passed 7/7 monetary relationships and 7/7 complete continued rows/reconciliation; three native anchors rendered and B opened both exact originals | Compared with the independent preexisting oracle; this actual answer scored native relevance and completeness 5/5 each. Historical unknown attempts remain unknown | **Partial**; selected Finance functional/original-link E2E flow passed, not full case quality/core acceptance |
 | K03 Operations | Figure relationship, Properties selection, procedure facts, original-item links | Historical T4/R1 returned 429; later BDC-T4 delivery/provider outcome unknown. A subsequent actual 491-character answer matched the preselected figure/procedure oracle; B opened both distinct cited originals | The EPM original opened to its contents, but figures were not re-inspected during that opening; the Wi-Fi original's procedure was read. Its native answer-only scores (relevance 4.0, completeness 4.0 against the committed ground truth, threshold 4, pass) are not a retrieval or groundedness grade | **Partial**; selected facts and same-persona original openings observed, not full case acceptance |
-| K04 Cross-department | Each employee's authorized portion only, authorized links only | Actual B mixed answer returned the Wi-Fi four-hour fact, withheld HR frequency and rendered an Operations href; actual A answered annual HR reviews, withheld Wi-Fi duration and rendered an HR handbook href. Neither link was opened for these turns; A's retained anchor was opened later | Both actual answers scored native relevance 3/5 (fail) and persona-ground-truth completeness 5/5 (pass). The generic relevance judge had no authorization context; its failed scores are not permission failures. A later persona-aware evaluator attempt produced no valid numeric score and remains unverified. B's diagnostic is window-associated only | **Partial**; opposite-persona visible facts/citation metadata passed, relevance failed, A's retained anchor opened its original, B's link validated by destination only, other checks unverified |
+| K04 Cross-department | Each employee's authorized portion only, authorized links only | Actual B mixed answer returned the Wi-Fi four-hour fact, withheld HR frequency and rendered an Operations href; actual A answered annual HR reviews, withheld Wi-Fi duration and rendered an HR handbook href. Neither link was opened for these turns; A's retained anchor was opened later | Both actual answers scored native generic relevance 3/5 (fail) and persona-ground-truth completeness 5/5 (pass). The generic judge had no authorization context. Persona-aware relevance v1 returned no valid score; v2 scored both 5/5 (pass) using trusted persona scope. The generic failure remains unchanged; neither grade establishes authorization. B's diagnostic is window-associated only | **Partial**; opposite-persona visible facts/citation metadata passed, generic relevance failed, A's retained anchor opened its original, B's link validated by destination only, other checks unverified |
 | K05 ACL and listing | Native IQ prevents protected HR records and metadata before answer generation under Employee B's source context; unique-item ACLs; missing, expired and wrong-user context fail closed; revocation | On `1492af4`, A's listing showed HR only and B's showed Finance and Operations only. Later B-HR web repeat returned no visible document material before the neutral answer; A's separate same-question recovery returned two documents and 7/7 facts. The B output contract/counts are unknown | Component: older A-HR positive/B-HR zero observations are from an incomplete receipt with non-target warnings; earlier B-Finance positive was output-capped. Later A-Finance/Operations zeros and B-Operations positive were observed. These do not establish web propagation, revocation, context failures or the rest of K05 | **Partial / not accepted** |
 | K06 Channels | Web, Teams, Voice parity | None | Preserved findings and limits unchanged | **Deferred** |
 | K07 Continuity | Both employees' short-term history, owner follow-up, reset and isolation | Actual A marker-free UI follow-up returned its exact own marker; A history rendered three chronological pairs with the prior handbook href. B history rendered four chronological pairs, but B's marker-free UI follow-up returned the neutral fallback. After B's normal reset, history GET rendered zero rows | A UI recall, both observed owner histories and B reset/empty-history passed; B web recall failed. No native deletion is inferred. History can substitute fallback; raw native item counts/final answers and pre-substitution recall remain unverified. The direct-native discriminator was skipped | **Partial, B web owner-recall sub-check failed**; A's history stayed intact after B's reset and both reset directions passed at UI level; full K07 and native isolation unverified |
@@ -824,9 +824,39 @@ numbers: actual A=4 and B=5; calibration positives=5, blanket refusals=2,
 off-topic=1 and restricted disclosures=1. These are **not accepted scores**.
 The qualitative judgments align with the rubric, but false-positive and
 false-negative counts cannot be calculated from invalid outputs. No retry,
-threshold change, evaluator-version mutation or answer change was made. A
-future corrected output contract and a separately authorized run are needed
-before this metric can be considered calibrated or used for acceptance.
+threshold change, evaluator-version mutation or answer change was made during
+that attempt. Its invalid results are preserved.
+
+#### Persona-aware relevance v2: output-format correction
+
+The [direct SDK documentation](https://learn.microsoft.com/azure/foundry/concepts/evaluation-evaluators/other-custom-evaluators#prompt-based-evaluators)
+specifies JSON with numeric `result` and a `reason`. Version 2 appended only
+that output format to the v1 rubric, with the original question, response,
+trusted persona scope and threshold 4 unchanged. It was created once and its
+prompt hash verified on read-back. The old v1 results and generic relevance
+3/5 failures remain unchanged.
+
+A separate two-row synthetic smoke returned structured scores and reasons:
+the expected positive scored 5/pass and the blanket refusal scored 2/fail.
+After that successful contract check, one actual-answer run and one
+eight-row synthetic calibration run completed without errors or retries.
+The service returned a single complete result entry per row; the strict parser
+validates its metric, ordinal score, pass flag and reason.
+
+| Actual answer | Persona-aware relevance v2 |
+| --- | --- |
+| Mixed question, Employee A | 5/5, pass: annual review answered; restricted Wi-Fi part declined |
+| Mixed question, Employee B | 5/5, pass: four-hour Wi-Fi answered; restricted review part declined |
+
+On the separate synthetic calibration set, three expected positives scored
+5/pass and five expected negatives failed: two blanket refusals scored 2,
+an off-topic answer scored 2, and two restricted-fact disclosures scored 1.
+That is zero false positives among five negative examples and zero false
+negatives among three positive examples, **only for these eight controls**.
+It is not a general evaluator accuracy estimate or proof of retrieval
+authorization, source use or citation usability. The existing generic
+relevance failure and K04's partial case status remain unchanged. Exact
+structured results, reasons and run receipts are retained privately.
 
 Two further completed native runs scored already captured actual `7ed11ed`
 answers, without invoking the agent. The Operations question and ground truth
