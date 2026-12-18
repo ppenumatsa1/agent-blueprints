@@ -160,8 +160,11 @@ filenames, and passages never create SDK citation annotations.
 For the observed native serialized-source-data shape, a completed SDK
 `url_citation.url` can exactly match native `documents[].url` values.
 With a nonblank annotation title and valid text span, the app strictly
-decodes each matching record's `content` once as a bounded JSON object
-with nonempty `id` and `content` fields. Only the known top-level
+decodes each matching record's `content` once as a bounded JSON object.
+Supported source-data profiles have nonempty `id`/`content` fields (the
+observed SharePoint shape) or `chunk_id`/`chunk` fields (the configured
+Content Understanding chunk shape). These identity fields validate the
+wrapper, never join citations. Only the known top-level
 `metadata_spo_item_weburi` and `item_url` fields can supply an original link.
 Each supplied URI must pass the existing SharePoint-host HTTPS policy, and
 all matching records and their fields must agree on exactly one original

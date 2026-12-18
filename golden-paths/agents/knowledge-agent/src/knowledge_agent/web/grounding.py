@@ -124,10 +124,14 @@ def native_citation_sources(
         if not isinstance(source, dict):
             logger.warning("Native citation source rejected: invalid source-data wrapper.")
             return ()
-        for key in ("id", "content"):
-            value = source.get(key)
-            if not isinstance(value, str) or not value.strip():
-                logger.warning("Native citation source rejected: invalid source-data wrapper.")
-                return ()
+        if not any(
+            all(
+                isinstance(value, str) and value.strip()
+                for value in (source.get(key), source.get(body))
+            )
+            for key, body in (("id", "content"), ("chunk_id", "chunk"))
+        ):
+            logger.warning("Native citation source rejected: invalid source-data wrapper.")
+            return ()
         sources.append(source)
     return tuple(sources)

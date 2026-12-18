@@ -546,8 +546,12 @@ class WebBoundaryTests(TestCase):
         runtime = project.return_value.__enter__.return_value.get_openai_client.return_value
         runtime = runtime.__enter__.return_value
         runtime.conversations.create.return_value.id = "synthetic-conversation"
-        markers = ["\u30100:1\u2020source\u3011", "\u30100:2\u2020source\u3011"]
-        text = f"First claim {markers[0]}. Second claim {markers[1]}."
+        markers = [
+            "\u30100:1\u2020source\u3011",
+            "\u30100:2\u2020source\u3011",
+            "\u30100:3\u2020source\u3011",
+        ]
+        text = f"First claim {markers[0]}. Second claim {markers[1]}. Third claim {markers[2]}."
         rows = []
         annotations = []
         for index, marker in enumerate(markers):
@@ -563,6 +567,13 @@ class WebBoundaryTests(TestCase):
                     "metadata": "opaque",
                     "content": json.dumps(
                         {
+                            "chunk_id": f"chunk-{index}",
+                            "title": f"Synthetic extracted source {index}.pdf",
+                            "chunk": "Synthetic supporting source passage.",
+                            "item_url": f"https://synthetic.sharepoint.com/HR/Policy{index}.pdf",
+                        }
+                        if index == 2
+                        else {
                             "id": f"source-{index}",
                             "content": "Synthetic supporting source passage.",
                             "metadata_spo_item_name": f"Synthetic policy {index}.pdf",
@@ -609,7 +620,7 @@ class WebBoundaryTests(TestCase):
             response = self.client.post("/", {"question": "Question"})
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, text)
-        for index in range(2):
+        for index in range(3):
             self.assertContains(
                 response, f'href="https://synthetic.sharepoint.com/HR/Policy{index}.pdf"'
             )

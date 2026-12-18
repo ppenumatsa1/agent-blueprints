@@ -85,6 +85,8 @@ class NativeGroundingTests(SimpleTestCase):
             json.dumps({"sourceData": valid}),
             json.dumps(valid | {"id": ""}),
             json.dumps(valid | {"content": None}),
+            json.dumps({"id": "item", "chunk": "Body", "item_url": original}),
+            json.dumps({"chunk_id": "item", "chunk": "", "item_url": original}),
             '{"id":"item","content":"Body","content":"other","item_url":"private-canary"}',
             '{"id":"item","content":NaN}',
             "[" * 1000 + "0" + "]" * 1000,
@@ -129,6 +131,17 @@ class NativeGroundingTests(SimpleTestCase):
         )
         self.assertEqual(
             native_original_url(grounding, {"url": lookup, "start_index": 0, "end_index": 1}, "A"),
+            original,
+        )
+        chunk_source = {
+            "chunk_id": "chunk",
+            "title": "Source",
+            "chunk": "Body",
+            "item_url": original,
+        }
+        chunk = NativeGrounding(1, (record(url=lookup, content=json.dumps(chunk_source)),))
+        self.assertEqual(
+            native_original_url(chunk, {"url": lookup, "start_index": 0, "end_index": 1}, "A"),
             original,
         )
 
