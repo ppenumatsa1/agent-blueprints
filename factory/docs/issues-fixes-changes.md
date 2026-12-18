@@ -246,6 +246,25 @@ Search token, script, module and plan digests pinned and re-checked before
 each POST, incremental receipts, zero retries) was prepared and unit-tested
 offline but **not run** at this checkpoint.
 
+Docs commits `d5dd9a1` and `512ce92` (report only, private hash-recorded
+receipts) then added bounded UI observations on the same candidate. For K03 the
+selected eight source-oracle facts were present and the owning employee opened
+both cited originals through the three rendered anchors (two EPM, one Wi-Fi):
+the 18-page EPM original opened at its contents but its figures were not
+re-inspected in that opening, and the Wi-Fi procedure and four-hour limit were
+read; no native Operations quality grade exists, so K03 is not accepted. The
+earlier B mixed-question Wi-Fi link was validated by destination only (its href
+equals the opened original; the former anchor click is not claimed), while A's
+retained K04 handbook anchor was actually clicked and opened (an 11-page
+read-only PDF showing the annual review text, no denial, href equal to the
+captured one), so each employee's K04 link is separately bounded and neither
+makes K04 complete. B's normal reset was followed by an actual history read
+with zero rows (no native deletion claimed), and A's history after B's reset and
+a new Operations turn still showed A's own three pairs and two own marker
+answers with no B marker or Operations question: a bounded rendered
+reset-isolation observation, with A's own reset and a native-level isolation
+check unverified. K07 stays partial with B's web recall failure open.
+
 Integrated the independently prepared architecture diagrams and consolidated
 core acceptance report, the Source documentation (controlled IQ comparison,
 whitespace-output calibration, corrected 429 attribution and the approved
