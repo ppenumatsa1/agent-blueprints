@@ -184,6 +184,8 @@ def annotation_url_observation(value: object) -> tuple[UrlHostClass, bool]:
 def native_citations(
     output: Sequence[Mapping[str, object]], grounding: NativeGrounding | None
 ) -> tuple[Document, ...]:
+    if grounding is None or grounding.record_count == 0:
+        return ()
     citations: list[Document] = []
     for data in output:
         if data.get("type") != "message" or data.get("status") != "completed":

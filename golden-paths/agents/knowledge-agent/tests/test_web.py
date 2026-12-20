@@ -672,7 +672,10 @@ class WebBoundaryTests(TestCase):
 
     @patch("knowledge_agent.web.services.AIProjectClient")
     @patch("knowledge_agent.web.services.token")
-    def test_native_url_citations_are_safe_and_other_annotations_are_not_links(
+    @override_settings(
+        KB_MCP_ENDPOINT="https://synthetic.search.windows.net/knowledgebases/kb/mcp?api-version=preview"
+    )
+    def test_no_retrieval_keeps_answer_but_rejects_unbound_citations(
         self, token: Mock, project: Mock
     ) -> None:
         runtime = project.return_value.__enter__.return_value.get_openai_client.return_value
@@ -693,6 +696,13 @@ class WebBoundaryTests(TestCase):
                                 "type": "url_citation",
                                 "title": "Authorized source",
                                 "url": "https://synthetic.sharepoint.com/source",
+                                "start_index": 0,
+                                "end_index": 1,
+                            },
+                            {
+                                "type": "url_citation",
+                                "title": "Invented knowledge base",
+                                "url": settings.KB_MCP_ENDPOINT,
                                 "start_index": 0,
                                 "end_index": 1,
                             },
@@ -722,18 +732,15 @@ class WebBoundaryTests(TestCase):
         diagnostic = NativeDiagnostic()
         result = native_answer(request, "Question", diagnostic)
         self.assertEqual(result.text, "Synthetic answer")
-        self.assertEqual(
-            result.citations,
-            (Document("Authorized source", "https://synthetic.sharepoint.com/source"),),
-        )
+        self.assertEqual(result.citations, ())
         self.assertEqual(request.session["agent_conversation_id"], "synthetic-conversation")
         self.assertIs(diagnostic.conversation_reused, False)
         self.assertEqual(diagnostic.native_answer_text_length, len("Synthetic answer"))
         self.assertIs(diagnostic.zero_grounding_suppression_applied, False)
         self.assertIsNotNone(diagnostic.annotations)
         assert diagnostic.annotations is not None
-        self.assertEqual(diagnostic.annotations["annotation_type_counts"]["url_citation"], 2)
-        self.assertEqual(diagnostic.annotations["url_policy_accepted_count"], 1)
+        self.assertEqual(diagnostic.annotations["annotation_type_counts"]["url_citation"], 3)
+        self.assertEqual(diagnostic.annotations["url_policy_accepted_count"], 2)
         self.assertEqual(token.call_count, 2)
         self.assertEqual(
             runtime.responses.create.call_args.kwargs["extra_headers"],

@@ -228,8 +228,9 @@ SharePoint items; a KB/MCP fallback link alone does not meet the stated
 requirement. Synthetic SDK-shaped regression tests establish the adaptation's
 local behavior, not deployed employee citation or authorization acceptance.
 
-Links require actual `url_citation` annotations on completed SDK response
-messages. The allowed targets are the configured SharePoint host or, when
+Links require nonempty current-turn native grounding and actual `url_citation`
+annotations on completed SDK response messages. The allowed targets are the
+configured SharePoint host or, when
 explicitly selected, the exact `KNOWLEDGE_KB_MCP_ENDPOINT` including its query.
 This optional setting defaults empty and must come from the approved existing
 agent tool configuration, never a question or native record. No arbitrary
@@ -263,8 +264,9 @@ Malformed, unsupported, or errored native grounding fails explicitly and does
 not become an empty/denied result. A completed MCP call other than the configured
 `knowledge`/`knowledge_base_retrieve` tool is also rejected, rather than treated
 as inspected retrieval. A response without any MCP call may be an ordinary
-conversation or follow-up, so it remains available but its factual grounding
-is unverified; model instructions alone do not prove that retrieval occurred.
+conversation or follow-up, so its text remains available without source links
+but its factual grounding is unverified; model instructions alone do not prove
+that retrieval occurred.
 Even nonempty retrieval does not by itself prove every claim is supported.
 Fixed operational grounding receipts retain
 only call/record counts, never IDs, source URLs, titles, passages, arbitrary

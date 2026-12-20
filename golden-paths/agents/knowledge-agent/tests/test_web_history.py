@@ -82,15 +82,21 @@ class WebHistoryTests(TestCase):
         self.client.force_login(self.user)
 
     def test_native_messages_keep_order_and_bind_citations_only_within_their_turn(self) -> None:
+        original = {**annotation(), "url": "https://synthetic.sharepoint.com/first"}
+        kb = {
+            **annotation(),
+            "url": "https://synthetic.search.windows.net/knowledgebases/kb/mcp?api-version=preview",
+        }
         items = [
             message("user", "First question"),
             retrieval("https://synthetic.sharepoint.com/first"),
             {"type": "reasoning", "summary": "Hidden reasoning must not be shown"},
             message("assistant", "First answer", [annotation()]),
             message("user", "Follow-up"),
-            message("assistant", "Second answer", [annotation()]),
+            message("assistant", "Second answer", [annotation(), original, kb]),
         ]
-        result = history_messages(items)
+        with self.settings(KB_MCP_ENDPOINT=kb["url"]):
+            result = history_messages(items)
         self.assertEqual(
             [entry.text for entry in result],
             [
