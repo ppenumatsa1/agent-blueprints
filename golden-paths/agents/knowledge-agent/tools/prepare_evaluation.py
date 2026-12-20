@@ -11,7 +11,9 @@ if TYPE_CHECKING:
     from azure.ai.projects.models import TestingCriterionAzureAIEvaluator
     from openai.types.eval_create_params import DataSourceConfigCustom
 
-type Profile = Literal["quality", "persona_relevance", "safety", "tool_call_accuracy", "agentic"]
+type Profile = Literal[
+    "quality", "answer_quality", "persona_relevance", "safety", "tool_call_accuracy", "agentic"
+]
 
 PERSONA_RELEVANCE_EVALUATOR = "knowledge_agent_persona_relevance"
 PERSONA_RELEVANCE_VERSION: Literal["1", "2"] = "2"
@@ -124,7 +126,13 @@ def evaluation_definition(
 ) -> EvaluationDefinition:
     fields: tuple[str, ...] = ("query", "response")
     criteria: list[TestingCriterionAzureAIEvaluator] = []
-    if profile in ("quality", "persona_relevance", "tool_call_accuracy", "agentic"):
+    if profile in (
+        "quality",
+        "answer_quality",
+        "persona_relevance",
+        "tool_call_accuracy",
+        "agentic",
+    ):
         if not judge_deployment or not re.fullmatch(
             r"[a-zA-Z0-9][a-zA-Z0-9_.-]*", judge_deployment
         ):
@@ -146,14 +154,16 @@ def evaluation_definition(
                 },
             }
         )
-    elif profile == "quality":
-        fields += ("context", "ground_truth")
+    elif profile in ("quality", "answer_quality"):
+        fields += ("context", "ground_truth") if profile == "quality" else ("ground_truth",)
         for name, inputs in (
             ("response_completeness", ("response", "ground_truth")),
             ("relevance", ("query", "response")),
             ("retrieval", ("query", "response", "context")),
             ("groundedness", ("query", "response", "context")),
         ):
+            if profile == "answer_quality" and "context" in inputs:
+                continue
             criteria.append(
                 {
                     "type": "azure_ai_evaluator",
@@ -277,6 +287,8 @@ def main() -> None:
     profiles = parser.add_subparsers(dest="profile", required=True)
     quality = profiles.add_parser("quality")
     quality.add_argument("--judge-deployment", required=True)
+    answers = profiles.add_parser("answer_quality")
+    answers.add_argument("--judge-deployment", required=True)
     persona = profiles.add_parser("persona_relevance")
     persona.add_argument("--judge-deployment", required=True)
     tool_calls = profiles.add_parser("tool_call_accuracy")

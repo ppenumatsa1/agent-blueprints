@@ -67,6 +67,33 @@ class NativeEvaluationTests(TestCase):
             )
         self.assertEqual(result.id, "offline-eval")
 
+    def test_answer_quality_cli_excludes_metrics_requiring_missing_context(self) -> None:
+        completed = subprocess.run(  # noqa: S603 - fixed local CLI and interpreter
+            [
+                sys.executable,
+                str(ROOT / "tools" / "prepare_evaluation.py"),
+                "answer_quality",
+                "--judge-deployment",
+                "test-judge",
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        definition = json.loads(completed.stdout)
+        criteria = definition["testing_criteria"]
+        self.assertEqual(
+            {criterion["evaluator_name"] for criterion in criteria},
+            {"builtin.relevance", "builtin.response_completeness"},
+        )
+        self.assertEqual(
+            set(definition["data_source_config"]["item_schema"]["required"]),
+            {"case_id", "query", "response", "ground_truth"},
+        )
+        for criterion in criteria:
+            self.assertEqual(criterion["initialization_parameters"]["threshold"], 4)
+            self.assertNotIn("context", criterion["data_mapping"])
+
     def test_tool_call_profile_preserves_structured_native_inputs(self) -> None:
         definition = evaluation_definition("tool_call_accuracy", judge_deployment="test-judge")
         (criterion,) = definition["testing_criteria"]

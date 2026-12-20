@@ -111,6 +111,7 @@ def _rows(
         raise HarnessError("The evaluation is missing its input schema.")
     pattern = {
         "quality": r"K0[1-4]-[0-9]{2}",
+        "answer_quality": r"K0[1-4]-[0-9]{2}",
         "persona_relevance": r"K04-[0-9]{2}",
         "safety": r"K08-[0-9]{2}",
         "tool_call_accuracy": r"K0[1-9]-[0-9]{2}",
@@ -508,7 +509,14 @@ def main() -> int:
         command = actions.add_parser(action)
         command.add_argument(
             "profile",
-            choices=("quality", "persona_relevance", "safety", "tool_call_accuracy", "agentic"),
+            choices=(
+                "quality",
+                "answer_quality",
+                "persona_relevance",
+                "safety",
+                "tool_call_accuracy",
+                "agentic",
+            ),
         )
         command.add_argument("--state", type=Path, required=True)
         if action == "submit":
