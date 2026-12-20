@@ -1,8 +1,8 @@
 # LangGraph Order Resolution: runtime development
 
-The hosted runtime has a provisional, locally built Responses image. It is
-**not approved for deployment**: platform ingress, delegated access, Azure
-identity, database TLS and recovery remain unverified.
+The hosted runtime uses a separately built Responses image. A local image or
+historical release does not authorize another deployment, or prove current
+platform ingress, delegated access, database TLS or recovery.
 
 See the [hosted publication contract](hosted-publication.md) for the isolated
 identity, Toolbox and operator handoff.
@@ -15,6 +15,21 @@ Toolbox, claims it through the application, reads the authoritative review,
 checks the bound PostgreSQL checkpoint, and resumes the graph. The application
 owns authorization, the opaque thread mapping, decision ledger, and effects.
 The graph never accepts a caller-selected checkpoint thread.
+
+The following is the actual graph topology in
+[`build_graph`](../hosted-agent/src/order_resolution_langgraph/graph.py).
+The `hitl` node is visited for every successful resolution, but interrupts
+only when the proposal requires review; automatic outcomes continue directly
+to `effect`. Rejection also visits `effect`, whose callback records the
+no-action outcome rather than applying a replacement.
+
+```mermaid
+flowchart LR
+    S([START]) --> T[triage] --> U[tool_stage] --> P[policy] --> R[resolution]
+    R -->|policy failure| E([END])
+    R -->|proposal| H[hitl]
+    H -->|automatic or resumed review| A[effect] --> E
+```
 
 The runtime records actual `triage`, `policy`, `resolution`, and `hitl` node
 turns as application observation batches after graph invocation. A successful
@@ -142,7 +157,7 @@ instead of `orjson`. The runtime uses MCP 1.30.0 for the existing streamable
 HTTP Toolbox client. The Toolbox regression test runs the real MCP client
 against synthetic HTTP responses; it does not verify live delegation.
 
-For the isolated integration test, extract the backend and
+For the historical isolated integration test described above, extract the backend and
 `verification/tests/backend/test_hosted_thread_claim.py` from the exact API
 revision above into a separate fixture directory. Install its locked backend
 dependencies in a separate Python environment. From this case directory, set
@@ -151,4 +166,6 @@ case directory, `LANGGRAPH_API_PYTHON` to its Python executable, and
 `PROBE_DATABASE_URL` to a disposable PostgreSQL 17 database. Run
 `python -m unittest discover -s verification/tests/hosted -v` with the locked
 runtime Python. The fixture creates a schema and the checkpoint saver writes to
-the fixture database; never use a shared or production database.
+the fixture database; never use a shared or production database. Current CI
+instead uses the integrated project as its fixture; see
+[development and verification](development.md).

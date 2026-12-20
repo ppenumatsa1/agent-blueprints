@@ -24,6 +24,13 @@ telemetry result is implied by this document.
 | Business records | Persist cases, policy/proposal binding, decisions, audit and effect uniqueness. A checkpoint is not a business decision. |
 | Checkpointer | Persist graph continuation separately from application records, scoped to the authorized case/thread. It is not a conversation transcript or effect ledger. |
 
+The API is the business authority for case and decision bindings; the
+Business service separately checks delegated access to protected projections.
+The Foundry-hosted runtime holds workload authority for its internal callbacks,
+not authority to impersonate a reviewer. Toolbox delegated reads and the
+application claim must both be satisfied before a reviewed continuation.
+See [identity flow](identity-flow.md) and [data and state](data-and-state.md).
+
 ## 2. Process view
 
 1. A signed-in user submits a bounded issue with an idempotency key.
@@ -50,6 +57,12 @@ Interrupted decision/resume acknowledgment must recover the original decision
 and produce no duplicate effect. A real payment or fulfillment system would
 also require verified downstream idempotency, deadlines and reconciliation;
 this synthetic reference does not establish those properties.
+
+Automatic recovery is narrower than general restart: it claims only a
+recorded, pre-effect reviewed continuation, under the case lock, and checks
+the bound waiting checkpoint. Once an effect is started, the application
+fences takeover; an unknown outcome requires authorized reconciliation.
+See [runtime flow](technical-flow.md) for the phase and evidence limits.
 
 ## 3. Development view
 

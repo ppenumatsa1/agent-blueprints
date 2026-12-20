@@ -29,6 +29,14 @@ Build independently with `npm run build --workspace frontend`.
    approval is not an execution receipt. Only verified actions in Latest
    Output establish an applied action.
 
+| Visible state | User action and interpretation |
+| --- | --- |
+| Submission policy unavailable | Retry the read; do not assume an approval mode or submit under a guessed policy. |
+| Case pending review | Open the same authorized case and inspect its current proposal. A visible control does not grant reviewer authority. |
+| Decision recorded | Wait for the authoritative execution result; approval is not yet a receipt and rejection must not produce a replacement. |
+| Unknown submission or decision outcome | Inspect the original case and reconcile before any safe retry; do not launch a replacement case to hide ambiguity. |
+| Completed or failed | Review recorded output and timeline; a missing event or a successful transport response alone is not proof of an effect. |
+
 History (including pagination) and submission-policy reads allow up to 60
 seconds for a scaled-down service to start. Session-token acquisition keeps
 its separate, shorter deadline. Submission remains disabled until a valid

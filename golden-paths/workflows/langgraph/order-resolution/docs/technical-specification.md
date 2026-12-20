@@ -9,6 +9,37 @@ from clients. PostgreSQL owns case, proposal, decision, audit, operation journal
 and effect ledger records. The native runtime owns its separate LangGraph
 checkpointer schema and uses its pinned `AsyncPostgresSaver`.
 
+## Public API reference
+
+The [route implementations](../backend/app/api/routes/cases.py) and
+[schemas](../backend/app/api/schemas.py) are authoritative for exact fields.
+All `/api` routes below require a validated delegated identity and server-side
+authorization; `/healthz` is an unauthenticated liveness check returning 204.
+
+| Method and route | Input and output |
+| --- | --- |
+| `POST /api/cases` | JSON `payload` and optional UUID `reviewer_id`; required `Idempotency-Key` header, 1–128 characters. Returns a case representation. |
+| `GET /api/cases` | Optional status, `limit` 1–100 (default 20), and opaque `cursor`. Returns `workflow-history/1`, `items`, and `next_cursor`. |
+| `GET /api/cases/{case_id}` | Authorized case representation for a UUID. |
+| `GET /api/cases/{case_id}/activity` | `limit` 1–100 (default 20) and opaque `cursor`; returns `workflow-activity/1` and `next_cursor`. |
+| `GET /api/cases/{case_id}/activity/stream` | Authorized activity SSE; reconnect using its supported event cursor, not a graph checkpoint. |
+| `POST /api/cases/{case_id}/decision` | `decision` is `approved` or `rejected`; optional `proposal_version`, `action`, `destination_id`, `handle`, and `channel` are validated against the current case where required. Returns the case. |
+| `GET /api/studio/capabilities` | Returns `workflow-studio-capabilities/1` and the configured `approval_mode`. |
+| `GET /api/studio/cases` and `GET /api/studio/cases/{case_id}` | Authorized Studio history and case projection; the latter supports schema versions 1 and 2. |
+| `GET /api/studio/cases/{case_id}/steps` | Paginated Studio steps, `limit` 1–100 and opaque `cursor`. |
+| `GET /api/studio/cases/{case_id}/events` and `/events/stream` | Versioned events (1–3); `after` is an opaque cursor. The stream accepts `Last-Event-ID`; conflicting cursor values are rejected. |
+| `GET /api/studio/tests` and `POST /api/studio/tests/{case_id}/run` | Authorized synthetic rule catalog and isolated rule check, not a workflow submission. |
+
+Case output includes `id`, `correlation_id`, `status`, `decision`, `payload`,
+`decision_handle`, `decision_channel`, `execution_complete` and `failure_code`.
+A pending handle is not an approval or effect receipt. A same-key changed
+submission conflicts; reconcile an uncertain result before retrying. Domain
+errors return `detail`: authentication 401, access denial 403, missing
+record 404, conflict 409, invalid input 422, and unavailable execution or
+recovery 503. Some hosted 503 responses also carry a stable `code`, including
+`hosted_outcome_unknown`; a 503 does not establish that no write occurred.
+See [error handlers](../backend/app/api/errors.py) for exact mappings.
+
 ## Hosted boundary
 
 `WORKFLOW_HOST=hosted` explicitly selects the Responses transport; it never
@@ -76,9 +107,12 @@ continuation rotation, stale-token fencing, concurrent effect/recovery claims,
 and one-time application of approved effects. They do not prove live Entra OBO,
 Toolbox, Responses, or deployed PostgreSQL behavior.
 
-Verification on the locked `e1e0d5f` baseline plus this backend change: 38
-backend tests passed on Python 3.12 and isolated PostgreSQL 17, including native
+Historical verification on the `e1e0d5f` baseline plus an unrecorded backend
+change reported 38 backend tests passed on Python 3.12 and isolated PostgreSQL
+17, including native
 Responses request shapes and non-replay after an ambiguous acknowledgment.
+Because the final source revision is not specified, that count is not
+exact-revision evidence.
 Policy-failure reconciliation accepts a single completed assistant
 `message`/`output_text` containing the exact case, failed decision, and failure
 code, after validating the acknowledged operation and response bindings.

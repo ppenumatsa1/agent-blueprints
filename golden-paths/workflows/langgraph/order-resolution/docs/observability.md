@@ -17,13 +17,14 @@ invoked resume can use another trace and a real OTel link where available;
 never invent parentage. A missing span, broken parent or absent link is an
 evidence gap, not an inferred success.
 
-The proposed application span markers are `order_resolution.graph`,
+Application span markers include `order_resolution.graph`,
 `order_resolution.tool`, and `order_resolution.effect`. Tool spans use bounded
 `order_resolution.tool.name` and `order_resolution.tool.outcome` (`allowed`,
 `denied`, `failed`); effect spans use
-`order_resolution.effect.outcome` (`applied`, `not_applied`, `failed`,
-`unknown`). These are an interface for runtime owners, not a claim that the
-markers have been implemented or exported.
+`order_resolution.effect.outcome` (`applied`, `not_applied`, `unknown`).
+The [runtime source](../hosted-agent/src/order_resolution_langgraph/graph.py)
+implements these markers; source presence does not prove they were exported
+for a particular invocation.
 
 ## Synthetic POC procedure
 

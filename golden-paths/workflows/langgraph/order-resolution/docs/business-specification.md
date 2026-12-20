@@ -61,9 +61,9 @@ destination, authorize review or establish that a synthetic action succeeded.
 | Observe progress | Case activity and Studio event streams; safe history, step, tool and output projections |
 | Probe liveness | `/healthz`; no protected business disclosure |
 
-This table states the accepted MAF route behavior to match. The LangGraph
-API workstream owns exact request/response schemas and integration checks;
-route names alone are not parity evidence. Internal hosted routes must be
+These are the shared business journeys; exact LangGraph request and response
+shapes are in the [technical specification](technical-specification.md).
+Route names alone are not parity evidence. Internal hosted routes must be
 workload-authenticated and cannot be exposed as anonymous browser shortcuts.
 
 ## Acceptance scenarios

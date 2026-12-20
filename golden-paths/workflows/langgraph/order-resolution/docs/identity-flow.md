@@ -5,7 +5,16 @@ hosted LangGraph agent and Toolbox custom MCP using delegated on-behalf-of
 authorization. The API must validate the user and authorize each operation;
 model output and request-body identity claims are not authorization.
 The Toolbox connection must use the dedicated Blueprint and exact reviewed
-delegated scopes. User consent and denied access need live verification.
+delegated scopes. User consent and denial are actor-, resource- and
+environment-specific and need separate evidence.
+
+| Boundary | Caller and authority | Verification |
+| --- | --- | --- |
+| Studio to API | Signed-in user's API-audience token | API validates identity and authorizes the case operation. |
+| API to Foundry summary start | Current submitter's OBO token for the exact Blueprint scope | Protected summary start uses that delegated authority, not the workload identity as a substitute. |
+| Review and continuation | Current reviewer's fresh delegated token, then app-only hosted callback | Toolbox verifies the reviewer; the API separately checks the workload role and bound case/decision. |
+| Runtime to Toolbox and API | Hosted workload identity for its assigned resource | The runtime's token is not itself a human decision; platform caller/session bindings are checked. |
+| Application and runtime to PostgreSQL | Independently provisioned database identities | Verified TLS and effective database grants are required separately from Azure identity. |
 
 For either protected summary intent, the initial API-to-Foundry request uses
 the authenticated submitter's fresh OBO token for the exact Blueprint
@@ -57,5 +66,6 @@ API, Business database reader, web and hosted runtime identities have
 separate purposes. PostgreSQL uses Entra authentication, independently
 provisioned least-privilege roles and verified TLS. Managed identities do not
 automatically create PostgreSQL roles, app registrations, federated
-credentials, Toolbox connections or grants. No live identity flow has been
-verified by the infrastructure template alone.
+credentials, Toolbox connections or grants. Infrastructure declarations alone
+do not verify a live identity flow; bounded historical observations and their
+limits are in [observability](observability.md).

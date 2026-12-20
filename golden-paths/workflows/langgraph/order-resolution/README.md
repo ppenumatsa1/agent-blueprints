@@ -17,6 +17,7 @@ MAF acceptance and its Azure environment do not transfer to this Golden Path.
 | --- | --- |
 | Business outcomes, personas, policy and acceptance | [Business specification](docs/business-specification.md) |
 | Components, state boundaries and topology | [4+1 architecture](docs/architecture.md) |
+| Develop and run scoped local checks | [Development and verification](docs/development.md) |
 | Inspect public routes and hosted bindings | [FastAPI technical specification](docs/technical-specification.md) |
 | Compare the two implementations without inheriting evidence | [Parity matrix](docs/parity-matrix.md) |
 | Review Studio journeys and acceptance | [User flow](docs/user-flow.md), [manual testing](verification/manual-testing.md) |
@@ -71,7 +72,7 @@ exercises native graph, privacy and PostgreSQL-backed process recovery
 fixtures. Delegation is synthetic; it does not prove a live Foundry, Toolbox,
 identity, network or telemetry export path.
 The frontend checks use this project's root npm workspace and lockfile.
-Run the package-owned checks after integrating their source and locks.
+Run the package-owned checks using their checked-in source and locks.
 Independent-copy packaging and Compose checks must not reach back into MAF
 or Factory. Do not replace missing tests with a successful empty discovery.
 
