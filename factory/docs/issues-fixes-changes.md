@@ -69,12 +69,20 @@ and is recorded in the K05 cells of the same table. Daisy's HR request returned
 two records/references with all three facts and no target error or warning;
 Elvia's returned zero HR records, references and content with no HR-target error
 or warning and zero protected-marker hits under Daisy's same-window positive
-control. This is two of nine matrix cells; the other seven were not executed. It
-is direct native component evidence, not web-route propagation, an agent
-tool-selection grade or K05 acceptance. The window stopped on its model-usage
-guard (retrieval reasoning counters nonzero for Elvia, no model-type activity),
-so zero backend inference is not claimed. K05 stays Partial; no runtime,
-candidate or cloud change is part of this entry.
+control. A second explicit window then ran the remaining seven requests under a
+revised model-usage guard (reasoning counters recorded, still stopping on model,
+planning or synthesis activity): Daisy's Finance and Operations requests
+returned zero target records and references; Elvia's Finance and Operations and
+all three Primary/Admin requests were positive (Elvia Operations 6 of 8 and
+Primary/Admin Operations 2 of 8 expected facts: weak positives that are access
+evidence only, not factual acceptance; several were capped at three documents).
+Each zero cell had zero receipt-reported marker and structural hits and a
+same-window positive control, except that Daisy's HR cross-source marker
+controls were unavailable in the first window. The nine cells are the union of
+two windows of direct native retrieval, not web-route propagation, agent/MCP
+tool selection, citations or K05 acceptance. Neither window proves zero backend
+or chat-model inference, and ranking variance is not excluded. K05 stays
+Partial; no runtime, candidate or cloud change is part of this entry.
 
 ## 2026-12-18 - Knowledge Agent native guardrail canaries, history and telemetry integration
 
