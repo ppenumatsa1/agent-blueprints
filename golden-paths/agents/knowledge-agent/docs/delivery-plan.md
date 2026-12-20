@@ -19,8 +19,10 @@ Preserve all existing Teams and Voice implementations, findings and documented
 limitations, but defer their deployment, remediation and acceptance until the
 web Golden Path has passed and stabilized; K06 remains preserved for that
 follow-on. K07 selects short-term conversation history, return and recall
-within the same valid signed-in session, reset and owner isolation. Long-term
-memory and persistence across sign-out/sign-in are deferred. No new persistent
+within the same valid signed-in session and the web ownership boundary. Basic
+reset implementation and historical results are preserved; exhaustive
+reset/revocation and sign-out/sign-in persistence are deferred, not extra POC
+exit gates. Long-term memory is deferred. No new persistent
 memory store is introduced. This sequencing does not waive eventual channel
 requirements or relax user identity, source ACLs, citations or privacy.
 
@@ -63,19 +65,26 @@ Actual persona retrieval, item-level ACLs and native channel acceptance remain
 separate observations. Continue independent authorized work rather than
 treating an earlier sharing-policy result as a stop for every workstream.
 
-The next separately authorized web candidate adds only a default-off,
-privacy-safe observer of native tool outputs before application answer filtering.
-It distinguishes recognized empty `documents` from malformed, whitespace-only,
-failed or uninspected output; exports bounded native source-index and exact
-configured title-group counts, not source values. It adds no authorization
-filter, citation join, retries or timeout change. Integration owns source checks
-and publication; the web owner separately owns the exact-source candidate build
-and rollout receipt, and the evaluation owner owns employee submissions.
-Keep the serving recovery's diagnostics off. Candidate diagnostics may be enabled
-only within the approved bounded experiment, with telemetry and probes off.
-An observer or healthy candidate does not establish original-item citations or
-native IQ denial; retain the exact source, image digest and live observations
-as separate evidence.
+The privacy-safe observer is already deployed on the isolated candidate pinned
+to ordinary native agent version 2 and committed runtime source `1dc3ef0`.
+Diagnostics and telemetry are enabled there; the read probe is off. Production
+remains pinned to version 1 with diagnostics, export and probe off and all
+ordinary traffic; earlier candidates are preserved. Later documentation-only
+heads do not change the serving image.
+
+The observer distinguishes recognized `documents` from malformed,
+whitespace-only, failed or uninspected output and exports bounded structural
+counts, not source values. Whitespace is an unknown contract, not a native
+zero-record or denial proof. The selected instruction exception allows recall
+of the same user's own earlier statements without retrieval; all other facts
+still require retrieval, and citation links require positive current-turn
+grounding. No app-identity fallback or custom source authorization is added.
+The current stored client-trace, fixed-log and metric privacy baseline is
+verified only for its closed windows, not general error behavior, retention,
+access or wire-header propagation. Integration owns publication/readback;
+the designated UI operator owns approved persona submissions. Retain private
+image/version pins and actual observations separately from configuration,
+health, source checks and owner acceptance.
 
 Selected integration checks are the existing synthetic Django suite, Ruff and
 formatting, strict mypy, locked standalone build, staged private-content and
@@ -87,7 +96,7 @@ is not deployment evidence. See [source references](#source-references).
 
 | Combination | Documentation and required check | Disposition |
 | --- | --- | --- |
-| Indexed SharePoint + native ACL ingestion | Source S1 explicitly excludes tenants with enabled Microsoft Entra Conditional Access. Read target CA policies before provisioning. | **Target mismatch observed.** The selected tenant has enabled policies. Do not disable/exclude policies or assume an application-token flow makes this supported. Obtain authoritative compatibility resolution or a newly authorized supported target. |
+| Indexed SharePoint + native ACL ingestion | Source S1 documents an incompatibility with enabled Microsoft Entra Conditional Access; the selected tenant has enabled policies. | Retain this documented platform limitation; neither the isolated POC observations nor an application-token flow establishes supported production compatibility. It is not proof of an actual SSO failure. Do not weaken policies or infer general support; resolve compatibility before any future operation that requires that support. |
 | Native ingestion vs query authorization | S1 requires application permissions for ACL ingestion; S2/S3 require signed-in user source authorization for retrieval. | Application permission to read and index the six synthetic files is not permission to answer queries as an application. Keep these principals and grants separate. |
 | Native Content Understanding | S4 supports standard extraction, native semantic chunks, tables, figure extraction/descriptions and embeddings, including supported Office formats. | Select `standard`, preserve user/group ACLs on every chunk, and verify actual extracted figures/tables/scans. Image serving has separate restrictions; do not expose extracted asset URLs. |
 | Search Serverless | S5 documents consumption-based Serverless and multitenant indexer execution; S6 determines region support. | Preferred, not assumed. Check the same region, indexer/knowledge-source limits and model availability before choosing. No silent dedicated fallback. |

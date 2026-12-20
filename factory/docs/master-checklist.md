@@ -26,8 +26,17 @@ The selected scope is Daisy, Elvia and Primary/Admin for K01-K05 and K07-K09;
 K06/Teams/Voice, long-term memory and persistence across sign-out/sign-in are
 deferred. The older Knowledge Agent detail in this checklist is a historical
 snapshot, not a second current scorecard. The current table records the
-December 20 candidate's receipted web and telemetry observations and the
-remaining Daisy Finance web-matrix gap; it does not claim full POC acceptance.
+December 20 candidate's receipted web and telemetry observations, including
+the final Daisy Finance no-disclosure turn completing nine web topic/persona
+observations; application substitution is not native-denial proof and this
+does not claim full POC acceptance.
+The [architecture](../../golden-paths/agents/knowledge-agent/docs/architecture.md)
+and current operations/demo guidance now match the selected isolated
+version-2 candidate and bounded evidence, including the separately sealed final
+Ask and joined 14-Ask telemetry baseline. Next: review the final evidence and
+exact-head checks for the owner's selected-POC disposition, preserving failed
+and unverified assertions and separate full-case acceptance; no replay is
+authorized here.
 
 | Work | Status and acceptance | Evidence and next action |
 | --- | --- | --- |

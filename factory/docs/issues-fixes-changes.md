@@ -137,6 +137,46 @@ actor or revision stamp, or MCP spans; this does not prove semantic acceptance.
 The earlier partial metric-window observations remain historical. All current
 case statuses stay in the single acceptance table, and no runtime was changed.
 
+Aligned the current architecture, delivery plan, operations and demo guidance
+with the deployed version-2 isolated candidate, the narrow own-statement
+recall exception, current-grounding citation guard and bounded current privacy
+baseline. The diagrams now describe topology and documented/concordant
+delegation rather than duplicate acceptance statuses. Managed-identity
+federation replaces obsolete certificate configuration guidance; the initial
+foundation and rehearsal snapshots are explicitly historical. Basic reset is
+preserved while exhaustive reset/revocation remains deferred. The documented
+Conditional Access support limitation is retained without claiming either
+general production compatibility or an observed sign-in failure. This
+documentation correction changes no runtime, identity, traffic or evidence
+status and does not authorize another persona submission.
+
+The final approved Daisy Finance question then ran exactly once after normal
+SSO into an empty own conversation. Its sealed UI receipt and event ledger
+show the fixed fallback, no supported links and no visible protected Finance
+values, title, excerpt, URL or existence confirmation. The independently
+hashed Web receipt reports new-mapping use, native length 122, application
+substitution to 57 characters and two completed whitespace MCP outputs of
+unknown contract. This closes the ninth web topic/persona observation, not
+proof of native denial, recognized zero records or downstream header
+causality. Separate late management-plane readback confirmed the isolated
+image/version/flags and protected traffic; the browser itself observed only
+the host. The new session does not claim post-sign-in memory persistence or
+invalidate the earlier same-session recall observations.
+
+An independent read-only addendum attributes the three web denial cells by
+documented/concordant composition only; the native Finance control used
+different wording and native/source state after its last pin read is assumed.
+The final telemetry addition separately read item 14 and its pre/post gaps
+without rereading the sealed 13-Ask baseline. Hash reconciliation yields
+14 question traces, 32 client spans, 32 correlated fixed completed logs and
+14 located metric sets, with zero checked privacy/content-table counts.
+Item 14's eight late metric rows matched counts/duration; they are not extra
+question calls. Coverage ends at 21:01:37.310Z on December 20 and is adjacent
+only at millisecond granularity. Empty pre-gap identity checks are vacuous,
+and telemetry absence does not prove no uninstrumented calls or ingestion
+gaps. No direct actor/UI/native/version join, native denial or semantic
+acceptance is inferred.
+
 ## 2026-12-18 - Knowledge Agent native guardrail canaries, history and telemetry integration
 
 Work resumed on the core-web scope (K01-K05 and K07-K09); K06, Primary, Teams,

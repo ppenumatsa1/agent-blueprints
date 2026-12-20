@@ -3,9 +3,10 @@
 ## Readiness boundary
 
 Current selected POC scope is Daisy, Elvia and Primary/Admin for K01-K05 and
-K07-K09. K07 includes same-valid-session short-term history, continuity, reset
-and owner isolation; long-term memory and persistence across sign-out/sign-in
-are deferred. Preserve existing Teams/Voice artifacts and findings; K06 channel
+K07-K09. K07 selects same-valid-session history, return, recall and the web
+ownership boundary. Basic reset is preserved; exhaustive reset/revocation,
+long-term memory and sign-out/sign-in persistence are deferred, not new POC
+exit gates. Preserve existing Teams/Voice artifacts and findings; K06 channel
 delivery and acceptance are deferred until web acceptance and stabilization,
 not waived or silently counted as passed.
 
@@ -13,6 +14,22 @@ The sole current case-by-case status, tested evidence and next action are in
 the [five-column core acceptance table](../verification/core-acceptance-report.md#result-at-a-glance).
 This runbook retains dated rehearsal instructions and historical snapshots;
 their old status statements and deployment pins are not current acceptance.
+
+The selected isolated candidate pins ordinary native agent version 2 and source
+`1dc3ef0`, with diagnostics/telemetry on and read probe off. Production and
+earlier candidates remain protected. Use the private current URL and pins,
+not the historical recovery route below. Actual same-persona original opens
+include Daisy HR, Elvia Finance through her own stored History, Elvia Operations
+on its live page, and Primary/Admin's mixed answer. Finance's initial live POST
+rendering is still unverified. These are bounded observations, not permission
+to replay approved questions or a full-case/owner acceptance claim.
+
+New live submissions require scoped authorization and any native confirmation;
+an earlier approval, deployed observer or green CI is not a new submission.
+Memory uses the same user's earlier messages only for own-statement recall;
+all corpus facts require fresh native retrieval and current-turn grounding for
+links. The [architecture](architecture.md) describes the current topology and
+documented delegation limits.
 
 ### Historical checkpoint (December 17, 2026; superseded)
 
@@ -44,7 +61,11 @@ digest and raw evidence in the access-controlled private demo handoff.
 Do not paste tokens, authorization codes, native responses or private URLs
 into this document, the PR, screenshots for publication or console logs.
 
-## Three-question rehearsal
+## Historical three-question rehearsal (superseded)
+
+This retained script and its limits describe the earlier rehearsal, not the
+current candidate or a new instruction to submit its turns. Current scope,
+source and observations are above and in the sole acceptance table.
 
 The private rehearsal pack supplies the exact URL, employee mapping and
 deployment receipts. Use actual freshly authenticated sessions, not profile

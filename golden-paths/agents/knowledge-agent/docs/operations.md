@@ -4,8 +4,9 @@
 
 The [delivery plan](delivery-plan.md) selects the current POC scope: Daisy,
 Elvia and Primary/Admin for K01-K05/K07-K09. K07 same-valid-session
-short-term continuity, recall, reset and owner isolation remain selected;
-long-term memory and persistence across sign-out/sign-in are deferred.
+history, return, recall and the web ownership boundary remain selected.
+Basic reset is preserved; exhaustive reset/revocation, long-term memory and
+sign-out/sign-in persistence are deferred, not new POC exit gates.
 K06/Teams/Voice are deferred until web acceptance and stabilization. Preserve
 their implementation and findings; deferral is not a waiver or pass. Current
 case status is maintained only in the
@@ -110,13 +111,14 @@ Do not rename/delete existing libraries or change root-site permissions.
 
 ## Web runtime configuration
 
-This is an implemented code boundary, **not a provisioned web host**.
+The isolated web host is deployed; this table describes its configuration
+interface, not new deployment authorization or live acceptance.
 Set the following privately; there are no production identity defaults:
 
 | Variables | Purpose |
 | --- | --- |
 | `KNOWLEDGE_TENANT_ID`, `KNOWLEDGE_CLIENT_ID` | Single-tenant web app registration |
-| `KNOWLEDGE_CERTIFICATE_PATH`, `KNOWLEDGE_CERTIFICATE_THUMBPRINT` | MSAL certificate credential; PEM key mounted from an approved secret store outside source |
+| `KNOWLEDGE_MANAGED_IDENTITY_CLIENT_ID` | Dedicated user-assigned managed identity supplies the confidential web client's federated assertion; it is not the employee's Graph or Foundry token |
 | `KNOWLEDGE_REDIRECT_URI`, `KNOWLEDGE_ALLOWED_HOSTS` | Exact HTTPS callback and comma-separated hosts |
 | `KNOWLEDGE_SESSION_SECRET`, `KNOWLEDGE_DATA_DIR` | Protected Django signing key and app-identity-only persistent state directory |
 | `KNOWLEDGE_PROJECT_ENDPOINT`, `KNOWLEDGE_AGENT_NAME`, `KNOWLEDGE_AGENT_VERSION` | Resolved native project and exact served prompt-agent version |
@@ -151,19 +153,26 @@ For an explicitly selected Linux WSGI host, run Django migrations first, then
 Gunicorn with `knowledge_agent.web.wsgi:application` and
 `DJANGO_SETTINGS_MODULE=knowledge_agent.web.settings`. Do not enable HTTP access
 logs containing OAuth callback query strings, SDK HTTP-body logging, or
-prompt/response capture. There is no verified hosting recipe or exporter yet.
+prompt/response capture. The selected isolated candidate has a bounded stored
+client-trace, fixed-log and metric privacy baseline; this is not general
+exporter error-path, retention or access-audit proof.
 Never deploy `tests.settings`, Django's development server, or a mock backend.
 
 ## Native deployment and channels
 
-Compile the [foundation](../infra/README.md) locally, but do not provision
-incompatible resources. Exact model/region/quota/cost checks, ARM preview,
-ingestion app/federation/RBAC, IQ/CU sources/KB/connection, native guardrails,
-agent publication and telemetry wiring remain incomplete.
+The [foundation](../infra/README.md), indexed sources and isolated web/agent
+candidate already exist; do not replay provisioning from historical steps.
+The candidate pins agent version 2 and committed runtime source `1dc3ef0`,
+with diagnostics/telemetry enabled and read probe off. Production stays pinned
+to version 1 with all ordinary traffic and diagnostics/export/probe off.
+Preserve earlier candidates and verify any selected change against its private
+readback. An uncertain write requires reconciliation, not replay.
 
 The SDK `knowledge_agent.agent.definition` constructs the actual prompt
-definition and bounded IQ tool. It does not deploy or establish per-user
-source-token propagation. Do not pass access tokens as structured inputs:
+definition and bounded IQ tool. Definition creation alone does not establish
+per-user source-token propagation. Agent Service documents dynamic delegation;
+native controls and web observations are concordant by effect, not a direct
+wire-header observation. Do not pass access tokens as structured inputs:
 the structured-input documentation warns of trace/log exposure.
 
 Native Teams publishing documentation

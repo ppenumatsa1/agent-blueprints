@@ -5,20 +5,21 @@ candidate and which parts of it have evidence. It is not an acceptance result,
 a deployment procedure or an authorization to change anything. The
 [consolidated core acceptance report](../verification/core-acceptance-report.md)
 holds case results; the [delivery plan](delivery-plan.md) is the approved scope.
-Daisy, Elvia and Primary/Admin are selected for the current POC. K07
-short-term continuity within the same valid signed-in session, visible history,
-reset and owner isolation remain in scope; long-term memory and persistence
-across sign-out/sign-in are deferred. Teams and Voice remain preserved
+Daisy, Elvia and Primary/Admin are selected for the current POC. K07 selects
+same-valid-session history, return, recall and the web ownership boundary.
+Basic reset implementation and historical observations are preserved;
+exhaustive reset/revocation and sign-out/sign-in persistence are deferred,
+not new POC exit gates. Teams and Voice remain preserved
 follow-on work, not passed or failed. MAF/LangGraph are not part of this Golden
 Path.
 
 How to read the diagrams:
 
 - A solid box or arrow is part of the implemented design. Its evidence level is
-  in the [status table](#evidence-status-by-path), not implied by the drawing.
+  in the [core acceptance table](../verification/core-acceptance-report.md#result-at-a-glance), not implied by the drawing.
 - A **dashed orange** box or arrow is experimental, unverified or not passed.
 - A **dotted gray** box is preserved but deferred.
-- Names, hosts, identifiers and digests are deliberately absent; they stay in
+- Real hosts, resource identifiers and image digests are deliberately absent; they stay in
   the access-controlled private handoff.
 
 ## 1. Runtime topology
@@ -30,14 +31,14 @@ flowchart LR
 
     subgraph Web["Web frontend: Entra-authenticated Django on Container Apps"]
         App["Server-side session<br/>actor-bound conversation mapping<br/>no app-identity fallback"]
-        Adapter["Native response adapter<br/>exact annotation URL to MCP document URL<br/>decode SourceData JSON once; no retrieval"]
+        Adapter["Native response adapter<br/>current-turn positive grounding required for links<br/>exact annotation/document binding; no retrieval"]
     end
 
     Graph["Microsoft Graph<br/>delegated file listing"]
     SP[("SharePoint libraries<br/>HR, Finance, Operations")]
 
     subgraph Foundry["Microsoft Foundry project"]
-        Agent["Ordinary Prompt agent<br/>no harness, not hosted<br/>native reasoning and conversations"]
+        Agent["Ordinary Prompt agent, pinned version 2<br/>no harness, not hosted<br/>native reasoning and conversations"]
         MCP["Native Foundry IQ MCP tool<br/>knowledge_base_retrieve"]
     end
 
@@ -48,9 +49,9 @@ flowchart LR
     end
 
     PMI["Project managed identity<br/>authenticates the Search hop only"]
-    SrcAuth["Employee source authorization<br/>explicit headers tested at direct IQ<br/>web-agent header not observed"]
-    Cite["Original-item native citation links<br/>A HR and later B Finance originals opened<br/>bounded flows passed; Operations unverified"]
-    Tel["Application Insights and Log Analytics<br/>opt-in closed traces, operation logs and metrics<br/>7ed successful-turn stored proof<br/>real error path unverified"]
+    SrcAuth["Employee source authorization<br/>service-documented dynamic delegation<br/>direct native nine-cell controls; wire header unobserved"]
+    Cite["Original-item native citation links<br/>Daisy HR, Elvia Finance/Operations, Primary mixed originals opened<br/>Finance opens via stored History, live POST unverified"]
+    Tel["Application Insights and Log Analytics<br/>isolated candidate opt-in client traces, fixed logs and metrics<br/>14-window stored privacy baseline<br/>window attribution; real error path unverified"]
 
     subgraph Deferred["Preserved, deferred (K06)"]
         Teams["Native Teams<br/>unpublished"]
@@ -87,6 +88,11 @@ Key properties:
   harness or hosted agent.
 - Graph listing is a **separate** delegated path. A source list is not an answer
   citation and is never used to authorize retrieval.
+- Instructions require retrieval for corpus facts, including facts from earlier
+  answers. The narrow exception is recall of what the same user said earlier in
+  the same conversation; it uses native conversation context without retrieval.
+  Absent or zero current-turn grounding produces no citation links. A genuine
+  current-turn record is necessary, not proof of claim-to-passage correctness.
 - The project managed identity authenticating the IQ connection is a **service
   hop**. It is not the employee's source authorization.
 
@@ -104,12 +110,16 @@ sequenceDiagram
     Note over W: Actor comes from the validated Entra identity.<br/>No actor or conversation ID is accepted from the browser.
     W->>W: Require delegated AI and Graph consent, otherwise stop
     W->>A: Create or reuse the actor's native conversation, then Responses<br/>delegated employee token, pinned agent version
-    A->>K: knowledge_base_retrieve through the native MCP tool
-    Note over A,K: Project managed identity authenticates the service hop.<br/>The agent's internal employee source header was not observed.
-    K-->>A: Retrieved passages (native ACL expected)
+    alt Corpus or other factual question
+        A->>K: knowledge_base_retrieve through the native MCP tool
+        Note over A,K: Project managed identity authenticates the service hop.<br/>Agent Service documents dynamic employee source authorization.<br/>The downstream header is not observed by this app.
+        K-->>A: Native retrieved grounding
+    else Recall of this user's own earlier statement
+        A->>A: Use the same user's native conversation; no retrieval
+    end
     A-->>W: Native answer annotations and MCP documents
     W->>R: Normalize the returned response in memory
-    Note over R: Exact annotation URL to outer document URL binding.<br/>Decode the known SourceData JSON wrapper once.<br/>Apply existing original-link policy; no retrieval or URL lookup.
+    Note over R: Links require positive current-turn grounding.<br/>Exact annotation URL to outer document URL binding;<br/>decode the known SourceData JSON wrapper once.<br/>Apply original-link policy; no retrieval or URL lookup.
     R-->>W: Answer and policy-approved links
     W-->>U: Answer, plus links only if supported
 ```
@@ -125,8 +135,14 @@ URI; it never guesses from title, ID or ordinal, fetches a document, or changes
 authorization. On `bdc7546`, Employee A's literal K01 web answer contained all
 three expected facts and two rendered native citations; both opened the exact
 supporting HR PDFs under that same employee. This is bounded cross-document
-HR evidence, not Finance, Operations or general citation acceptance (see the
-[report](../verification/core-acceptance-report.md#citation-finding)).
+HR evidence, not a general citation acceptance (see the
+[report](../verification/core-acceptance-report.md#citation-finding)). On the
+selected version-2 candidate, Daisy opened the HR originals, Elvia opened the
+Finance originals through her own stored History and both Operations originals
+from the live answer, and Primary/Admin opened all three mixed-answer originals.
+These observations do not prove every inline marker's passage binding. Finance's
+original live POST citation rendering remains unverified; later Operations
+rendering does not reconstruct that page.
 
 ## 3. Ingestion and source authority
 
@@ -141,7 +157,7 @@ flowchart TB
     KS["Knowledge sources<br/>HR, Finance, Operations: searchIndex<br/>SharePoint-origin indexes"]
     KB["Knowledge base"]
     CA["Conditional Access compatibility<br/>documented incompatibility, policy not weakened"]
-    ACL["Direct IQ HR prevention sub-check passed<br/>general and web-hop ACL coverage partial"]
+    ACL["Native nine-cell access controls<br/>separate web observations concordant by effect<br/>no direct wire-header observation"]
 
     Lib --> Ing --> Idx --> Chunks --> KS --> KB
     CA -.-> Ing
@@ -152,8 +168,13 @@ flowchart TB
 ```
 
 Configured ACL fields and component indexing alone do not prove query-time
-filtering. Direct IQ employee-header controls observed a bounded HR retrieval
-contrast; the separate agent's internal header was not observed. Search-managed
+filtering. Direct IQ controls used each persona's explicit delegated source
+header across all nine access cells. The web uses the employee's delegated AI
+token and has no app-identity fallback or department filter. Platform-documented
+delegation, pre-projection web outputs, matching native controls and authorized
+web positives form a documented/concordant composition, not direct proof of the
+internal header or web-denial causality. Whitespace MCP outputs remain unknown
+contracts, not recognized zero-record or denial envelopes. Search-managed
 generated objects are not hand-edited; permission fields are nonretrievable.
 The [documented Conditional Access support limit](delivery-plan.md) remains
 for indexed SharePoint. It is not evidence of an actual sign-in failure or
@@ -177,33 +198,32 @@ These are different things and must not be conflated.
 ```mermaid
 flowchart LR
     PR["Public PR head<br/>source and docs<br/>draft, unmerged"]
-    Cand["Code candidate bdc7546<br/>native response normalization<br/>offline tests"]
+    Cand["Committed runtime source 1dc3ef0<br/>own-statement recall exception<br/>current-turn citation guard"]
 
     subgraph Rev["Web revisions (private image digests)"]
         Base["Recovery baseline<br/>uncited authenticated web<br/>all traffic weight"]
-        Iso["Isolated citation-fix candidate bdc7546<br/>zero ordinary traffic, telemetry off<br/>bounded HR citation verification passed"]
-        Obs["Combined isolated candidate 7ed11ed<br/>TEL1, zero ordinary traffic<br/>bounded stored graph/log/metric proof"]
+        Iso["Selected isolated candidate<br/>native agent version 2 explicitly pinned<br/>zero ordinary traffic; diagnostics/telemetry on; read probe off"]
+        Obs["Earlier isolated candidates preserved<br/>historical observations remain separate"]
     end
 
     Cand -->|"built into"| Iso
-    PR -.-> Obs
     PR -.->|"not deployed as such"| Rev
 
     classDef unverified stroke-dasharray: 6 4,stroke:#c2410c,stroke-width:2px
     class Iso,Obs unverified
 ```
 
-The baseline serves users. The bdc citation candidate is TEL0; the separate
-combined `7ed11ed` candidate has diagnostics/telemetry on and read probe off,
-at zero ordinary traffic. Its fresh2 Finance flow passed seven monetary
-relationships, seven complete continued rows/reconciliation and actual
-same-B opening of both originals through three rendered native anchors.
-This is not full core acceptance. The isolated route separates
+The production baseline remains pinned to native agent version 1 with all
+ordinary traffic and diagnostics/export/probe off. The selected isolated
+candidate pins version 2 and committed runtime source `1dc3ef0`; later
+documentation-only heads do not imply a new image. Existing candidates are
+preserved. These are provenance and routing boundaries, not acceptance. The
+isolated route separates
 the web route, not shared model or Search load. Historical pre-fix Operations
 turns returned 429, and one overlapped diagnostics; its causal share is unknown.
 The later `bdc7546` Operations attempt has **unknown delivery**, not a proven
-429: its retained console tail was incomplete. Traffic weights come from the coordinator handoff, not from an
-independent revision read here. Health, a green check or a plausible answer
+429: its retained console tail was incomplete. Traffic weights and image/version pins are recorded in private readback receipts,
+not independently discoverable from browser output. Health, a green check or a plausible answer
 establishes none of the cases.
 
 ## 5. Privacy-safe observability boundary
@@ -231,7 +251,21 @@ provider payloads; batch/exporter shutdown owns all three pipelines.
 
 Real pinned SDK instrumentation and Azure envelope conversion were exercised
 offline with transport mocked, including success, denial, transport failure,
-lifecycle and privacy canaries. Separate actual storage reads now cover the
+lifecycle and privacy canaries. On the selected version-2 candidate, chained
+stored reads cover 14 Ask windows and their gaps: 14 question traces, 32 client
+spans, 32 correlated fixed completed logs, zero checked privacy flags and no
+generative-content rows. The last Ask and its pre/post gaps were read separately
+and hash-reconciled to the unchanged 13-Ask seal; metric sets were located for
+all 14 asks, including late exports. Those samples are not per-user usage,
+server/billing usage or a UI/native trace-ID join. Coverage ends at
+21:01:37.310Z on December 20 and is adjacent at millisecond granularity, not
+continuous at sub-millisecond resolution. The pre-gap has no returned classic
+rows, so identity checks there are vacuous; absence does not prove no
+uninstrumented calls or ingestion gaps. Later activity, the real error path
+and general retention/access audits are not proven by this baseline.
+
+The following `7ed11ed` result is historical and not the current runtime.
+Separate actual storage reads covered the
 `7ed11ed` fresh2 Finance window, December 18, 14:55:04.149-14:56:31.767Z:
 three linked local spans in one trace and three fixed completed logs, each
 joined to its exact trace/span context. The candidate-window aggregate metrics
@@ -267,27 +301,17 @@ the whole observed candidate batch and are not reassigned to one request.
 | Web to Graph listing | Signed-in employee's delegated Graph token | Graph enforces the employee's own access to server-configured libraries | Listing is not retrieval authorization or an answer citation |
 | Web to Foundry agent | Signed-in employee's delegated AI token on the named-agent endpoint | Native endpoint authorization on the Prompt agent | No app or managed-identity fallback exists; none is permitted |
 | Agent to Search through IQ | Project managed identity on the IQ connection | Search service access | This is not the employee's document access |
-| Employee source authority | Documented dynamic source-authorization header | Native permission-projected indexes should filter by the caller | Direct IQ controls pair A-HR positive/B-HR zero and B-Finance/Operations positives/A-Finance/Operations zeros on the same committed texts. Request-level component only; web propagation remains unverified |
+| Employee source authority | Agent Service's documented dynamic source-authorization header | Native permission-projected indexes filter by the employee source context | Nine direct-native access controls plus documented/concordant web observations; no direct header observation, recognized whitespace-denial contract or department attribution of opaque payloads |
 | Ingestion | Dedicated app with Search managed-identity federation | Documented native application minimum: `Files.Read.All` plus `Sites.Selected` or `Sites.FullControl.All`; effective site grant and source binding are separate checks | Not the web's employee-delegated `Files.Read.All`. Separate from retrieval; general Conditional Access support is not established |
-| Telemetry export | Web managed identity; default off | Closed trace/log/metric projection; fixed resource and dimensions | Actual `7ed11ed` fresh2 stored linked spans, exact-correlated logs, numeric count/duration/usage aggregates and clean scoped classic/content-table counts. Error-path and separate privilege coverage remain unverified; no remote-span or numeric-retention gate |
+| Telemetry export | Web managed identity; default off, enabled on the isolated candidate | Closed trace/log/metric projection; fixed resource and dimensions | Current 14-window client-span/fixed-log/metric privacy baseline; no actor/revision stamp, MCP spans, server usage or general error/access audit proof |
 
-## Evidence status by path
+## Evidence references
 
-Evidence kinds: **actual** (signed-in employee on the served or isolated web),
-**component** (administrative or direct service check), **synthetic** (offline
-tests), **docs** (first-party contracts), **historical** (earlier head).
-The table below is a historical evidence snapshot; its statuses are not current
-acceptance claims. The current case-by-case POC status, evidence and next action
-are maintained only in the
+The diagrams describe topology, credentials and projection boundaries, not an
+acceptance scorecard. Actual UI observations, native component controls,
+synthetic checks, documented contracts and historical evidence remain distinct
+in the sole
 [five-column core acceptance table](../verification/core-acceptance-report.md#result-at-a-glance).
-
-| Path | Best evidence | Status |
-| --- | --- | --- |
-| Entra sign-in and delegated listing | Actual on the tracing candidate: A saw HR only; B saw Finance and Operations only. All six expected fixture names matched the approved site, without extras; Operations library-path confinement remains unverified | Observed; this is not retrieval acceptance |
-| Delegated agent call and answer | A literal K01 passed on bdc; later `7ed11ed` fresh2 Finance passed 7/7 monetary relationships and 7/7 continued rows/reconciliation against its preexisting oracle. Historical Operations 429 and later unknown delivery remain distinct | Selected HR/Finance functional flows passed; Operations and new-answer native evaluator scores remain unverified |
-| Original-item native citation links | A's bdc K01 opened both exact HR originals. Actual `7ed11ed` fresh2 rendered three native anchors and B clicked/opened both exact Finance originals with source values checked | **Bounded HR and selected Finance functional/original-link flows passed**; Operations and full case acceptance remain unverified |
-| Per-employee native ACL | Direct IQ has same-text A-HR positive/B-HR zero and B-Finance/Operations positives/A-Finance/Operations zeros. Sequential component requests, not web propagation; the B Operations non-target Finance warning remains unknown and its output cap limits completeness | Bounded direct-IQ controls observed; full K05 remains partial for web propagation and selected context/revocation/other checks. Primary/Admin's selected web outcomes remain unverified. Harness Responses=0 does not imply zero backend reasoning; see the report's observed reasoning-token caveat |
-| Conversation continuity, reset, owner isolation | Historical continuity/native same-ID results remain bounded. Actual fresh2 B-owner history GET retained the exact current question/answer, oldest-first order and all three per-turn original hrefs without another Ask or reset | Current-session rendering observed, not both-user follow-up/reset/isolation. Historical foreign-ID follow-up's unclassified 4xx remains inconclusive; native-client reads did not test the web session |
-| Guardrails | Direct model input filtering and historical benign-answer safety scores observed. A later single operator-agent request returned HTTP 400 `content_filter`/`ContentFiltered`, jailbreak filtered, without generation; mild control completed without an intervention | Bounded serving-agent **input** intervention observed, not employee/web or distinct agent-policy proof. Tool-response interception remains unverified; listed indirect blocking is false |
-| Observability | Actual `7ed11ed` fresh2 stored one parent/two children, three exact-correlated fixed logs, eight numeric aggregate metrics and clean scoped 14-record classic/content-table counts; historical1492 retained separately | Bounded successful-turn storage/privacy passed. Aggregate metrics are not per-request; attribution needs runtime pin plus exclusive ledger. Real error-path, other cases and unqueried surfaces remain unverified |
-| Teams and Voice | Preserved findings; operator-only Voice turns with empty retrieval | Deferred, not accepted |
+That report retains earlier citation, continuity, guardrail and telemetry
+observations and their limits. No diagram, successful transport, content-safety
+score or healthy revision establishes owner acceptance or full-case completion.

@@ -32,7 +32,17 @@ ID, not an application/client ID; the template creates `User` role assignments.
 These include Search service-management access as well as data access, scoped
 to the dedicated resources.
 
-## Observed independent deployment
+## Historical foundation-only checkpoint
+
+The observations below describe the initial foundation checkpoint, not the
+current isolated web deployment. The later selected ordinary prompt-agent
+version 2 and preserved production version 1 are described in the
+[operations guide](../docs/operations.md#native-deployment-and-channels);
+current case observations remain only in the
+[acceptance table](../verification/core-acceptance-report.md#result-at-a-glance).
+The documented indexed-SharePoint Conditional Access limitation remains a
+platform compatibility constraint, not proof of an actual SSO failure or
+general production support.
 
 The authorized isolated foundation passed ARM validation and deployed
 successfully. Resource/model readback confirms Foundry account/project,
