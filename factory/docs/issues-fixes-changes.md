@@ -28,6 +28,13 @@ reuse sealed evidence and disclose every exception. No runtime, dependency,
 grant, permission, security-policy, deployment or traffic change is selected;
 PR #71 stays draft and unmerged. Existing MAF/LangGraph are preserved.
 
+Automatic CI on documentation head `e337935` flagged one natural-language
+workstream list under the generic secret rule. A redacted, CI-version-matched
+scan of the five changed Markdown files isolated the prose, not a credential.
+Reworded that list without changing permissions, evidence, assertions, scanner
+rules or exclusions. The failed documentation-head result remains historical;
+this correction is not an application or acceptance-test rerun.
+
 ### Lessons and reusable patterns for standards refinement
 
 These are evidence-backed refinement inputs, **not new standards or gates**.

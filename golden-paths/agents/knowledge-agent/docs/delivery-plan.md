@@ -78,9 +78,9 @@ and source access before inference; no policy weakening or alternate identity
 is selected. Exact target and account configuration remain in the private
 readiness receipt, not this repository.
 
-Parallel technical execution has closed with retained outcomes from native
-Foundry/IQ/Search/Content Understanding, frontend/API,
-evaluations/observability and integration. All five workers' verification lanes
+Parallel technical execution has closed. Retained outcomes cover native
+Foundry, IQ, Search and Content Understanding; the web application;
+evaluations and observability; and integration. All five workers' verification lanes
 are idle; no further cloud or persona operation is selected by the owner
 closeout. Actual persona retrieval, item-level ACLs and native channel
 acceptance remain separate observations. Earlier sharing-policy findings do
