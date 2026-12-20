@@ -294,6 +294,10 @@ jobs:
         shell: pwsh
         working-directory: ${{ env.LANGGRAPH_ORDER_RESOLUTION }}
         run: .\deployment\tests\configure-poc-access.Tests.ps1
+      - name: Verify scoped test-client authorization without Azure access
+        shell: pwsh
+        working-directory: ${{ env.LANGGRAPH_ORDER_RESOLUTION }}
+        run: .\deployment\tests\configure-test-client-preauthorization.Tests.ps1
 
   langgraph-evidence-tools:
     runs-on: ubuntu-latest

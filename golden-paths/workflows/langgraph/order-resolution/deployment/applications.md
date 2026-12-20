@@ -251,6 +251,82 @@ Offline script checks, without Azure credentials or network calls:
 After role and consent readback, both users must start fresh browser sign-ins
 before running the [manual cases](../verification/manual-testing.md#alice-and-bob-acceptance-in-the-isolated-app_users-deployment).
 
+### Authorize the Azure CLI as the delegated API test client
+
+Studio cannot repeat an idempotency key or choose the scopes of a request. When
+a selected case needs the API directly, authorize the public Azure CLI client
+for this API so the signed-in operator can call it with a delegated token. This
+procedure applies the
+[delegated API test authentication standard](../../../../../factory/standards/delegated-api-test-authentication.md).
+Run [configure-test-client-preauthorization.ps1](configure-test-client-preauthorization.ps1)
+from the project root with PowerShell 7 and the CLI signed in to the selected
+tenant as the operator.
+
+```powershell
+$TestClientTarget = @{
+    SubscriptionId = $SubscriptionId
+    ResourceGroup = $ResourceGroup
+    NamePrefix = $NamePrefix
+}
+.\deployment\configure-test-client-preauthorization.ps1 @TestClientTarget
+.\deployment\configure-test-client-preauthorization.ps1 @TestClientTarget -Apply
+```
+
+The first command is read-only. It binds the subscription and tenant to the
+serving LangGraph API, requires a single-tenant registration, resolves the
+scope IDs from that registration, and verifies that the signed-in operator
+already holds `Workflow.User` on this API, directly or through a group. It
+never assigns a role. It pre-authorizes only the Azure CLI client
+(`04b07795-8ddb-461a-bbee-02f9e1bf7b46`, or `-TestClientId`) for
+`workflow.read`, `workflow.write`, and `workflow.approve`, the API's existing
+admission contract. It preserves unrelated pre-authorized applications and
+every other API setting. It does not create a service principal, grant
+consent, add a Blueprint, Toolbox, or Business permission, or change Alice or
+Bob. Apply saves a private snapshot (`-SnapshotPath` chooses it), writes once,
+reads the registration back, and fails closed on an unconfirmed write: inspect
+again before retrying. Applying the same completed configuration again makes
+no writes. Keep the snapshot outside Git.
+
+Confirm the result from token claims. Print claims only, never the token:
+
+```powershell
+$Token = az account get-access-token --subscription $SubscriptionId --scope "api://$ApiClientId/workflow.read api://$ApiClientId/workflow.write api://$ApiClientId/workflow.approve" --query accessToken --output tsv
+$Payload = $Token.Split('.')[1].Replace('-', '+').Replace('_', '/')
+$Payload = $Payload.PadRight($Payload.Length + (4 - $Payload.Length % 4) % 4, '=')
+[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($Payload)) |
+    ConvertFrom-Json | Select-Object aud, azp, ver, scp, roles
+Remove-Variable Token, Payload
+```
+
+The audience must be the API client ID, `azp` the test client, and `scp` and
+`roles` must include the three scopes and `Workflow.User`. The `scp` claim
+lists every scope the client is authorized for, so requesting fewer scopes
+does not produce a reduced-scope token. A missing-scope case that needs a
+token without `workflow.approve` is not runnable with this configuration and
+is deferred to the Prototype maturity. Do not substitute another check for it;
+a role-based denial from an enrolled user in Studio is a separate result. The
+API scales to zero by default, so the first request after idle can take longer
+than 30 seconds. Warm it with a read, use timeouts of at least 120 seconds,
+and never resend a write after a 503 or a timeout.
+
+Remove the access when the acceptance window ends unless the plan keeps it.
+Preview first; revoke removes only the test client's entry, needs no
+enrollment check, and preserves everything else:
+
+```powershell
+.\deployment\configure-test-client-preauthorization.ps1 @TestClientTarget -Revoke
+.\deployment\configure-test-client-preauthorization.ps1 @TestClientTarget -Revoke -Apply
+```
+
+Offline script checks, without Azure credentials or network calls:
+
+```powershell
+.\deployment\tests\configure-test-client-preauthorization.Tests.ps1
+```
+
+The [API-level cases](../verification/manual-testing.md#api-level-cases-with-the-delegated-test-client)
+use this access.
+
 ### Enable protected summaries without broadening persona access
 
 Both `order_summary` and `payment_summary` start synchronously with a fresh

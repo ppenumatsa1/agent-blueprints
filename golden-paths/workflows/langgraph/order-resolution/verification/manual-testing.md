@@ -121,3 +121,35 @@ see the [caller-contract and evidence limits](../docs/parity-matrix.md#source-re
 Two accounts used by one person show cross-account authorization, not
 independent human review. UI refresh or reopening a case is not worker
 interruption or exactly-once evidence.
+
+## API-level cases with the delegated test client
+
+Studio cannot repeat an idempotency key or choose the scopes of a request.
+When selected, run these cases from a private script that calls the API as the
+signed-in operator after the
+[test-client authorization](../deployment/applications.md#authorize-the-azure-cli-as-the-delegated-api-test-client).
+Follow the
+[delegated API test authentication standard](../../../../../factory/standards/delegated-api-test-authentication.md)
+for tokens, timeouts, and private evidence. Use only fresh synthetic cases and
+keep keys, case IDs, tokens, and raw readbacks out of Git. These rows are
+instructions, not evidence.
+
+| Case | Action | Expected outcome |
+| --- | --- | --- |
+| ORS-004, basic duplicate prevention | Warm the API with a read. Submit one fresh `ORDER-LOW` case with one `Idempotency-Key`. After it completes, send the same key and payload once more. | The first call completes with one verified USD 7.90 partial refund. The replay returns HTTP 200 with the original completed case. Read-only database counts show one conversation, one start, one request and binding, one verified effect, and one terminal event, and no new row after the replay. |
+| Missing-scope denial (deferred) | Submit one fresh `ORDER-HIGH` case. Attempt a decision with a token that lacks `workflow.approve`. | HTTP 403 `Access denied.`; the case stays pending with the same status, proposal, and decision fields; one `decision_denied` audit event; no approved or rejected decision, claim, effect, or terminal event. |
+
+The Azure CLI authorization covers all three scopes, and a request for fewer
+scopes still returns all three, so it cannot produce the token the
+missing-scope row needs. That check is deferred to the Prototype maturity
+until a separately authorized narrower pre-authorization or a dedicated test
+client exists. Do not substitute a malformed-handle denial, a role-based
+denial, or another check for missing-scope evidence. A role-based denial, where
+an enrolled user whose role cannot decide the case attempts the decision in
+Studio, needs no test-client access. Record it as its own result and never
+report it as the missing-scope check. The basic ORS-004 row does not cover
+concurrent, overlapping, changed-payload, or pre-completion replays.
+
+Never resend after a 503 or a timeout, mint a replacement key, or replay an
+unknown case. Reconcile through a read of the original case and read-only
+database counts.
