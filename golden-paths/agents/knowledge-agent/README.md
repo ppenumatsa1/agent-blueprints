@@ -5,15 +5,22 @@ Azure AI Projects SDK. Native Foundry owns reasoning and short-term
 conversations; Foundry IQ is the intended retrieval engine. There is no MAF,
 LangGraph, custom RAG loop, custom ACL filter, or Copilot harness.
 
-**Partially deployed; not an accepted Golden Path.** The current milestone is
-the core Entra-authenticated web experience, including native ingestion,
-grounded citations, employee ACL enforcement, conversation memory, security,
+**Partially deployed; not an accepted Golden Path.** The current POC selects
+Daisy, Elvia and Primary/Admin for K01-K05 and K07-K09. K07 is limited to
+short-term continuity, recall, reset and owner isolation within the same valid
+signed-in session; long-term memory and persistence across sign-out/sign-in are
+deferred. Primary/Admin's actual three-department answer, claim-to-source
+citations and same-identity original opens remain untested. The current
+milestone is the core Entra-authenticated web experience, including native
+ingestion, grounded citations, employee ACL enforcement, security,
 observability and evaluations. Preserve the existing Teams and Voice
 implementations, findings and documented limitations, but defer their delivery
 and acceptance until the web Golden Path passes and stabilizes. K06 remains
 available for that follow-on; it is not a current web exit criterion. “Memory”
-means the existing native conversation continuity, reset and owner-isolation
-acceptance (K07), not a new persistent memory store. The selected
+means the selected native same-session conversation continuity, reset and
+owner-isolation behavior (K07), not a new persistent memory store. The
+[five-column acceptance report](verification/core-acceptance-report.md#result-at-a-glance)
+is the sole current case-by-case status tracker. The selected
 indexed-SharePoint architecture still has a documented incompatibility with
 the target tenant's Conditional Access; do not weaken that policy. See the
 [approved delivery plan](docs/delivery-plan.md),
