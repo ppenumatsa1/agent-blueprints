@@ -50,6 +50,18 @@ check/format (44 files) and strict mypy (21 source files) passed. No agent
 version, runtime candidate or cloud change is part of this entry; live
 acceptance of the candidate is separate.
 
+A new isolated native agent version 2 (instructions-only change from version 1,
+with the same model deployment, MCP tool and connection, and inherited account
+guardrail) and one new zero-ordinary-traffic runtime candidate pinned to that
+version and source `1dc3ef0` were then created through the existing journaled
+publisher after a read-only baseline check. Version 1, production traffic and
+all earlier candidates are unchanged, and an additive callback was registered
+for the new candidate's own host on the existing web registration only. Private
+readback shows the candidate healthy with diagnostics and telemetry on; no
+employee or model call was made. Readiness is not acceptance: citations,
+authorization, own-statement recall and history remain unverified until actual
+persona windows run on this candidate.
+
 ## 2026-12-18 - Knowledge Agent native guardrail canaries, history and telemetry integration
 
 Work resumed on the core-web scope (K01-K05 and K07-K09); K06, Primary, Teams,
