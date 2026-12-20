@@ -486,20 +486,30 @@ class ToolboxTests(unittest.TestCase):
         self.assertLessEqual(len(bounded.records), 8)
         self.assertIn("truncated=True", "\n".join(record.getMessage() for record in bounded.records))
 
-    def test_rejects_non_exact_authorization_and_tool_error(self):
+    def test_non_exact_authorization_and_tool_error_are_indeterminate(self):
         for error, value in (
             (False, {"authorized": 1}),
             (False, {"authorized": False}),
-            (False, {"authorized": True, "extra": 1}),
+            (False, {"authorized": True, "extra": "private-detail"}),
             (False, None),
             (True, {"authorized": True}),
+            (True, {"error": "private-detail"}),
+            (None, {"authorized": True}),
         ):
             with self.subTest(error=error, value=value):
                 self.response = types.SimpleNamespace(
                     isError=error, structuredContent=value
                 )
-                with self.assertRaises(PermissionError):
-                    self.invoke()
+                with self.assertLogs("order_resolution_langgraph.tracing", level="WARNING") as logs:
+                    with self.assertRaisesRegex(
+                        RuntimeError, r"^The delegated review verification failed\.$"
+                    ):
+                        self.invoke()
+                text = "\n".join(record.getMessage() for record in logs.records)
+                self.assertIn("phase=toolbox_result state=failed error=runtime_error", text)
+                self.assertNotIn("private-detail", text)
+                self.assertNotIn(self.args["handle"], text)
+                self.assertNotIn(self.args["case_id"], text)
 
     def test_rejects_unbound_context_and_foreign_endpoint(self):
         self.args["caller_call_id"] = "other"
@@ -515,18 +525,23 @@ class ToolboxTests(unittest.TestCase):
         self.assertEqual(self.calls, [])
 
     def test_errors_are_sanitized_and_credential_closed(self):
-        self.error = RuntimeError("sensitive detail")
-        with self.assertLogs("order_resolution_langgraph.tracing", level="WARNING") as logs:
-            with self.assertRaisesRegex(
-                RuntimeError, r"^The delegated review verification failed\.$"
-            ):
-                self.invoke()
-        text = "\n".join(record.getMessage() for record in logs.records)
-        self.assertIn("phase=toolbox_call state=failed error=runtime_error", text)
-        self.assertNotIn("sensitive detail", text)
-        self.assertNotIn(self.args["handle"], text)
-        self.assertNotIn(self.args["case_id"], text)
-        self.assertEqual(self.calls[-1], "close")
+        for error_type, category in (
+            (RuntimeError, "runtime_error"),
+            (self.modules["mcp.shared.exceptions"].McpError, "mcp"),
+        ):
+            with self.subTest(error_type=error_type):
+                self.error = error_type("sensitive detail")
+                with self.assertLogs("order_resolution_langgraph.tracing", level="WARNING") as logs:
+                    with self.assertRaisesRegex(
+                        RuntimeError, r"^The delegated review verification failed\.$"
+                    ):
+                        self.invoke()
+                text = "\n".join(record.getMessage() for record in logs.records)
+                self.assertIn(f"phase=toolbox_call state=failed error={category}", text)
+                self.assertNotIn("sensitive detail", text)
+                self.assertNotIn(self.args["handle"], text)
+                self.assertNotIn(self.args["case_id"], text)
+                self.assertEqual(self.calls[-1], "close")
 
     def test_summary_reads_are_case_and_order_bound(self):
         for operation, name, payload in (

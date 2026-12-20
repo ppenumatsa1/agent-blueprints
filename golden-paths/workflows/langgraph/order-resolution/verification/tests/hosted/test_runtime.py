@@ -3,13 +3,14 @@ import hashlib
 import unittest
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
 from uuid import uuid4
 
 from langgraph.checkpoint.memory import InMemorySaver
 
 from order_resolution_langgraph.graph import ReviewDecision
 from order_resolution_langgraph.runtime import OrderResolutionRuntime
+from order_resolution_langgraph.toolbox import verify_delegated_review
 from test_graph import FakeServices
 
 
@@ -166,6 +167,49 @@ class RuntimeTest(unittest.IsolatedAsyncioTestCase):
             await runtime.review(decision)
         self.assertNotIn("claim", services.calls)
         self.assertEqual(services.effects, [])
+
+    async def test_indeterminate_tool_results_never_claim_or_apply(self):
+        case_id = str(uuid4())
+        services = SimpleNamespace(claim_review=AsyncMock(), apply_review=AsyncMock())
+        saver_factory = Mock()
+
+        async def verify(decision):
+            await verify_delegated_review(
+                case_id=str(decision.case_id), handle=decision.handle,
+                proposal_version=decision.proposal_version, decision=decision.decision,
+                caller_user_id="user", caller_session_id="session", caller_call_id="call",
+            )
+
+        runtime = OrderResolutionRuntime(services, saver_factory, verify)
+        for result in (
+            SimpleNamespace(isError=True, structuredContent={"authorized": True}),
+            SimpleNamespace(isError=False, structuredContent={"authorized": False}),
+            SimpleNamespace(isError=False, structuredContent=None),
+        ):
+            for value in ("approved", "rejected"):
+                with self.subTest(result=result, decision=value):
+                    decision = ReviewDecision(
+                        case_id=case_id, proposal_version=1, action="partial_refund_10",
+                        destination_id="synthetic", handle="ordr-delegated-private",
+                        channel="foundry-responses", decision=value, conversation_id="conversation",
+                    )
+                    with (
+                        patch("order_resolution_langgraph.toolbox._call_tool", new=AsyncMock(
+                            return_value=result
+                        )),
+                        self.assertLogs("order_resolution_langgraph.tracing", level="WARNING") as logs,
+                        self.assertRaisesRegex(
+                            RuntimeError, r"^The delegated review verification failed\.$"
+                        ),
+                    ):
+                        await runtime.review(decision)
+                    text = "\n".join(record.getMessage() for record in logs.records)
+                    self.assertIn("phase=toolbox_result state=failed error=runtime_error", text)
+                    self.assertIn("phase=toolbox state=failed error=runtime_error", text)
+                    self.assertNotIn("ordr-delegated-private", text)
+                    saver_factory.assert_not_called()
+                    services.claim_review.assert_not_awaited()
+                    services.apply_review.assert_not_awaited()
 
     async def test_cancellation_is_attributed_and_propagated(self):
         case_id = str(uuid4())

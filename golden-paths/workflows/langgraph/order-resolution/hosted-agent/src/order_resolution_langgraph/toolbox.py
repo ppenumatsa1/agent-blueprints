@@ -271,7 +271,7 @@ async def verify_delegated_review(
             or set(content) != {"authorized"}
             or content["authorized"] is not True
         ):
-            raise PermissionError("The delegated review was not authorized.")
+            raise RuntimeError("The delegated review verification failed.")
 
 
 async def _read_summary(
