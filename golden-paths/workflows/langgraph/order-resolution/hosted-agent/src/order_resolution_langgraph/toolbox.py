@@ -50,9 +50,11 @@ def _case_id(value: str) -> str:
         raise ValueError("The case ID is invalid.") from None
 
 
-def _endpoint() -> str:
+def _endpoint(tool: str = "verify_resume_review") -> str:
     project = urlsplit(os.environ.get("FOUNDRY_PROJECT_ENDPOINT", "").strip())
     endpoint = os.environ.get("TOOLBOX_ENDPOINT", "").strip()
+    if tool == "get_order_summary":
+        endpoint = os.environ.get("TOOLBOX_ORDER_ENDPOINT", endpoint).strip()
     target = urlsplit(endpoint)
     project_segments = project.path.strip("/").split("/")
     prefix = project.path.rstrip("/") + "/toolboxes/"
@@ -122,6 +124,7 @@ def _server_label(tool: str) -> str:
 
 def validate_toolbox_configuration() -> None:
     _endpoint()
+    _endpoint("get_order_summary")
     _server_label("verify_resume_review")
     _server_label("get_order_summary")
 
@@ -138,7 +141,7 @@ async def _call_tool(tool: str, request: dict, caller: tuple[str, str, str]):
     phase = review_phase if tool == "verify_resume_review" else lambda _name: nullcontext()
     if tool not in _TOOLS:
         raise ValueError("The requested Toolbox tool is not allowed.")
-    endpoint = _endpoint()
+    endpoint = _endpoint(tool)
     label = _server_label(tool)
 
     def platform_headers():

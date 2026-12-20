@@ -209,6 +209,42 @@ route until cutover is approved. Select only
 `release.protectedSummariesEnabled=true`; both legacy tool flags remain false.
 No new API legacy-tool-table grants or migrations are required.
 
+### Isolate order discovery without changing consent
+
+A split label does not isolate `tools/list`: native MCP result validation can
+list every source on the selected endpoint after a successful call. For the
+orders-only persona, create a separate immutable Toolbox using only the
+`orders` entry above and its existing `Orders.Read` connection. Set
+`TOOLBOX_ORDER_ENDPOINT` to that versioned endpoint; keep `TOOLBOX_ENDPOINT`
+on the existing payment/review Toolbox. Both endpoints must pass the same
+project/origin validation. An omitted order endpoint retains the common
+endpoint behavior; an explicitly invalid value fails without fallback.
+No schema-cache manipulation or skipped SDK validation is needed.
+
+### Payment-only consent option (prepare, do not apply without approval)
+
+If a separate payment connection is selected, use the connection payload in
+section 2 with only `api://<api-client-id>/Payments.Read` and a new name.
+Its immutable Toolbox contains only `get_payment_summary`. Preserve the
+existing review connection, scopes, versions and endpoint. Do not route
+review calls to this payment-only endpoint.
+
+The current persona reconciler intentionally rejects broader Alice consent.
+Only after explicit authorization, change Alice's `Business` scope list in
+`configure-poc-access.ps1` to `@('Orders.Read', 'Payments.Read')`, preserving
+her exact roles and excluding downstream `workflow.approve`. Run its normal
+preview without `-Apply`, review the exact existing agent/client, Business
+resource and Alice `Principal` grant, then apply only the approved change.
+Read back the same grant and verify scope-only PATCH, unchanged Bob/other
+users, no `AllPrincipals`, and unchanged Alice `Order.Support`.
+This is a proposed permission change, not selected provisioning behavior.
+Payment calls still require a separately reviewed endpoint binding before
+testing. Business requires both `Payments.Read` and `Order.Supervisor`, so
+Alice's role must deny payment before any database projection. Use one fresh
+ORS-002 case after approval; correlate `business.read` denial and verify zero
+decisions/effects. Never replay an unknown case or count token-exchange failure
+as a Business denial.
+
 Finish with the existing selected live matrix: Alice order allowed/payment
 denied; Bob order/payment allowed; existing no-summary automatic resolution
 and cross-user review preserved. Missing consent or transport failure is

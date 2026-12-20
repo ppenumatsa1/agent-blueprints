@@ -140,7 +140,7 @@ class ToolboxTests(unittest.TestCase):
         with patch.dict(sys.modules, self.modules), patch.dict(os.environ, self.env):
             return asyncio.run(operation(order_id="order-1", **args))
 
-    def invoke_native(self, respond):
+    def invoke_native(self, respond, operation=verify_delegated_review):
         import httpx
 
         async_client = httpx.AsyncClient
@@ -157,7 +157,92 @@ class ToolboxTests(unittest.TestCase):
                 ),
             ),
         ):
-            return asyncio.run(verify_delegated_review(**self.args))
+            args = dict(self.args)
+            if operation != verify_delegated_review:
+                for name in ("handle", "proposal_version", "decision"):
+                    del args[name]
+                args["order_id"] = "order-1"
+            return asyncio.run(operation(**args))
+
+    def test_order_endpoint_isolates_native_post_call_discovery(self):
+        import httpx
+
+        methods = []
+        order_endpoint = (
+            "https://example.test/api/projects/project/toolboxes/orders/versions/1/mcp?api-version=v1"
+        )
+        payload = {"order_id": "order-1", "status": "open", "customer_name": "Customer"}
+
+        def respond(request):
+            message = json.loads(request.content)
+            method = message["method"]
+            methods.append((str(request.url), method))
+            if method == "notifications/initialized":
+                return httpx.Response(202)
+            if method == "initialize":
+                result = {
+                    "protocolVersion": message["params"]["protocolVersion"],
+                    "capabilities": {"tools": {}},
+                    "serverInfo": {"name": "synthetic", "version": "1"},
+                }
+            elif method == "tools/call":
+                self.assertEqual(message["params"]["name"], "orders___get_order_summary")
+                result = {"content": [], "structuredContent": payload}
+            elif method == "tools/list":
+                if str(request.url) != order_endpoint:
+                    return httpx.Response(
+                        200, json={"jsonrpc": "2.0", "id": message["id"],
+                                   "error": {"code": -32006, "message": "synthetic discovery failure"}}
+                    )
+                result = {"tools": [{
+                    "name": "orders___get_order_summary",
+                    "inputSchema": {"type": "object"},
+                    "outputSchema": {"type": "object", "required": list(payload),
+                                     "properties": {key: {"type": "string"} for key in payload}},
+                }]}
+            else:
+                self.fail(f"Unexpected MCP method: {method}")
+            return httpx.Response(
+                200, json={"jsonrpc": "2.0", "id": message["id"], "result": result}
+            )
+
+        with self.assertRaisesRegex(RuntimeError, "delegated business read failed"):
+            self.invoke_native(respond, get_order_summary)
+        self.assertEqual([method for _, method in methods], [
+            "initialize", "notifications/initialized", "tools/call", "tools/list",
+        ])
+        methods.clear()
+        self.env["TOOLBOX_ORDER_ENDPOINT"] = order_endpoint
+        self.assertEqual(self.invoke_native(respond, get_order_summary), payload)
+        self.assertEqual([method for _, method in methods], [
+            "initialize", "notifications/initialized", "tools/call", "tools/list",
+        ])
+        self.assertTrue(all(endpoint == order_endpoint for endpoint, _ in methods))
+
+    def test_order_endpoint_does_not_redirect_payment_or_review(self):
+        self.env["TOOLBOX_ORDER_ENDPOINT"] = (
+            "https://example.test/api/projects/project/toolboxes/orders/versions/1/mcp?api-version=v1"
+        )
+        self.invoke()
+        self.assertEqual(self.calls[1], ("endpoint", self.env["TOOLBOX_ENDPOINT"]))
+        self.calls.clear()
+        self.response = types.SimpleNamespace(isError=False, structuredContent={
+            "order_id": "order-1", "status": "paid", "captured_minor": 50,
+            "refunded_minor": 0, "currency": "USD", "fake_reference": "synthetic",
+        })
+        self.invoke_read(get_payment_summary)
+        self.assertEqual(self.calls[1], ("endpoint", self.env["TOOLBOX_ENDPOINT"]))
+
+    def test_explicit_invalid_order_endpoint_never_falls_back(self):
+        from order_resolution_langgraph.toolbox import validate_toolbox_configuration
+
+        for endpoint in ("", "https://foreign.test/api/projects/project/toolboxes/orders/mcp?api-version=v1"):
+            self.env["TOOLBOX_ORDER_ENDPOINT"] = endpoint
+            with patch.dict(os.environ, self.env), self.assertRaises(ValueError):
+                validate_toolbox_configuration()
+            with self.assertRaises(ValueError):
+                self.invoke_read(get_order_summary)
+        self.assertEqual(self.calls, [])
 
     def test_toolbox_tls_uses_runtime_bundle_and_verifies_peer(self):
         import httpx
