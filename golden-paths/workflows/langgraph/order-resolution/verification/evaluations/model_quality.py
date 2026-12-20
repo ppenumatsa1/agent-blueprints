@@ -50,6 +50,37 @@ GRADE_FORMAT = {
         "additionalProperties": False,
     },
 }
+_ERROR_CODES = frozenset(
+    {
+        "invalid_request_error",
+        "unsupported_parameter",
+        "unsupported_value",
+        "model_not_found",
+        "content_filter",
+        "context_length_exceeded",
+        "rate_limit_exceeded",
+        "insufficient_quota",
+        "BadRequest",
+        "Forbidden",
+        "Unauthorized",
+        "DeploymentNotFound",
+    }
+)
+_ERROR_PARAMS = frozenset(
+    {
+        "include",
+        "include[0]",
+        "store",
+        "tools",
+        "input",
+        "model",
+        "text",
+        "text.format",
+        "max_output_tokens",
+        "parallel_tool_calls",
+        "tool_choice",
+    }
+)
 
 
 def parse_scores(text):
@@ -89,6 +120,32 @@ def safe_response(response):
         for field in ("input_tokens", "output_tokens", "total_tokens")
     }
     return {"id": response.id, "usage": counts}
+
+
+def safe_error(error):
+    body = getattr(error, "body", None)
+    details = body if isinstance(body, dict) else {}
+    if isinstance(details.get("error"), dict):
+        details = details["error"]
+    code = details.get("code", getattr(error, "code", None))
+    param = details.get("param", getattr(error, "param", None))
+    status = getattr(error, "status_code", None)
+    return {
+        "error_type": type(error).__name__,
+        "error_status": status
+        if type(status) is int and 400 <= status <= 599
+        else None,
+        "error_code": None
+        if code is None
+        else code
+        if isinstance(code, str) and code in _ERROR_CODES
+        else "unclassified",
+        "error_param": None
+        if param is None
+        else param
+        if isinstance(param, str) and param in _ERROR_PARAMS
+        else "unclassified",
+    }
 
 
 def check_case(create, case, model, judge):
@@ -283,7 +340,7 @@ def main():
                         "model_quality": "unverified",
                         "tool_routing": "unverified",
                         "protected_read": "unverified",
-                        "error_type": type(error).__name__,
+                        **safe_error(error),
                     }
                 case["elapsed_ms"] = round((time.perf_counter() - start) * 1000)
                 report["cases"].append(case)

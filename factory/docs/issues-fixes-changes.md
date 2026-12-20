@@ -5,6 +5,16 @@ Past targets, commands, and statements of pending work describe their original
 scope. They are not current instructions, authorization, or gate results.
 See the [master checklist](master-checklist.md#current-work) for current work.
 
+## 2026-12-20 - LangGraph evaluation error diagnostics
+
+The model-only evaluator now records numeric HTTP status and allowlisted
+provider error codes and parameters, including nested fields, without copying
+provider messages, payloads, identifiers or credentials. Focused fixtures
+cover classification and redaction. This reporting change does not establish
+the cause of earlier failed calls or upgrade fixture-based scores into hosted
+evidence. Evaluation outcomes remain in the
+[single acceptance tracker](../../golden-paths/workflows/langgraph/order-resolution/docs/parity-matrix.md#acceptance-tracker).
+
 ## Historical sources
 
 - The [Order Resolution engineering issues and fixes](https://github.com/ppenumatsa1/agent-blueprints/blob/69a262d761d2edb9a99debea0d59cfd38932f9bc/golden-paths/workflows/maf/order-resolution/docs/design/issues-changes-fixes.md)
@@ -657,6 +667,21 @@ and rejection of wrong targets or broader consent. The
 records split connections, immutable Toolbox versions and the two separate
 Blueprint permission collections. The existing infrastructure CI job runs
 the fixture without Azure access; this adds no deployment gate or consent.
+
+### December 20 LangGraph acceptance evidence and discovery isolation
+
+Native MCP result validation can list every source on a shared Toolbox
+endpoint after a successful call. The hosted release pins an immutable
+order-only endpoint so order discovery no longer requires payment/review
+consent. Alice's verified payment denial was at the Toolbox/Entra consent
+boundary, not a Business API role denial; no grants were broadened. The
+generic unknown-outcome warning still applies, so the case must not be replayed.
+
+The POC uses isolated native checkpoint recovery evidence; the exact
+deployed post-decision/pre-acknowledgment kill remains a Prototype check.
+Current dispositions, evidence limits and remaining work are maintained
+only in the [LangGraph acceptance tracker](../../golden-paths/workflows/langgraph/order-resolution/docs/parity-matrix.md#acceptance-tracker).
+No new gates were added.
 
 ### December 17 tenant-bound persona provisioning
 

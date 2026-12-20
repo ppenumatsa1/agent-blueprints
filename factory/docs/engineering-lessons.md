@@ -12,6 +12,19 @@ authorize work, instruct agents, add gates, or supersede the
 [contributor workflow](../../AGENTS.md), selected maturity policy, or applicable
 contracts.
 
+## 2026-12-20 — Isolate discovery at the Toolbox endpoint
+
+**Source:** [LangGraph acceptance tracker](../../golden-paths/workflows/langgraph/order-resolution/docs/parity-matrix.md#acceptance-tracker).
+
+- **Problem:** A per-source tool allowlist does not isolate the endpoint-wide
+  `tools/list` that native result validation can perform after a successful call.
+- **Resolution:** Pin a purpose-specific immutable endpoint and keep native
+  validation enabled. Preserve existing grants; record a Toolbox consent
+  denial separately from an authorization decision made by the Business API.
+- **Evidence boundary:** Keep isolated native checkpoint recovery evidence
+  separate from the exact deployed interruption window. The latter is deferred
+  to Prototype for this POC; the tracker records the evidence without adding gates.
+
 ## 2026-12-17 — Separate configuration, inspector and runtime evidence
 
 **Source:** LangGraph Order Resolution [operational evidence](issues-fixes-changes.md#december-17-langgraph-operational-evidence).

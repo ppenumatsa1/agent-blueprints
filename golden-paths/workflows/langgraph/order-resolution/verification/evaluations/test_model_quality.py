@@ -2,10 +2,10 @@ import json
 import unittest
 
 import httpx
-from openai import OpenAI
+from openai import BadRequestError, OpenAI
 
 from compare import load_dataset
-from model_quality import check_case, parse_scores
+from model_quality import check_case, parse_scores, safe_error
 
 
 def message(text):
@@ -122,6 +122,65 @@ class ModelQualityTests(unittest.TestCase):
         ):
             with self.subTest(raw=raw), self.assertRaises(ValueError):
                 parse_scores(raw)
+
+    def test_provider_error_preserves_direct_and_nested_safe_fields(self):
+        fields = {"code": "unsupported_parameter", "param": "include"}
+        for body in (fields, {"error": fields}):
+            with self.subTest(body=body):
+                error = BadRequestError(
+                    "synthetic-private-message",
+                    response=httpx.Response(
+                        400,
+                        request=httpx.Request(
+                            "POST", "https://test.openai.azure.com/openai/v1/responses"
+                        ),
+                    ),
+                    body=body,
+                )
+                self.assertEqual(
+                    safe_error(error),
+                    {
+                        "error_type": "BadRequestError",
+                        "error_status": 400,
+                        "error_code": "unsupported_parameter",
+                        "error_param": "include",
+                    },
+                )
+
+    def test_provider_error_does_not_retain_unapproved_fields(self):
+        error = BadRequestError(
+            "synthetic-private-message",
+            response=httpx.Response(
+                400,
+                request=httpx.Request(
+                    "POST", "https://test.openai.azure.com/openai/v1/responses"
+                ),
+            ),
+            body={
+                "error": {
+                    "code": "synthetic-private-code",
+                    "param": ["synthetic-private-argument"],
+                    "message": "synthetic-private-content",
+                    "request_id": "synthetic-private-id",
+                }
+            },
+        )
+        result = safe_error(error)
+        self.assertEqual(result["error_status"], 400)
+        self.assertEqual(result["error_code"], "unclassified")
+        self.assertEqual(result["error_param"], "unclassified")
+        self.assertNotIn("synthetic-private", json.dumps(result))
+
+    def test_non_http_error_does_not_infer_status_or_permissions(self):
+        self.assertEqual(
+            safe_error(ValueError("synthetic-private-content")),
+            {
+                "error_type": "ValueError",
+                "error_status": None,
+                "error_code": None,
+                "error_param": None,
+            },
+        )
 
 
 if __name__ == "__main__":

@@ -61,3 +61,10 @@ not pass. Run without HTTP/SDK debug logging or application content capture.
 `store=False` requests stateless Responses handling, not a promise about
 platform telemetry or retention. The local mock-transport tests verify SDK
 request serialization and scoring logic, not cloud inference.
+
+Failed cases retain the exception type, numeric HTTP error status when available,
+and explicitly allowlisted provider error codes and parameter names, including
+nested error objects. Other codes or parameters are `unclassified`; absent fields
+are null. Provider messages, response bodies, request identifiers and credentials
+are not retained. These fields support diagnosis, not an inference of missing
+permissions or a claim that any model, tool or business check passed.
