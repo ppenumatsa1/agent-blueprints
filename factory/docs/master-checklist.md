@@ -52,7 +52,7 @@ select a future increment from the
 deeper verification, K06 Teams/Voice, long-term memory and hardening remain
 deferred. Further implementation and repeated verification are stopped.
 Existing permissions, protected deployments and MAF/LangGraph are preserved;
-PR #71 is being prepared for final review and remains unmerged. The current
+PR #71 is open for final review and remains unmerged. The current
 documentation head's exact CI result is recorded in its PR and final handoff.
 
 | Work | Status and acceptance | Evidence and next action |

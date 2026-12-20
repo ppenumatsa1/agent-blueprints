@@ -105,8 +105,8 @@ reuse the retained evidence and disclose these exceptions. The
 are inputs to later Software Factory standards refinement, not new gates.
 
 Further implementation and repeated acceptance verification are stopped.
-This documentation-parity update prepares PR #71 for final review; it remains
-unmerged. No new Ask, retrieval, judge, telemetry query, deployment, grant,
+PR #71 is open for final review and remains unmerged. No new Ask, retrieval,
+judge, telemetry query, deployment, grant,
 security-policy change, merge or traffic promotion is selected. Existing
 permissions, protected deployments, MAF/LangGraph and private evidence are
 preserved.

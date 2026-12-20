@@ -219,7 +219,7 @@ These are different things and must not be conflated.
 
 ```mermaid
 flowchart LR
-    PR["Public PR head<br/>source and docs<br/>draft, unmerged"]
+    PR["Public PR head<br/>source and docs<br/>open for final review, unmerged"]
     Cand["Committed runtime source 1dc3ef0<br/>own-statement recall exception<br/>current-turn citation guard"]
 
     subgraph Rev["Web revisions (private image digests)"]
