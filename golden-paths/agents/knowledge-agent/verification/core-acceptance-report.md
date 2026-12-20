@@ -104,12 +104,12 @@ reuse the retained evidence and disclose these exceptions. The
 [engineering lessons](../../../../factory/docs/issues-fixes-changes.md#2026-12-20---knowledge-agent-bounded-poc-closeout-and-reusable-patterns)
 are inputs to later Software Factory standards refinement, not new gates.
 
-Further implementation and repeated verification are stopped. No new Ask,
-retrieval, judge, telemetry query, deployment, grant, security-policy change,
-merge or traffic promotion is selected. Existing permissions, protected
-deployments, MAF/LangGraph and private evidence are preserved. PR
-[#71](https://github.com/ppenumatsa1/agent-blueprints/pull/71) stays draft and
-unmerged until explicitly authorized.
+Further implementation and repeated acceptance verification are stopped.
+This documentation-parity update prepares PR #71 for final review; it remains
+unmerged. No new Ask, retrieval, judge, telemetry query, deployment, grant,
+security-policy change, merge or traffic promotion is selected. Existing
+permissions, protected deployments, MAF/LangGraph and private evidence are
+preserved.
 
 ## Preserved technical observations
 
@@ -681,7 +681,7 @@ knowledge base and agent connection are a conditional research alternative,
 not a verified fix or migration decision. The prototype was canceled before
 creation: no candidate source was created. Creating one would create managed
 objects and enable the documented default recurring indexing schedule. The
-[delivery plan's indexed-SharePoint Conditional Access support limit](../docs/delivery-plan.md#compatibility-checkpoint)
+[delivery plan's indexed-SharePoint Conditional Access support limit](../docs/delivery-plan.md#historical-compatibility-checkpoint)
 remains a platform support constraint, not an observed authorization failure
 or the cause of the citation issue. No policy was weakened. The citation
 candidate needs no source migration, generated-object edits or new grants.

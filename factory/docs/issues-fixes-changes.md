@@ -5,6 +5,28 @@ Past targets, commands, and statements of pending work describe their original
 scope. They are not current instructions, authorization, or gate results.
 See the [master checklist](master-checklist.md#current-work) for current work.
 
+## 2026-12-20 - Knowledge Agent documentation parity follow-up
+
+Compared the Knowledge Agent entry points and project documentation with the
+Factory [Golden Path authoring guide](creating-a-golden-path.md) and the
+accepted MAF Order Resolution Golden Path. Added focused business and
+technical specifications/API contracts, pinned-stack guidance, explicit
+4+1 architecture views, identity authorization, end-user and technical/data
+flows, data and conversation-state boundaries, standalone development,
+observability/troubleshooting, and standards applicability.
+
+Updated the repository and Knowledge Agent READMEs to describe the December 20
+bounded POC acceptance and its exceptions. Updated current indexes and
+historical labels so old pre-closeout status and next-run instructions are not
+mistaken for current acceptance. The K01-K09 table, cases, evaluation
+thresholds, preserved failures, private evidence and Prototype backlog remain
+unchanged. No application, deployment, permission or traffic changes were
+made; no live acceptance was repeated. Documentation validation and the exact
+PR-head CI result are recorded with the review revision.
+
+PR #71 is prepared for final review and remains unmerged; no traffic promotion
+is authorized.
+
 ## 2026-12-20 - Knowledge Agent bounded POC closeout and reusable patterns
 
 At 15:37 CST the owner accepted demonstrated Knowledge Agent functionality as

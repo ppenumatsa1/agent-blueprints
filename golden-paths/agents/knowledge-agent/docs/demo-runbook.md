@@ -7,7 +7,7 @@ not full Golden Path acceptance.** Review baseline
 [`60f786b`](https://github.com/ppenumatsa1/agent-blueprints/commit/60f786be83164cc61325638f5505e0bacd8edd6a)
 and the unchanged
 [five-column acceptance table](../verification/core-acceptance-report.md#result-at-a-glance)
-are the authority. The serving candidate remains source `1dc3ef0`, ordinary
+are the authority. The last-verified serving candidate is source `1dc3ef0`, ordinary
 native agent version 2, with zero ordinary traffic; documentation commits do
 not imply a new deployment. The baseline had 26/26 successful exact-head CI
 checks, separate from business evidence and the owner disposition.
@@ -65,8 +65,9 @@ require a separately selected scope and applicable native confirmation.
    [Prototype backlog](delivery-plan.md#prototype-backlog). Teams, Voice,
    long-term memory and deeper verification are deferred, not passed.
 
-End with **bounded POC accepted; full Golden Path not accepted; PR #71 draft
-and unmerged**. Do not click deployment, merge or traffic-promotion controls.
+End with **bounded POC accepted; full Golden Path not accepted; PR #71 prepared
+for final review and unmerged**. Do not click deployment, merge or
+traffic-promotion controls.
 Existing permissions, protected production and MAF/LangGraph remain unchanged.
 
 ## Readiness boundary
@@ -84,9 +85,10 @@ the [five-column core acceptance table](../verification/core-acceptance-report.m
 This runbook retains dated rehearsal instructions and historical snapshots;
 their old status statements and deployment pins are not current acceptance.
 
-The selected isolated candidate pins ordinary native agent version 2 and source
+The last-verified isolated candidate pins ordinary native agent version 2 and source
 `1dc3ef0`, with diagnostics/telemetry on and read probe off. Production and
-earlier candidates remain protected. Use the private current URL and pins,
+earlier candidates were preserved at that readback. Use the private handoff's
+recorded URL and pins,
 not the historical recovery route below. Actual same-persona original opens
 include Daisy HR, Elvia Finance through her own stored History, Elvia Operations
 on its live page, and Primary/Admin's mixed answer. Finance's initial live POST
@@ -222,7 +224,7 @@ cited or employee-identity-propagated answers.
 Independent memory/evaluation/telemetry status remains incomplete:
 actual native follow-up/reset/cross-user K07, full case-bound evaluation with
 retrieved context, and runtime export/privacy-query K09 are unaccepted.
-The current milestone retains these web checks. K06 Teams/Voice parity is a
+The historical milestone retained these web checks. K06 Teams/Voice parity is a
 deferred follow-on; no persistent memory store or Toolbox is added. Technical
 evidence gaps do not gate integration publication or waive web acceptance.
 
@@ -478,6 +480,6 @@ not a current tracker.
   separately authorized later model deployment/direct smoke has its own
   readback and 07:58 CST receipt; it is not attributed to the old foundation
   source or represented as a new agent version.
-- PR #71 stays draft and unmerged. Read checks on the exact current head;
-  all 26 checks passed on the preceding published checkpoint `c700fa7`.
-  Earlier green checks are not a result for a newer candidate.
+- At this historical rehearsal checkpoint, PR #71 was draft and unmerged.
+  All 26 checks passed on the preceding published checkpoint `c700fa7`;
+  earlier green checks were not a result for a newer candidate.

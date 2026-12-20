@@ -1,8 +1,10 @@
-# Knowledge Agent architecture
+# Knowledge Agent 4+1 architecture
 
-This page shows the **selected and implemented topology** of the Knowledge Agent
-candidate and which parts of it have evidence. It is not an acceptance result,
-a deployment procedure or an authorization to change anything. The
+This page organizes the selected Knowledge Agent design using the 4+1
+architecture views: logical, process, development, physical and scenario.
+It shows the **selected and implemented topology** and which parts have
+evidence; it is not an acceptance result, deployment procedure or
+authorization to change anything. The
 [consolidated core acceptance report](../verification/core-acceptance-report.md)
 holds case results; the [delivery plan](delivery-plan.md) is the approved scope.
 Daisy, Elvia and Primary/Admin are selected for the current POC. K07 selects
@@ -22,7 +24,7 @@ How to read the diagrams:
 - Real hosts, resource identifiers and image digests are deliberately absent; they stay in
   the access-controlled private handoff.
 
-## 1. Runtime topology
+## 1. Logical view — runtime topology
 
 ```mermaid
 flowchart LR
@@ -96,7 +98,9 @@ Key properties:
 - The project managed identity authenticating the IQ connection is a **service
   hop**. It is not the employee's source authorization.
 
-## 2. One question turn: who is authorized for what
+## 2. Process view — question and ingestion flows
+
+### Question turn: who is authorized for what
 
 ```mermaid
 sequenceDiagram
@@ -144,7 +148,7 @@ These observations do not prove every inline marker's passage binding. Finance's
 original live POST citation rendering remains unverified; later Operations
 rendering does not reconstruct that page.
 
-## 3. Ingestion and source authority
+### Ingestion and source authority
 
 Ingestion is a different identity and operation from retrieval.
 
@@ -191,7 +195,25 @@ type and connector contract; the scope's name alone proves neither an access
 failure nor a least-privilege violation. Site grants and source binding remain
 separate source-owner evidence.
 
-## 4. Source, deployment and evidence states
+## 3. Development view — code and ownership
+
+| Responsibility | Source |
+|---|---|
+| Prompt definition and native IQ tool | [`agent.py`](../src/knowledge_agent/agent.py) |
+| Django routes and request handling | [`web/urls.py`](../src/knowledge_agent/web/urls.py), [`web/views.py`](../src/knowledge_agent/web/views.py) |
+| Entra identity and delegated clients | [`web/identity.py`](../src/knowledge_agent/web/identity.py), [`web/settings.py`](../src/knowledge_agent/web/settings.py) |
+| Native question call and document listing | [`web/services.py`](../src/knowledge_agent/web/services.py) |
+| Response grounding and original citations | [`web/grounding.py`](../src/knowledge_agent/web/grounding.py) |
+| Conversation history | [`web/history.py`](../src/knowledge_agent/web/history.py) |
+| Privacy-safe telemetry | [`web/tracing.py`](../src/knowledge_agent/web/tracing.py), [`telemetry.py`](../src/knowledge_agent/telemetry.py) |
+| Infrastructure and source fixtures | [`infra/`](../infra/README.md), [`corpus/`](../corpus/README.md) |
+| Synthetic tests and acceptance evidence | [`tests/`](../verification/README.md), [`verification/`](../verification/README.md) |
+
+Use the [technical specification](technical-specification.md) for the web
+contract, [technology stack](technology-stack.md) for exact dependency
+sources and [development guide](development.md) for reproducible commands.
+
+## 4. Physical view — deployment and evidence states
 
 These are different things and must not be conflated.
 
@@ -226,7 +248,22 @@ The later `bdc7546` Operations attempt has **unknown delivery**, not a proven
 not independently discoverable from browser output. Health, a green check or a plausible answer
 establishes none of the cases.
 
-## 5. Privacy-safe observability boundary
+## +1. Scenario view — architecture exercised by acceptance
+
+| Scenario family | Architecture boundaries exercised | Acceptance reference |
+|---|---|---|
+| Authorized HR, Finance and Operations questions | Delegated web identity, native agent endpoint, IQ/Search sources and citation adapter | K01-K03 |
+| Mixed-department questions | Same-person source authorization, retrieval, answer projection and original links | K04 |
+| Denied source probes | Native retrieval controls, web non-disclosure and source listing | K05; the direct web-to-native authorization cause remains unverified |
+| Same-session follow-up, history and isolation | Django actor binding and native conversation/history | K07 |
+| Unsupported evidence and safety | Retrieval/grounding validation and native content-safety observation | K08; strict zero-citation assertion remains Failed |
+| Privacy-safe telemetry | SDK client spans, fixed logs, aggregate metrics and private export destination | K09; evidence is bounded to the recorded windows |
+
+The [five-column acceptance table](../verification/core-acceptance-report.md#result-at-a-glance)
+is the authority for observed outcomes and limitations. A scenario name or
+diagram is not evidence that the full case passed.
+
+## Cross-cutting: privacy-safe observability boundary
 
 The default-off switch owns three dedicated native OpenTelemetry providers:
 traces, a LoggerProvider with no application/root logging handler, and a
@@ -293,7 +330,7 @@ span. Older zero-traffic TEL1 candidates remain separate; overlap must be
 reported rather than silently attributed to the new image. Metrics may cover
 the whole observed candidate batch and are not reassigned to one request.
 
-## Identity and authorization lanes
+## Cross-cutting: identity and authorization lanes
 
 | Boundary | Credential | What grants access | Not established |
 | --- | --- | --- | --- |
@@ -305,7 +342,7 @@ the whole observed candidate batch and are not reassigned to one request.
 | Ingestion | Dedicated app with Search managed-identity federation | Documented native application minimum: `Files.Read.All` plus `Sites.Selected` or `Sites.FullControl.All`; effective site grant and source binding are separate checks | Not the web's employee-delegated `Files.Read.All`. Separate from retrieval; general Conditional Access support is not established |
 | Telemetry export | Web managed identity; default off, enabled on the isolated candidate | Closed trace/log/metric projection; fixed resource and dimensions | Current 14-window client-span/fixed-log/metric privacy baseline; no actor/revision stamp, MCP spans, server usage or general error/access audit proof |
 
-## Evidence references
+## Cross-cutting: evidence references
 
 The diagrams describe topology, credentials and projection boundaries, not an
 acceptance scorecard. Actual UI observations, native component controls,

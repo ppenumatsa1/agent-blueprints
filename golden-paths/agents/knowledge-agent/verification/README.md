@@ -8,9 +8,10 @@ Neither establishes native retrieval, effective ACLs, channel authorization,
 evaluations, a deployed revision, or exported telemetry.
 
 Current POC scope is Daisy, Elvia and Primary/Admin for K01-K05 and K07-K09.
-K07 same-valid-session short-term continuity, recall, reset and owner isolation
-remain selected; long-term memory, sign-out/sign-in persistence and K06
-Teams/Voice are deferred. Current case status, evidence and next action are
+K07 selects same-valid-session short-term continuity, history, recall and
+owner isolation. Basic reset implementation and historical results are
+preserved; exhaustive reset/revocation, long-term memory, sign-out/sign-in
+persistence and K06 Teams/Voice are deferred. Current case status, evidence and next action are
 maintained only in the [five-column core acceptance table](core-acceptance-report.md#result-at-a-glance).
 The evidence below and the [focused core-web coverage](core-web-acceptance.md)
 retain supporting and historical detail, not another current status tracker.
@@ -37,7 +38,13 @@ because no actual retrieved context exists; none was substituted. The results
 are not a guardrail intervention, citation, authorization, K05 or committed-case
 pass. The nine-case evaluation remains unrun.
 
-## Demo integration checkpoint
+## Historical demo integration checkpoint (superseded)
+
+The dated integration observations below are retained as historical evidence.
+They do not describe the current owner disposition or authorize repeating
+submissions. The December 20 bounded POC decision and current case-by-case
+status are at the top of the
+[core acceptance report](core-acceptance-report.md#result-at-a-glance).
 
 The next separately authorized candidate integrates workstream `2a422c1`'s
 default-off native-output metadata observer. The existing per-turn diagnostic
@@ -59,7 +66,8 @@ native outcomes distinct from this source integration. The serving recovery
 described below keeps diagnostics off; the scoped candidate experiment does
 not authorize changing its traffic or enabling telemetry/probes.
 
-Current operational selection is the explicitly authorized authenticated
+At the time of this historical checkpoint, operational selection was the
+explicitly authorized authenticated
 **uncited** `a77fb50` recovery, not the public PR head or the `567e66c` candidate.
 Independent owner-receipt inspection verifies the one rollback returned202,
 then latest=ready/Healthy/one/all traffic/health204 with diagnostic/export/probe

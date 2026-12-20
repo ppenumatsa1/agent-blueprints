@@ -111,8 +111,9 @@ Do not rename/delete existing libraries or change root-site permissions.
 
 ## Web runtime configuration
 
-The isolated web host is deployed; this table describes its configuration
-interface, not new deployment authorization or live acceptance.
+The last recorded isolated web host state is deployed; this table describes
+its configuration interface, not a fresh runtime read, new deployment
+authorization or live acceptance.
 Set the following privately; there are no production identity defaults:
 
 | Variables | Purpose |

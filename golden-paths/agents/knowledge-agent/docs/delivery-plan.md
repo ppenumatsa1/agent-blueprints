@@ -13,19 +13,39 @@ unchanged, including the failed strict unsupported-question zero-citation
 assertion. The narrower accepted POC behavior is abstention without fabricated
 facts or citations.
 
-The current operation is documentation-only closeout. Further implementation
+The owner closeout stopped further implementation; this later PR follow-up is
+documentation-only. Further implementation
 and repeated verification are stopped; the implementation sequence below is a
 reference, not authority to resume it. Preserve the isolated version-2
 candidate, production version 1/ordinary traffic, existing permissions,
-MAF/LangGraph and sealed evidence. Keep PR #71 draft and unmerged. No new model,
+MAF/LangGraph and sealed evidence. Prepare PR #71 for final review and leave it
+unmerged. No new model,
 retrieval, evaluation, telemetry, deployment, consent or policy operation is
 selected. Outstanding deeper verification and deferred capabilities move to
 the Prototype backlog below, for a separately selected future increment.
 
-## Outcome, scope, and authority
+## Documentation parity follow-up — December 20, 2026
 
-Deliver an independently buildable synthetic Knowledge Agent at POC maturity.
-The current milestone is the Entra-authenticated web experience: ordinary
+This PR follow-up aligns Knowledge Agent's entry points and project documents
+with the Factory Golden Path authoring guidance and the accepted MAF
+Order Resolution documentation structure. It adds focused specifications,
+architecture and identity/data-flow views, reproducible development,
+troubleshooting and standards-applicability guidance, and corrects outdated
+acceptance descriptions. The existing K01-K09 table, cases, thresholds,
+evidence, failed assertions and Prototype backlog remain authoritative and
+unchanged. This is documentation work only: it does not resume runtime
+implementation, repeat live verification, create new acceptance gates,
+change deployments or authorize merging or traffic promotion.
+
+## Historical POC delivery scope and authority (preserved)
+
+The following delivery and compatibility notes preserve the prior approved
+POC plan and evidence context. They are not current execution authorization;
+the December 20 owner disposition and documentation-parity scope above control.
+
+The prior POC plan selected an independently buildable synthetic Knowledge
+Agent at POC maturity. At that plan's approval, the milestone was the
+Entra-authenticated web experience: ordinary
 Foundry prompt agent, Python Azure AI Projects SDK, indexed SharePoint knowledge
 sources in Foundry IQ, native Content Understanding, grounded citations,
 employee ACL enforcement, same-session short-term conversation continuity,
@@ -60,9 +80,9 @@ private-network variant, tenant security-policy change, real business data, or
 MAF/LangGraph refactoring is selected. Channel parity remains a later
 acceptance step, not a deletion of the existing requirement or evidence.
 
-## Compatibility checkpoint
+## Historical compatibility checkpoint
 
-### Current execution selection
+### Prior execution selection (historical)
 
 The owner selected direct setup by the existing SharePoint administrator for
 the one-time POC source prerequisite. The dedicated site, three isolated

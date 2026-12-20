@@ -1,35 +1,39 @@
-# Knowledge Agent — incomplete POC candidate
+# Knowledge Agent — bounded POC
 
 Standalone ordinary Microsoft Foundry prompt-agent reference using the Python
 Azure AI Projects SDK. Native Foundry owns reasoning and short-term
 conversations; Foundry IQ is the intended retrieval engine. There is no MAF,
 LangGraph, custom RAG loop, custom ACL filter, or Copilot harness.
 
-**Partially deployed; not an accepted Golden Path.** The current POC selects
-Daisy, Elvia and Primary/Admin for K01-K05 and K07-K09. K07 is limited to
-short-term continuity, recall, reset and owner isolation within the same valid
-signed-in session; long-term memory and persistence across sign-out/sign-in are
-deferred. Primary/Admin's actual three-department answer, claim-to-source
-citations and same-identity original opens remain untested. The current
-milestone is the core Entra-authenticated web experience, including native
-ingestion, grounded citations, employee ACL enforcement, security,
-observability and evaluations. Preserve the existing Teams and Voice
-implementations, findings and documented limitations, but defer their delivery
-and acceptance until the web Golden Path passes and stabilizes. K06 remains
-available for that follow-on; it is not a current web exit criterion. “Memory”
-means the selected native same-session conversation continuity, reset and
-owner-isolation behavior (K07), not a new persistent memory store. The
-[five-column acceptance report](verification/core-acceptance-report.md#result-at-a-glance)
-is the sole current case-by-case status tracker. The selected
-indexed-SharePoint architecture still has a documented incompatibility with
-the target tenant's Conditional Access; do not weaken that policy. See the
-[approved delivery plan](docs/delivery-plan.md),
-[current evidence and gaps](verification/README.md), and
-[operations guide](docs/operations.md), and
-[demo/architecture review runbook](docs/demo-runbook.md). The
-[architecture diagrams](docs/architecture.md) show the topology and evidence
-status; the [core acceptance report](verification/core-acceptance-report.md)
-consolidates the actual case results.
+**Owner-accepted as a bounded POC with documented exceptions on December 20,
+2026; not a fully accepted Golden Path.** The review baseline is
+[`60f786b`](https://github.com/ppenumatsa1/agent-blueprints/commit/60f786be83164cc61325638f5505e0bacd8edd6a).
+The unchanged K01-K09 table in the
+[core acceptance report](verification/core-acceptance-report.md#result-at-a-glance)
+is the sole current case-by-case tracker. Partial, Failed, Unverified and
+Deferred assertions remain as recorded. In particular, the strict
+zero-citation assertion for unsupported questions remains **Failed**; the
+owner accepted the narrower behavior of abstention without fabricated facts
+or citations.
+
+## Start here
+
+| Goal | Read |
+|---|---|
+| Understand user needs and bounded POC scope | [Business specification](docs/business-specification.md) · [Acceptance report](verification/core-acceptance-report.md#result-at-a-glance) |
+| Understand components and boundaries | [4+1 architecture](docs/architecture.md) · [Identity flow](docs/identity-flow.md) · [End-to-end flow](docs/technical-flow.md) |
+| Read browser contracts and pinned packages | [Technical specification](docs/technical-specification.md) · [Technology stack](docs/technology-stack.md) |
+| Follow the user journey or state lifecycle | [User flow](docs/user-flow.md) · [Data, memory and conversation state](docs/data-and-state.md) |
+| Build and verify offline | [Development](docs/development.md) · [Verification index](verification/README.md) |
+| Troubleshoot or operate | [Observability](docs/observability.md) · [Operations](docs/operations.md) |
+| Apply Factory practices | [Engineering standards applicability](docs/engineering-standards.md) · [Authoring guide](../../../factory/docs/creating-a-golden-path.md) |
+| Review documented evidence or prepare the demo | [Core acceptance report](verification/core-acceptance-report.md) · [Demo runbook](docs/demo-runbook.md) · [Prototype backlog](docs/delivery-plan.md#prototype-backlog) |
+
+The [`delivery plan`](docs/delivery-plan.md) preserves the approved scope,
+source compatibility limits and deferred Prototype work. The
+[architecture](docs/architecture.md) distinguishes design from evidence.
+Teams and Voice work remains preserved and deferred; K06 is not claimed as
+passed.
 
 ## What exists
 
@@ -43,25 +47,27 @@ consolidates the actual case results.
   configuration binding and no replay after an uncertain write. This has
   **offline tests only**, not live permission acceptance.
 - Six immutable first-party source fixtures with a reproducible builder,
-  digests and complete source licenses: four PDFs and two Operations DOCX
-  samples with actual demo hierarchy imagery and ordered instructions.
-  Manual source setup now has administrative readback of all six expected
-  uploaded filenames and three scoped library ACLs. A scoped native HR
-  body-indexing component has administrative source-matching evidence;
-  actual persona IQ retrieval and image-grounded answers remain unverified.
+  digests and source licenses: four PDFs and two Operations DOCX samples.
+  Selected employee answers, original opens and nine direct-native
+  persona-by-department controls were observed; these are bounded slices,
+  not full-case acceptance or proof of direct web-to-native denial causality.
+  See the unchanged acceptance table for exact evidence and limits.
 - Foundation Bicep for dedicated Foundry/models, Search Serverless, telemetry
   and scoped operator/service roles. A separate connection uses project MI.
-  Embedding, definition creation and scoped HR indexing have live observations,
-  not healthy grounded per-user answering or general ingestion compatibility.
-- Passwordless single-replica container web runtime. Actual administrator
-  sign-in and six-file delegated listing were observed on its separately
-  pinned deployment. Actual employee source listings were subsequently observed;
-  native IQ authorization and end-to-end Q&A remain unverified.
-  See the [runtime contract](src/knowledge_agent/web/README.md).
+  Embedding, definition creation and scoped HR indexing have live observations.
+  Selected employee answers and original opens are described in the acceptance
+  table; this is not general ingestion compatibility or full-case acceptance.
+- Passwordless single-replica container web runtime. Selected Daisy, Elvia
+  and Primary/Admin flows, same-persona original opens, short-term recall and
+  history were observed on the isolated candidate. Full original-case
+  acceptance, direct web/native authorization causality and several citations
+  remain unverified. See the [runtime contract](src/knowledge_agent/web/README.md)
+  and [acceptance report](verification/core-acceptance-report.md).
 - Pinned native evaluation check/submit/collect harness and metadata-only
-  metrics instructions. No native score, guardrail intervention, trace export,
-  or current web acceptance is inferred from these tools; Teams/Voice evidence
-  remains preserved and deferred.
+  metrics instructions. A selected safety score is not a guardrail
+  intervention, and the complete model/tool/agentic/business evaluation
+  coverage remains incomplete. Teams/Voice evidence remains preserved and
+  deferred.
 - Default-off [native SDK telemetry](src/knowledge_agent/telemetry.py)
   with pinned exporter/tracer dependencies and a closed metadata projection.
   It exports the SDK agent-version GET probe and, separately named, the SDK's
@@ -109,9 +115,10 @@ authorization to change policy.
 Source ACLs must be enforced by native Search using the actual end user's
 source authorization. A project managed identity authenticating the IQ
 connection is not that authorization. Some ACL-enabled source configurations
-can return unfiltered results if source context is absent: **do not release
-for user retrieval** until the exact delegated path has passed
-missing/expired/cross-user tests. Authorized synthetic acceptance probes must
+can return unfiltered results if source context is absent. The bounded POC
+acceptance is not a general production release claim; any broader release
+requires evidence for the exact delegated path and applicable
+missing/expired/cross-user cases. Authorized synthetic acceptance probes must
 preserve native permission filtering and their scoped authorization.
 There is deliberately no token-in-structured-input workaround.
 
