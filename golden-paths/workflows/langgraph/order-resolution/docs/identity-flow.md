@@ -15,13 +15,42 @@ fresh OBO token, never the submitter's authority. The hosted container uses
 its own MI only to reach Toolbox, retaining the native platform call ID;
 Toolbox obtains the downstream delegated Business token.
 
-The Alice/Bob release uses an order-only Toolbox source and
-`TOOLBOX_ORDER_SERVER_LABEL` so Alice's `Orders.Read` grant does not need
-payment/review scopes. The existing `TOOLBOX_BUSINESS_SERVER_LABEL` retains
-the payment/review source. Business independently validates the human,
+An order-only source label on a shared Toolbox does not isolate discovery.
+After successful `tools/call`, the pinned MCP client validates structured
+output by calling `tools/list` in a fresh session; discovery enumerates all
+sources on that endpoint. It can therefore require payment/review consent
+after an otherwise authorized Business order read.
+
+The Alice/Bob release isolates orders in a separate immutable Toolbox and
+pins `TOOLBOX_ORDER_ENDPOINT` with `TOOLBOX_ORDER_SERVER_LABEL=orders`.
+That endpoint contains only the order source and its `Orders.Read`
+connection, so Alice's order read needs no payment/review consent. The
+existing `TOOLBOX_ENDPOINT` and `TOOLBOX_BUSINESS_SERVER_LABEL=business`
+retain payment/review delegation. Do not broaden Alice's grants or replace
+native SDK result validation with a schema-cache workaround. See the
+[order-only provisioning pattern](../deployment/protected-summary-provisioning.md#isolate-order-discovery-without-changing-consent).
+
+Business independently validates the human,
 Agent Identity client, tenant, scope, role and case/order association.
-Alice retains `Order.Support` (order allowed, payment denied); Bob retains
-`Order.Supervisor` (both allowed). See the exact
+Alice retains `Order.Support` and downstream `Orders.Read`; Bob retains
+`Order.Supervisor` and the selected order/payment/review scopes. Alice's
+observed POC payment denial is at the Toolbox consent boundary: the
+[documented `CONSENT_REQUIRED` code `-32006`](https://learn.microsoft.com/azure/foundry/agents/how-to/tools/toolbox#troubleshoot),
+not an observed Business role denial. Correlated platform error and
+authoritative no-disclosure/zero-projection/decision/effect evidence are
+required; absence of a Business span alone is not proof. Separate Entra
+`nonInteractiveUser` error `65001` (`AADSTS65001`,
+`DelegationDoesNotExist`) corroborated the exact actor, agent client and
+Business resource shortly after the Toolbox call. This is temporal
+identity/application/resource correlation, not a request-ID match; nested
+platform error text and authoritative database counts are separate evidence.
+
+The current UI still shows an unknown-outcome warning and the case remains
+created with decision unavailable. Do not replay it. Specific typed,
+terminal denial handling and Business-level role-denial testing are
+Prototype follow-ups, not additional POC gates. See the
+[payment evidence and UX limits](../deployment/protected-summary-provisioning.md#interpret-the-poc-payment-denial-without-broadening-access)
+and the exact
 [configuration prerequisites](../deployment/applications.md#enable-protected-summaries-without-broadening-persona-access).
 
 API, Business database reader, web and hosted runtime identities have

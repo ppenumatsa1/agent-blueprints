@@ -211,24 +211,80 @@ No new API legacy-tool-table grants or migrations are required.
 
 ### Isolate order discovery without changing consent
 
-A split label does not isolate `tools/list`: native MCP result validation can
-list every source on the selected endpoint after a successful call. For the
-orders-only persona, create a separate immutable Toolbox using only the
+A split label or per-source `allowed_tools` filter does not isolate
+`tools/list`. The pinned `mcp==1.30.0` client performs structured-result
+validation after a successful `tools/call`; a fresh session calls `tools/list`
+to load output schemas. Discovery enumerates the endpoint's configured
+sources, including payment/review even when the selected tool is an order
+read. Successful Business authorization therefore does not guarantee that
+the full hosted turn succeeds on a shared endpoint.
+
+For the orders-only persona, create a separate immutable Toolbox using only the
 `orders` entry above and its existing `Orders.Read` connection. Set
 `TOOLBOX_ORDER_ENDPOINT` to that versioned endpoint; keep `TOOLBOX_ENDPOINT`
 on the existing payment/review Toolbox. Both endpoints must pass the same
 project/origin validation. An omitted order endpoint retains the common
 endpoint behavior; an explicitly invalid value fails without fallback.
-No schema-cache manipulation or skipped SDK validation is needed.
+No schema-cache manipulation or skipped SDK validation is needed. New
+protected-summary deployments must pin the separate order endpoint, not just
+the order label. Preserve the existing payment/review Toolbox and old hosted
+versions; promote the verified new hosted version only under the selected
+cutover authorization, with independent route and authorization readbacks.
 
 Keep Alice's order-only consent unchanged. A payment call still uses the
 existing payment/review endpoint and requires separate authorization there.
-Record the precise denied boundary and authoritative zero-disclosure/effect
-evidence; an opaque transport failure is not an authorization-denial result.
-Never replay an unknown case.
+Do not remove that route or grant Alice payment/review consent to make a
+negative test pass.
+
+### Interpret the POC payment denial without broadening access
+
+The [Foundry Toolbox documentation](https://learn.microsoft.com/azure/foundry/agents/how-to/tools/toolbox#troubleshoot)
+defines the native MCP error `-32006` as `CONSENT_REQUIRED`: OAuth consent
+required. A correlated payment `tools/call` with this exact code establishes
+the Toolbox consent boundary, not a Business role denial. A generic HTTP
+`500`, local `RuntimeError`, missing Business span or absent payment output
+alone does not establish that boundary.
+
+The observed POC payment call on the preserved payment/review endpoint
+returned JSON-RPC `-32006` with HTTP `500`; the platform category was
+`unknown`. No Business MCP payment read or `business.read` span was found.
+Separate Entra `nonInteractiveUser` records reported error code `65001`
+(`AADSTS65001`, `DelegationDoesNotExist`) for the exact Alice, agent-client
+and Business-resource tuple shortly after the Toolbox call. This is temporal
+and exact identity/application/resource correlation, not a request-ID match.
+No nested platform error message was exported. The documented RPC code and
+these corroborating records establish the Toolbox consent-required denial;
+they do not establish Business role denial or authoritative database counts.
+
+The selected POC accepts a verified Toolbox consent-required denial for
+Alice, who intentionally retains only downstream `Orders.Read`. Corroborate
+the exact platform error with no returned payment data and authoritative
+zero projection, decision and effect records. Record whether the signed-in
+Alice session is independently correlated to the platform request; do not
+infer token issuance or an Entra sign-in event from stored grants.
+
+The current UI reports: "The hosted workflow outcome is unknown. Check the
+case before taking further action; do not resubmit blindly." The case remains
+`created` with decision unavailable. This is a UX limitation, not a clean
+terminal denial response. Preserve that warning and never replay the case.
+Record the bounded evidence and current POC acceptance decision in the
+[parity ledger](../docs/parity-matrix.md#evidence-ledger); this runbook is not
+a substitute for live evidence.
+
+Prototype follow-up: classify only the documented `McpError` code `-32006`
+at the trusted Toolbox transport, propagate a typed denial, persist a
+known terminal failure with no projection/decision/effect, and display its
+specific user-visible outcome. The pinned Responses SDK's supported
+`ResponseEventStream.emit_failed(code=..., message=...)` is an option for
+the native failed-response lifecycle; reconcile its result with the API's
+durable operation and case contracts rather than emitting a success-shaped
+fallback. Keep other MCP codes, HTTP failures and
+ambiguous acknowledgments on the existing unknown-outcome safety path.
+Business-level payment role-denial testing is also deferred to Prototype;
+neither follow-up authorizes changing Alice's consent or roles.
 
 Finish with the existing selected live matrix: Alice order allowed/payment
 denied; Bob order/payment allowed; existing no-summary automatic resolution
-and cross-user review preserved. Missing consent or transport failure is
-not proof that Business denied payment. Configuration examples and offline
+and cross-user review preserved. A verified Toolbox consent-required denial
+is not proof that Business denied payment. Configuration examples and offline
 script tests make no live authorization or deployment claim.
