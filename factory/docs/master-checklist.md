@@ -25,7 +25,9 @@ for [PR #71](https://github.com/ppenumatsa1/agent-blueprints/pull/71).
 The selected scope is Daisy, Elvia and Primary/Admin for K01-K05 and K07-K09;
 K06/Teams/Voice, long-term memory and persistence across sign-out/sign-in are
 deferred. The older Knowledge Agent detail in this checklist is a historical
-snapshot, not a second current scorecard.
+snapshot, not a second current scorecard. The current table records the
+December 20 candidate's receipted web and telemetry observations and the
+remaining Daisy Finance web-matrix gap; it does not claim full POC acceptance.
 
 | Work | Status and acceptance | Evidence and next action |
 | --- | --- | --- |

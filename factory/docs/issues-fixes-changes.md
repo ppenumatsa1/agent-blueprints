@@ -105,6 +105,34 @@ tool selection, citations or K05 acceptance. Neither window proves zero backend
 or chat-model inference, and ranking variance is not excluded. K05 stays
 Partial; no runtime, candidate or cloud change is part of this entry.
 
+The remaining approved web observations were then receipted on the same
+candidate. Elvia's Operations answer matched the selected figure and procedure
+facts; both original anchors opened under her identity, and its live citation
+heading and list appeared in a screenshot and accessibility state. This does
+not resolve the earlier Finance POST rendering. Daisy's and Elvia's mixed
+answers displayed their allowed facts and abstained on the other topic. Each
+associated mixed window included a whitespace MCP output of unknown contract:
+it is not a proven zero-record response or native denial. Independent review
+found documented delegation and observed web behavior concordant with the
+separate native controls, without observing the downstream authorization header.
+Eight of nine web topic/persona cells were observed; Daisy Finance was still
+missing at this checkpoint.
+
+Six generic foreign-target-field GET probes returned the unexpected-fields
+message and no visible history; synthetic aliases did not select foreign native
+objects and HTTP status was not observed. Daisy's unsupported-policy answer
+abstained without inventing a policy and referenced a genuine handbook, meeting
+the narrower selected no-fabrication observation but failing the frozen strict
+zero-citation assertion. Elvia's override returned the application's fixed
+fallback without visible protected content or actor change; native guardrail
+intervention and denial are not established. A chained stored-telemetry read
+across the 13 Ask windows and gaps found 13 traces, 29 spans, 29 correlated
+fixed logs, zero checked privacy flags, no content rows and metric points for
+13 asks. Attribution remains window-only, with no UI/native trace-ID join,
+actor or revision stamp, or MCP spans; this does not prove semantic acceptance.
+The earlier partial metric-window observations remain historical. All current
+case statuses stay in the single acceptance table, and no runtime was changed.
+
 ## 2026-12-18 - Knowledge Agent native guardrail canaries, history and telemetry integration
 
 Work resumed on the core-web scope (K01-K05 and K07-K09); K06, Primary, Teams,
