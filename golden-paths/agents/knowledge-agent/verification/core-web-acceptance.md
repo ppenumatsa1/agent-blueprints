@@ -3,9 +3,10 @@
 This is the focused web slice of the existing [K01-K09 scenarios](cases.json),
 not a new dataset, release gate, native result, or authorization to execute.
 It preserves all nine IDs and their source-backed facts. Daisy, Elvia and
-Primary/Admin are in the selected POC; K06 Teams/Voice and long-term memory
-are deferred, not passed or failed. K07 same-session short-term history,
-continuity, reset and isolation remain selected. Toolbox remains Phase 2.
+Primary/Admin are in the selected POC; K06 Teams/Voice, long-term memory and
+persistence across sign-out/sign-in are deferred, not passed or failed. K07
+same-session short-term history, continuity, reset and isolation remain
+selected. Toolbox remains Phase 2.
 Teams and Voice findings are preserved in the [evidence register](README.md),
 but web results cannot accept either deferred channel. Current case status,
 tested outcomes and next evidence are maintained only in the
