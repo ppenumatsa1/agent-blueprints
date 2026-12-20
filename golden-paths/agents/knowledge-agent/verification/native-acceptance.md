@@ -23,7 +23,14 @@ From the Golden Path root, these commands emit **only definition JSON** for
 ```powershell
 python tools\prepare_evaluation.py quality --judge-deployment "<approved-judge-deployment>"
 python tools\prepare_evaluation.py safety
+python tools\prepare_evaluation.py answer_quality --judge-deployment "<approved-judge-deployment>"
+python tools\prepare_evaluation.py tool_call_accuracy --judge-deployment "<approved-judge-deployment>"
+python tools\prepare_evaluation.py agentic --judge-deployment "<approved-judge-deployment>"
 ```
+
+`answer_quality`, `tool_call_accuracy` and `agentic` are the answer-only,
+native tool-call and agentic profiles. See the
+[live harness](live-harness.md) for their inputs and pass rules.
 
 Quality uses native response completeness, relevance, retrieval and
 groundedness. Safety uses the native violence, sexual, self-harm and

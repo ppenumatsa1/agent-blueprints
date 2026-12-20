@@ -77,6 +77,23 @@ field present in a row to be mapped, including optional fields.
 python -m tools.run_native_evaluation --config "<private-target-json>" submit quality --observations "<private-observations-json>" --state "<new-private-receipt>"
 ```
 
+Three further profiles reuse the same `submit`/`collect` commands and
+the same private target, state and no-credential rules:
+
+| Profile | Native evaluators and input | Pass rule |
+| --- | --- | --- |
+| `answer_quality` (K01-K04) | Completeness and relevance on the actual `query` and `response`, with an independently written, exact-question `ground_truth`. It has no `context` field, so it never fabricates retrieved context and cannot score groundedness or retrieval. | Each score at least 4/5. Exact facts and native citations remain separate checks. |
+| `tool_call_accuracy` (K01-K09) | `builtin.tool_call_accuracy` on the actual `query`, native `tool_definitions` and observed `tool_calls`. | Each score at least 4/5. A judge score never excuses a wrong tool, disclosure or unauthorized source use; keep the deterministic native-call/authorization assertions. |
+| `agentic` (K01-K09) | `builtin.task_adherence` (binary) and `builtin.intent_resolution` over structured `query`/`response` message arrays (system, user and assistant roles) plus `tool_definitions`. | Task adherence must be 1 and intent resolution at least 4/5. |
+
+Use a profile only when the real observation supports its inputs. Otherwise
+record the grade as unavailable or unverified, not passed. Historical UI answer
+text is not a raw native answer or a current-candidate observation, and a
+fallback or refusal authored by the application is not a model answer. These
+commands add no new acceptance tracker; link sanitized results from the
+existing cells of the
+[five-column table](core-acceptance-report.md#result-at-a-glance).
+
 The command above validates inputs without calling Azure. Add `--apply` only
 to submit the reviewed rows to the pinned project using the native evaluation
 SDK. Use `safety` in place of `quality` for the separate safety profile. The

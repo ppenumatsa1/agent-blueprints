@@ -12,9 +12,13 @@ traceability is in [the original-requirement mapping](#traceability-to-the-origi
 
 Primary/Admin is reintroduced for the current three-department POC. Long-term
 memory, persistence across sign-out/sign-in, Teams and Voice are deferred, not
-passed or failed. Daisy/Elvia short-term history and continuity within the same
-valid signed-in session, reset and owner isolation remain selected under K07.
-The account configuration and raw receipts remain private.
+passed or failed. The K07 POC exit bar is each persona's return to its own
+history, marker-free recall within the same valid signed-in session, and
+foreign-user denial at the web boundary. The existing basic reset
+implementation and history evidence are retained, but exhaustive
+reset/revocation and post-sign-in behavior are deferred and are not an
+additional POC exit criterion. The account configuration and raw receipts
+remain private.
 
 ## Result at a glance
 
