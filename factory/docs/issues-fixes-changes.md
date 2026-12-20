@@ -62,6 +62,17 @@ employee or model call was made. Readiness is not acceptance: citations,
 authorization, own-statement recall and history remain unverified until actual
 persona windows run on this candidate.
 
+Actual persona turns then ran on this candidate (the web owner's first read of
+each server-side diagnostic window, unique-window association, tail
+completeness unverified). For each persona's first-question recall request the
+projection showed a reused conversation mapping, no knowledge-base call, no
+suppression, native and projected text lengths of 89 (Daisy), 230 (Elvia) and
+172 (Primary/Admin) characters and zero citation links, so Elvia's recall was
+not the application's 57-character fallback at the server projection. Native
+length is not marker identity. UI-level own-history return, recall, citation and
+original-open observations are not recorded until their private receipts are
+available; K07 stays Partial and no other criterion is upgraded by this entry.
+
 A fresh December 20 native retrieval window (two actual delegated requests, no
 retries or mutations, identical request body per question, knowledge-base,
 source and index pins matching before, between and after) repeated the HR pair
