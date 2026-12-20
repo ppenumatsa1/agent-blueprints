@@ -62,16 +62,26 @@ employee or model call was made. Readiness is not acceptance: citations,
 authorization, own-statement recall and history remain unverified until actual
 persona windows run on this candidate.
 
-Actual persona turns then ran on this candidate (the web owner's first read of
-each server-side diagnostic window, unique-window association, tail
-completeness unverified). For each persona's first-question recall request the
-projection showed a reused conversation mapping, no knowledge-base call, no
-suppression, native and projected text lengths of 89 (Daisy), 230 (Elvia) and
-172 (Primary/Admin) characters and zero citation links, so Elvia's recall was
-not the application's 57-character fallback at the server projection. Native
-length is not marker identity. UI-level own-history return, recall, citation and
-original-open observations are not recorded until their private receipts are
-available; K07 stays Partial and no other criterion is upgraded by this entry.
+Actual persona turns then ran on this candidate, each Ask used once with no
+replay. Daisy's HR answer and Primary/Admin's mixed answer matched their
+independent oracles and every native citation anchor opened its exact original
+under the same identity. Elvia's Finance answer matched its oracle, but the live
+page's accessibility tree showed no citation heading or list (no screenshot, no
+cause attributed, not replayable); her own stored History row later showed the
+heading and two anchors and both original PDFs opened, which is not proof of the
+live rendering. Each persona's marker-free first-question recall equalled its
+actual first question exactly, and Elvia's marker seed/recall returned exactly
+the expected marker in one conversation. The web owner's server windows for
+these requests (unique-window association, tail completeness unverified)
+showed a reused conversation mapping, no knowledge-base call, no suppression
+and native lengths equal to projected lengths (89/230/172 and 17/17), so Elvia's
+recall was not the 57-character fallback. Stored telemetry for the six business
+and recall windows and for the marker pair showed correlated spans and fixed
+logs with zero privacy flags and zero content-table rows; metric completeness
+and per-request usage are not established. These are bounded selected-slice
+observations: directed cross-user web denials, Operations/mixed turns for
+Elvia and Daisy, safety and the other remaining checks are not recorded, no
+native-memory repair is proven, and no criterion is accepted by this entry.
 
 A fresh December 20 native retrieval window (two actual delegated requests, no
 retries or mutations, identical request body per question, knowledge-base,
