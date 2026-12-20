@@ -18,9 +18,9 @@ telemetry result is implied by this document.
 | Component | Authority and responsibility |
 | --- | --- |
 | Studio | Obtain delegated credentials and display authorized cases, proposals, review controls, progress and outcomes. Client visibility does not grant authority. |
-| FastAPI application | Validate identity; bind each request to its actor and case; authorize reads, submissions and explicit decisions; publish bounded projections and actionable errors. |
+| FastAPI application | Validate identity; bind each request to its actor and case; authorize reads, submissions and explicit decisions; own synthetic effect records, bounded projections and actionable errors. |
 | Native LangGraph workflow | Execute policy stages using `StateGraph`, durable checkpointing, native interrupt and resume. Model output may explain or request a bounded read, but cannot grant approval or prove execution. |
-| Business service | Independently authorize case-bound order/payment reads and synthetic effects. A read tool cannot mutate an approval. |
+| Business service | Independently authorize case-bound, read-only order/payment projections. A read tool cannot approve a case or apply its synthetic action. |
 | Business records | Persist cases, policy/proposal binding, decisions, audit and effect uniqueness. A checkpoint is not a business decision. |
 | Checkpointer | Persist graph continuation separately from application records, scoped to the authorized case/thread. It is not a conversation transcript or effect ledger. |
 
@@ -30,6 +30,24 @@ The Foundry-hosted runtime holds workload authority for its internal callbacks,
 not authority to impersonate a reviewer. Toolbox delegated reads and the
 application claim must both be satisfied before a reviewed continuation.
 See [identity flow](identity-flow.md) and [data and state](data-and-state.md).
+
+```mermaid
+flowchart LR
+    Browser["Studio (MSAL)"] -->|"delegated API token"| API["FastAPI application"]
+    API -->|"Responses start or resume"| Foundry["Foundry Responses"]
+    Foundry --> Runtime["Hosted LangGraph StateGraph"]
+    Runtime -->|"workload-authenticated callbacks"| API
+    Runtime -->|"reviewer-delegated MCP read"| Toolbox["Foundry Toolbox"]
+    Toolbox --> Business["Business REST and MCP"]
+    API -->|"writer identity"| AppDB[("Application PostgreSQL records")]
+    Business -->|"reader identity"| AppDB
+    Runtime -->|"AsyncPostgresSaver"| CheckpointDB[("LangGraph checkpoint schema")]
+```
+
+The two PostgreSQL nodes denote separate schema ownership, not necessarily
+separate servers. Toolbox provides delegated read access; it does not grant
+the hosted runtime reviewer authority. The API independently authorizes
+decision and effect callbacks.
 
 ## 2. Process view
 
@@ -58,6 +76,31 @@ and produce no duplicate effect. A real payment or fulfillment system would
 also require verified downstream idempotency, deadlines and reconciliation;
 this synthetic reference does not establish those properties.
 
+```mermaid
+flowchart TD
+    Submit["Owner submits with idempotency key"] --> Admit["API validates identity and admits case"]
+    Admit --> Start["API starts Foundry Responses operation"]
+    Start --> Triage["LangGraph: triage"]
+    Triage --> Tool["LangGraph: tool_stage"]
+    Tool --> Policy["LangGraph: policy"]
+    Policy --> Resolve["LangGraph: resolution and durable proposal"]
+    Resolve -->|policy failure| Failed["Record failure; end"]
+    Resolve -->|proposal| Hitl["LangGraph: hitl"]
+    Hitl -->|no review required| Effect["LangGraph: effect"]
+    Hitl -->|review required| Pause["Native interrupt and PostgreSQL checkpoint"]
+    Pause --> Decide["API validates pending/current proposal and records intent"]
+    Decide --> Verify["Fresh delegated Toolbox verification"]
+    Verify --> Claim["API claims decision and continuation"]
+    Claim --> Resume["Resume original thread after checkpoint check"]
+    Resume --> Effect
+    Effect --> Done["Verify authoritative result and finish"]
+    Effect -->|unknown result| Reconcile["Stop automatic takeover; reconcile authoritative state"]
+```
+
+In shared `app_users` mode an approved hosted decision additionally requires
+`Order.Supervisor`; the application checks this before inserting the decision
+intent. See [transaction and lock boundaries](data-and-state.md#transaction-and-lock-boundaries).
+
 Automatic recovery is narrower than general restart: it claims only a
 recorded, pre-effect reviewed continuation, under the case lock, and checks
 the bound waiting checkpoint. Once an effect is started, the application
@@ -84,6 +127,24 @@ their individual locks and verification commands.
 The copied tree must run without a repository-root package workspace,
 Factory modules, MAF source or another worktree.
 
+```mermaid
+flowchart LR
+    UI["frontend: Studio and browser checks"] --> API["backend: API, persistence and migrations"]
+    API --> Biz["business-service: protected REST and MCP"]
+    API -. "Responses integration; separately deployed" .-> Runtime["hosted-agent: Responses host and native graph"]
+    Runtime -. "internal callback contract" .-> API
+    Verify["verification: API, hosted, browser, evaluation and telemetry fixtures"] --> UI
+    Verify --> API
+    Verify --> Biz
+    Verify --> Runtime
+    Deploy["infra and deployment: declarations and operator procedures"] -. separate selected operations .-> API
+    Compose["compose.yaml: local api-only stack"] --> UI
+    Compose --> API
+```
+
+Verification packages and deployment procedures are separate from runtime
+authority; a test fixture does not grant a cloud identity or publish an agent.
+
 ## 4. Physical view
 
 **Local development.** A loopback-only web endpoint serves Studio and proxies
@@ -104,12 +165,47 @@ effective permissions and compatibility require their own revision-bound
 evidence. Source integration neither provisions these resources nor selects
 an alternative host after an error.
 
+```mermaid
+flowchart LR
+    subgraph Local["Local Compose: explicit api-only lane"]
+        LocalBrowser["Browser"] --> Web["web container: loopback port"]
+        Web --> APIOnly["API container: WORKFLOW_HOST=api-only"]
+        APIOnly --> LocalDB[("PostgreSQL 17 container")]
+        APIOnly -. "no graph execution" .-> NoGraph["No hosted runtime or checkpointer"]
+    end
+    subgraph Target["Azure target topology: not deployment evidence"]
+        User["Signed-in user"] -->|"HTTPS"| Studio["Studio Container App"]
+        subgraph ApiApp["API Container App: cohosted FastAPI and Business REST/MCP"]
+            Api["FastAPI API"]
+            Business["Business REST/MCP"]
+        end
+        User -->|"delegated HTTPS"| Api
+        Studio -->|"API request"| Api
+        Api -->|"Responses transport"| Foundry["Foundry project and hosted agent"]
+        Foundry --> Runtime["LangGraph runtime container"]
+        Runtime -->|"internal callbacks"| Api
+        Runtime -->|"delegated user read"| Toolbox["Toolbox custom MCP"]
+        Toolbox --> Business
+        Api -->|"writer identity and TLS"| Pg[("PostgreSQL Flexible Server")]
+        Business -->|"reader identity and TLS"| Pg
+        Runtime -->|"checkpoint saver and case lock"| Pg
+    end
+```
+
+The local stack deliberately does not instantiate the hosted target. In the
+target topology the API/business database and the runtime checkpoint schema
+may share PostgreSQL infrastructure, but their identities and ownership stay
+distinct.
+
 Keep tokens out of graph state, checkpoints, browser storage beyond the
 identity library's selected policy, telemetry and audit projections. Model
 and tool credentials must not flow to unintended audiences. Public ingress
 does not authorize a protected request.
 
 ## +1. Scenario view
+
+This acceptance-oriented view states required observations, not results from
+the MAF reference or from the integration candidate.
 
 | Scenario | Architectural boundary exercised | Required observation |
 | --- | --- | --- |

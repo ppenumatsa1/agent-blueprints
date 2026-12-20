@@ -14,6 +14,10 @@ source for the complete job setup, fixtures and commands. The following
 PowerShell examples assume the selected packages and prerequisites are already
 installed and run from the project root:
 
+See [engineering practices](engineering-standards.md) for the applicable
+project conventions and [offline synthetic tests](offline-synthetic-tests.md)
+for executable local fixture commands.
+
 ```powershell
 uv sync --locked --project backend
 $env:PYTHONPATH = "$PWD\backend;$PWD\business-service\src"
@@ -59,7 +63,7 @@ proof of an effect.
 Report the exact revision, environment, commands and results separately for
 functional tests, protected boundaries, evaluation, security and telemetry.
 Use `unverified` where no relevant evidence exists. CI definitions are not
-proof a job passed for the current revision; the parent-owned
+proof a job passed for the current revision; the
 [parity matrix](parity-matrix.md) records scenario-specific disposition.
 
 ## Build provenance
@@ -72,3 +76,5 @@ project does not include the MAF optional build-attestation preflight; do not
 invoke it as if it verified these images. If stronger provenance is selected,
 obtain independently governed source-to-image and provider observations
 before asserting it. A local image build does not authorize deployment.
+See [build and source provenance](build-attestations.md) for evidence
+categories and their limits.
