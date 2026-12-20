@@ -1,5 +1,74 @@
 # Knowledge Agent demo and architecture review
 
+## Final bounded POC demo
+
+**Owner accepted with documented exceptions on December 20, 2026 at 15:37 CST;
+not full Golden Path acceptance.** Review baseline
+[`60f786b`](https://github.com/ppenumatsa1/agent-blueprints/commit/60f786be83164cc61325638f5505e0bacd8edd6a)
+and the unchanged
+[five-column acceptance table](../verification/core-acceptance-report.md#result-at-a-glance)
+are the authority. The serving candidate remains source `1dc3ef0`, ordinary
+native agent version 2, with zero ordinary traffic; documentation commits do
+not imply a new deployment. The baseline had 26/26 successful exact-head CI
+checks, separate from business evidence and the owner disposition.
+
+### Preparation and presentation boundary
+
+Use the private handoff for the candidate URL, actual persona identities,
+original-item links and sealed screenshots/receipts. Do not publish account,
+tenant, resource, raw-response or token details. Reuse existing evidence:
+**do not submit the fourteen sealed questions again, run retrieval/judges,
+reset sessions, provision resources or repeat acceptance verification**.
+
+The demo is evidence-led. Retained answers/screenshots may be shown without
+assuming they still exist in today's browser History. If the owner elects to
+open an already retained exact original, use that same real persona, never an
+administrator substitute. Do not restore old conversation IDs or borrow
+cookies after sign-in. A new sign-in may begin an empty conversation; this POC
+does not accept cross-sign-in persistence. New outgoing questions or tests
+require a separately selected scope and applicable native confirmation.
+
+### Presentation sequence
+
+1. **Frame the result.** Show bounded POC owner acceptance and the review
+   baseline. Keep the single table's Partial/Failed/Unverified/Deferred
+   assertions visible; do not present a selected observation as a whole-case
+   or Golden Path pass.
+2. **Daisy HR.** Present the retained HR answer, three selected facts and two
+   genuine original HR citations opened under Daisy. Present her separate
+   Finance/Operations non-disclosure observations with the native component
+   controls, not as newly executed tests.
+3. **Elvia Finance and Operations.** Present scanned/monetary/table facts and
+   all seven selected continued rows; show the two exact Finance originals
+   from her own History evidence. Explicitly say the initial POST citation
+   section was not captured. Present the separately observed Operations
+   figure/menu/procedure facts, live anchors and two original opens.
+4. **Primary/Admin.** Present the retained mixed-domain answer and its three
+   originals opened under the actual all-access delegated identity. Real
+   source permissions were used; no privileged application bypass is accepted.
+5. **Authorization and short-term memory.** Present the nine direct-native
+   controls and separate nine web topic observations. Explain documented,
+   concordant composition versus unverified direct web/native causality and
+   unknown whitespace MCP contracts. Present all three own-history/first-
+   question recalls and Elvia's marker retest; generic foreign-field web
+   rejections are not foreign native-object ACL proof.
+6. **Unsupported answers, safety and observability.** Show abstention without
+   fabricated facts/citations, including the genuine background handbook
+   citation. Keep the original strict zero-citation assertion Failed. The
+   single native safety grade is not serving-agent intervention. Show the
+   fourteen-window trace/log/metric totals and privacy counts with their
+   correlation/export-time limits, not a universal privacy or billing claim.
+7. **Close with exceptions and next increment.** Disclose incomplete model,
+   tool-calling, agentic and business evaluation coverage; unverified direct
+   web/native causality; Finance initial-page rendering; the strict failed
+   assertion; and the remaining platform/depth limits. Point to the
+   [Prototype backlog](delivery-plan.md#prototype-backlog). Teams, Voice,
+   long-term memory and deeper verification are deferred, not passed.
+
+End with **bounded POC accepted; full Golden Path not accepted; PR #71 draft
+and unmerged**. Do not click deployment, merge or traffic-promotion controls.
+Existing permissions, protected production and MAF/LangGraph remain unchanged.
+
 ## Readiness boundary
 
 Current selected POC scope is Daisy, Elvia and Primary/Admin for K01-K05 and
@@ -21,8 +90,9 @@ earlier candidates remain protected. Use the private current URL and pins,
 not the historical recovery route below. Actual same-persona original opens
 include Daisy HR, Elvia Finance through her own stored History, Elvia Operations
 on its live page, and Primary/Admin's mixed answer. Finance's initial live POST
-rendering is still unverified. These are bounded observations, not permission
-to replay approved questions or a full-case/owner acceptance claim.
+rendering is still unverified. The owner accepted these demonstrated bounded
+observations with documented exceptions, not full cases or the Golden Path;
+this is not permission to replay approved questions.
 
 New live submissions require scoped authorization and any native confirmation;
 an earlier approval, deployed observer or green CI is not a new submission.

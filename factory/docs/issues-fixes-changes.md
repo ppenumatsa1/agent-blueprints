@@ -5,6 +5,79 @@ Past targets, commands, and statements of pending work describe their original
 scope. They are not current instructions, authorization, or gate results.
 See the [master checklist](master-checklist.md#current-work) for current work.
 
+## 2026-12-20 - Knowledge Agent bounded POC closeout and reusable patterns
+
+At 15:37 CST the owner accepted demonstrated Knowledge Agent functionality as
+a bounded POC with documented exceptions against
+[`60f786b`](https://github.com/ppenumatsa1/agent-blueprints/commit/60f786be83164cc61325638f5505e0bacd8edd6a).
+This is not full Golden Path or original-case acceptance. The
+[sole K01-K09 table](../../golden-paths/agents/knowledge-agent/verification/core-acceptance-report.md#result-at-a-glance)
+and all Partial, Failed, Unverified and Deferred assertions remain unchanged.
+The owner accepts unsupported-answer abstention without fabricated facts or
+citations; the original strict zero-citation failure is retained.
+
+The canonical report records incomplete model/tool-calling/agentic/business
+evaluation coverage, unverified direct web/native authorization causality,
+Finance initial-page citation rendering, the strict failure and remaining
+platform/depth limitations. The
+[Prototype backlog](../../golden-paths/agents/knowledge-agent/docs/delivery-plan.md#prototype-backlog)
+preserves deeper verification, Teams/Voice, long-term memory and hardening
+without running them. The
+[final demo instructions](../../golden-paths/agents/knowledge-agent/docs/demo-runbook.md#final-bounded-poc-demo)
+reuse sealed evidence and disclose every exception. No runtime, dependency,
+grant, permission, security-policy, deployment or traffic change is selected;
+PR #71 stays draft and unmerged. Existing MAF/LangGraph are preserved.
+
+### Lessons and reusable patterns for standards refinement
+
+These are evidence-backed refinement inputs, **not new standards or gates**.
+
+1. **Keep owner disposition and evidence verdict separate.** An explicit
+   bounded-POC exception can close an owner decision without rewriting a failed
+   assertion or incomplete full case. Retain one canonical acceptance table,
+   frozen expectations and exact source/evidence references.
+2. **Use native capability before adding custom state or authorization.**
+   The narrow own-statement recall exception used native conversations; corpus
+   questions still retrieve afresh and citations still require current-turn
+   grounding. No custom memory database or department-filtered RAG substitute
+   was needed. Document session-expiry and new-sign-in boundaries explicitly.
+3. **Prove the boundary that is claimed.** Direct native retrieval positives
+   and negatives, web non-disclosure, source-original opens and generic
+   foreign-field rejection are different evidence. An operator identity,
+   model refusal, whitespace output or healthy service cannot substitute for
+   employee source authority, recognized denial or object-level isolation.
+4. **Bind genuine citations exactly and test their intended surface.** An
+   exact native annotation/source binding and same-persona original open are
+   stronger than filename/ordinal guesses. A History open does not prove what
+   an unavailable live POST page rendered; preserve that gap rather than replay
+   an unknown or sealed operation.
+5. **Separate stored telemetry from configuration and inference.** Reconcile
+   immutable windows with bounded late-export gaps. State privacy-counter,
+   client-metric and correlation limits; empty stored intervals, reasoning
+   counters and transport success do not prove universal privacy, billing
+   usage, absence of model activity or semantic acceptance.
+6. **Protect the working deployment while evaluating candidates.** Pin
+   serving source, agent version and image independently of documentation
+   commits. Keep isolated zero-ordinary-traffic candidates and protected
+   production distinct; exact-head CI cannot be inherited or treated as live
+   business acceptance.
+7. **Time-box diagnosis, reconcile once, and respect the stop boundary.**
+   Preserve one-shot ledgers and native approval controls; normal authorized
+   SSO can recover an expired session without inventing an MFA/permission
+   failure. Complete only unexecuted work after a protocol correction. Once
+   the owner accepts the bounded result and stops execution, move depth to a
+   backlog rather than keeping workers busy with extra gates or repeats.
+8. **Do not turn a POC into a platform-support claim.** Retain documented
+   indexed-SharePoint Conditional Access and channel limitations even when
+   selected synthetic observations succeed. Never weaken tenant policies or
+   silently change the architecture to erase a limitation.
+
+### Preserved earlier December 20 checkpoints
+
+The following scope, implementation and verification entries predate the
+owner closeout. Their pending language and execution instructions are
+historical; the closeout above and sole acceptance table are current.
+
 ## 2026-12-20 - Knowledge Agent core POC scope and acceptance tracker
 
 The approved resumed POC scope includes Daisy, Elvia and Primary/Admin for

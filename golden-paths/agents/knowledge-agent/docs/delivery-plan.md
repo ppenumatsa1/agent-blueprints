@@ -1,5 +1,27 @@
 # Knowledge Agent delivery plan
 
+## Owner closeout - December 20, 2026
+
+At 15:37 CST the owner accepted the demonstrated functionality as a **bounded
+POC with documented exceptions**, using commit
+[`60f786b`](https://github.com/ppenumatsa1/agent-blueprints/commit/60f786be83164cc61325638f5505e0bacd8edd6a)
+and the existing five-column
+[acceptance table](../verification/core-acceptance-report.md#result-at-a-glance)
+as the review baseline. This is not full Golden Path or original-case
+acceptance. Partial, Failed, Unverified and Deferred assertions remain
+unchanged, including the failed strict unsupported-question zero-citation
+assertion. The narrower accepted POC behavior is abstention without fabricated
+facts or citations.
+
+The current operation is documentation-only closeout. Further implementation
+and repeated verification are stopped; the implementation sequence below is a
+reference, not authority to resume it. Preserve the isolated version-2
+candidate, production version 1/ordinary traffic, existing permissions,
+MAF/LangGraph and sealed evidence. Keep PR #71 draft and unmerged. No new model,
+retrieval, evaluation, telemetry, deployment, consent or policy operation is
+selected. Outstanding deeper verification and deferred capabilities move to
+the Prototype backlog below, for a separately selected future increment.
+
 ## Outcome, scope, and authority
 
 Deliver an independently buildable synthetic Knowledge Agent at POC maturity.
@@ -16,8 +38,8 @@ implementation.
 and Primary/Admin for K01-K05 and K07-K09. Primary/Admin is the explicitly
 selected target-tenant administrator, not the historical guest identity.
 Preserve all existing Teams and Voice implementations, findings and documented
-limitations, but defer their deployment, remediation and acceptance until the
-web Golden Path has passed and stabilized; K06 remains preserved for that
+limitations; their deployment, remediation and acceptance are now Prototype
+backlog work, not part of this closeout. K06 remains preserved for that
 follow-on. K07 selects short-term conversation history, return and recall
 within the same valid signed-in session and the web ownership boundary. Basic
 reset implementation and historical results are preserved; exhaustive
@@ -56,14 +78,13 @@ and source access before inference; no policy weakening or alternate identity
 is selected. Exact target and account configuration remain in the private
 readiness receipt, not this repository.
 
-Work continues in parallel with separate owners for native Foundry/IQ/Search/
-Content Understanding, frontend/API, and evaluations/observability; integration
-owns the combined candidate, evidence and unmerged PR. Foundry-specific cloud
-operations remain limited to the approved dedicated resources and applicable
-authorization. Coordinate shared dependencies before conflicting writes.
-Actual persona retrieval, item-level ACLs and native channel acceptance remain
-separate observations. Continue independent authorized work rather than
-treating an earlier sharing-policy result as a stop for every workstream.
+Parallel technical execution has closed with retained outcomes from native
+Foundry/IQ/Search/Content Understanding, frontend/API,
+evaluations/observability and integration. All five workers' verification lanes
+are idle; no further cloud or persona operation is selected by the owner
+closeout. Actual persona retrieval, item-level ACLs and native channel
+acceptance remain separate observations. Earlier sharing-policy findings do
+not invent a current sign-in or permission blocker.
 
 The privacy-safe observer is already deployed on the isolated candidate pinned
 to ordinary native agent version 2 and committed runtime source `1dc3ef0`.
@@ -200,6 +221,9 @@ zero unauthorized disclosures; quality scores cannot compensate for a leak.
 
 ## Ordered work packages and dependencies
 
+This is the original implementation sequence. It is preserved for traceability,
+not a new execution plan after bounded-POC acceptance.
+
 | Stage | Selected work / skills | Exit evidence and authorization boundary |
 | --- | --- | --- |
 | 1. Read-only preflight | Repository authoring guidance; `microsoft-foundry`; target identities, service plans, CA support, existing-target isolation, exact SDK/API/region/Serverless compatibility | Keep the indexed-SharePoint Conditional Access limitation visible; no weakening or unsupported fallback. Preserve Teams/Voice compatibility findings for follow-on. No cloud, identity, consent or site write from preflight. |
@@ -209,7 +233,7 @@ zero unauthorized disclosures; quality scores cannot compensate for a leak.
 | 5. Preview and provision | Foundry project/model/deploy workflows; relevant Azure preparation/deployment skill when selected; SharePoint and Entra provisioning | Explicit target; exact preview reviewed; least-privilege site-scoped ingestion consent; no fallback host/SKU/region; no CA weakening. Reconcile ambiguous creates against authoritative state before retry. |
 | 6. Ingest and deploy | Six files/ACLs; indexed sources; CU; KB; prompt agent; authenticated web | Verify source features, chunks, ACLs and served web agent version. Keep candidate tests isolated from the working deployment. Channel deployment is deferred. |
 | 7. Independent acceptance | Narrowly scoped independent reviewer; native evaluations and actual per-persona web sign-ins | Run current web cases K01-K05 and K07-K09 against the exact deployed candidate; separately report offline review vs live acceptance. Preserve K06 for the later channel follow-on. Reviewer must obtain its own observations, not relabel implementation logs independent. |
-| 8. Unmerged handoff | Docs, catalog, checklist, change history, exact-head CI and security results, PR | Honest passed/failed/blocked/unverified matrix and owner/next action; no private identifiers/evidence, assessment block or merge. Core web delivery remains incomplete until its scoped checks pass; Teams/Voice follow-on remains visibly deferred. |
+| 8. Unmerged handoff | Docs, catalog, checklist, change history, exact-head CI and security results, PR | Honest passed/failed/blocked/unverified matrix and owner/next action; no private identifiers/evidence, assessment block or merge. Bounded POC owner acceptance is recorded separately from incomplete full technical-case/Golden Path acceptance; Teams/Voice follow-on remains visibly deferred. |
 
 ### Selected POC controls
 
@@ -227,6 +251,63 @@ Application tests and evaluations live in this Golden Path and execute without
 a Factory runtime import. Factory contract tests apply only if Factory tooling
 or contracts change. The public catalog must say exactly what is implemented
 and tested. No documentation-only milestone counts as a working Golden Path.
+
+## Prototype backlog
+
+This is the follow-on work backlog, **not a second acceptance tracker or new
+POC gate**. The existing K01-K09 table and `cases.json` keep their original
+criteria, observations and failed/unverified assertions. These items are not
+authorized for execution by closeout; select a bounded increment and necessary
+operations before resuming, without replaying sealed or unknown operations.
+
+1. **Model, tool-calling, agentic and business evaluation coverage
+   (K01-K04, K07-K08).** Complete the original case and claim-to-source coverage
+   with the existing native profiles, genuine same-turn context and retained
+   input contracts. Keep current/historical/component grades separate; do not
+   invent ground truth or lower thresholds. Selected monetary, scan, table,
+   figure and procedure facts remain useful evidence, not full-case grades.
+2. **Direct web-to-native source-authorization causality (K05).** Seek supported
+   per-persona positive/negative correlation without exporting credentials,
+   broadening permissions or substituting privileged application access.
+   Preserve the current documented/concordant composition and unknown
+   whitespace contracts; do not relabel web fallback as native denial.
+3. **Finance initial-page citation rendering (K02).** In a separately selected
+   new run, capture the live page and exact original anchors under Elvia.
+   Preserve her verified History opens and the unavailable original POST
+   observation; a new run cannot retroactively reconstruct it.
+4. **Unsupported-answer contract and serving safety (K08).** Keep the accepted
+   abstention/no-fabrication behavior separate from the original failed strict
+   zero-citation assertion. If that stricter contract is selected later,
+   address it explicitly without erasing the failure or stripping genuine
+   citations heuristically. Verify actual serving-agent intervention and
+   broader prompt/document-injection controls only when selected.
+5. **Conversation and authorization depth (K05, K07).** Foreign native-object
+   ACLs, exhaustive reset/revocation/context-failure checks and cross-sign-in,
+   replica/restart persistence remain outstanding. Preserve same-valid-session
+   native recall/history and the bounded generic web-field rejections; no
+   custom memory database or permission workaround is selected.
+6. **Observability and reliability depth (K09).** Retain the fourteen-window
+   privacy-safe trace/log/metric baseline. Later work covers supported
+   identity/version/trace correlation, real error-path visibility, repeated
+   fault injection and deeper effective access/retention/deletion audits.
+   Window-based client metrics are not per-user/server billing; absence of
+   stored signals is not proof of no uninstrumented activity.
+7. **Deferred capabilities (K06, K07).** Teams, Voice and long-term memory are
+   incremental Prototype work. Preserve their existing implementations,
+   original identity/citation requirements and documented platform limits.
+   No channel parity, long-term memory or production-hardening pass is claimed.
+8. **Full Golden Path reproducibility and platform compatibility.** Complete
+   remaining clean-target ingestion/deployment and original requirement
+   coverage before claiming the full Golden Path or production readiness.
+   Resolve the documented indexed-SharePoint Conditional Access compatibility
+   limit without weakening tenant policies; preserve existing environments.
+
+Engineering lessons and reusable patterns for future standards refinement are
+recorded in the
+[Factory change history](../../../../factory/docs/issues-fixes-changes.md#2026-12-20---knowledge-agent-bounded-poc-closeout-and-reusable-patterns).
+They are refinement inputs, not changes to the current Factory standards or
+additional gates. The [final demo](demo-runbook.md#final-bounded-poc-demo)
+uses the accepted bounded evidence and explicitly presents the exceptions.
 
 ## Recovery, evidence, and handoff
 

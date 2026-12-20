@@ -22,21 +22,32 @@ See [verification and evidence boundaries](../../golden-paths/workflows/maf/orde
 The Knowledge Agent's current POC case status is maintained only in the
 [five-column acceptance table](../../golden-paths/agents/knowledge-agent/verification/core-acceptance-report.md#result-at-a-glance)
 for [PR #71](https://github.com/ppenumatsa1/agent-blueprints/pull/71).
-The selected scope is Daisy, Elvia and Primary/Admin for K01-K05 and K07-K09;
-K06/Teams/Voice, long-term memory and persistence across sign-out/sign-in are
-deferred. The older Knowledge Agent detail in this checklist is a historical
-snapshot, not a second current scorecard. The current table records the
-December 20 candidate's receipted web and telemetry observations, including
-the final Daisy Finance no-disclosure turn completing nine web topic/persona
-observations; application substitution is not native-denial proof and this
-does not claim full POC acceptance.
+The owner accepted demonstrated Knowledge Agent functionality on December 20,
+2026 at 15:37 CST as a **bounded POC with documented exceptions** against
+[`60f786b`](https://github.com/ppenumatsa1/agent-blueprints/commit/60f786be83164cc61325638f5505e0bacd8edd6a),
+not a fully accepted Golden Path. The selected evidence covers Daisy, Elvia
+and Primary/Admin; the existing table's Partial, Failed, Unverified and
+Deferred assertions are unchanged. In particular, the accepted unsupported
+behavior is abstention without fabricated facts or citations, while the
+original strict zero-citation failure remains recorded.
+
+The older Knowledge Agent row below is a **preserved historical snapshot**,
+including its old statuses and next-run language, not current status or a
+second scorecard. The current table retains the nine web topic/persona
+observations, separate nine native retrieval controls and bounded telemetry;
+application substitution is not native-denial proof.
 The [architecture](../../golden-paths/agents/knowledge-agent/docs/architecture.md)
 and current operations/demo guidance now match the selected isolated
 version-2 candidate and bounded evidence, including the separately sealed final
-Ask and joined 14-Ask telemetry baseline. Next: review the final evidence and
-exact-head checks for the owner's selected-POC disposition, preserving failed
-and unverified assertions and separate full-case acceptance; no replay is
-authorized here.
+Ask and joined 14-Ask telemetry baseline. The
+[closeout record and engineering lessons](issues-fixes-changes.md#2026-12-20---knowledge-agent-bounded-poc-closeout-and-reusable-patterns)
+are inputs for upcoming standards refinement, not new requirements. Next:
+select a future increment from the
+[Prototype backlog](../../golden-paths/agents/knowledge-agent/docs/delivery-plan.md#prototype-backlog);
+deeper verification, K06 Teams/Voice, long-term memory and hardening remain
+deferred. Further implementation and repeated verification are stopped.
+Existing permissions, protected deployments and MAF/LangGraph are preserved;
+PR #71 remains draft and unmerged until explicitly authorized.
 
 | Work | Status and acceptance | Evidence and next action |
 | --- | --- | --- |
