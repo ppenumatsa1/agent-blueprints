@@ -11,7 +11,7 @@ cases. Keep private case identifiers in approved evidence, not this public file.
 
 | ID | Acceptance criterion | What was tested | Status | Evidence / pending |
 | --- | --- | --- | --- | --- |
-| ORS-001 | Automatic USD 7.90 refund once, without HITL | Prior live scenario-v1 on API `01fd6c73`/hosted v5: one refund and terminal event. | Completed (prior live) | [Scenario evidence](../../../../../factory/docs/issues-fixes-changes.md#december-16-langgraph-acceptance-evidence-review); current v6 smoke pending. |
+| ORS-001 | Automatic USD 7.90 refund once, without HITL | Prior live scenario-v1 on API `01fd6c73`/hosted v5 passed. December 20, 10:18 CST: Bob's fresh `ORS-001` on Studio `0000002`, API `order-b88d9ec152a3`, hosted v6/Toolbox v2 completed without approval; Studio showed one verified USD 7.90 partial-refund action. | Completed (prior live + current v6 UI smoke) | [Prior scenario evidence](../../../../../factory/docs/issues-fixes-changes.md#december-16-langgraph-acceptance-evidence-review); current case identifier is retained privately. Independent database corroboration of exactly one effect for the fresh case is pending. |
 | ORS-002 | Alice starts; Bob approves; USD 18.50 refund once | Prior live cross-account approval on hosted v5 reconciled: one decision and one effect. | Completed (prior live) | [Cross-account](../../../../../factory/docs/issues-fixes-changes.md#december-16-langgraph-cross-account-review) and [readback](../../../../../factory/docs/issues-fixes-changes.md#december-17-langgraph-operational-evidence); fresh v6 workflow pending. |
 | ORS-003 | Alice starts; Bob rejects; no effect | Prior live cross-account rejection on hosted v5 reconciled: one decision, no effect. | Completed (prior live) | [Cross-account](../../../../../factory/docs/issues-fixes-changes.md#december-16-langgraph-cross-account-review) and [readback](../../../../../factory/docs/issues-fixes-changes.md#december-17-langgraph-operational-evidence); fresh v6 workflow pending. Earlier same-user rejection lacked exact proposal details. |
 | ORS-004 | Basic duplicate-effect prevention: one fresh same-key case, post-completion replay returns original, one effect | Current deployed baseline not yet exercised. | Pending (POC) | Fresh scoped verification pending. Extensive overlap, changed-payload 409 and sequential pre-completion replay are deferred to Prototype. |
@@ -28,6 +28,9 @@ cases. Keep private case identifiers in approved evidence, not this public file.
 
 Deployment versions, exact outcomes and evidence links will be recorded here
 as checks complete. Prior live results do not establish current-v6 results.
+The proposed hosted v7 order-only Toolbox candidate (source `0f6f678`,
+image digest prefix `sha256:514e7d82`) is not yet verified live; record v6
+and v7 evidence separately for each test.
 The [release record](../deployment/applications.md#december-17-native-summary-candidate)
 contains artifact, identity and transport limitations; the [PR checks](https://github.com/ppenumatsa1/agent-blueprints/pull/70/checks)
 apply only to their exact head.
