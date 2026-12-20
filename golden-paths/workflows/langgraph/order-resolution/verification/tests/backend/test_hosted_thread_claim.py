@@ -3,6 +3,7 @@ import os
 import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
 from types import SimpleNamespace
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from uuid import UUID, uuid4
@@ -33,6 +34,8 @@ API = str(UUID(int=2))
 OWNER = str(UUID(int=3))
 REVIEWER = str(UUID(int=4))
 WORKLOAD = str(UUID(int=5))
+ALICE = str(UUID(int=7))
+BOB = str(UUID(int=8))
 OTHER_TENANT = str(UUID(int=9))
 
 
@@ -258,7 +261,7 @@ class HostedThreadClaimTests(unittest.TestCase):
                 demo_order_id=foreign_order,
             )
 
-    def create_case(self):
+    def create_case(self, reviewer_id=REVIEWER):
         order_id = "ORDER-" + uuid4().hex
         value = OrderResolutionRules().validate(
             {
@@ -281,7 +284,7 @@ class HostedThreadClaimTests(unittest.TestCase):
         )
         case = self.store.create(
             self.owner,
-            REVIEWER,
+            reviewer_id,
             value,
             order_id,
             hashlib.sha256(order_id.encode()).hexdigest(),
@@ -337,6 +340,147 @@ class HostedThreadClaimTests(unittest.TestCase):
         for decision in Decision:
             with self.subTest(decision=decision):
                 self.assert_review(decision)
+
+    def test_app_user_without_supervisor_is_denied_before_intent_and_bob_can_bind(self):
+        with patch.object(self.store, "approval_mode", "app_users"):
+            case, proposal, binding, path = self.create_case(reviewer_id=None)
+        self.assertEqual(self.store.get(case.id).approval_mode, "app_users")
+        self.assertEqual(self.post(path, "/workflow/thread", binding).status_code, 200)
+        handle = DELEGATED_APPROVAL_PREFIX + uuid4().hex
+        prepared = self.post(
+            path, "/approvals/prepare", {**binding, "request_id": handle}, key="prepare"
+        )
+        self.assertEqual(prepared.status_code, 200, prepared.text)
+        current_proposal = self.store.get_current_proposal(str(case.id))
+        self.assertEqual(
+            current_proposal.decision_handle_digest,
+            hashlib.sha256(handle.encode("utf-8")).hexdigest(),
+        )
+        self.assertGreater(
+            current_proposal.decision_expires_at, datetime.now(timezone.utc)
+        )
+        command = DecisionCommand(
+            case_id=str(case.id),
+            proposal_version=proposal.proposal_version,
+            action=proposal.action,
+            destination_id=proposal.destination_id,
+            handle=handle,
+            decision=Decision.APPROVED,
+            scope="workflow.approve",
+            channel=HOSTED_CHANNEL,
+        )
+
+        async def bind_resume(case_id, request, decision_command):
+            current_binding = self.store.load_hosted_binding(case_id)
+            self.store.bind_hosted_resume_authority(
+                case_id,
+                request.principal,
+                conversation_id=current_binding.conversation_id,
+                channel=decision_command.channel,
+                decision_command=decision_command,
+            )
+
+        host = SimpleNamespace(start=AsyncMock(), resume_review=bind_resume)
+        with patch.dict(
+            os.environ,
+            {
+                "ORDER_RESOLUTION_APPROVAL_MODE": "app_users",
+                "ORDER_RESOLUTION_POC_SCOPE": "isolated-development",
+                "ORDER_RESOLUTION_POC_SELF_DECISION": "false",
+            },
+        ):
+            client = TestClient(
+                create_app(
+                    self.settings,
+                    build_application(),
+                    store=self.store,
+                    identity=self.identity,
+                    hosted_host=host,
+                )
+            )
+        self.addCleanup(client.close)
+        alice_headers = self.headers(
+            ALICE,
+            delegated=True,
+            scopes="workflow.read workflow.write workflow.approve",
+            roles=["Workflow.User", "Order.Support"],
+        )
+        denied = client.post(
+            f"/api/cases/{case.id}/decision",
+            headers=alice_headers,
+            json={
+                "decision": Decision.APPROVED.value,
+                "proposal_version": proposal.proposal_version,
+                "action": proposal.action,
+                "destination_id": proposal.destination_id,
+                "handle": handle,
+                "channel": HOSTED_CHANNEL,
+            },
+        )
+        self.assertEqual(denied.status_code, 403, denied.text)
+        current = self.store.get(case.id)
+        self.assertEqual(current.status, "pending")
+        self.assertFalse(current.execution_complete)
+        self.assertIsNone(self.store.get_decision(case.id))
+        with self.store.connect() as connection:
+            denials = connection.execute(
+                """
+                SELECT actor_id, reason_code FROM order_resolution_audit
+                WHERE case_id = %s AND event = 'decision_denied'
+                """,
+                (case.id,),
+            ).fetchall()
+            self.assertEqual(len(denials), 1)
+            self.assertEqual(
+                (denials[0]["actor_id"], denials[0]["reason_code"]),
+                (ALICE, "authorization_denied"),
+            )
+            self.assertEqual(
+                connection.execute(
+                    """
+                    SELECT count(*) AS total
+                    FROM order_resolution_hosted_decision_intents WHERE case_id = %s
+                    """,
+                    (case.id,),
+                ).fetchone()["total"],
+                0,
+            )
+            for query in (
+                "SELECT count(*) AS total FROM order_resolution_decisions WHERE case_id = %s",
+                "SELECT count(*) AS total FROM order_resolution_actions WHERE case_id = %s",
+                "SELECT count(*) AS total FROM order_resolution_effects WHERE case_id = %s",
+            ):
+                total = connection.execute(
+                    query,
+                    (case.id,),
+                ).fetchone()["total"]
+                self.assertEqual(total, 0)
+
+        bob = Principal(
+            TENANT,
+            BOB,
+            frozenset({"workflow.read", "workflow.write", "workflow.approve"}),
+            frozenset({"Workflow.User", "Order.Support", "Order.Supervisor"}),
+        )
+        current_binding = self.store.load_hosted_binding(case.id)
+        self.store.bind_hosted_resume_authority(
+            case.id,
+            bob,
+            conversation_id=current_binding.conversation_id,
+            channel=HOSTED_CHANNEL,
+            decision_command=command,
+        )
+        with self.store.connect() as connection:
+            intent = connection.execute(
+                """
+                SELECT actor_id FROM order_resolution_hosted_decision_intents
+                WHERE case_id = %s
+                """,
+                (case.id,),
+            ).fetchone()
+        self.assertEqual(intent["actor_id"], BOB)
+        self.assertEqual(self.store.get(case.id).status, "pending")
+        self.assertIsNone(self.store.get_decision(case.id))
 
     def prepare_review(self, decision):
         case, proposal, binding, path = self.create_case()

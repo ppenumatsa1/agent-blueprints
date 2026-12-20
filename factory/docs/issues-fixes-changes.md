@@ -15,6 +15,18 @@ the cause of earlier failed calls or upgrade fixture-based scores into hosted
 evidence. Evaluation outcomes remain in the
 [single acceptance tracker](../../golden-paths/workflows/langgraph/order-resolution/docs/parity-matrix.md#acceptance-tracker).
 
+## 2026-12-20 - LangGraph ORS-009 role-denial regression
+
+The shared `app_users` approval boundary now requires `Order.Supervisor` for
+approved decisions inside the locked case/proposal transaction, after
+validating the pending proposal and unexpired handle and before writing a
+decision intent. The focused isolated-PostgreSQL regression verifies Alice's
+API 403 and single `decision_denied` audit, no intent/decision/effect, and
+Bob's ability to bind the same pending case. This is local source evidence,
+not a deployed acceptance result. The API release and one fresh live Alice
+attempt remain pending the authorized Azure operator; no permissions, live
+cases, or MAF components were changed. See the [single acceptance tracker](../../golden-paths/workflows/langgraph/order-resolution/docs/parity-matrix.md#acceptance-tracker).
+
 ## Historical sources
 
 - The [Order Resolution engineering issues and fixes](https://github.com/ppenumatsa1/agent-blueprints/blob/69a262d761d2edb9a99debea0d59cfd38932f9bc/golden-paths/workflows/maf/order-resolution/docs/design/issues-changes-fixes.md)

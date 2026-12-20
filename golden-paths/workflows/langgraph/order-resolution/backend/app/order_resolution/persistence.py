@@ -1738,7 +1738,15 @@ class OrderResolutionStore(StudioStore, PostgresStore):
                 or proposal.decision_expires_at is None
                 or datetime.now(timezone.utc) >= proposal.decision_expires_at
             ):
-                raise AccessDenied("The hosted decision does not match the current proposal.")
+                raise AccessDenied(
+                    "The hosted decision does not match the current proposal."
+                )
+            if (
+                shared_mode
+                and decision_command.decision.value == "approved"
+                and "Order.Supervisor" not in principal.roles
+            ):
+                raise AccessDenied("Approval requires the Order.Supervisor role.")
             intent = (
                 case_id,
                 decision_command.proposal_version,
