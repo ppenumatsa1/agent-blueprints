@@ -19,6 +19,22 @@ class NativeAgentTests(unittest.TestCase):
         self.assertNotIn("headers", tool)
         self.assertEqual(tool["project_connection_id"], "synthetic-connection")
 
+    def test_instructions_keep_retrieval_mandatory_with_only_user_conversation_exception(
+        self,
+    ) -> None:
+        instructions = definition(
+            model="synthetic-model",
+            search_endpoint="https://synthetic.search.windows.net",
+            knowledge_base="synthetic-kb",
+            connection_name="synthetic-connection",
+        ).as_dict()["instructions"]
+        self.assertIn("For every factual question use knowledge_base_retrieve.", instructions)
+        self.assertIn(
+            "The only exception is a question about what the user themselves said", instructions
+        )
+        self.assertIn("without retrieval. Never answer any other fact from earlier", instructions)
+        self.assertIn("retrieve again for every other factual question", instructions)
+
     def test_cannot_send_user_context_to_arbitrary_mcp_endpoint(self) -> None:
         for endpoint in (
             "http://synthetic.search.windows.net",
