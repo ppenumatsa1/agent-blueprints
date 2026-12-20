@@ -37,7 +37,7 @@ flowchart LR
     API -->|"Responses start or resume"| Foundry["Foundry Responses"]
     Foundry --> Runtime["Hosted LangGraph StateGraph"]
     Runtime -->|"workload-authenticated callbacks"| API
-    Runtime -->|"reviewer-delegated MCP read"| Toolbox["Foundry Toolbox"]
+    Runtime -->|"current-user delegated MCP"| Toolbox["Foundry Toolbox"]
     Toolbox --> Business["Business REST and MCP"]
     API -->|"writer identity"| AppDB[("Application PostgreSQL records")]
     Business -->|"reader identity"| AppDB
@@ -115,7 +115,7 @@ All paths are relative to the copied Golden Path root.
 | --- | --- | --- |
 | Workflow and hosting | `hosted-agent` | Native graph, pinned dependencies, checkpoint/resume and host tests |
 | Application boundary | `backend` | FastAPI contracts, identity enforcement, case coordination, migrations and API tests |
-| Business boundary | `business-service` | Scoped synthetic reads/effects and independent authorization tests |
+| Business boundary | `business-service` | Scoped read-only projections and independent authorization tests |
 | Browser | `frontend` | Studio, token acquisition, API client, lint/type/build and browser checks |
 | Azure and identity declarations | `infra`, `deployment` | Public-network deployment inputs and explicit operator procedures |
 | Verification and observability | `verification` | Versioned scenarios, evaluations, privacy checks and evidence commands |

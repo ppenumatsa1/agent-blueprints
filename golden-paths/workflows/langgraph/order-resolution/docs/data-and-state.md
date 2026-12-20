@@ -37,6 +37,10 @@ erDiagram
     wf_cases ||--o| order_resolution_hosted_tool_runs : "case_id"
     order_resolution_hosted_tool_runs ||--o{ order_resolution_tool_executions : "run_id"
     order_demo_case_orders ||--o| order_resolution_hosted_tool_runs : "tenant_id and case_id"
+    wf_cases ||--o| order_demo_case_orders : "case_id and tenant trigger"
+    order_demo_customers ||--o{ order_demo_orders : "tenant_id and customer_id"
+    order_demo_orders ||--o| order_demo_payments : "tenant_id and order_id"
+    order_demo_orders ||--o{ order_demo_case_orders : "tenant_id and order_id"
     wf_cases ||--o{ order_resolution_observation_batches : "case_id"
     wf_cases ||--o{ order_resolution_observations : "case_id"
     order_resolution_event_heads ||--o{ order_resolution_events : "case_id"
@@ -66,6 +70,7 @@ These are separate from base workflow tables: see
 [`0003_order_resolution_hosted_decision_intents.sql`](../backend/migrations/0003_order_resolution_hosted_decision_intents.sql),
 [`0006_order_resolution_observations.sql`](../backend/migrations/0006_order_resolution_observations.sql),
 [`0007_order_resolution_workflow_events.sql`](../backend/migrations/0007_order_resolution_workflow_events.sql),
+[`0010_order_resolution_demo_data.sql`](../backend/migrations/0010_order_resolution_demo_data.sql),
 [`0012_order_resolution_hosted_tools.sql`](../backend/migrations/0012_order_resolution_hosted_tools.sql),
 [`0013_order_resolution_hosted_threads.sql`](../backend/migrations/0013_order_resolution_hosted_threads.sql)
 and
@@ -85,6 +90,20 @@ Hosted request/review records remain distinct:
 | `order_resolution_hosted_threads` | Opaque UUID thread mapped to the case/conversation/request and, after a claim, the hashed platform invocation tuple. It is not client-selected. |
 | `order_resolution_review_continuations` | Original platform call tuple, continuation nonce, optional recovery attempt, and `ready`/`effect_started` phase. It contains no bearer token. |
 | `order_resolution_hosted_tool_runs`, `order_resolution_tool_executions` | Short-lived case-bound Business tool-read grant and immutable tool result receipt; separate from review decision state. |
+
+Demo customers, orders and payments use tenant-qualified keys. A case can
+have one order association; the association's trigger also checks the case
+tenant. Business readers select through that association, not a caller's
+unbound order ID. Payment amounts are synthetic integer minor units and are
+not the refund effect ledger.
+
+The native saver separately owns `checkpoints`, `checkpoint_blobs`,
+`checkpoint_writes` and its migration markers. Thread/checkpoint history and
+pending writes support graph continuation, not case authorization or
+financial effect reconciliation. The application's opaque thread mapping is
+the logical bridge; there is no cross-database FK or public checkpoint-edit
+API. Schema setup belongs to the migration principal, not normal runtime
+connections. See [checkpoint provisioning](hosted-publication.md#1-prepare-the-isolated-app-and-database-boundary).
 
 ## Binding, transactions and recovery
 

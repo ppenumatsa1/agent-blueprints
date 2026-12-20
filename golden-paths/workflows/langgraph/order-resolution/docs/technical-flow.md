@@ -7,6 +7,13 @@ platform ingress, delegated access, database TLS or recovery.
 See the [hosted publication contract](hosted-publication.md) for the isolated
 identity, Toolbox and operator handoff.
 
+This page describes implemented runtime behavior and explicitly dated
+fixtures. The dedicated Azure candidate also has recorded live results;
+the [acceptance table](parity-matrix.md#acceptance-tracker) is authoritative
+for their version, outcome and limitations. The current API-side ORS-009
+source fix has local regression evidence only. Neither these procedures nor
+the historical fixture commands authorize a new deployment or live decision.
+
 The implemented graph executes `triage`, `tool_stage`, `policy`, `resolution`,
 `hitl`, and `effect` in order. A policy failure ends after `resolution`.
 Successful proposals requiring review pause at a native LangGraph interrupt.

@@ -29,6 +29,16 @@ Build independently with `npm run build --workspace frontend`.
    approval is not an execution receipt. Only verified actions in Latest
    Output establish an applied action.
 
+In the current shared-mode API source, approval requires `Order.Supervisor`
+after validating the current proposal and live handle. Alice's support role
+is intentionally insufficient; Bob's supervisor role is not transferable
+through an Alice-owned case or a checkpoint. This source/local regression
+does not establish a deployed ORS-009 denial. A hidden button is not a
+submitted authorization test, and `invalid_arguments` is not a denial.
+The approved POC payment check may stop at a verified Toolbox authorization
+boundary; Studio currently reports that observed unknown outcome rather than
+rendering payment data or a specific typed consent error.
+
 | Visible state | User action and interpretation |
 | --- | --- |
 | Submission policy unavailable | Retry the read; do not assume an approval mode or submit under a guessed policy. |

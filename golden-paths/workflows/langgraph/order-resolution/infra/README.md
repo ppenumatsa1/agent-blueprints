@@ -1,6 +1,7 @@
 # Isolated Azure foundation
 
-This is a foundation-only candidate, not an end-to-end deployment. It creates
+This template defines only the foundation, not end-to-end application release
+or current acceptance status. It creates
 a dedicated resource group, Basic ACR, a Consumption Container Apps
 environment, Entra-only PostgreSQL 17 (B2s, 32 GiB), a Foundry account and
 project with the specified GlobalStandard model, and Azure Monitor resources.
@@ -8,6 +9,12 @@ It does not create application registrations, Container Apps, hosted agent,
 Blueprint, Agent Identity, Toolbox, database runtime roles or application
 images. Those dependencies must be implemented and verified before an
 application rollout.
+
+The project has separate recorded Azure application/hosted releases and live
+observations. Use the [application runbook](../deployment/applications.md)
+and [acceptance table](../docs/parity-matrix.md#acceptance-tracker) for that
+evidence; do not infer deployment of the latest source from these declarations
+or rerun this fresh-foundation template against the existing environment.
 
 Run `az bicep build --file .\infra\main.bicep --stdout` from this project
 directory to validate the template locally. Azure CLI uses the operator's

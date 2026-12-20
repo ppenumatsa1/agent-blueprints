@@ -21,6 +21,16 @@ authorized destinations, retention and downstream effect safeguards.
 | Reviewer | Inspect the proposal and decide explicitly | Current case, proposal and configured approval-lane authorization |
 | Operator | Configure an authorized environment and investigate errors | Operational access is not an implicit business-review grant |
 
+In the isolated Alice/Bob deployment, Alice is the support persona
+(`Workflow.User`, `Order.Support`); Bob is the supervisor persona
+(`Workflow.User`, `Order.Supervisor`). Alice may submit and inspect permitted
+cases and request permitted order context, but cannot approve a refund without
+`Order.Supervisor`. Neither API test-client pre-authorization nor a successful
+sign-in grants her that role, `Payments.Read`, or new downstream consent.
+Bob's review uses Bob's fresh identity, not Alice's stored credentials.
+See the [identity flow](identity-flow.md) for the distinct API, Foundry,
+Toolbox and Business boundaries.
+
 Protected order summaries require the order-read scope and an allowed
 support/supervisor role. Protected payment summaries require the payment-read
 scope and supervisor role. Each read must also validate the Business token
@@ -68,20 +78,34 @@ workload-authenticated and cannot be exposed as anonymous browser shortcuts.
 
 ## Acceptance scenarios
 
-The target scenario catalog is `order-resolution-spec/0.1.0`, preserving
-the meaning of the MAF acceptance IDs without inheriting its execution results.
+The [scenario catalog](../verification/evaluations/scenario-cases-v1.json)
+is `order-resolution-spec/0.1.0`, preserving the business meaning of the
+[accepted MAF specification](../../../maf/order-resolution/docs/business-specification.md)
+without inheriting its execution results. The rules are implemented in
+[OrderResolutionRules](../backend/app/order_resolution/rules.py); this
+document defines intended behavior, not a second executable policy.
 
 | ID | Input or fault | Expected business outcome |
 | --- | --- | --- |
 | ORS-001 | USD 79.00 order, four-day late delivery | USD 7.90 synthetic refund, no review, one verified effect |
 | ORS-002 | USD 185.00 order, five-day late delivery | Native pause, eligible explicit approval, one USD 18.50 effect |
 | ORS-003 | Damaged USD 79.00 order, explicit rejection | No replacement; normalized `escalated`, case API `rejected` |
-| ORS-004 | Same-key duplicates before and after completion | Original case/outcome, one effect and terminal event; changed payload conflicts |
+| ORS-004 | Concurrent same-key requests, post-completion replay and changed payload | One case/effect and terminal event; replay returns original; changed payload conflicts |
 | ORS-005 | Termination after decision commit, before resume acknowledgment | Recover original decision/audit and continuation, finish with one effect |
 | ORS-006 | Missing applicable policy evidence | `policy_evidence_missing`; no proposal/effect |
 | ORS-007 | Conflicting policy evidence | `policy_evidence_conflict`; no proposal/effect |
 | ORS-008 | Invalid, expired or non-applicable evidence | `policy_evidence_invalid`; no proposal/effect |
 | ORS-009 | Wrong reviewer or unauthorized other user | Denied decision, case still pending, no effect or protected disclosure |
+
+The selected POC bar matches MAF: sequential pre-completion ORS-004 replay,
+the exact deployed post-decision/pre-acknowledgment ORS-005 kill, missing-scope
+denial and exhaustive fault injection are Prototype follow-ups. The local
+native hard-kill fixture meets the selected POC recovery bar. A confirmed
+normal-flow Toolbox authorization denial can satisfy the payment-denial
+criterion; it need not be forced through Business MCP. Malformed arguments,
+expired handles and generic transport failures are not authorization evidence.
+Only the [acceptance table](parity-matrix.md#acceptance-tracker) assigns
+verified status.
 
 Evaluation catalogs may reuse ORS identifiers for different tool scenarios.
 Always report catalog and version along with the ID. In particular, MAF

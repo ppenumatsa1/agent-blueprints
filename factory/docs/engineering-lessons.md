@@ -12,6 +12,27 @@ authorize work, instruct agents, add gates, or supersede the
 [contributor workflow](../../AGENTS.md), selected maturity policy, or applicable
 contracts.
 
+## 2026-12-20 — Authorize a valid decision before persisting its intent
+
+**Source:** LangGraph [role-denial regression](issues-fixes-changes.md#2026-12-20---langgraph-ors-009-role-denial-regression)
+at `655a2cd` and the [acceptance table](../../golden-paths/workflows/langgraph/order-resolution/docs/parity-matrix.md#acceptance-tracker).
+
+- **Problem:** An earlier live Alice attempt left a pending case and an
+  approved intent after an unknown resume. `invalid_arguments` was not a
+  verified authorization denial and did not identify the failing boundary.
+- **Resolution:** The shared-user API now checks `Order.Supervisor` for an
+  approved decision within the existing binding transaction, after valid
+  pending-handle checks and before intent insertion or remote dispatch.
+  Existing identities, scopes, reviewer rules and MAF behavior are unchanged.
+- **Validation:** The isolated regression verifies 403, one `decision_denied`
+  audit, zero intent/decision/effect and subsequent Bob binding of the same
+  case. The original live operation was not replayed; its exact argument
+  error remains unresolved. Release and a separately authorized fresh
+  denial check are still required for live ORS-009 acceptance.
+- **Promotion candidate:** Authorization-boundary guidance — distinguish
+  role denial from expiry, missing scope and transport validation. This
+  source-only correction is not a tenant-wide policy or an added POC gate.
+
 ## 2026-12-20 — Isolate discovery at the Toolbox endpoint
 
 **Source:** [LangGraph acceptance tracker](../../golden-paths/workflows/langgraph/order-resolution/docs/parity-matrix.md#acceptance-tracker).

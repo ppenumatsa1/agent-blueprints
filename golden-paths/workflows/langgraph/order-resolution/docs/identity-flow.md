@@ -8,11 +8,21 @@ The Toolbox connection must use the dedicated Blueprint and exact reviewed
 delegated scopes. User consent and denial are actor-, resource- and
 environment-specific and need separate evidence.
 
+Studio uses the selected single-tenant SPA registration and MSAL to acquire
+an API-audience delegated token. Alice and Bob sign in independently; the
+API derives tenant, actor, roles and scopes from the validated JWT, not the
+request JSON or a saved checkpoint. The configured `app_users` API admission
+requires `Workflow.User` and all three API scopes. The current source denies
+Alice's approved decision without `Order.Supervisor` before binding an
+intent; the separate live ORS-009 outcome remains unverified. The delegated
+Azure CLI test-client pre-authorization supplies API test authentication,
+not persona enrollment, downstream scope grants or tenant-wide consent.
+
 | Boundary | Caller and authority | Verification |
 | --- | --- | --- |
 | Studio to API | Signed-in user's API-audience token | API validates identity and authorizes the case operation. |
 | API to Foundry summary start | Current submitter's OBO token for the exact Blueprint scope | Protected summary start uses that delegated authority, not the workload identity as a substitute. |
-| Review and continuation | Current reviewer's fresh delegated token, then app-only hosted callback | Toolbox verifies the reviewer; the API separately checks the workload role and bound case/decision. |
+| Review and continuation | Current reviewer's fresh delegated API identity; admitted decision intent, then OBO and app-only hosted callback | The API checks current proposal/handle and shared approved-decision `Order.Supervisor` before intent insertion; Toolbox verifies the reviewer for continuation; internal callbacks separately check workload role and exact case/invocation. |
 | Runtime to Toolbox and API | Hosted workload identity for its assigned resource | The runtime's token is not itself a human decision; platform caller/session bindings are checked. |
 | Application and runtime to PostgreSQL | Independently provisioned database identities | Verified TLS and effective database grants are required separately from Azure identity. |
 

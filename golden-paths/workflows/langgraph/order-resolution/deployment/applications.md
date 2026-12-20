@@ -7,6 +7,16 @@ version, database grants, or a migration job. Those are separate operator
 steps below. The Azure operator is the only writer. Do not target MAF, use the
 local Compose configuration in Azure, or add Easy Auth.
 
+This guide separates release procedures from dated observations. The
+[single acceptance table](../docs/parity-matrix.md#acceptance-tracker)
+records December 20 hosted v7/live outcomes and the still-pending live
+ORS-009 denial; the December 17 v6 record below is historical, not the
+current full PR source. The local API role-denial correction has not been
+released to Azure. It requires the authorized operator's scoped release and
+separate fresh-test authorization before any new Alice attempt. This
+documentation work performs neither operation and changes no identity,
+permission, runtime configuration or resource.
+
 ## 1. Resolve the release inputs
 
 Use the exact integrated source revision and record the foundation deployment
@@ -537,7 +547,8 @@ identifiers in the operator handoff, not in this runbook.
 
 ### December 17 native-summary candidate
 
-The separately authorized candidate is now deployed. The earlier pilot
+The separately authorized candidate was deployed at the December 17 snapshot.
+This section does not attest to the later hosted v7 or final PR source. The earlier pilot
 results above remain evidence for that pilot, not automatic passes for the
 new artifacts.
 
@@ -609,3 +620,14 @@ that revision's image and environment, or a new revision of the recorded prior
 configuration. Do not assume a stopped revision is serving or execute a
 rollback as a smoke test. Keep PR #70 draft and unmerged pending the
 remaining acceptance evidence and owner disposition.
+
+### December 20 evidence boundary
+
+The recorded hosted v7 release uses source `0f6f678` and image digest prefix
+`sha256:514e7d82`; the observed API/Business revision is
+`order-b88d9ec152a3` and Studio is `0000002`. The acceptance table records
+which observations establish each POC criterion, including routing-based
+version attribution and unresolved completion/authorization results. These
+are not deployment evidence for the later API source fix or this
+documentation commit. Preserve the historical v5/v6 records, the serving
+environment and unknown cases; do not replay or deploy to manufacture parity.

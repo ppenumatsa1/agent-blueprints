@@ -8,6 +8,15 @@ credentials and evidence in the private operator record. The accepted MAF
 flow establishes the two-hop pattern, not consent or permission for these new
 LangGraph principals.
 
+This is a provisioning/publication contract, not a current deployment or
+acceptance report. The dated pilot configuration and unverified first-create
+properties below retain their original scope. Later application/hosted
+releases and bounded runtime observations are in the
+[release record](../deployment/applications.md#december-20-evidence-boundary)
+and [single acceptance table](parity-matrix.md#acceptance-tracker).
+The final source's local ORS-009 correction is not a released live result.
+No new publication or live test is authorized by this documentation alignment.
+
 ## 1. Prepare the isolated app and database boundary
 
 1. Register a single-tenant SPA and API. Put only the exact deployed redirect

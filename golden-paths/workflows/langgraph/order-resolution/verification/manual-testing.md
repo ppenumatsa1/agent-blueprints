@@ -4,6 +4,14 @@ Use only a specifically authorized environment, accounts, and synthetic
 inputs. These scenarios are instructions, not evidence that a deployment or
 integration has passed.
 
+**Current evidence boundary:** use the
+[single acceptance table](../docs/parity-matrix.md#acceptance-tracker), not
+the historical pilot paragraphs below, for December 20 disposition. It
+records completed v7 cross-user approval/rejection and protected-summary
+observations, reconciled ORS-004 evidence, and the still-unverified live
+ORS-009 denial. The current source's isolated Alice regression is not a live
+test. This guide grants no new case, approval attempt or deployment permission.
+
 1. Sign in and confirm submission policy loads. Simulate or observe a policy
    loading failure and confirm it is visible and retryable.
 2. Load a synthetic case, submit once, and inspect status, history, latest
@@ -66,7 +74,8 @@ the case ID privately, and open that same ID in the other profile when the
 case calls for a different reviewer. Check **Latest Output**, **Approval**
 and **Event Timeline**. A proposal is not an applied action.
 
-The December 17 candidate has the native summary flag enabled and pins the
+The following is the **historical December 17 candidate snapshot**, not the
+current acceptance status. That candidate had the native summary flag enabled and pinned the
 split-scope Toolbox version. The user specifically authorized the four
 summary submissions, stopping before any decision or refund. Bob's order
 and payment reads are verified at the actual Business boundary, each from
@@ -98,7 +107,7 @@ consent to make the payment-denial row runnable.
 | Order summary | Alice submits a new `ORS-002` case with **Order summary**. | Business authorizes the read of the bound synthetic order; no payment details or action before review. |
 | Order summary supervisor | Bob submits a different fresh `ORS-002` case with **Order summary**. | Business authorizes the same case-bound order projection under Bob's own delegated identity; no action before review. |
 | Payment summary allow | Bob submits a new `ORS-002` case with **Payment summary**. | Business authorizes the read of the bound synthetic payment; no action before review. |
-| Payment summary deny | Alice requests **Payment summary** on a different fresh `ORS-002` case. | A protected tool authorization denial, with no payment details or effect. A disabled path, missing consent, or transport failure is not proof of denial at the tool. |
+| Payment summary deny | Alice requests **Payment summary** on a separately authorized fresh `ORS-002` case. | Explicit denial at the intended protected boundary, with no payment details or effect. A verified normal-flow Toolbox authorization/consent denial satisfies POC; a disabled path, generic transport failure or malformed arguments does not. Do not force a denied request through Business MCP. |
 
 For both observed Bob cases, the exported Business successes are the read
 evidence; **Pending** alone is not. Independent database readback found one
@@ -137,6 +146,9 @@ instructions, not evidence.
 | Case | Action | Expected outcome |
 | --- | --- | --- |
 | ORS-004, basic duplicate prevention | Warm the API with a read. Submit one fresh `ORDER-LOW` case with one `Idempotency-Key`. After it completes, send the same key and payload once more. | The first call completes with one verified USD 7.90 partial refund. The replay returns HTTP 200 with the original completed case. Read-only database counts show one conversation, one start, one request and binding, one verified effect, and one terminal event, and no new row after the replay. |
+| ORS-004, concurrent same key | Only when separately selected and authorized, submit two identical fresh `ORDER-LOW` requests concurrently with the same key. | Reconcile both responses against one original case and one verified USD 7.90 refund. A 503 is not a successful acknowledgment or permission to retry; one-case/one-effect database evidence is required. |
+| ORS-004, changed payload | For a selected completed synthetic case, submit its same key with a changed normalized payload once. | HTTP 409 and unchanged original case/effect counts. Do not use an unresolved case. |
+| ORS-009, role denial | After release of the reviewed fix and explicit fresh-test authorization, use Alice's existing support role and a pending case's current valid handle to submit exactly one otherwise-valid approval. | Explicit denial at the intended API, Foundry, Toolbox or Business boundary; one `decision_denied` audit as required by the MAF POC baseline, pending preserved and no unauthorized decision/effect. Confirm availability for Bob without submitting another decision. |
 | Missing-scope denial (deferred) | Submit one fresh `ORDER-HIGH` case. Attempt a decision with a token that lacks `workflow.approve`. | HTTP 403 `Access denied.`; the case stays pending with the same status, proposal, and decision fields; one `decision_denied` audit event; no approved or rejected decision, claim, effect, or terminal event. |
 
 The Azure CLI authorization covers all three scopes, and a request for fewer
@@ -148,7 +160,7 @@ denial, or another check for missing-scope evidence. For the separate POC
 `ORS-009` role-boundary check, preserve Alice's existing restricted role and
 approved grants. Record an API 403, `decision_denied` audit, unchanged pending
 case and zero effects only if observed. Hidden Studio controls are UI evidence,
-not an API decision attempt. The basic `ORS-004` row does not cover concurrent,
+not an API decision attempt. The basic `ORS-004` row alone does not cover concurrent,
 overlapping, changed-payload, or pre-completion replays.
 
 Never resend after a 503 or a timeout, mint a replacement key, or replay an

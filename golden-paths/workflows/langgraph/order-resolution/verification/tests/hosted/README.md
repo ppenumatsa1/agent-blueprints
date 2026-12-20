@@ -1,5 +1,13 @@
 # Responses and PostgreSQL compatibility probe
 
+This guide describes local probes and fixtures, not the current Azure
+candidate's acceptance. Use the
+[single acceptance table](../../../docs/parity-matrix.md#acceptance-tracker)
+for actual scenario results and the
+[offline guide](../../../docs/offline-synthetic-tests.md) for check selection.
+The locked hosted CI runs Python 3.13 separately from the Python 3.12 API
+fixture; the compatibility command below describes its local Python 3.12 lane.
+
 This synthetic local integration test uses the native Azure AgentServer
 Responses adapter, LangGraph interrupts, and `AsyncPostgresSaver`. It starts a
 new server process for each request and verifies that the SDK sees distinct
@@ -26,7 +34,7 @@ python -m unittest discover -s golden-paths\workflows\langgraph\order-resolution
 Without `PROBE_DATABASE_URL` the test is skipped, not passed. On Windows the
 test host selects an event loop supported by psycopg.
 
-The provisional runtime also has a PostgreSQL test using synthetic callbacks.
+The native runtime also has a PostgreSQL test using synthetic callbacks.
 After installing the runtime's hash-locked dependencies, set `PYTHONPATH` to
 `golden-paths\workflows\langgraph\order-resolution\hosted-agent\src` and run:
 

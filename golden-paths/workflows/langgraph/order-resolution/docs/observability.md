@@ -7,6 +7,12 @@ an authorized synthetic invocation. Configuration and local fixtures are not
 proof of cloud export. Keep the authoritative case, approval and effect records
 separate: successful HTTP or a span is not proof of a business effect.
 
+The dated observations below retain their original windows and sources.
+December 20 evidence and remaining POC limits are maintained only in the
+[acceptance table](parity-matrix.md#acceptance-tracker). In particular,
+selected exported parent edges and bounded privacy scans do not resolve the
+hosted exporter's `Forbidden` diagnostics or prove a complete span chain.
+
 ## Correlation contract
 
 Propagate valid W3C trace context from API through Responses to graph, tool and
@@ -25,6 +31,35 @@ Application span markers include `order_resolution.graph`,
 The [runtime source](../hosted-agent/src/order_resolution_langgraph/graph.py)
 implements these markers; source presence does not prove they were exported
 for a particular invocation.
+
+## Sources, metrics and troubleshooting
+
+| Source | Implemented signals and interpretation |
+| --- | --- |
+| [API telemetry](../backend/app/infrastructure/telemetry.py) | Validated `traceparent`, allowlisted attributes, privacy-safe logs and Azure Monitor/local modes. Token, URL-query, baggage and raw exception content are not legitimate correlation fields. |
+| [Workflow observations](../backend/app/order_resolution/observability.py) | Case/conversation correlation, bounded stages and outcomes, validated durable start-to-resume trace links. A link is distinct from a parent edge. |
+| [Hosted graph](../hosted-agent/src/order_resolution_langgraph/graph.py) | Graph/tool/effect spans and post-invocation stage batches; a yielding HITL node is not completed review or execution. |
+| [Telemetry tooling](../verification/telemetry/transaction.kql) | Inspect actual App Insights parents and selected outcomes; [privacy queries](../verification/telemetry/privacy.kql) check only named tables/patterns. |
+
+API instruments are `blueprint.operations`, `blueprint.operation.duration`
+(seconds), `blueprint.model.tokens`, `blueprint.retries` and
+`blueprint.outcomes`. Their dimensions are bounded operation/outcome,
+provider/token type, retry reason or outcome kind/status, not case IDs,
+identities or payloads. A defined instrument does not show that its exporter
+delivered it; model-token instrumentation does not prove a runtime model call.
+Business decision/effect counts remain authoritative PostgreSQL observations,
+not inferred metrics or synthetic production SLOs.
+
+For a failed existing operation, inspect its exact source/window and
+operation journal first, then actual API/Foundry/Toolbox/Business parents,
+bounded hosted boundary logs and database state. Keep authentication,
+consent, argument validation, transport and execution failures distinct.
+`telemetry.export`/metric-export diagnostics and a `Forbidden` frame need
+their own effective-identity/export evidence; do not infer a missing grant
+or install a second exporter. Unknown writes are not replayed. Additional
+logstream access or a new invocation requires the corresponding operator
+authorization. Record absent sources and stop at the existing POC evidence
+bar rather than adding a tracing gate.
 
 ## Synthetic POC procedure
 

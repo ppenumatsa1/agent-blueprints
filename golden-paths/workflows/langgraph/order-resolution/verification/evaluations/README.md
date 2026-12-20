@@ -6,6 +6,12 @@ Qualify every ID with its dataset: evaluation v1 `ORS-007` is an authorized
 payment read and `ORS-009` is a denied payment read; scenario v1 `ORS-007`
 and `ORS-009` are different workflow cases.
 
+Current bounded results and gaps are recorded only in the
+[acceptance table](../../docs/parity-matrix.md#acceptance-tracker).
+Commands and expected observations here are not a second acceptance tracker.
+Historical scores, protected-tool observations and live business outcomes
+must retain their separate dataset, source, environment and evidence scope.
+
 `compare.py` compares observations already captured from the selected runtime;
 it does not execute a graph, authenticate an actor, invoke a tool, or evaluate
 a model. Prepare a private JSON array of case objects with `id`,

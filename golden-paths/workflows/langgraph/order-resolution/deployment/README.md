@@ -1,6 +1,6 @@
 # Isolated Azure operations
 
-This runbook covers the **foundation, not end-to-end deployment**. The
+This runbook covers **foundation procedures, not current acceptance**. The
 [application release](applications.md) and
 [native hosted publication contract](../docs/hosted-publication.md) cover
 separate operations. Neither offline compilation nor a registry image
@@ -8,6 +8,14 @@ establishes live readiness. Before the selected writes, verify the integrated
 probe and its caller/thread binding, PostgreSQL managed-identity/TLS approach,
 target, cost and applicable full what-if. Verify actual Azure access before
 sending workflow traffic. The local synthetic probe is not a deployable host.
+
+The dedicated application and Foundry candidate have recorded deployment
+and live evidence; use the [single acceptance table](../docs/parity-matrix.md#acceptance-tracker)
+for their actual sources, versions and remaining limits. The initial
+foundation and pilot notes below retain their historical context. They are
+not instructions to provision another group, rerun earlier operations or
+release the current unverified ORS-009 fix. No deployment or live test is
+authorized by this documentation update.
 
 Use one authorized cloud-write operator and the already authenticated Azure
 CLI principal. Do not sign in for another person, switch the shared CLI
@@ -206,6 +214,11 @@ route for recovery. These payloads do not authorize grants or activation;
 retain the per-user persona provisioning and selected publication procedures.
 
 ### Shortest isolated live-probe sequence
+
+**Historical first-publication design notes.** The following text preserves
+the initial candidate's unresolved staging dependencies, not the current
+deployment status. Use the [application runbook](applications.md) for a
+separately authorized release and the acceptance table for verified outcomes.
 
 The steps below are **not yet executable end to end**: the exact integrated
 source and image must first be verified and handed over, and the application,

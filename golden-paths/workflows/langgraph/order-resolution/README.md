@@ -5,11 +5,14 @@ Resolution journey with native LangGraph execution. It is a sibling of the
 accepted MAF reference, not a second MAF host or a shared Factory runtime.
 Refunds, replacements, orders and payment projections are synthetic.
 
-**Integration candidate, not an accepted deployment.** The root documentation,
-packaging and CI are being integrated with independently owned runtime, API,
-Studio, infrastructure and verification workstreams. Expected behavior in the
-[parity matrix](docs/parity-matrix.md) is not evidence that a scenario passed.
-MAF acceptance and its Azure environment do not transfer to this Golden Path.
+**Implemented and deployed POC candidate, not owner-accepted.** The dedicated
+Azure API/Business, Studio and Foundry hosted runtime have recorded deployment
+and live scenario evidence. That evidence does not cover every later source
+change: the current API-side ORS-009 role-denial regression is local evidence,
+not a verified live denial. The [single acceptance table](docs/parity-matrix.md#acceptance-tracker)
+distinguishes current observations, historical results, unverified outcomes
+and Prototype deferrals. PR #70 remains draft and unmerged. MAF acceptance
+and its environment do not transfer to this Golden Path.
 
 ## Entry points
 
@@ -18,6 +21,9 @@ MAF acceptance and its Azure environment do not transfer to this Golden Path.
 | Business outcomes, personas, policy and acceptance | [Business specification](docs/business-specification.md) |
 | Components, state boundaries and topology | [4+1 architecture](docs/architecture.md) |
 | Develop and run scoped local checks | [Development and verification](docs/development.md) |
+| Apply project safeguards without duplicating Factory policy | [Engineering standards](docs/engineering-standards.md) |
+| Select credential-free synthetic checks | [Offline synthetic tests](docs/offline-synthetic-tests.md) |
+| Interpret build inputs, image digests and provenance limits | [Build attestations](docs/build-attestations.md) |
 | Inspect public routes and hosted bindings | [FastAPI technical specification](docs/technical-specification.md) |
 | Compare the two implementations without inheriting evidence | [Parity matrix](docs/parity-matrix.md) |
 | Review Studio journeys and acceptance | [User flow](docs/user-flow.md), [manual testing](verification/manual-testing.md) |
@@ -34,9 +40,11 @@ third-party packages. No runtime import, Docker build context, workspace
 dependency or symlink may require a sibling Golden Path or Factory code.
 Factory documentation links are contributor references, not runtime inputs.
 
-The supported integration targets are Python 3.12 for application tooling,
-Node.js 22 for Studio and PostgreSQL 17 for durable state. Package manifests
-and their checked-in locks own exact dependency versions. Native LangGraph
+The supported targets are Python 3.12 for API/Business tooling, Python 3.13
+for the hosted Linux build and CI, Node.js 22 for Studio and PostgreSQL 17
+for durable state. The hosted manifest also permits Python 3.12; its local
+and Linux locks are separate. [Package manifests and locks](docs/technology-stack.md)
+own exact versions. Native LangGraph
 checkpoints are separate from business cases, approvals, audit and effects;
 neither the browser nor model output is authoritative for these records.
 
@@ -84,11 +92,11 @@ See the parity matrix for scenario-specific acceptance and remaining evidence.
 
 ## Authorized integration scope
 
-This increment selects POC source integration: project-owned documentation,
-standalone packaging, path-specific CI, Factory catalog and evidence records.
-Acceptance requires independent builds and selected synthetic scenario,
-authorization, replay and recovery checks without changing the MAF reference.
-The approved source work does not authorize Azure writes, identity changes,
-live business submissions, merge or deployment. Infrastructure
-declarations are not deployment evidence. Runtime, API, Studio, identity and
-evaluation implementation belong to their respective coordinated workstreams.
+This project owns its implementation, packaging, documentation, CI and
+evidence independently of MAF. The current documentation alignment does not
+authorize Azure writes, identity changes, live submissions or merge.
+Deployment and live checks require their separately scoped operator
+authorization. Use the [release runbook](deployment/applications.md) for
+procedures and the acceptance table for actual outcomes; declarations and
+historical passes are not current release evidence. Preserve the locked MAF
+and Knowledge Agent paths.
