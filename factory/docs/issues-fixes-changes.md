@@ -62,6 +62,20 @@ employee or model call was made. Readiness is not acceptance: citations,
 authorization, own-statement recall and history remain unverified until actual
 persona windows run on this candidate.
 
+A fresh December 20 native retrieval window (two actual delegated requests, no
+retries or mutations, identical request body per question, knowledge-base,
+source and index pins matching before, between and after) repeated the HR pair
+and is recorded in the K05 cells of the same table. Daisy's HR request returned
+two records/references with all three facts and no target error or warning;
+Elvia's returned zero HR records, references and content with no HR-target error
+or warning and zero protected-marker hits under Daisy's same-window positive
+control. This is two of nine matrix cells; the other seven were not executed. It
+is direct native component evidence, not web-route propagation, an agent
+tool-selection grade or K05 acceptance. The window stopped on its model-usage
+guard (retrieval reasoning counters nonzero for Elvia, no model-type activity),
+so zero backend inference is not claimed. K05 stays Partial; no runtime,
+candidate or cloud change is part of this entry.
+
 ## 2026-12-18 - Knowledge Agent native guardrail canaries, history and telemetry integration
 
 Work resumed on the core-web scope (K01-K05 and K07-K09); K06, Primary, Teams,
