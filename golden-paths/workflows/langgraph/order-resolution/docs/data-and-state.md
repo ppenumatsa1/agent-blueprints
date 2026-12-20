@@ -117,8 +117,13 @@ automatically recovered.
 
 The checkpoint connector requests a fresh managed-identity token per connection
 and configures `sslmode=verify-full` with an explicit CA file. Its configuration
-and mocked behavior are locally tested; actual Azure database identity,
-permissions, certificate chain, and connectivity are not yet verified.
+and mocked behavior are locally tested; these facts do not verify the final
+deployed source or its runtime configuration. The bounded December 17 release
+evidence separately observed checkpoint AgentIdentity and API-writer database
+sessions, plus identity mapping and catalog grants. It did not establish client
+hostname verification or observe a Business-reader runtime login. See the
+[canonical release evidence](../deployment/applications.md#december-17-native-summary-candidate)
+for the observation scope and limits.
 Schema setup is an independent administrative operation; normal connections do
 not run migrations. Checkpoint retention and production recovery remain
 unverified.
