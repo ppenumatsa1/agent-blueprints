@@ -310,8 +310,8 @@ than 30 seconds. Warm it with a read, use timeouts of at least 120 seconds,
 and never resend a write after a 503 or a timeout.
 
 Remove the access when the acceptance window ends unless the plan keeps it.
-Preview first; revoke removes only the test client's entry, needs no
-enrollment check, and preserves everything else:
+Preview first; revoke removes only the test client's entry without requiring
+the operator to hold `Workflow.User`, and preserves everything else:
 
 ```powershell
 .\deployment\configure-test-client-preauthorization.ps1 @TestClientTarget -Revoke

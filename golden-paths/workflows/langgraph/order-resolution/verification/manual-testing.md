@@ -144,11 +144,12 @@ scopes still returns all three, so it cannot produce the token the
 missing-scope row needs. That check is deferred to the Prototype maturity
 until a separately authorized narrower pre-authorization or a dedicated test
 client exists. Do not substitute a malformed-handle denial, a role-based
-denial, or another check for missing-scope evidence. A role-based denial, where
-an enrolled user whose role cannot decide the case attempts the decision in
-Studio, needs no test-client access. Record it as its own result and never
-report it as the missing-scope check. The basic ORS-004 row does not cover
-concurrent, overlapping, changed-payload, or pre-completion replays.
+denial, or another check for missing-scope evidence. For the separate POC
+`ORS-009` role-boundary check, preserve Alice's existing restricted role and
+approved grants. Record an API 403, `decision_denied` audit, unchanged pending
+case and zero effects only if observed. Hidden Studio controls are UI evidence,
+not an API decision attempt. The basic `ORS-004` row does not cover concurrent,
+overlapping, changed-payload, or pre-completion replays.
 
 Never resend after a 503 or a timeout, mint a replacement key, or replay an
 unknown case. Reconcile through a read of the original case and read-only

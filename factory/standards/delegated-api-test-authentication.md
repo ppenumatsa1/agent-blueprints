@@ -94,9 +94,10 @@ Stop and ask for authorization instead of proceeding when any of these apply:
   without an approval scope, therefore requires a separately authorized,
   temporary narrower pre-authorization or a dedicated test client. Defer it
   until that authorization exists. A role-based denial, where an enrolled user
-  whose role cannot decide the case attempts the decision, needs no extra
-  authorization. Record the two denials as separate results and never report
-  a malformed handle or a role-based denial as missing-scope evidence.
+  whose role cannot decide the case attempts the decision, does not require
+  changing the test-client authorization or the user's grants. Record the two
+  denials separately. Neither a malformed handle nor a role-based denial is
+  missing-scope evidence.
 - A first call after idle can fail by client timeout while the replica starts.
   The warm-up read and a timeout of at least 120 seconds avoid that without
   retrying a write.

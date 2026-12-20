@@ -683,6 +683,24 @@ Current dispositions, evidence limits and remaining work are maintained
 only in the [LangGraph acceptance tracker](../../golden-paths/workflows/langgraph/order-resolution/docs/parity-matrix.md#acceptance-tracker).
 No new gates were added.
 
+### December 20 LangGraph delegated API test authentication
+
+Studio cannot repeat an idempotency key. The
+[delegated API test authentication standard](../standards/delegated-api-test-authentication.md)
+and [LangGraph procedure](../../golden-paths/workflows/langgraph/order-resolution/deployment/applications.md#authorize-the-azure-cli-as-the-delegated-api-test-client)
+use a named client, the API's own scopes, a read-only preview, explicit apply,
+exact readback and scoped revoke. The existing LangGraph infrastructure job
+runs the reconciler's offline fixture; this adds no maturity gate.
+
+The authorized live change added exactly one Azure CLI pre-authorization
+entry. Readback found other API settings, grants, role assignments and
+owners unchanged; a later preview was a no-op. No service principal,
+downstream permission or persona change was made. Requesting fewer scopes
+still returned all authorized scopes; missing-scope testing is separate
+from role denial. The first delegated GET after idle timed out without a
+write. Live case results and evidence boundaries belong in the
+[single acceptance tracker](../../golden-paths/workflows/langgraph/order-resolution/docs/parity-matrix.md#acceptance-tracker).
+
 ### December 17 tenant-bound persona provisioning
 
 Read-only live probes found that `az ad` rejects `--subscription` and that
