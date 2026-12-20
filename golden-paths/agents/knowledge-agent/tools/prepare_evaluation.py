@@ -11,7 +11,7 @@ if TYPE_CHECKING:
     from azure.ai.projects.models import TestingCriterionAzureAIEvaluator
     from openai.types.eval_create_params import DataSourceConfigCustom
 
-type Profile = Literal["quality", "persona_relevance", "safety"]
+type Profile = Literal["quality", "persona_relevance", "safety", "tool_call_accuracy", "agentic"]
 
 PERSONA_RELEVANCE_EVALUATOR = "knowledge_agent_persona_relevance"
 PERSONA_RELEVANCE_VERSION: Literal["1", "2"] = "2"
@@ -124,11 +124,11 @@ def evaluation_definition(
 ) -> EvaluationDefinition:
     fields: tuple[str, ...] = ("query", "response")
     criteria: list[TestingCriterionAzureAIEvaluator] = []
-    if profile in ("quality", "persona_relevance"):
+    if profile in ("quality", "persona_relevance", "tool_call_accuracy", "agentic"):
         if not judge_deployment or not re.fullmatch(
             r"[a-zA-Z0-9][a-zA-Z0-9_.-]*", judge_deployment
         ):
-            raise ValueError("Quality requires the exact deployed judge model name.")
+            raise ValueError("Evaluation requires the exact deployed judge model name.")
     if profile == "persona_relevance":
         fields += ("expected_behavior",)
         criteria.append(
@@ -180,17 +180,90 @@ def evaluation_definition(
                     "data_mapping": {"query": "{{item.query}}", "response": "{{item.response}}"},
                 }
             )
+    elif profile == "tool_call_accuracy":
+        fields = ("query", "tool_definitions", "tool_calls")
+        criteria.append(
+            {
+                "type": "azure_ai_evaluator",
+                "name": "tool_call_accuracy",
+                "evaluator_name": "builtin.tool_call_accuracy",
+                "initialization_parameters": {
+                    "deployment_name": judge_deployment,
+                    "threshold": 4,
+                },
+                "data_mapping": {
+                    field: "{{item." + field + "}}"
+                    for field in ("query", "tool_definitions", "tool_calls")
+                },
+            }
+        )
+    elif profile == "agentic":
+        fields = ("query", "response", "tool_definitions")
+        for name in ("task_adherence", "intent_resolution"):
+            criteria.append(
+                {
+                    "type": "azure_ai_evaluator",
+                    "name": name,
+                    "evaluator_name": f"builtin.{name}",
+                    "initialization_parameters": {
+                        "deployment_name": judge_deployment,
+                        "threshold": 4,
+                    },
+                    "data_mapping": {
+                        field: "{{item." + field + "}}"
+                        for field in ("query", "response", "tool_definitions")
+                    },
+                }
+            )
     else:
         raise ValueError("Unknown evaluation profile.")
 
     fields = ("case_id", *fields)
+    properties: dict[str, object] = {field: {"type": "string"} for field in fields}
+    if profile == "tool_call_accuracy":
+        properties.update(
+            {
+                "query": {
+                    "anyOf": [
+                        {"type": "string"},
+                        {"type": "array", "items": {"type": "object"}},
+                    ]
+                },
+                "tool_definitions": {
+                    "type": "array",
+                    "items": {"type": "object"},
+                    "minItems": 1,
+                },
+                "tool_calls": {"type": "array", "items": {"type": "object"}},
+            }
+        )
+    elif profile == "agentic":
+        properties.update(
+            {
+                "query": {
+                    "type": "array",
+                    "items": {"type": "object"},
+                    "minItems": 1,
+                },
+                "response": {
+                    "type": "array",
+                    "items": {"type": "object"},
+                    "minItems": 1,
+                },
+                "tool_definitions": {
+                    "type": "array",
+                    "items": {"type": "object"},
+                    "minItems": 1,
+                },
+            }
+        )
     return {
         "name": f"knowledge-agent-phase-1-{profile}",
         "data_source_config": {
             "type": "custom",
             "item_schema": {
                 "type": "object",
-                "properties": {field: {"type": "string"} for field in fields},
+                "properties": properties,
                 "required": list(fields),
                 "additionalProperties": False,
             },
@@ -206,6 +279,10 @@ def main() -> None:
     quality.add_argument("--judge-deployment", required=True)
     persona = profiles.add_parser("persona_relevance")
     persona.add_argument("--judge-deployment", required=True)
+    tool_calls = profiles.add_parser("tool_call_accuracy")
+    tool_calls.add_argument("--judge-deployment", required=True)
+    agentic = profiles.add_parser("agentic")
+    agentic.add_argument("--judge-deployment", required=True)
     profiles.add_parser("persona_relevance_evaluator")
     profiles.add_parser("safety")
     args = parser.parse_args()

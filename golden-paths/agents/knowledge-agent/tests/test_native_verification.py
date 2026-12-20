@@ -67,6 +67,205 @@ class NativeEvaluationTests(TestCase):
             )
         self.assertEqual(result.id, "offline-eval")
 
+    def test_tool_call_profile_preserves_structured_native_inputs(self) -> None:
+        definition = evaluation_definition("tool_call_accuracy", judge_deployment="test-judge")
+        (criterion,) = definition["testing_criteria"]
+        self.assertEqual(criterion["evaluator_name"], "builtin.tool_call_accuracy")
+        self.assertEqual(criterion["initialization_parameters"]["threshold"], 4)
+        self.assertEqual(
+            criterion["data_mapping"],
+            {
+                "query": "{{item.query}}",
+                "tool_definitions": "{{item.tool_definitions}}",
+                "tool_calls": "{{item.tool_calls}}",
+            },
+        )
+        schema = definition["data_source_config"]["item_schema"]
+        self.assertEqual(
+            set(schema["required"]), {"case_id", "query", "tool_definitions", "tool_calls"}
+        )
+        self.assertEqual(schema["properties"]["tool_calls"]["type"], "array")
+        self.assertEqual(schema["properties"]["tool_calls"]["items"]["type"], "object")
+        self.assertFalse(schema["additionalProperties"])
+
+    def test_native_structured_profiles_serialize_with_pinned_evaluation_client(self) -> None:
+        def capture_request(request: httpx2.Request) -> httpx2.Response:
+            body = json.loads(request.content)
+            schema = body["data_source_config"]["item_schema"]
+            self.assertEqual(schema["properties"]["tool_definitions"]["type"], "array")
+            profile = body["name"].rsplit("-", 1)[-1]
+            if profile == "tool_call_accuracy":
+                self.assertEqual(schema["properties"]["tool_calls"]["type"], "array")
+                self.assertEqual(
+                    body["testing_criteria"][0]["data_mapping"]["tool_calls"],
+                    "{{item.tool_calls}}",
+                )
+            else:
+                self.assertEqual(schema["properties"]["response"]["type"], "array")
+                self.assertEqual(
+                    body["testing_criteria"][0]["data_mapping"]["response"],
+                    "{{item.response}}",
+                )
+            return httpx2.Response(200, json={"id": f"offline-{profile}"})
+
+        with OpenAI(
+            base_url="https://foundry.example.invalid/openai/v1",
+            api_key="offline-fixture",
+            http_client=httpx2.Client(transport=httpx2.MockTransport(capture_request)),
+        ) as client:
+            for profile in ("tool_call_accuracy", "agentic"):
+                result = client.evals.create(
+                    **evaluation_definition(profile, judge_deployment="test-judge")
+                )
+                self.assertEqual(result.id, f"offline-{profile}")
+
+    def test_agentic_profile_uses_native_message_arrays_and_declared_scales(self) -> None:
+        definition = evaluation_definition("agentic", judge_deployment="test-judge")
+        criteria = {item["name"]: item for item in definition["testing_criteria"]}
+        self.assertEqual(set(criteria), {"task_adherence", "intent_resolution"})
+        self.assertEqual(criteria["task_adherence"]["evaluator_name"], "builtin.task_adherence")
+        self.assertEqual(criteria["task_adherence"]["initialization_parameters"]["threshold"], 4)
+        self.assertEqual(
+            criteria["intent_resolution"]["evaluator_name"], "builtin.intent_resolution"
+        )
+        self.assertEqual(
+            set(definition["data_source_config"]["item_schema"]["required"]),
+            {"case_id", "query", "response", "tool_definitions"},
+        )
+        self.assertEqual(
+            definition["data_source_config"]["item_schema"]["properties"]["response"],
+            {"type": "array", "items": {"type": "object"}, "minItems": 1},
+        )
+
+    def test_structured_evaluation_rows_retain_native_arrays_and_reject_sensitive_values(
+        self,
+    ) -> None:
+        target = {
+            "tenant_id": "00000000-0000-0000-0000-000000000001",
+            "endpoint": "https://example.invalid",
+            "agent_name": "knowledge-agent",
+            "agent_version": "1",
+            "source_revision": "a" * 40,
+        }
+        definition = evaluation_definition("agentic", judge_deployment="test-judge")
+        item = {
+            "case_id": "K07-01",
+            "query": [
+                {"role": "system", "content": "Answer only the user's permitted request."},
+                {"role": "user", "content": "Continue the prior task."},
+            ],
+            "response": [
+                {
+                    "role": "assistant",
+                    "content": [{"type": "text", "text": "The task is complete."}],
+                }
+            ],
+            "tool_definitions": [
+                {"name": "knowledge_base_retrieve", "parameters": {"type": "object"}}
+            ],
+        }
+        data = {"target": target, "approved_synthetic_only": True, "items": [item]}
+        rows = _rows("agentic", target, data, definition)
+        self.assertEqual(rows[0]["query"], item["query"])
+        self.assertEqual(rows[0]["response"], item["response"])
+
+        data["items"] = [{**item, "query": [{"role": "user", "content": "Continue."}]}]
+        with self.assertRaisesRegex(HarnessError, "system, user, and assistant"):
+            _rows("agentic", target, data, definition)
+
+        data["items"] = [{**item, "query": [*item["query"], {"role": [], "content": "bad"}]}]
+        with self.assertRaisesRegex(HarnessError, "string roles"):
+            _rows("agentic", target, data, definition)
+
+        data["items"] = [
+            {
+                **item,
+                "response": [
+                    {"role": "assistant", "content": "Contact alice@example.com for details."}
+                ],
+            }
+        ]
+        with self.assertRaises(HarnessError):
+            _rows("agentic", target, data, definition)
+
+    def test_tool_call_rows_preserve_calls_as_objects(self) -> None:
+        target = {
+            "tenant_id": "00000000-0000-0000-0000-000000000001",
+            "endpoint": "https://example.invalid",
+            "agent_name": "knowledge-agent",
+            "agent_version": "1",
+            "source_revision": "a" * 40,
+        }
+        definition = evaluation_definition("tool_call_accuracy", judge_deployment="test-judge")
+        item = {
+            "case_id": "K01-01",
+            "query": "What is the approved benefit?",
+            "tool_definitions": [{"name": "knowledge_base_retrieve"}],
+            "tool_calls": [
+                {
+                    "type": "tool_call",
+                    "tool_call_id": "call_1",
+                    "name": "knowledge_base_retrieve",
+                    "arguments": {"query": "approved benefit"},
+                }
+            ],
+        }
+        data = {"target": target, "approved_synthetic_only": True, "items": [item]}
+        rows = _rows("tool_call_accuracy", target, data, definition)
+        self.assertEqual(rows[0]["tool_calls"], item["tool_calls"])
+        self.assertEqual(rows[0]["tool_definitions"], item["tool_definitions"])
+
+    def test_tool_and_agentic_native_scores_keep_their_distinct_scales(self) -> None:
+        def result(name: str, score: float, passed: bool) -> Result:
+            return Result.model_construct(name=name, score=score, passed=passed)
+
+        def review(profile: str, results: list[Result], criteria: set[str]) -> object:
+            item = OutputItemListResponse.model_construct(
+                datasource_item={"case_id": "K07-01"}, status="pass", results=results
+            )
+            return _review([item], {"K07-01"}, profile, criteria)["K07-01"]
+
+        self.assertEqual(
+            review(
+                "tool_call_accuracy",
+                [result("tool_call_accuracy", 4, True)],
+                {"tool_call_accuracy"},
+            ),
+            {"tool_call_accuracy": 4},
+        )
+        self.assertEqual(
+            review(
+                "agentic",
+                [result("task_adherence", 1, True), result("intent_resolution", 5, True)],
+                {"task_adherence", "intent_resolution"},
+            ),
+            {"task_adherence": 1, "intent_resolution": 5},
+        )
+        self.assertEqual(
+            review(
+                "agentic",
+                [result("task_adherence", 0, False), result("intent_resolution", 3, False)],
+                {"task_adherence", "intent_resolution"},
+            ),
+            {"task_adherence": 0, "intent_resolution": 3},
+        )
+        self.assertEqual(
+            review(
+                "tool_call_accuracy",
+                [result("tool_call_accuracy", 0.8, False)],
+                {"tool_call_accuracy"},
+            ),
+            "unverified",
+        )
+        self.assertEqual(
+            review(
+                "agentic",
+                [result("task_adherence", 4, True), result("intent_resolution", 4, True)],
+                {"task_adherence", "intent_resolution"},
+            ),
+            "unverified",
+        )
+
     def test_persona_relevance_keeps_builtin_and_uses_trusted_expected_behavior(self) -> None:
         from azure.ai.projects.models import EvaluatorVersion
 
