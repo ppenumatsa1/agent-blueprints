@@ -23,6 +23,33 @@ observed. Directly related runbook, architecture and verification references
 now point to that single tracker. PR [#71](https://github.com/ppenumatsa1/agent-blueprints/pull/71)
 remains draft and unmerged.
 
+### Selected source and evaluation-tooling candidate
+
+Integrated three Web/Eval-owned changes, each selected by the coordinator after
+a closed baseline diagnostic, as one narrow evaluated candidate, not a
+native-memory repair. An instruction exception lets the agent answer a question
+about what the user themselves said earlier in the same conversation without
+retrieval; every other factual question still requires retrieval. A web guard
+returns no citation links when the current turn has absent or zero native
+grounding, so a no-tool answer or a later history turn cannot carry a forged
+allowlisted annotation; nonempty grounding still does not prove claim-to-source
+binding, and valid grounded citations are unchanged. Native `tool_call_accuracy`,
+`agentic` and answer-only `answer_quality` evaluation profiles were added to the
+existing preparation/runner tools and tests, and the K07 exit bar was clarified
+to same-session return, recall and foreign-web denial (reset and revocation
+depth stay deferred).
+
+The baseline that motivated the instruction exception: a seed turn returned
+17 native characters with no retrieval call, and the recall turn on the same
+conversation returned 42 native characters, one completed whitespace retrieval
+output and the application's 57-character fallback. This shows the wrong
+mandatory-retrieval route for own-statement recall, not the raw native answer
+or the underlying memory cause; late UI capture and event-tail completeness
+remain unverified. Checks on the integrated tree: 203 synthetic tests, Ruff
+check/format (44 files) and strict mypy (21 source files) passed. No agent
+version, runtime candidate or cloud change is part of this entry; live
+acceptance of the candidate is separate.
+
 ## 2026-12-18 - Knowledge Agent native guardrail canaries, history and telemetry integration
 
 Work resumed on the core-web scope (K01-K05 and K07-K09); K06, Primary, Teams,
