@@ -5,10 +5,12 @@ candidate and which parts of it have evidence. It is not an acceptance result,
 a deployment procedure or an authorization to change anything. The
 [consolidated core acceptance report](../verification/core-acceptance-report.md)
 holds case results; the [delivery plan](delivery-plan.md) is the approved scope.
-Primary-user acceptance, Teams, Voice and long-term memory are explicitly
-**deferred**, not passed or failed. Employee A/B short-term conversation
-continuity, visible history, reset and isolation remain selected. MAF/LangGraph
-are not part of this Golden Path.
+Daisy, Elvia and Primary/Admin are selected for the current POC. K07
+short-term continuity within the same valid signed-in session, visible history,
+reset and owner isolation remain in scope; long-term memory and persistence
+across sign-out/sign-in are deferred. Teams and Voice remain preserved
+follow-on work, not passed or failed. MAF/LangGraph are not part of this Golden
+Path.
 
 How to read the diagrams:
 
@@ -274,13 +276,17 @@ the whole observed candidate batch and are not reassigned to one request.
 Evidence kinds: **actual** (signed-in employee on the served or isolated web),
 **component** (administrative or direct service check), **synthetic** (offline
 tests), **docs** (first-party contracts), **historical** (earlier head).
+The table below is a historical evidence snapshot; its statuses are not current
+acceptance claims. The current case-by-case POC status, evidence and next action
+are maintained only in the
+[five-column core acceptance table](../verification/core-acceptance-report.md#result-at-a-glance).
 
 | Path | Best evidence | Status |
 | --- | --- | --- |
 | Entra sign-in and delegated listing | Actual on the tracing candidate: A saw HR only; B saw Finance and Operations only. All six expected fixture names matched the approved site, without extras; Operations library-path confinement remains unverified | Observed; this is not retrieval acceptance |
 | Delegated agent call and answer | A literal K01 passed on bdc; later `7ed11ed` fresh2 Finance passed 7/7 monetary relationships and 7/7 continued rows/reconciliation against its preexisting oracle. Historical Operations 429 and later unknown delivery remain distinct | Selected HR/Finance functional flows passed; Operations and new-answer native evaluator scores remain unverified |
 | Original-item native citation links | A's bdc K01 opened both exact HR originals. Actual `7ed11ed` fresh2 rendered three native anchors and B clicked/opened both exact Finance originals with source values checked | **Bounded HR and selected Finance functional/original-link flows passed**; Operations and full case acceptance remain unverified |
-| Per-employee native ACL | Direct IQ has same-text A-HR positive/B-HR zero and B-Finance/Operations positives/A-Finance/Operations zeros. Sequential component requests, not web propagation; the B Operations non-target Finance warning remains unknown and its output cap limits completeness | Bounded direct-IQ controls observed; full K05 remains partial for web propagation and selected context/revocation/other checks. Primary deferred. Harness Responses=0 does not imply zero backend reasoning; see the report's observed reasoning-token caveat |
+| Per-employee native ACL | Direct IQ has same-text A-HR positive/B-HR zero and B-Finance/Operations positives/A-Finance/Operations zeros. Sequential component requests, not web propagation; the B Operations non-target Finance warning remains unknown and its output cap limits completeness | Bounded direct-IQ controls observed; full K05 remains partial for web propagation and selected context/revocation/other checks. Primary/Admin's selected web outcomes remain unverified. Harness Responses=0 does not imply zero backend reasoning; see the report's observed reasoning-token caveat |
 | Conversation continuity, reset, owner isolation | Historical continuity/native same-ID results remain bounded. Actual fresh2 B-owner history GET retained the exact current question/answer, oldest-first order and all three per-turn original hrefs without another Ask or reset | Current-session rendering observed, not both-user follow-up/reset/isolation. Historical foreign-ID follow-up's unclassified 4xx remains inconclusive; native-client reads did not test the web session |
 | Guardrails | Direct model input filtering and historical benign-answer safety scores observed. A later single operator-agent request returned HTTP 400 `content_filter`/`ContentFiltered`, jailbreak filtered, without generation; mild control completed without an intervention | Bounded serving-agent **input** intervention observed, not employee/web or distinct agent-policy proof. Tool-response interception remains unverified; listed indirect blocking is false |
 | Observability | Actual `7ed11ed` fresh2 stored one parent/two children, three exact-correlated fixed logs, eight numeric aggregate metrics and clean scoped 14-record classic/content-table counts; historical1492 retained separately | Bounded successful-turn storage/privacy passed. Aggregate metrics are not per-request; attribution needs runtime pin plus exclusive ledger. Real error-path, other cases and unqueried surfaces remain unverified |

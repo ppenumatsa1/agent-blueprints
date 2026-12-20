@@ -2,10 +2,15 @@
 
 ## Current boundary
 
-The [delivery plan](delivery-plan.md) selects the current core-web milestone:
-K01-K05/K07-K09, with K06/Teams/Voice deferred until web acceptance and
-stabilization. Preserve their implementation and findings; deferral is not a
-waiver or pass. No live deployment is accepted. Do not disable/exclude
+The [delivery plan](delivery-plan.md) selects the current POC scope: Daisy,
+Elvia and Primary/Admin for K01-K05/K07-K09. K07 same-valid-session
+short-term continuity, recall, reset and owner isolation remain selected;
+long-term memory and persistence across sign-out/sign-in are deferred.
+K06/Teams/Voice are deferred until web acceptance and stabilization. Preserve
+their implementation and findings; deferral is not a waiver or pass. Current
+case status is maintained only in the
+[five-column core acceptance table](../verification/core-acceptance-report.md#result-at-a-glance).
+No current POC acceptance is inferred from this operations guide. Do not disable/exclude
 Conditional Access, substitute Blob/remote SharePoint, change host/SKU/region,
 or weaken per-user authorization
 to make a check green. Preserve unrelated environments, CLI defaults, consent

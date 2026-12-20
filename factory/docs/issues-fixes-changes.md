@@ -5,6 +5,24 @@ Past targets, commands, and statements of pending work describe their original
 scope. They are not current instructions, authorization, or gate results.
 See the [master checklist](master-checklist.md#current-work) for current work.
 
+## 2026-12-20 - Knowledge Agent core POC scope and acceptance tracker
+
+The approved resumed POC scope includes Daisy, Elvia and Primary/Admin for
+K01-K05 and K07-K09. K07 same-valid-session short-term continuity, recall,
+reset and owner isolation remain selected. Only long-term memory,
+sign-out/sign-in persistence and K06 Teams/Voice are deferred. Primary/Admin
+replaces the previously deferred Primary scope; private identity configuration
+is not recorded here.
+
+Replaced the current summary in the
+[core acceptance report](../../golden-paths/agents/knowledge-agent/verification/core-acceptance-report.md#result-at-a-glance)
+with the owner's five-column K01-K09 table. It preserves partial, failed,
+component and historical outcomes without promoting them; current Primary
+business outcomes and remaining web/native checks are still unverified until
+observed. Directly related runbook, architecture and verification references
+now point to that single tracker. PR [#71](https://github.com/ppenumatsa1/agent-blueprints/pull/71)
+remains draft and unmerged.
+
 ## 2026-12-18 - Knowledge Agent native guardrail canaries, history and telemetry integration
 
 Work resumed on the core-web scope (K01-K05 and K07-K09); K06, Primary, Teams,

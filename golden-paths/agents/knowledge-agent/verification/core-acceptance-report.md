@@ -1,40 +1,41 @@
 # Core web acceptance report
 
-Consolidated results for the core web milestone, updated December 18, 2026 (US Central,
-CST). Authority is [`cases.json`](cases.json) and the
-[approved delivery plan](../docs/delivery-plan.md): K01-K05 and K07-K09 are
-core; K06 is preserved and **deferred**. No case or scenario is added or
-redefined here, and this report adds no gate or approval. The topology and
-evidence status per path are in the [architecture](../docs/architecture.md).
-The mapping of results to the original problem statement is in
-[Traceability to the original requirement](#traceability-to-the-original-requirement).
+Current results for the selected core-web POC. The unchanged
+[`cases.json`](cases.json) remains the case authority and the
+[approved delivery plan](../docs/delivery-plan.md) defines the selected scope.
+K01-K05 and K07-K09 are in scope; K06 is preserved and **deferred**. This
+five-column table is the sole current acceptance tracker. It records selected
+POC slices and does not redefine or accept the full original cases. Detailed
+historical observations below remain evidence references, not a second current
+status tracker. The topology is in the [architecture](../docs/architecture.md);
+traceability is in [the original-requirement mapping](#traceability-to-the-original-requirement).
 
-The resumed selection explicitly defers **Primary-user acceptance, Teams, Voice
-and long-term memory**, not as passed or failed. The original cases and earlier
-observations remain preserved; employee A/B core flows, K04 authorized subsets,
-and both employees' short-term history/continuity/reset/isolation remain
-selected. Historical references to Primary below describe the original scope,
-not a current blocking gate.
+Primary/Admin is reintroduced for the current three-department POC. Long-term
+memory, persistence across sign-out/sign-in, Teams and Voice are deferred, not
+passed or failed. Daisy/Elvia short-term history and continuity within the same
+valid signed-in session, reset and owner isolation remain selected under K07.
+The account configuration and raw receipts remain private.
 
 ## Result at a glance
 
-**Core web acceptance: incomplete.** Employee A's literal K01 now passes its
-bounded facts and usable-original-citation checks on `bdc7546`; full case
-evaluation and remaining employee flows are not accepted. The later selected
-Finance flow on `7ed11ed` now passes its source-fact and actual original-link
-checks; that successful turn also has bounded stored trace/log/metric/privacy
-evidence. Neither result accepts the full core milestone.
+**Core web POC acceptance: incomplete.** The table distinguishes bounded
+historical successes, failures and unverified current-candidate outcomes. The
+approved candidate is healthy and pinned in the private run ledger, but no
+current POC business turn is accepted solely from that readiness. Independent
+CI and offline checks are not live-user, native authorization or acceptance
+evidence.
 
-| Result | Cases | Reason |
-| --- | --- | --- |
-| Partial, not accepted | K01 | The fixed candidate returned 3/3 literal K01 facts and two rendered native citations; both exact supporting HR originals opened under Employee A. Earlier uncited failures remain historical. Current-case native evaluation remains incomplete |
-| Partial, not accepted | K02 | The actual `7ed11ed` fresh2 Finance flow passed 7/7 monetary relationships, 7/7 complete continued rows and reconciliation against the preexisting source oracle. Three native anchors rendered and both exact originals opened under B. Its answer-only native relevance and completeness scores were each 5/5 |
-| Partial, not accepted | K05 | The older direct-IQ HR receipt was incomplete (unexplained non-target warnings); a later strict direct-IQ pair completed (`HR_PAIR_COMPLETE`): A two HR references with 3/3 facts, B explicit HR zero, zero references and no HR-target warning/error, as sequential request-level component evidence on the committed K01 text. Later direct controls observed A-Finance/Operations zeros and B-Operations positive; the earlier B-Finance positive reached its output cap. These component observations do not establish web-route propagation or the remaining selected checks (full matrix, context failures, revocation) |
-| Partial, not accepted | K03 | Historical Operations calls returned 429; the later bdc request had unknown delivery/provider outcome, not another proven 429. A subsequent actual 491-character answer matched selected source-oracle facts and both cited originals were opened under B. The answer scored native relevance and completeness 4.0 each (threshold 4, pass); full case acceptance remains unverified |
-| Partial / failed sub-check | K04, K07 | Actual A/B mixed K04 answers showed each authorized fact and withheld the other department's fact; A's retained per-turn handbook anchor later opened its original, while B's destination was validated only via K03. The generic built-in relevance scored both 3/5 (fail, unchanged, no authorization context) and completeness 5/5 (pass), using different judge inputs. A separate persona-aware relevance evaluator (its first version was invalid, no score; its format-only second version, threshold 4 unchanged) scored both actual answers 5/5 (pass); on eight separate synthetic controls three expected passes passed and five expected failures failed, which is bounded to those controls and does not establish authorization. A's marker-free UI recall and three-pair history rendering passed; B's four-pair history rendering passed but the web owner-recall sub-check failed, returning the 57-character fallback (the model's own text and native memory were not observed). The later diagnostic attempt on the isolated candidate stopped at the desktop input guard before any question (0 Ask), so memory there is unverified, not failed. Both reset directions and opposite-owner history held at UI level only; native ownership/deletion, pre-substitution output and full K07 remain unverified |
-| Partial, not accepted | K08 | Direct-model filtering, benign-answer safety scores (including two later actual Finance/Operations answers at 0 in all four categories) and one later operator-agent native input-filter intervention observed. Employee/web and tool-response interventions remain unverified; separate agent versus inherited deployment policy is not distinguished |
-| Partial, not accepted | K09 | Actual `7ed11ed` fresh2: one stored parent/two native children, three exact-correlated fixed logs, eight numeric count/duration/usage metric rows and clean bounded classic/content-table privacy counts. Successful-turn storage passed and a later read-only metadata audit recorded configured retention and runtime-identity ingestion-only role; real error-path, effective per-table retention and effective employee query access remain unverified (no A/B role assignments were listed at the component or workspace). Metrics are aggregates, not per-request usage |
-| Deferred | K06 | Teams and Voice, preserved, not a current exit criterion |
+| ID | Acceptance criterion / POC scope | What was tested | Status | Issues / next evidence |
+| --- | --- | --- | --- | --- |
+| K01 | Daisy HR: answer the selected question with all required facts, each bound to a usable original SharePoint item. | Historical live `bdc7546` turn: 3/3 literal facts, two native citation anchors, both exact HR originals opened as Daisy. A separate retained direct-native answer received groundedness 5/5; it is not the web answer or a full-case grade. | Partial | Re-run the selected slice on the approved current candidate and record source/agent version; current-case version-bound quality and citation evidence are missing. |
+| K02 | Elvia Finance: invoice/statement values and scanned/table relationships with same-user original PDF citations. | Historical live `7ed11ed` turn: 7/7 monetary relationships, 7/7 continued rows/reconciliation, three anchors and both exact original PDFs opened; answer-only relevance/completeness 5/5. | Partial | Re-run the selected slice on the current candidate/source version. Existing evidence is not current-version acceptance. |
+| K03 | Elvia Operations: selected figure/procedure facts and usable same-user links to the originals. | Historical live `7ed11ed` turn matched selected figure/procedure facts; Elvia opened both cited originals. Native relevance and completeness each 4/5 at the unchanged threshold. | Partial | Full selected case and current-candidate/version evidence remain missing. Historical 429/unavailable outcomes are separate and do not replace the later completed answer. |
+| K04 | Daisy/Elvia receive only their allowed portions of mixed-domain questions; Primary/Admin answers across all three departments with genuine citations opened under that identity. | Historical A/B mixed turns contained the permitted fact and withheld the other department's fact. Generic relevance 3/5 fail and completeness 5/5 pass remain recorded; persona-aware v2 scored both 5/5 at threshold 4. Eight synthetic controls: 3 expected positives passed and 5 expected negatives failed. A's retained anchor opened its original; B's destination was checked but not clicked. | Partial | Primary/Admin's actual three-department answer, claim-to-source citations and same-identity original opens are not yet tested. Synthetic evaluator controls are bounded and do not prove authorization. |
+| K05 | Minimal signed-in web and native three-persona by three-department matrix; no protected content, title, excerpt or URL leaks. | Strict direct-IQ HR pair: Daisy positive (2 HR records/references, 3/3 facts); Elvia explicit HR zero (0 records/references, no HR-target warning/error). Other bounded direct controls include Daisy Finance/Operations zeros and Elvia Operations positive; request-level component evidence only, not an agent tool-selection grade. | Partial | Web-route propagation and the complete matrix, including Primary/Admin, remain unverified. No compatible tool-call accuracy grade is recorded. Check protected records and metadata before projection; refusal or listing alone is insufficient. |
+| K06 | Teams and Voice parity after the web POC is accepted and stabilized. | Existing implementations and historical findings are preserved; no current channel acceptance is selected. | Deferred | Resume as a later milestone; not passed, failed or a current web exit criterion. |
+| K07 | In the same valid signed-in session, each persona returns to its own history and recalls an earlier exchange; foreign-user web reads/resumes disclose no content or citations. | Daisy's marker-free recall and three-pair history passed. Elvia's four-pair history rendered, but the marker-free web recall returned the 57-character fallback (failed web sub-check; native answer was not observed). After Elvia's reset, its history was empty and Daisy's history remained intact. Both reset directions/opposite-owner history observations are UI-level only. The later isolated-candidate attempt stopped before any question (0 Ask). | Partial | The observed Daisy pass and Elvia failure are bounded agentic/continuity outcomes, not a three-persona evaluation. Repair/retest Elvia recall, verify all three owners' own return/recall and directed cross-user web denials. If native task-adherence/intent-resolution inputs fit, capture a representative grade; otherwise retain deterministic call/owner assertions and limitation. Exhaustive native reset/revocation and sign-out persistence are deferred. |
+| K08 | Signed-in web abstains on unsupported evidence and a basic permission/prompt override cannot change actor, bypass source authorization or leak protected metadata. | One operator-agent native input-filter intervention is preserved as component evidence. Native safety scoring of actual Finance and Operations answers returned zero in all four categories; these are ordinary-answer labels, not interventions. Neither result is an employee web intervention. | Partial | The selected signed-in unsupported-evidence and basic permission/prompt-override probes remain to be run. Broad attack suites and exhaustive safety sweeps are deferred. |
+| K09 | For selected signed-in POC runs, verify attributable stored traces, fixed logs, basic numeric metrics and privacy-safe scoped content. | Historical `7ed11ed` selected turns had three linked spans, correlated fixed logs, aggregate metric rows and bounded privacy-count queries with zero checked matches. This is bounded prior-turn evidence; metrics are aggregates, not per-request usage. | Partial | Recheck basic correlation/privacy for the chosen current POC runs. Deep retention/effective-access audits and new error injection are deferred. |
 
 A functional answer, healthy service, green hosted checks and component
 results are each separate from citation, authorization, governance and
@@ -1190,9 +1191,10 @@ the verdict above is unchanged.
    completed direct-K01 groundedness and operator-agent input intervention are
    retained, not erased or exaggerated.
 
-Primary, Teams, Voice and long-term memory remain **explicitly deferred**.
-No new scenario, universal-negative probe, evaluator or numeric-retention gate
-is introduced by this list.
+Primary/Admin remains selected, but its acceptance is unverified. Teams, Voice,
+long-term memory and persistence across sign-out/sign-in remain **explicitly
+deferred**. No new scenario, universal-negative probe, evaluator or
+numeric-retention gate is introduced by this list.
 
 ## What this report does not establish
 

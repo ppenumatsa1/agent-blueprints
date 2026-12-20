@@ -6,21 +6,23 @@ Deliver an independently buildable synthetic Knowledge Agent at POC maturity.
 The current milestone is the Entra-authenticated web experience: ordinary
 Foundry prompt agent, Python Azure AI Projects SDK, indexed SharePoint knowledge
 sources in Foundry IQ, native Content Understanding, grounded citations,
-employee ACL enforcement, memory, security, observability and evaluations. The
-application must preserve the signed-in user's authority throughout retrieval,
-citations and conversation continuity. This is not a MAF, LangGraph,
-hosted-container, or Copilot-harness implementation.
+employee ACL enforcement, same-session short-term conversation continuity,
+security, observability and evaluations. The application must preserve the
+signed-in user's authority throughout retrieval, citations and conversation
+continuity. This is not a MAF, LangGraph, hosted-container, or Copilot-harness
+implementation.
 
-**Scope update (December 17, 2026):** focus current delivery and acceptance on
-the core web experience. Preserve all existing Teams and Voice implementations,
-findings and documented limitations, but defer their deployment, remediation
-and acceptance until the web Golden Path has passed and stabilized. K06 remains
-in the case set for that follow-on; it is not a current web milestone exit
-criterion or blocker. This sequencing does not waive the eventual channel
+**Scope update (December 20, 2026):** the selected POC includes Daisy, Elvia
+and Primary/Admin for K01-K05 and K07-K09. Primary/Admin is the explicitly
+selected target-tenant administrator, not the historical guest identity.
+Preserve all existing Teams and Voice implementations, findings and documented
+limitations, but defer their deployment, remediation and acceptance until the
+web Golden Path has passed and stabilized; K06 remains preserved for that
+follow-on. K07 selects short-term conversation history, return and recall
+within the same valid signed-in session, reset and owner isolation. Long-term
+memory and persistence across sign-out/sign-in are deferred. No new persistent
+memory store is introduced. This sequencing does not waive eventual channel
 requirements or relax user identity, source ACLs, citations or privacy.
-“Memory” in this milestone is the already-defined native conversation
-continuity, reset, revocation and owner-isolation behavior in K07; no new
-persistent memory store is introduced.
 
 The approved task requests implementation, deployment, independent verification
 and an **unmerged** PR. Target and persona confirmation is recorded privately.
@@ -45,16 +47,21 @@ Do not recreate the site, replay uploads or resume the provisioning runner.
 Earlier bootstrap-client/runner preparation is historical and unselected,
 not instructions to execute it.
 
+The selected Primary/Admin is distinct from the historical guest identity.
+An earlier Primary sharing-policy rejection predates this selection and does
+not establish access for the current account. Verify actual delegated endpoint
+and source access before inference; no policy weakening or alternate identity
+is selected. Exact target and account configuration remain in the private
+readiness receipt, not this repository.
+
 Work continues in parallel with separate owners for native Foundry/IQ/Search/
 Content Understanding, frontend/API, and evaluations/observability; integration
 owns the combined candidate, evidence and unmerged PR. Foundry-specific cloud
 operations remain limited to the approved dedicated resources and applicable
 authorization. Coordinate shared dependencies before conflicting writes.
-The primary identity's sharing-policy rejection remains unresolved; no
-policy weakening or alternate identity is selected. Actual persona retrieval,
-item-level ACLs and native channel acceptance remain separate observations.
-Continue independent authorized work rather than treating this issue as a
-stop for every workstream.
+Actual persona retrieval, item-level ACLs and native channel acceptance remain
+separate observations. Continue independent authorized work rather than
+treating an earlier sharing-policy result as a stop for every workstream.
 
 The next separately authorized web candidate adds only a default-off,
 privacy-safe observer of native tool outputs before application answer filtering.
@@ -227,10 +234,18 @@ recorded prior agent routing/configuration or removing only individually
 identified new fixture resources after approval. It never means touching the
 preserved environments or deleting a broad subscription/resource inventory.
 
-Implementation has progressed beyond the original planning checkpoint; current
-observations and remaining implementation/live gaps are recorded separately in
-[verification evidence](../verification/README.md) and the
-[core acceptance report](../verification/core-acceptance-report.md).
+Implementation has progressed beyond the original planning checkpoint. The
+single current case-by-case POC status, evidence and next action are maintained
+in the [core acceptance report](../verification/core-acceptance-report.md).
+The verification index links supporting detail and historical evidence; it is
+not a second acceptance tracker.
+
+### Historical checkpoint (December 18, 2026; superseded)
+
+The following checkpoint is retained as history only. It predates the
+December 20 POC scope and must not be used as current acceptance status;
+Primary/Admin is now selected, while long-term memory, persistence across
+sign-out/sign-in and K06 Teams/Voice remain deferred.
 
 **Observed, bounded.** An isolated web candidate was deployed beside the
 unchanged serving deployment. Against it, the dedicated fixture's native

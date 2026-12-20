@@ -7,11 +7,13 @@ responses. SDK serialization uses the actual installed Projects package.
 Neither establishes native retrieval, effective ACLs, channel authorization,
 evaluations, a deployed revision, or exported telemetry.
 
-Current acceptance scope is core web: K01-K05 and K07-K09. K06 remains in the
-[case set](cases.json) as a deferred Teams/Voice follow-on and is not a current
-web acceptance result. The scope change does not revise or erase the historical
-evidence below. See the [focused core-web coverage and native gaps](core-web-acceptance.md)
-for composed synthetic boundaries and the unchanged case-to-evidence mapping.
+Current POC scope is Daisy, Elvia and Primary/Admin for K01-K05 and K07-K09.
+K07 same-valid-session short-term continuity, recall, reset and owner isolation
+remain selected; long-term memory, sign-out/sign-in persistence and K06
+Teams/Voice are deferred. Current case status, evidence and next action are
+maintained only in the [five-column core acceptance table](core-acceptance-report.md#result-at-a-glance).
+The evidence below and the [focused core-web coverage](core-web-acceptance.md)
+retain supporting and historical detail, not another current status tracker.
 
 The [synthetic acceptance scenarios](cases.json) trace the approved
 requirements. K01/K02 ground truths come from inspected, immutable PDFs.

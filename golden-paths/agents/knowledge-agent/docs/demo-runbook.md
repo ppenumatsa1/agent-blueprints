@@ -2,11 +2,19 @@
 
 ## Readiness boundary
 
-Current milestone is core web: K01-K05 and K07-K09, including native
-conversation continuity/reset/owner isolation, not a new persistent memory
-store. Preserve existing Teams/Voice artifacts and findings; K06 channel
+Current selected POC scope is Daisy, Elvia and Primary/Admin for K01-K05 and
+K07-K09. K07 includes same-valid-session short-term history, continuity, reset
+and owner isolation; long-term memory and persistence across sign-out/sign-in
+are deferred. Preserve existing Teams/Voice artifacts and findings; K06 channel
 delivery and acceptance are deferred until web acceptance and stabilization,
 not waived or silently counted as passed.
+
+The sole current case-by-case status, tested evidence and next action are in
+the [five-column core acceptance table](../verification/core-acceptance-report.md#result-at-a-glance).
+This runbook retains dated rehearsal instructions and historical snapshots;
+their old status statements and deployment pins are not current acceptance.
+
+### Historical checkpoint (December 17, 2026; superseded)
 
 Checkpoint: December 17, 2026. Published `6fc2450` separately passed26/26
 hosted checks; later heads need their own results, independently of live
@@ -294,7 +302,12 @@ Use the exact questions, facts, citations and persona mappings in
 [`verification/cases.json`](../verification/cases.json), not remembered or
 invented expected answers.
 
-| Cases | Required live observation | Current acceptance |
+Current acceptance status is maintained only in the
+[five-column core acceptance table](../verification/core-acceptance-report.md#result-at-a-glance).
+The following scenario/status matrix is retained as a historical checkpoint,
+not a current tracker.
+
+| Cases | Required live observation | Historical status at checkpoint |
 | --- | --- | --- |
 | K01-K03 | HR facts; scanned Finance invoice/statement totals and table evidence; Operations figure/table/procedure facts, each with usable genuine native links to exact original SharePoint items for the same persona. KB/MCP fallback alone is insufficient. | Unverified; direct CU layout component, source inspection and local facts are not indexed runtime retrieval or native original-item citation proof. |
 | K04 | Primary gets both departments; employees get only their authorized part without restricted-source disclosure. | Unverified. |
