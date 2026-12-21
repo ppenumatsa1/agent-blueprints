@@ -5,6 +5,40 @@ Past targets, commands, and statements of pending work describe their original
 scope. They are not current instructions, authorization, or gate results.
 See the [master checklist](master-checklist.md#current-work) for current work.
 
+## 2026-12-21 - Recurring PostgreSQL connectivity lesson and pre-merge reminder
+
+The owner identified repeated PostgreSQL firewall/connectivity work across
+MAF, LangGraph and Mini E-commerce and requested that the learning and fixes
+be shared instead of rediscovered. The current Mini E-commerce deployment
+expanded provider-reported ACA egress metadata into 407 firewall operations;
+at the 17:07 CST observation, 219 were still running. PostgreSQL itself reported
+Ready with Entra authentication enabled and passwords disabled. This is not
+proof that the database, schema or application path was usable.
+
+The owner explicitly approved a POC connectivity correction using the
+Azure-services special rule (`0.0.0.0` to `0.0.0.0`) plus one observed public
+operator IPv4 address, never an all-IP-addresses range. The special rule is
+Azure-wide, not restricted to this subscription or tenant; Entra-only
+authentication, database privileges, TLS and tenant policies remain required.
+Production private-backend defaults are unchanged. The pending ARM
+orchestration was canceled without deleting the successfully provisioned
+workloads or database; the replacement rules and real connectivity require
+their own readback and acceptance evidence.
+
+The existing [MAF PostgreSQL module](../../golden-paths/workflows/maf/order-resolution/infra/modules/postgres.bicep)
+and [LangGraph foundation](../../golden-paths/workflows/langgraph/order-resolution/infra/modules/foundation.bicep)
+accept reviewed firewall rules. The
+[MAF operator helper](../../golden-paths/workflows/maf/order-resolution/deployment/azure/common.ps1)
+validates one public IPv4 address and reconciles temporary rule creation and
+cleanup. Source defaults alone do not prove their deployed firewall settings.
+
+Record a reusable, tested connectivity/bootstrap approach in the
+[next Factory refinement](master-checklist.md#next-factory-refinement-after-mini-e-commerce-poc).
+**Before merging PR #73, remind the owner and agree the shared solution.**
+Keep this item visible even after current POC connectivity is repaired.
+Do not delay independent POC delivery or interpret the reminder as merge
+authorization.
+
 ## 2026-12-21 - Published candidate and database-only regional recovery
 
 Draft [PR #73](https://github.com/ppenumatsa1/agent-blueprints/pull/73) publishes

@@ -17,7 +17,7 @@
 | Backend data and identity | SQLAlchemy 2.0.59; Alembic 1.20.1; psycopg 3.3.10; PyJWT 2.15.1; pydantic-settings 2.16.4; Azure Identity 1.27.1 | `backend/uv.lock` | Transactional PostgreSQL access, migration ownership, delegated Entra validation, and managed-identity database access; Blob dependency removed |
 | Telemetry | Azure Monitor OpenTelemetry 1.8.13; OpenTelemetry API/SDK 1.45.3; FastAPI/SQLAlchemy instrumentation 0.66b3 | `backend/uv.lock` | Locally configured instrumentation; exported privacy-safe correlation remains unverified |
 | Test and security tooling | pytest 9.2.0; httpx 0.29.0; Ruff 0.17.7; mypy 2.4.1; Bandit 1.9.4; pip-audit 2.10.1; Playwright 1.57.0 | backend and verification lockfiles | Backend and worker checks pass; 16 acceptance helper tests pass after the accessible SVG-title regression fix and six current-actor deployed cases are discovered, not run |
-| Database and infrastructure | PostgreSQL 17; default `Standard_B1ms` parameter; Bicep CLI 0.49.2; ACA API `2025-07-01`; PostgreSQL API `2025-08-01` | `infra/foundation.bicep`, `infra/workloads.bicep` | Approved POC design uses public endpoints, TLS, Entra-only database auth and narrow ACA-egress firewall rules; provisioning capacity and deployed image digests remain unverified |
+| Database and infrastructure | PostgreSQL 17; default `Standard_B1ms` parameter; Bicep CLI 0.49.2; ACA API `2025-07-01`; PostgreSQL API `2025-08-01` | `infra/foundation.bicep`, `infra/workloads.bicep` | Public endpoints, TLS and Entra-only database auth; default ACA-egress rules or explicit owner-approved Azure-services/operator-IP POC alternative. Provisioning is not live application acceptance |
 
 ## Architecture and interfaces
 
@@ -26,7 +26,7 @@
 - **Database:** PostgreSQL is the source of truth for users, products, carts, orders, payment attempts, inventory, status history, and notifications. Use constraints, transactions, row locks/conditional updates, and unique business-event keys.
 - **Fulfillment:** Scheduled ACA job uses a distinct managed identity and backend-owned repository contract; no public tick endpoint and no job-owned migrations.
 - **Product images:** The frontend bundles `/products/demo-001.svg` through `/products/demo-020.svg`. The protected catalog returns those same-origin paths; images are non-sensitive synthetic static assets and require no bearer fetch or Blob account.
-- **Networking:** Public POC endpoints require no VNet integration or private endpoints. Restrict PostgreSQL firewall access to approved ACA egress addresses; do not allow every IP or all Azure services. Retain TLS, Entra-only database authentication, and applicable tenant policies.
+- **Networking:** Public POC endpoints require no VNet integration or private endpoints. Default PostgreSQL firewall rules use approved ACA egress addresses. The owner explicitly approved replacing the 407-rule fan-out with Azure-services access (`0.0.0.0` to `0.0.0.0`) plus one validated public operator IP. This Azure-wide exception includes other subscriptions and tenants, is off by default, and never permits an all-IP range. Retain TLS, Entra-only authentication, least-privilege SQL grants and tenant policies; Production private networking is unchanged.
 - **Database-only regional fallback:** `postgresLocation` defaults to the application `location`; `postgresServerName` defaults to the original prefix-based name. Authorized overrides affect only PostgreSQL. A new database name avoids Azure's retained location binding after a failed allocation; do not change the application prefix or region to work around it. The web proxy derives its HTTPS upstream from the API's actual ingress FQDN.
 - **Trust boundaries:** Public browser ingress terminates at the UI/API boundary; protected API and database enforce server-side authorization. Database access uses least-privilege managed identities. Do not rely on client role claims or app identity as a substitute for the signed-in user.
 
@@ -38,7 +38,7 @@ Organizational user
        -> bundled synthetic SVGs (same-origin static assets)
   -> delegated Entra access token
   -> | FastAPI validation + customer/Admin authorization |
-       -> PostgreSQL (TLS; narrow firewall; API runtime identity)
+       -> PostgreSQL (TLS; approved firewall mode; API runtime identity)
   -> authenticated API response / in-app notification
 
 Scheduled ACA job (job identity)
@@ -53,7 +53,7 @@ Scheduled ACA job (job identity)
 | Logical | Storefront and bundled assets, API, database, scheduled job, and business responsibilities | Architecture and interfaces above |
 | Process | Delegated API calls; atomic checkout/replay; one transition per scheduled tick; failure/no-effect paths | Technical and data flow; F2–F8 |
 | Development | Standalone frontend, backend, infra, job, and verification packages; backend owns shared contracts and migrations | Project tree and lockfiles |
-| Physical | HTTPS browser ingress, ACA components, public PostgreSQL endpoint with narrow firewall/TLS, identities, observability | Component/trust diagram and operations runbook |
+| Physical | HTTPS browser ingress, ACA components, public PostgreSQL endpoint with approved firewall/TLS, identities, observability | Component/trust diagram and operations runbook |
 | +1 Scenarios | Browse/cart/checkout, ownership denial, Admin adjustment, and scheduled fulfillment | Business specification cases F1–F9/D1–D5 |
 
 ## User journey
@@ -117,7 +117,7 @@ Scheduled job identity
 
 ## Risks, observability, and recovery
 
-- **Policy/network:** The POC provisions no Blob account or private network. Public endpoints never bypass authentication, authorization, HTTPS, tenant policies, or narrowly scoped database access.
+- **Policy/network:** The POC provisions no Blob account or private network. Public endpoints never bypass authentication, authorization, HTTPS or tenant policies. The documented POC Azure-services exception is explicit and is not an all-IP-addresses rule; database identities and SQL privileges remain separately constrained.
 - **Quota:** CLI capability listings advertise PostgreSQL 17 and small Burstable SKUs in East US 2 and additional US regions. The generic quota API returns `BadRequest`, not zero capacity. Actual East US 2 allocation failed `SkuNotAvailable`; the owner preauthorizes a cost-comparable US database-only fallback with an equivalent development SKU. Preserve the actual attempt and decision; a catalog or ARM preview does not prove allocation.
 - **Identity:** Use the owner's authorized Azure CLI context while MCP identity is checked separately. Do not self-grant or expand permissions; an MCP issue does not block authorized CLI operations.
 - **Customer tests:** Alice, Bob, and Charlie use private object-ID bindings; `ppenumatsa` uses the Admin binding. Four exact app assignments are verified; Dana's superseded assignment was removed without modifying her account. Live cases remain unverified until the real sign-ins and role enforcement are observed.

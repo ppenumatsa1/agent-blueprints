@@ -7,6 +7,10 @@ param location string = 'eastus2'
 param environmentId string
 @description('Server created by foundation.bicep in this resource group.')
 param postgresServerName string
+@description('Explicitly approved POC Azure-services firewall exception; replaces per-egress rule fan-out, not database authentication or TLS.')
+param postgresAllowAzureServices bool = false
+@description('Optional reviewed and validated single public operator IPv4. Keep environment-specific addresses outside Git.')
+param postgresOperatorIpAddress string = ''
 param registryServer string
 param runtimeIdentityId string
 param frontendIdentityId string
@@ -162,6 +166,8 @@ module postgresFirewall './postgres-firewall.bicep' = {
   params: {
     serverName: postgresServerName
     acaEgressIpAddresses: acaEgressIpAddresses
+    allowAzureServices: postgresAllowAzureServices
+    operatorIpAddress: postgresOperatorIpAddress
   }
 }
 

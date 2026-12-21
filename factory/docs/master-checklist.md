@@ -192,6 +192,15 @@ implemented by recording this backlog.
 | Fewer approval interruptions | Group routine, non-destructive engineering operations into bounded execution batches using applicable scoped authorization. Request owner intervention only for genuine blockers, privileged changes or scope decisions. |
 | Networking defaults | Carry the existing POC public-endpoint, Prototype public-by-default, and Production private-backend/controlled-public-ingress baseline into future tooling. Preserve authentication, authorization, HTTPS and tenant-policy compliance at every maturity level. |
 | Centralized execution evidence | Maintain timestamped progress, blockers, attempted fixes, decisions and validation outcomes with source/environment references. Keep private evidence and credentials out of Git. |
+| Reuse PostgreSQL connectivity lessons across Golden Paths | Consolidate the verified MAF, LangGraph and Mini E-commerce firewall/bootstrap patterns into a documented, regression-tested deployment approach. Distinguish an explicitly approved Azure-services special rule plus one reviewed operator IP from all-IP access; retain Entra-only authentication, TLS and Production private networking. Detect excessive provider-egress rule fan-out, verify connectivity from the actual execution origin, and reconcile ambiguous writes before retry. Share fixes across affected Golden Paths rather than rediscovering them per application. |
+
+**Owner-requested pre-merge reminder for [PR #73](https://github.com/ppenumatsa1/agent-blueprints/pull/73):**
+raise this recurring PostgreSQL connectivity issue and agree the reusable
+solution with the owner before any merge. The owner identified recurrence
+across MAF, LangGraph and Mini E-commerce. Keep this reminder visible in the
+PR and final handoff; do not silently close it because this POC becomes healthy.
+Shared Factory implementation remains post-POC refinement unless separately
+requested. This reminder does not authorize a merge or add a POC delivery gate.
 
 ## Tracked deliverables and dependencies
 

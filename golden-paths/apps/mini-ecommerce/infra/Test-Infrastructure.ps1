@@ -62,13 +62,26 @@ $minimumTls = @($resourceLists.foundation | Where-Object {
 $postgresAdmin = @($resourceLists.foundation | Where-Object type -eq 'Microsoft.DBforPostgreSQL/flexibleServers/administrators')[0]
 Assert-Contract (($minimumTls.dependsOn -join ' ') -match 'requireTls|require_secure_transport') 'PostgreSQL TLS configuration writes must be serialized'
 Assert-Contract (($postgresAdmin.dependsOn -join ' ') -match 'minimumTls|ssl_min_protocol_version') 'Entra administration must follow completed TLS configuration'
-$rule = @($resourceLists['postgres-firewall'] | Where-Object type -eq 'Microsoft.DBforPostgreSQL/flexibleServers/firewallRules')[0]
-Assert-Contract ($rule.properties.startIpAddress -eq $rule.properties.endIpAddress) 'Firewall ranges are forbidden'
+$rules = @($resourceLists['postgres-firewall'] | Where-Object type -eq 'Microsoft.DBforPostgreSQL/flexibleServers/firewallRules')
+foreach ($candidate in $rules) {
+    Assert-Contract ($candidate.properties.startIpAddress -eq $candidate.properties.endIpAddress) 'Firewall ranges are forbidden'
+}
+$rule = @($rules | Where-Object { $_.properties.startIpAddress -match "parameters\('acaEgressIpAddresses'\)" })[0]
 Assert-Contract ($rule.properties.startIpAddress -match "parameters\('acaEgressIpAddresses'\)") 'Firewall must use ACA egress input'
+Assert-Contract ($rule.condition -eq "[not(parameters('allowAzureServices'))]") 'Approved Azure-services mode must replace per-egress rule fan-out'
 Assert-Contract ($firewall.parameters.acaEgressIpAddresses.minLength -eq 1) 'Empty egress must fail closed'
+$azureServices = @($rules | Where-Object { $_.properties.startIpAddress -eq '0.0.0.0' })
+Assert-Contract ($azureServices.Count -eq 1) 'Exactly one Azure-services special rule is expected'
+Assert-Contract ($azureServices[0].condition -eq "[parameters('allowAzureServices')]") 'Azure-services access must require explicit opt-in'
+Assert-Contract ($firewall.parameters.allowAzureServices.defaultValue -eq $false) 'Azure-services access must default off'
+$operator = @($rules | Where-Object { $_.properties.startIpAddress -eq "[parameters('operatorIpAddress')]" })
+Assert-Contract ($operator.Count -eq 1 -and $operator[0].condition -eq "[not(empty(parameters('operatorIpAddress')))]") 'Operator access must be optional and restricted to one reviewed IP'
 $deployment = @($resourceLists.workloads | Where-Object type -eq 'Microsoft.Resources/deployments')[0]
 $source = $deployment.properties.parameters.acaEgressIpAddresses.value
 Assert-Contract ($source -match 'outboundIpAddresses' -and $source -notmatch 'staticIp') 'Firewall source must be workload egress'
+Assert-Contract ($workloads.parameters.postgresAllowAzureServices.defaultValue -eq $false) 'Workload Azure-services exception must default off'
+Assert-Contract ($deployment.properties.parameters.allowAzureServices.value -eq "[parameters('postgresAllowAzureServices')]") 'Workloads must forward the explicit firewall exception'
+Assert-Contract ($deployment.properties.parameters.operatorIpAddress.value -eq "[parameters('postgresOperatorIpAddress')]") 'Workloads must forward the reviewed operator IP'
 Assert-Contract ($workloads.parameters.deployFulfillment.defaultValue -eq $false) 'Fulfillment must remain opt-in'
 Assert-Contract ($workloads.parameters.enableFulfillmentSchedule.defaultValue -eq $false) 'Schedule must remain opt-in'
 $web = @($resourceLists.workloads | Where-Object {
@@ -79,6 +92,6 @@ Assert-Contract ($webEnvironment -match 'API_UPSTREAM_HOST' -and $webEnvironment
 Assert-Contract ($webEnvironment -match 'API_UPSTREAM_SCHEME' -and $webEnvironment -match "'https'") 'Deployed frontend proxy must retain HTTPS'
 foreach ($name in @('foundation', 'workloads', 'postgres-firewall')) {
     $json = $templates[$name] | ConvertTo-Json -Depth 100
-    Assert-Contract ($json -notmatch '0\.0\.0\.0|255\.255\.255\.255') 'Broad firewall sentinel detected'
+    Assert-Contract ($json -notmatch '255\.255\.255\.255') 'All-IP-addresses firewall sentinel detected'
 }
-Write-Output 'PASS: three Bicep templates compile/lint; public endpoints, Entra/TLS, no private/storage resources, single-IP workload-egress rules and opt-in schedule verified.'
+Write-Output 'PASS: three Bicep templates compile/lint; public endpoints, Entra/TLS, no private/storage resources, default egress rules, explicit Azure-services/operator exceptions and opt-in schedule verified.'
