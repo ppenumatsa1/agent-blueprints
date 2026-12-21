@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" role="img" aria-labelledby="t">
+  <title id="t">Portable monitor</title>
+  <rect width="400" height="300" fill="#ece8fa"/>
+  <circle cx="200" cy="150" r="128" fill="#fff" opacity=".5"/>
+  <ellipse cx="200" cy="262" rx="100" ry="9" fill="#27313f" opacity=".12"/>
+  <rect x="68" y="50" width="264" height="174" rx="12" fill="#27313f"/>
+  <rect x="78" y="60" width="244" height="150" rx="6" fill="#7c5cdb"/>
+  <circle cx="140" cy="108" r="20" fill="#f5c542"/>
+  <path d="M80 208L150 142L204 190L252 128L320 208Z" fill="#5b3fc0"/>
+  <path d="M186 224H214L224 250H176Z" fill="#3b4757"/>
+  <rect x="146" y="250" width="108" height="10" rx="5" fill="#27313f"/>
+</svg>

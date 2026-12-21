@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" role="img" aria-labelledby="t">
+  <title id="t">USB-C cable</title>
+  <rect width="400" height="300" fill="#e6edfd"/>
+  <circle cx="200" cy="150" r="128" fill="#fff" opacity=".5"/>
+  <ellipse cx="200" cy="254" rx="130" ry="9" fill="#27313f" opacity=".12"/>
+  <path d="M70 206C70 112 160 112 160 196S250 280 250 190S318 122 336 122" fill="none" stroke="#2f6fed" stroke-width="12" stroke-linecap="round"/>
+  <rect x="56" y="200" width="28" height="40" rx="7" fill="#27313f"/>
+  <rect x="63" y="236" width="14" height="22" rx="5" fill="#b8c4d4"/>
+  <rect x="330" y="108" width="40" height="28" rx="7" fill="#27313f"/>
+  <rect x="366" y="115" width="22" height="14" rx="5" fill="#b8c4d4"/>
+</svg>

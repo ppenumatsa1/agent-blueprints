@@ -1,0 +1,38 @@
+{
+  "schema_version": "1",
+  "baseline_revision": "2563c14256e0e8f61fd7b5ca9623d70e2dcedffd",
+  "scope": "Preparation only; no deployed acceptance executed by this workstream",
+  "result_vocabulary": ["passed", "failed", "blocked", "unverified"],
+  "cases": [
+    {"id":"F1","actor":"Customer","expected":"Seeded catalog, add/update/remove cart; exact server-computed minor-unit totals agree with UI.","automation":"deployed customer browser journey","status":"unverified"},
+    {"id":"F2","actor":"Customer","expected":"Successful checkout: one order, one payment outcome, one stock decrement, confirmation, history and notification.","automation":"deployed customer browser journey plus backend readback","status":"unverified"},
+    {"id":"F3","actor":"Customer","expected":"Deterministic decline: no accepted order, stock/event/notification unchanged; declined outcome persisted once.","automation":"deployed negative checkout and backend readback","status":"unverified"},
+    {"id":"F4","actor":"Customer","expected":"Zero/negative/fractional quantity and overstock rejected; no checkout effect or inventory corruption.","automation":"deployed protected-API negative checks plus readback","status":"unverified"},
+    {"id":"F5","actor":"Customer","expected":"Same user/key/intent returns original result with one order/payment/stock effect; conflicting reuse returns 409. Decline replays stay declined.","automation":"deployed same-browser request replay plus backend readback","status":"unverified"},
+    {
+      "id":"F6",
+      "actor":"Alice, Bob, Charlie, and Dana through genuine separate sign-ins",
+      "expected":"Alice/Bob mutually denied foreign order/notifications; normal Customers denied all admin endpoints without effects. Charlie and Dana verify existing Customer access. No impersonation.",
+      "automation":"deployed separate-browser identity-isolation journey",
+      "status":"unverified",
+      "subcases":[
+        {"actor":"Alice/Bob","status":"unverified","gap":"Genuine live browser cases and private object-ID bindings not executed by this workstream."},
+        {"actor":"Charlie","status":"unverified","gap":"Owner-designated existing user; exact tenant object-ID binding and genuine live sign-in remain unverified."},
+        {"actor":"Dana","status":"unverified","gap":"Owner-designated existing user; exact tenant object-ID binding and genuine live sign-in remain unverified."}
+      ]
+    },
+    {"id":"F7","actor":"Existing ppenumatsa app Admin through genuine sign-in","expected":"Admin lists orders/failed attempts, sees detail and adjusts absolute inventory with reason; customer catalog reflects stock.","automation":"deployed Admin browser journey plus readback","status":"unverified"},
+    {"id":"F8","actor":"Scheduled job managed identity","expected":"Actual scheduled runs advance Accepted->Processing->Scheduled->Delivered, one state per tick; one unique event/notification per state, repeat invocation no duplicate effect, failed/unpaid excluded.","automation":"deployed bounded polling plus scheduled-run evidence/readback; local worker fixtures separately","status":"unverified"},
+    {"id":"F9","actor":"Returning Customer","expected":"Genuine sign-out and sign-in retrieves the same persisted order/status/history/notifications.","automation":"deployed returning-customer browser journey","status":"unverified"},
+    {"id":"N1","actor":"Operator and Customer","expected":"Deployed React/FastAPI ingress reachable; real DB health and observed ACA revisions match candidate.","automation":"browser entry/health plus deployment evidence","status":"unverified"},
+    {"id":"N2","actor":"Customer and Admin","expected":"Real Entra authentication, trusted tenant/object ownership, unauthenticated/forged-token denial and server-side Admin denial.","automation":"deployed F6/F7 and protected-boundary requests","status":"unverified"},
+    {"id":"N3","actor":"Operator and non-human runtime/migration/job identities","expected":"Bicep deployment, exactly-once migration, distinct managed identities, actual least-privilege grants/connections and one-minute job schedule/run evidenced.","automation":"owner deployment evidence plus backend read-only grants and scheduler execution records","status":"unverified"},
+    {"id":"N4","actor":"Operator","expected":"Exported representative checkout/job trace correlation and privacy-safe logs observed; missing signals disclosed.","automation":"authorized App Insights evidence; no claim from local log capture","status":"unverified"},
+    {"id":"N5","actor":"CI","expected":"Exact-revision project quality/tests/build/structural and secrets/SAST/dependency scans pass with real job coverage; no waived blocker.","automation":"existing CI evidence supplied by owner; this workstream does not edit CI","status":"unverified"},
+    {"id":"N6","actor":"Customer","expected":"Automated deployed UI full successful order plus negative path, not mocks or API-only proof.","automation":"deployed browser journeys","status":"unverified"},
+    {"id":"N7","actor":"Customer","expected":"All 20 catalog products reference distinct bundled /products/demo-001.svg through /products/demo-020.svg assets on the frontend origin. Tokenless GETs return 200 image/svg+xml with nosniff, one-hour cache headers and a self-contained SVG under 4 KB. Unknown asset returns 404 rather than the SPA shell, and the first catalog product image renders. No Blob provisioning/upload or backend image API.","automation":"deployed catalog URL validation, tokenless frontend-origin static GETs, missing-asset 404, and rendered catalog image check","status":"unverified"},
+    {"id":"N8","actor":"Project owner","expected":"Actual project manifest structural check passes; six documentation roles and content match implementation and acceptance gaps.","automation":"existing Factory structural validator plus content review by coordinating owner","status":"unverified"}
+  ],
+  "not_applicable": ["AI/model/agent evaluations: conventional non-AI application"],
+  "deferred": ["Second-tenant onboarding proof", "Admin-role assignment lifecycle", "Comprehensive crash/concurrency/fault-injection", "Broader load testing", "Formal readiness and Prototype controls"]
+}

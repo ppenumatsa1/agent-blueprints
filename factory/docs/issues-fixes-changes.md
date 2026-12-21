@@ -5,6 +5,134 @@ Past targets, commands, and statements of pending work describe their original
 scope. They are not current instructions, authorization, or gate results.
 See the [master checklist](master-checklist.md#current-work) for current work.
 
+## 2026-12-21 - Bounded validation approval and deferred Factory refinement
+
+The subsequent autonomous-execution authorization includes scoped Azure
+provisioning, app registrations/assignments for the five existing users,
+commits/push/draft PR/hosted scans, image publication/deployment, migration,
+synthetic seeding, scheduled fulfillment and genuine live acceptance. After
+an actual East US 2 PostgreSQL allocation failure, an available cost-comparable
+approved US region/equivalent development SKU is preauthorized; record the
+failure and decision. No routine reapproval or merge is authorized.
+
+At 15:31 CST the affected local component/helper checks, package and three
+container builds/runtime smoke, three-template Bicep contracts, dependency
+audits and current structural/documentation checks pass. One targeted fix
+cycle repaired the jsdom filesystem-URL test harness and ARM 2.0 resource-shape
+checker; application behavior and locks did not require a change. Hosted and
+deployed acceptance are still separate, unverified work. The dedicated Azure
+resource group now exists; no application/database deployment is claimed.
+Fresh identity readback found one designated Customer account disabled;
+leave it unchanged and continue all unaffected delivery work.
+
+At 15:13 CST, the owner approved the proposed local validation batch with up
+to three targeted fix cycles, parallel independent checks and no repeated
+successful, unaffected validation. The prior command-confirmation dependency
+is resolved; this approval does not change the cloud target or authorize a merge.
+
+The five requested improvements are recorded in the existing
+[engineering backlog](master-checklist.md#next-factory-refinement-after-mini-e-commerce-poc):
+early environment preflight, maturity-scoped consolidated validation, fewer
+approval interruptions, networking defaults and centralized execution evidence.
+Implement them in the next Factory refinement after the POC. Recording them
+adds no formal gate or current-delivery dependency.
+
+## 2026-12-21 - Mini E-commerce readiness reconciliation and audit retry
+
+At 15:01:18 CST, the approved static-image/public-network changes and backend/job
+container inputs are integrated in the uncommitted candidate. Full static
+re-evaluation resolves the three source-readiness issues, with no static FAILs.
+This is not evidence that builds, suites, containers, Azure policy/capacity or
+live acceptance pass; the earlier integration results below remain historical.
+
+Both npm vulnerability audits now complete through the configured proxy with
+zero vulnerabilities on unchanged locks. Existing Alice, Bob, Charlie, Dana
+and the signed-in operator resolve through read-only CLI/Graph discovery; no
+users, registrations or grants were created. The CLI target matches the
+authorized context and may be used independently of the owner's MCP check.
+PostgreSQL capability listings do not establish capacity; the generic quota
+API returned `BadRequest`, not a zero-quota result. East US 2 remains the target.
+See the canonical [acceptance evidence](../../golden-paths/apps/mini-ecommerce/verification/evidence.json)
+and [current results](../../golden-paths/apps/mini-ecommerce/verification/acceptance-results.md)
+for current scope and remaining work. No Azure deployment, PR or merge is claimed.
+
+## 2026-12-21 - Networking baseline and Mini E-commerce simplification
+
+The owner approved public endpoints for POC and by default for Prototype,
+optional Prototype private networking, and private networking for Production
+backend dependencies with controlled public ingress where necessary. The
+[maturity profiles](../maturity/README.md#networking-defaults) and
+[engineering standards](../standards/engineering-standards.md) retain
+authentication, authorization, HTTPS, and tenant policies at every level.
+This adds no formal gate.
+
+For Mini E-commerce, bundle synthetic product SVGs with the frontend, remove
+Blob provisioning and private-network dependencies, and change N7 to verify
+frontend static-image delivery. The earlier private-Blob design below is
+historical, not the current requirement. Existing Alice, Bob, Charlie, and
+Dana remain Customers and `ppenumatsa` the designated app Admin; no users may
+be created. Implementation changes are being integrated and are not yet
+current-candidate validation or deployed acceptance.
+
+Use the owner's authorized Azure CLI context while MCP connection identity is
+checked separately. CLI PostgreSQL capability listings include PostgreSQL 17
+and small Burstable SKUs in East US 2, South Central US, West US, West US 3,
+and West Central US. These listings do not guarantee provisioning capacity;
+the generic quota API's `BadRequest` is not a zero-quota result. No deployment
+target, permission, or Azure resource has been changed.
+
+## 2026-12-21 - Environment Readiness Preflight lesson
+
+The Mini E-commerce POC exposed the cost of finding identity, quota, and
+connectivity constraints after parallel implementation was underway. For
+future POCs, run an early Environment Readiness Preflight alongside independent
+implementation: confirm tenant, subscription and operator permissions; service
+regions, SKU capacity and quotas; existing test identities and app-role
+assignment permissions; and storage, networking and deployment connectivity.
+Record evidence and surface blockers immediately, continue independent work,
+and obtain approval before changing the deployment target. This is operational
+guidance, not an additional formal gate or a reason to block unrelated local
+work.
+
+## 2026-12-21 - Mini E-commerce POC implementation kickoff
+
+Started the standalone synthetic web-application POC under
+[`golden-paths/apps/mini-ecommerce`](../../golden-paths/apps/mini-ecommerce/README.md)
+from verified baseline `2563c14256e0e8f61fd7b5ca9623d70e2dcedffd`. The approved
+scope covers the Customer, Admin, checkout, inventory, fulfillment, deployment,
+and evidence requirements F1-F9/N1-N8; no real payments, external messaging,
+AI evaluation, Prototype expansion, or merge is included.
+
+Project-owned documentation, acceptance matrix, and schema `0.2.0` compliance
+manifest are present. Structural validation passed, which does not establish
+application, scan, identity, security, deployment, or acceptance results.
+Implementation remains in progress in four isolated workstreams. No Azure
+resources have been changed. PostgreSQL quota/capacity and Daisy/Elvia's
+existing-principal mappings remain unresolved; storage access must follow the
+private-network and managed-identity policies. See the
+[current checklist](master-checklist.md#mini-e-commerce-poc---implementation-candidate-live-acceptance-pending)
+and [acceptance evidence](../../golden-paths/apps/mini-ecommerce/verification/acceptance-results.md).
+
+## 2026-12-21 - Mini E-commerce integrated local validation
+
+The four workstreams are integrated in an uncommitted working tree based on
+`2563c14256e0e8f61fd7b5ca9623d70e2dcedffd`. The frontend passes lint, format,
+type, 48 tests and production build; a local container smoke returned health
+200, served a deep-link SPA fallback with CSP, and applied the runtime API proxy.
+The backend passes 30 tests against an isolated PostgreSQL 17 container plus
+Ruff, format, mypy and Bandit. Fulfillment passes 20 tests and its Ruff/mypy
+checks; acceptance helpers pass 13 tests and discover seven deployed cases.
+Both Bicep files compile and lint; Factory tests pass (99, two skipped), and
+project structural validation passes.
+
+The npm audit could not complete because the configured package proxy returned
+HTTP 429. Exact-head CI and required secret/SAST/dependency scans were not run.
+No Azure resources, live sign-ins, managed identity grants, private image upload,
+deployed acceptance, commit, push, PR or merge occurred. PostgreSQL quota,
+private image upload path and Daisy/Elvia identity mapping remain unresolved.
+See the [acceptance results](../../golden-paths/apps/mini-ecommerce/verification/acceptance-results.md)
+and [current checklist](master-checklist.md#mini-e-commerce-poc---implementation-candidate-live-acceptance-pending).
+
 ## 2026-12-21 - Part One Factory standards and enforcement retrofit
 
 ### Owner-approved refinement

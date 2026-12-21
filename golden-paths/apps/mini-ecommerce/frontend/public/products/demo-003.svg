@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" role="img" aria-labelledby="t">
+  <title id="t">USB-C hub</title>
+  <rect width="400" height="300" fill="#e3f3f0"/>
+  <circle cx="200" cy="150" r="128" fill="#fff" opacity=".5"/>
+  <ellipse cx="210" cy="206" rx="130" ry="9" fill="#27313f" opacity=".12"/>
+  <rect x="40" y="145" width="26" height="12" rx="6" fill="#b8c4d4"/>
+  <rect x="58" y="138" width="46" height="26" rx="8" fill="#27313f"/>
+  <rect x="96" y="112" width="240" height="76" rx="18" fill="#5b6b80"/>
+  <rect x="96" y="112" width="240" height="52" rx="18" fill="#8a9bb0"/>
+  <g fill="#1b232e">
+    <rect x="122" y="130" width="40" height="16" rx="8"/>
+    <rect x="174" y="130" width="40" height="16" rx="8"/>
+    <rect x="226" y="130" width="40" height="16" rx="8"/>
+    <rect x="278" y="130" width="40" height="16" rx="8"/>
+  </g>
+  <circle cx="314" cy="176" r="5" fill="#12a594"/>
+</svg>

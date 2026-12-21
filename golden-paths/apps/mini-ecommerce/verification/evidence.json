@@ -1,0 +1,190 @@
+{
+  "record_status": "partial",
+  "source_revision": "2563c14256e0e8f61fd7b5ca9623d70e2dcedffd",
+  "working_tree_changes_present": true,
+  "note": "The combined candidate is the uncommitted integration working tree based on source_revision. integration_local_validation and approved_public_poc_followup retain their original historical scope. current_local_validation records the affected follow-up checks; hosted and deployed acceptance remain unverified.",
+  "checks": [
+    {
+      "check_id": "architecture",
+      "status": "unverified",
+      "evidence": "Architecture documents are present; review against integrated source is pending."
+    },
+    {
+      "check_id": "quality",
+      "status": "passed",
+      "evidence": "Current affected local checks pass: frontend 83 distinct tests (61 unaffected first-run passes plus 22 targeted passes after the harness fix), backend 36 PostgreSQL-backed tests, worker 20 tests, verification 15 helper tests, format/lint/type checks, OpenAPI no-diff, package builds and all three container builds/runtime smoke. This is local evidence, not hosted or live acceptance."
+    },
+    {
+      "check_id": "security",
+      "status": "unverified",
+      "evidence": "Frontend and verification npm audits and backend pip-audit report no known vulnerabilities; backend Bandit passes. Required exact-head secret/SAST/resolved-dependency CI and deployed identity/authorization checks remain unverified."
+    },
+    {
+      "check_id": "observability",
+      "status": "unverified",
+      "evidence": "Deployed correlated telemetry has not yet been observed."
+    },
+    {
+      "check_id": "acceptance",
+      "status": "unverified",
+      "evidence": "Current component/helper suites and local N7 nginx smoke pass. Seven deployed Playwright cases were discovered, not executed; deployed F1-F9/N1-N8 remain unverified."
+    },
+    {
+      "check_id": "deployment",
+      "status": "unverified",
+      "evidence": "All three Bicep templates compile/lint and pass their contracts; all three container builds and local non-root/TLS/package or nginx smoke checks pass. The scoped resource group and app registrations are being configured; no application/database deployment, migration or database grants are claimed."
+    },
+    {
+      "check_id": "documentation",
+      "status": "passed",
+      "command": "python factory/verification/scripts/validate_project_compliance.py golden-paths/apps/mini-ecommerce",
+      "outcome": "Current structural validation and 34 targeted Factory documentation/compliance tests pass; one Windows-specific escaping-symlink case is skipped locally and remains a hosted Linux check.",
+      "scope_limit": "Structural validation does not establish functional behavior, security acceptance, deployed provenance, or formal readiness."
+    }
+  ],
+  "integration_local_validation": {
+    "scope": "Historical pre-follow-up candidate; retained results do not validate the later image/network/container changes.",
+    "recorded_at_utc": "2026-12-21T19:30:49Z",
+    "recorded_at_local": "2026-12-21 13:30:49 CST",
+    "source_state": "Uncommitted working tree based on 2563c14256e0e8f61fd7b5ca9623d70e2dcedffd; no commit, PR, or deployed revision.",
+    "environment": {
+      "os": "Windows",
+      "python": "3.12.10",
+      "node": "22.24.0",
+      "postgresql_test": "17-alpine",
+      "bicep": "0.49.2"
+    },
+    "checks": [
+      {
+        "id": "frontend",
+        "status": "passed",
+        "result": "npm run lint, npm run format:check, npm run typecheck, npm test (48 tests), npm run build; local container built and smoke-tested for /healthz 200, deep-link SPA fallback, CSP, and runtime proxy substitution."
+      },
+      {
+        "id": "backend",
+        "status": "passed",
+        "result": "Ruff, format, mypy, Bandit, and 30 tests against an isolated PostgreSQL 17 container passed; one Starlette/httpx deprecation warning."
+      },
+      {
+        "id": "fulfillment",
+        "status": "passed",
+        "result": "20 tests, both Ruff selections, format check, and strict mypy passed against the backend adapter source."
+      },
+      {
+        "id": "acceptance-harness",
+        "status": "passed",
+        "result": "13 helper tests passed, seven deployed Playwright cases discovered but not run, and JavaScript syntax checks passed."
+      },
+      {
+        "id": "infrastructure",
+        "status": "passed",
+        "result": "Both foundation.bicep and workloads.bicep compiled and linted; no deployment was attempted."
+      },
+      {
+        "id": "factory-and-structure",
+        "status": "passed",
+        "result": "Factory verification passed 99 tests with two skips; git diff --check and Mini E-commerce structural compliance passed."
+      },
+      {
+        "id": "frontend-dependency-audit",
+        "status": "unverified",
+        "result": "npm audit --audit-level=high could not query the configured package proxy because it returned HTTP 429."
+      }
+    ],
+    "not_run_or_unverified": [
+      "Exact-head hosted CI, CodeQL/SAST, Gitleaks/secrets, and OSV/resolved-dependency scans.",
+      "Azure deployment, real Entra sign-in, managed-identity grants, private Blob upload/delivery, telemetry export, and deployed end-to-end acceptance.",
+      "Charlie and Dana are owner-designated existing users, but their private object-ID bindings and genuine sign-ins remain unverified; ppenumatsa's app-specific Admin assignment is also unverified. No substitutions were made."
+    ]
+  },
+  "current_local_validation": {
+    "recorded_at_utc": "2026-12-21T21:31:00Z",
+    "recorded_at_local": "2026-12-21 15:31:00 CST",
+    "source_state": "Uncommitted integration candidate based on source_revision; hosted checks must bind to the subsequently published exact head.",
+    "targeted_fix_cycles_used": 1,
+    "targeted_fix_cycles_authorized": 3,
+    "fixes": [
+      "Use package-working-directory Node paths in SVG filesystem tests because Vitest/jsdom rewrites import.meta.url to HTTP.",
+      "Normalize compiled Bicep resources from both ARM array and languageVersion 2.0 symbolic-object forms before unchanged contract assertions."
+    ],
+    "checks": [
+      {
+        "id": "frontend",
+        "status": "passed",
+        "result": "Lint, format, typecheck and production build pass; exactly twenty SVGs are included. Sixty-one unaffected tests passed initially and the twenty-two affected asset tests pass after the harness fix; this is 83 distinct passes, not a post-fix full-suite rerun."
+      },
+      {
+        "id": "backend",
+        "status": "passed",
+        "result": "uv lock --check and locked sync, Ruff/format, mypy, 36 tests on an isolated fresh PostgreSQL 17 fixture, OpenAPI regeneration/no-diff, wheel/sdist build, Bandit and pip-audit pass. The fixture was removed; one existing Starlette/httpx deprecation warning remains."
+      },
+      {
+        "id": "worker-and-helpers",
+        "status": "passed",
+        "result": "Worker 20 tests, Ruff/format/strict mypy and verification 15 helper tests pass. Seven deployed Playwright cases are discovered but not run."
+      },
+      {
+        "id": "infrastructure",
+        "status": "passed",
+        "result": "The common PowerShell contract command compiles/lints foundation, workloads and single-IP firewall templates and passes all assertions after the targeted ARM-shape fix."
+      },
+      {
+        "id": "containers",
+        "status": "passed",
+        "result": "Backend, jobs and frontend build. Backend/jobs import installed packages as UID 10001 with a readable trusted CA bundle. Nginx serves all twenty SVGs with 200/image/svg+xml, nosniff, one-hour cache and CSP without blob:, returns 404 for an unknown SVG, and serves health/deep links correctly. Temporary containers were removed."
+      },
+      {
+        "id": "factory-and-structure",
+        "status": "passed",
+        "result": "34 targeted documentation/compliance tests and the project structural validator pass; one Windows-specific symlink test is skipped, not passed."
+      }
+    ],
+    "limits": [
+      "Docker's required BACKEND_IMAGE argument emits an absent-default warning; builds supplied the required backend reference and succeeded.",
+      "Local build and suite results are not Azure, real-user, scheduled-job or telemetry evidence.",
+      "No secret/SAST/exact-head hosted scan result or deployed acceptance result is inferred from these local passes."
+    ]
+  },
+  "approved_public_poc_followup": {
+    "recorded_at_utc": "2026-12-21T21:01:18Z",
+    "recorded_at_local": "2026-12-21 15:01:18 CST",
+    "source_state": "Uncommitted integration working tree based on source_revision; no combined commit, PR, image digest or deployed revision.",
+    "static_readiness": "readyWithCaveats",
+    "source_changes": "Twenty bundled frontend SVGs; removed Blob/image bearer route and private networking; retained protected APIs, Entra-only database auth/TLS and single-IP workload-egress firewall inputs; added backend/jobs container packaging and updated N7.",
+    "static_observations": [
+      "Eighteen backend/job Python sources AST-parse; affected TOML/JSON and POC/Prototype YAML parse.",
+      "Twenty SVGs XML-parse, are at most 1035 bytes and contain no detected active-content markers.",
+      "Four affected JavaScript modules pass syntax checks; the infrastructure PowerShell script parses.",
+      "Backend, frontend and jobs have Dockerfile/.dockerignore inputs; no Storage or Network resource declarations remain in POC Bicep."
+    ],
+    "dependency_audits": [
+      {
+        "component": "frontend",
+        "status": "passed",
+        "command": "npm audit --audit-level=high --registry=https://packagefeedproxy.microsoft.io/npm/ --json",
+        "exit_code": 0,
+        "vulnerabilities": 0,
+        "lock_sha256": "35a056fadba9b0598be6403edb3f99b2bb6d9d7abc22ea675697a75e7cab07e7"
+      },
+      {
+        "component": "verification",
+        "status": "passed",
+        "command": "npm audit --audit-level=high --registry=https://packagefeedproxy.microsoft.io/npm/ --json",
+        "exit_code": 0,
+        "vulnerabilities": 0,
+        "lock_sha256": "2f60dc529f568fd7ca45d52c93e18d7ab4a237dab998745c69c7375b0164f7cc"
+      }
+    ],
+    "environment_discovery": [
+      "Authorized CLI account/tenant/subscription match; MCP verification is the owner's separate check and does not block authorized CLI operations.",
+      "All five designated existing actors resolve through read-only Graph discovery. No users or grants were created; application configuration and genuine sign-ins remain pending.",
+      "PostgreSQL provider is Registered. The generic quota API returns BadRequest, not zero. CLI capabilities advertise PostgreSQL 17/B1ms/B2s in East US 2 and four additional US regions; actual provisioning capacity is unverified and the target is unchanged."
+    ],
+    "remaining_unverified": [
+      "Current lock consistency, builds, component/helper suites, Bicep compilation and container runtime.",
+      "Exact-head hosted CI, required security scans, immutable image publication and Azure deployment.",
+      "Application roles, genuine sign-ins, database grants/firewall connectivity, scheduled effects, correlated telemetry and deployed F1-F9/N1-N8."
+    ],
+    "private_evidence": "Raw audit and CLI discovery outputs remain in the ignored local readiness session; no tenant/principal identifiers or credentials are committed."
+  }
+}

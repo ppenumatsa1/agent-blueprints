@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" role="img" aria-labelledby="t">
+  <title id="t">Power bank</title>
+  <rect width="400" height="300" fill="#fbf4dc"/>
+  <circle cx="200" cy="150" r="128" fill="#fff" opacity=".5"/>
+  <ellipse cx="200" cy="250" rx="92" ry="9" fill="#27313f" opacity=".12"/>
+  <rect x="128" y="48" width="144" height="196" rx="24" fill="#3b4757"/>
+  <rect x="138" y="58" width="124" height="176" rx="17" fill="#27313f"/>
+  <g fill="#f5c542">
+    <rect x="156" y="78" width="16" height="8" rx="4"/>
+    <rect x="178" y="78" width="16" height="8" rx="4"/>
+    <rect x="200" y="78" width="16" height="8" rx="4"/>
+  </g>
+  <rect x="222" y="78" width="16" height="8" rx="4" fill="#5b6b80"/>
+  <path d="M210 112L174 168H198L190 214L228 154H204Z" fill="#f5c542"/>
+</svg>

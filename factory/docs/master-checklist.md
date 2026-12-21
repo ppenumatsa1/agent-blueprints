@@ -9,6 +9,39 @@ or establish production readiness.
 
 ## Current work
 
+### Mini E-commerce POC - implementation candidate; live acceptance pending
+
+The approved task is tracked in the private session plan. The
+[project README](../../golden-paths/apps/mini-ecommerce/README.md),
+[acceptance matrix](../../golden-paths/apps/mini-ecommerce/verification/acceptance-results.md),
+and [catalog entry](blueprint-catalog.md) define the public project record.
+The initial four workstreams were integrated into the uncommitted working tree
+based on `2563c14256e0e8f61fd7b5ca9623d70e2dcedffd`; their prior local results
+and limits are in the [acceptance matrix](../../golden-paths/apps/mini-ecommerce/verification/acceptance-results.md).
+The owner-approved follow-up bundles synthetic frontend images, removes Blob
+and private-network dependencies, updates N7, and applies the
+[maturity networking defaults](../maturity/README.md#networking-defaults).
+Those source changes are integrated; affected local builds, suites, all three
+container builds/runtime smoke checks and three-template Bicep contracts pass.
+One targeted fix cycle repaired two test/check harness issues. Frontend and
+verification npm audits and backend pip-audit report no known vulnerabilities.
+Exact-head CI/security, live identity, application deployment, telemetry and
+deployed acceptance remain unverified. The dedicated resource group and
+app registrations are being configured; no application deployment or merge
+is claimed.
+
+Use the authorized Azure CLI context while the owner checks the MCP connection.
+CLI capability listings advertise PostgreSQL 17 and small Burstable SKUs in
+East US 2 and additional US regions; they do not prove provisioning capacity.
+The generic PostgreSQL quota query returns `BadRequest`, not evidence of zero
+available quota. The owner now explicitly authorizes a cost-comparable approved
+US fallback/equivalent development SKU after an actual East US 2 allocation
+failure; document any use of that authorization. Existing Alice, Bob, Charlie,
+Dana and the operator resolve; fresh readback found one Customer account
+disabled. Its identity owner must resolve that sign-in limitation; do not
+enable or replace the account autonomously. App-specific configuration and
+all unaffected deployment work continue. Create no users or broader privileges.
+
 ### Part One Factory standards and enforcement retrofit - local acceptance passed
 
 Draft PR: [#72](https://github.com/ppenumatsa1/agent-blueprints/pull/72).
@@ -130,6 +163,22 @@ that apply to the approved task.
 | Prototype/Production: Order Resolution telemetry payload capture | [Accepted synthetic POC scope](../../golden-paths/workflows/maf/order-resolution/docs/observability.md#synthetic-azure-poc-telemetry); see the [December 11 rollout finding](https://github.com/ppenumatsa1/agent-blueprints/blob/e9633b982f21df422e649f3702536d5adcb6c779/.azure/deployment-plan.md#december-11-checkpoint-backed-review-rollout). | Defer stricter content minimization and its export verification to the selected Prototype or Production scope. Preserve correlation. Credential and access token protection is not deferred. |
 | Developer experience, extensions, and demonstration | [#23](https://github.com/ppenumatsa1/agent-blueprints/issues/23), [#29](https://github.com/ppenumatsa1/agent-blueprints/issues/29), [#35](https://github.com/ppenumatsa1/agent-blueprints/issues/35) | Verify supported environments, native extensions, and a measured synthetic demonstration. |
 | Separately scoped work | [#30](https://github.com/ppenumatsa1/agent-blueprints/issues/30), [#31](https://github.com/ppenumatsa1/agent-blueprints/issues/31), [#33](https://github.com/ppenumatsa1/agent-blueprints/issues/33), [#34](https://github.com/ppenumatsa1/agent-blueprints/issues/34) | A standalone reference app requires separate repository authorization. Select an ACA workflow fallback only as an explicit alternative; assess its compatibility separately. |
+
+### Next Factory refinement after Mini E-commerce POC
+
+Owner-requested backlog, recorded December 21. All implementation below is
+**deferred until after the current POC**; these items do not add formal gates,
+delay delivery, or authorize privileged changes. Existing approved networking
+defaults and preflight guidance remain in force; reusable automation is not
+implemented by recording this backlog.
+
+| Improvement | Deferred implementation intent |
+| --- | --- |
+| Environment readiness preflight | Check Azure identity, subscription, tenant, capacity, quotas, permissions and connectivity early. Surface environmental blockers immediately while independent implementation continues. |
+| Consolidated validation | Provide one reusable validation command per maturity profile; identify affected components automatically, execute relevant checks in parallel, support bounded retries, and consolidate reporting. |
+| Fewer approval interruptions | Group routine, non-destructive engineering operations into bounded execution batches using applicable scoped authorization. Request owner intervention only for genuine blockers, privileged changes or scope decisions. |
+| Networking defaults | Carry the existing POC public-endpoint, Prototype public-by-default, and Production private-backend/controlled-public-ingress baseline into future tooling. Preserve authentication, authorization, HTTPS and tenant-policy compliance at every maturity level. |
+| Centralized execution evidence | Maintain timestamped progress, blockers, attempted fixes, decisions and validation outcomes with source/environment references. Keep private evidence and credentials out of Git. |
 
 ## Tracked deliverables and dependencies
 

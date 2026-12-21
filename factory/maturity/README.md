@@ -36,6 +36,22 @@ they are not new approvals introduced by this catalog. Prototype-only or
 Production controls do not apply to POC unless separately required by the
 selected operation, scenario, applicable policy, or implementation.
 
+## Networking defaults
+
+| Requirement | POC | Prototype | Production |
+| --- | --- | --- | --- |
+| Networking | Public endpoints; minimize infrastructure complexity | Public endpoints by default; private networking optional | Private networking for backend dependencies, with controlled public ingress where necessary |
+| VNet integration | Not required | Optional | Required where applicable |
+| Private endpoints | Not required | Optional | Required for supported private dependencies |
+| Authentication and authorization | Required | Required | Required |
+
+Public endpoints do not mean anonymous access. Authentication, server-side
+authorization, HTTPS, and tenant policy compliance apply at every maturity.
+These defaults never override stricter tenant or resource policies. POC and
+Prototype topology defaults are recorded in their respective YAML profiles;
+Production guidance here does not create a new `production.yaml`, formal gate,
+or requirement to retrofit private networking into an unrelated POC.
+
 ## Organizational Categories (G1–G6)
 
 This is the canonical primary-category mapping for existing policy/check IDs.

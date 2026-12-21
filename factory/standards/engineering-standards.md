@@ -48,7 +48,10 @@ active maturity authority or alias a formal readiness target.
   as a comparison, not an additional gate.
 - **Maturity:** Applies to scoped POC, Prototype, and production work.
   Prototype-only deployment, recovery, and concurrency controls remain those
-  in `prototype.yaml`.
+  in `prototype.yaml`. Follow the selected maturity's
+  [networking defaults](../maturity/README.md#networking-defaults): public
+  endpoints minimize POC complexity; Production backend dependencies use
+  private networking where applicable.
 - **Verification:** Review the component/dependency map against the selected
   scope and verify each affected Golden Path builds without a Factory runtime
   dependency.
@@ -76,7 +79,9 @@ active maturity authority or alias a formal readiness target.
 - **Obligation:** Authenticate actors and enforce server-side authorization
   for protected boundaries; bind access to trusted identity, action, and
   resource; constrain tools and keep secrets and sensitive data out of source,
-  logs, and shared examples.
+  logs, and shared examples. Public endpoints do not mean anonymous access:
+  preserve authentication, authorization, HTTPS, and tenant policy compliance
+  at every maturity level.
 - **Reuse:** Apply the
   [delegated API test authentication standard](delegated-api-test-authentication.md),
   `factory/scripts/security_gate.py`, and existing security-gate tests where
@@ -206,7 +211,12 @@ authorization, or acceptance criteria.
 - **Human dependency management:** Identify required approvals, permissions,
   consent, and sign-ins upfront. Batch requests where practical without
   delaying independent work. Report technical gaps separately; escalate only
-  when intervention genuinely requires a human.
+  when intervention genuinely requires a human. Run an early Environment
+  Readiness Preflight alongside independent POC implementation: check tenant,
+  subscription and operator permissions; regional service capacity and quotas;
+  existing test identities and role-assignment permissions; and storage,
+  networking and deployment connectivity. Surface constraints immediately.
+  This is an operational improvement, not an additional formal gate.
 - **Unattended execution:** Prioritize already-authorized work that can proceed
   autonomously during evenings, overnight, and other periods of human
   unavailability. Leave decisions that require a human with that person.

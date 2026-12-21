@@ -1,0 +1,55 @@
+{
+  "scope": "Local fulfillment implementation and deployed acceptance preparation only",
+  "recorded_at_utc": "2026-12-21T19:15:21Z",
+  "source": {
+    "baseline_revision": "2563c14256e0e8f61fd7b5ca9623d70e2dcedffd",
+    "branch": "ppenumatsa1-mini-ecommerce-fulfillment",
+    "state": "Uncommitted worktree changes; not a deployed or CI-tested revision",
+    "paths": ["jobs", "verification"],
+    "tested_file_sha256": {
+      "jobs/fulfillment/__init__.py": "c44c4f833ea319cce48beec17866fa29114d20a64e8fca74d2539d11f74a30d4",
+      "jobs/fulfillment/__main__.py": "93b83ecd8c1c9f1b07d10b7bd6dbfd3a8d637946474b880821264c8bf788fed0",
+      "jobs/fulfillment/worker.py": "dc35049d760dc56d28919f80c27f6a7397f040791c977e0c78fea7b8c99d1008",
+      "jobs/tests/test_worker.py": "43d76c7b1e7324a92fe78aebb7e3ecd92e53b78f2492012bc85d94cd02bc1ed7",
+      "verification/browser-client.mjs": "487cc77aab463b1385dfde46857e5d96f5556b53726ec2dcc9d9f97b418ef1f5",
+      "verification/contracts.mjs": "3645e86c7cc7b686d6017c495fe3987437f6cc71594680ec24b06b3c69382f56",
+      "verification/deployed/acceptance.spec.mjs": "f97c3845747bdd3aa625577986660dcb189be2ac5c3df86f0107ed45d16cd8d4",
+      "verification/tests/contracts.test.mjs": "1432e9a486b4ffb19c453f0e8d732951f1db123d777534dd944a59325cef3b1c",
+      "verification/playwright.config.mjs": "e54b8224c706988fa0e0b2a1999bacd34c698a4f08925190354749858557ca80",
+      "verification/package.json": "43b8eca65c4da1af8efe08a8b568c40080dde3bfbe596f5826f216c6a119d94f",
+      "verification/package-lock.json": "2f60dc529f568fd7ca45d52c93e18d7ab4a237dab998745c69c7375b0164f7cc",
+      "verification/acceptance-matrix.json": "11f154da570ba5424039faa4d973719f680fc27ac7eda65ae1be1ded3cb09fa1"
+    }
+  },
+  "environment": {
+    "os": "Windows",
+    "python": "3.12.10",
+    "node": "22.24.0",
+    "ruff": "0.14.13",
+    "mypy": "1.19.1",
+    "playwright": "1.57.0"
+  },
+  "checks": [
+    {"id":"worker-fixtures","status":"passed","command":"python -m unittest discover -s .\\jobs\\tests -v","result":"20 tests passed; in-memory adapter, redacted explicit operational failures and propagation of unexpected programming errors; no PostgreSQL or live service"},
+    {"id":"worker-lint","status":"passed","command":"python -m ruff check .\\jobs .\\verification","result":"All checks passed!"},
+    {"id":"worker-integration-lint","status":"passed","command":"python -m ruff check .\\jobs .\\verification --extend-select I,BLE,B,UP,S","result":"All checks passed! Import-order and broad-exception findings corrected without suppression."},
+    {"id":"worker-format","status":"passed","command":"python -m ruff format --check .\\jobs .\\verification","result":"4 files already formatted"},
+    {"id":"worker-types","status":"passed","command":"python -m mypy --strict --follow-imports=silent --python-executable <existing-backend-python> .\\jobs\\fulfillment","result":"Success: no issues found in 3 source files; checked against actual backend adapter source/isolated dependencies"},
+    {"id":"backend-import-wiring","status":"passed","result":"Actual backend module imported and default CLI factory binding exercised with an explicitly injected in-memory repository; no DB/cloud connection"},
+    {"id":"backend-error-redaction","status":"passed","result":"Real AzureError and SQLAlchemyError classes exercised via an injected default adapter factory: exit 1, redacted structured error and one invocation/no retry; no DB/cloud connection"},
+    {"id":"acceptance-assertions","status":"passed","command":"npm test","result":"13 tests passed; synthetic assertion/guardrail fixtures only"},
+    {"id":"deployed-test-discovery","status":"passed","command":"npm run test:list","result":"7 prepared tests discovered; none executed against a deployment"},
+    {"id":"javascript-syntax","status":"passed","command":"node --check <each authored .mjs file>","result":"5 files checked successfully"},
+    {"id":"acceptance-coverage-links","status":"passed","result":"17/17 acceptance IDs present, all live statuses unverified, Daisy/Elvia subcases blocked, local documentation links valid"},
+    {"id":"acceptance-dependency-audit","status":"unverified","command":"npm audit --audit-level=high","result":"Current rerun failed: configured package proxy returned HTTP 429; alternate public npm returned TLS handshake failure. An earlier audit returned 0 vulnerabilities on the unchanged lockfile, but current audit evidence is unavailable; retry in CI without bypassing TLS."},
+    {"id":"integrated-ci-security","status":"unverified","result":"Required exact-candidate secrets/SAST/resolved-dependency CI not run; local scanner CLIs unavailable"},
+    {"id":"deployed-acceptance","status":"unverified","result":"No Azure operations, deployment, sign-ins, PostgreSQL, telemetry export or live browser tests executed"},
+    {"id":"daisy-elvia-identities","status":"blocked","result":"Coordinator reports authorized lookup did not resolve approved existing accounts; no substitutions made"}
+  ],
+  "limitations": [
+    "The sole job CLI directly calls the backend-owned atomic repository factory; no second migration path or SQL implementation exists here. Real PostgreSQL verification belongs to backend owner.",
+    "Frontend owner confirmed exact accessible selectors; backend owner confirmed exact order/history/notification/replay shapes. Deployed integration remains unrun.",
+    "All F1-F9/N1-N8 deployed acceptance claims remain unverified, with Daisy/Elvia subcases blocked.",
+    "No commit, push, PR, merge or credential acquisition performed."
+  ]
+}
