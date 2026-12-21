@@ -2,17 +2,19 @@
 
 [Order Resolution](../../golden-paths/workflows/maf/order-resolution/README.md)
 is the implemented, independently buildable MAF workflow Golden Path. The
-LangGraph Order Resolution is an in-progress independent integration candidate;
-it does not inherit MAF acceptance. The other entries are planned. Use
-[Creating a Golden Path](creating-a-golden-path.md) to add a reference.
+Knowledge Agent is an owner-accepted bounded POC with documented exceptions;
+it is not a fully accepted Golden Path or a production acceptance. LangGraph
+Order Resolution is an independent integration candidate and does not inherit
+MAF acceptance. The remaining entries are planned.
+Use [Creating a Golden Path](creating-a-golden-path.md) to add a reference.
 There is no Factory generator or shared application runtime.
 
 | Priority | Blueprint | Framework / execution | Availability |
 | --- | --- | --- | --- |
 | P0 | MAF Workflow | Microsoft Agent Framework / explicit workflow | Accepted and locked at POC maturity for the existing isolated synthetic environment. See [baseline and limitations](master-checklist.md#current-work). |
 | P1 | MAF Harness | Microsoft Agent Framework / harness | Planned |
-| P1 | Foundry Project SDK Agent | Foundry SDK / single agent | Planned; prompt-agent versus application-owned definition undecided |
-| P1 | LangGraph Workflow | LangGraph / stateful graph | [Order Resolution integration candidate](../../golden-paths/workflows/langgraph/order-resolution/README.md); [parity evidence pending](../../golden-paths/workflows/langgraph/order-resolution/docs/parity-matrix.md). |
+| P1 | [Knowledge Agent](../../golden-paths/agents/knowledge-agent/README.md) | Foundry Projects Python SDK / ordinary prompt agent with native IQ | Owner-accepted bounded POC (December 20, 2026) with documented exceptions; not full Golden Path or production acceptance. See the [canonical acceptance report](../../golden-paths/agents/knowledge-agent/verification/core-acceptance-report.md#closeout-decision-and-documented-exceptions). |
+| P1 | LangGraph Workflow | LangGraph / stateful graph | [Order Resolution integration candidate](../../golden-paths/workflows/langgraph/order-resolution/README.md); [parity evidence](../../golden-paths/workflows/langgraph/order-resolution/docs/parity-matrix.md). |
 | P2 | Deep Agents | Deep Agents / harness | Planned |
 | P2 | Copilot SDK Harness | GitHub Copilot SDK / harness | Planned |
 | Unscheduled | Web application | SPA and backend API / application runtime | Planned; no separate API-only Golden Path |
@@ -24,7 +26,7 @@ For LangGraph, start with its project-owned
 [business specification](../../golden-paths/workflows/langgraph/order-resolution/docs/business-specification.md),
 [4+1 architecture](../../golden-paths/workflows/langgraph/order-resolution/docs/architecture.md)
 and [parity matrix](../../golden-paths/workflows/langgraph/order-resolution/docs/parity-matrix.md).
-An integration candidate is not an accepted or deployed Golden Path.
+An integration candidate is not an accepted Golden Path.
 
 For the selected operation in Order Resolution, follow its project-owned
 [development guide](../../golden-paths/workflows/maf/order-resolution/docs/development.md),
@@ -48,7 +50,7 @@ entry establishes current-candidate readiness or readiness for customer use.
 | --- | --- | --- | --- | --- |
 | MAF Workflow | Independent Compose smoke checked; fixture checks do not prove live identity | Scoped synthetic POC evidence only; see [recorded results and limits](master-checklist.md#current-work) | Workflow hosting fallback requires validation; this is separate from the deployed API/SPA | N/A: prompt agents do not host the custom workflow |
 | MAF Harness | Requires validation | Requires validation | Requires validation | N/A |
-| Foundry Project SDK Agent | Requires validation | Requires validation if custom container selected | Requires validation if application-owned | Requires validation; prompt-agent runtime is documented |
+| Knowledge Agent | Offline application/SDK checks only; see project evidence | N/A: no custom hosted agent selected | Bounded isolated web candidate observed; this does not establish production readiness | Ordinary Prompt agent version 2 used by the bounded isolated candidate; full deployment/authorization acceptance remains incomplete; indexed SharePoint target has documented CA incompatibility |
 | LangGraph Workflow | Requires validation | Requires validation; LangGraph hosting is documented | Requires validation | N/A |
 | Deep Agents | Requires validation | Requires validation; hosting through the LangGraph adapter is documented | Requires validation | N/A |
 | Copilot SDK Harness | Requires validation | Requires validation; a reference reports a historical deployment | Requires validation | N/A; SDK harness is not the Foundry prompt-agent harness |

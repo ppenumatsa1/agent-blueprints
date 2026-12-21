@@ -68,7 +68,10 @@ shared runtime code.
    applicable safeguards.
 4. **Make it reproducible outside the Factory.** Place workflow references
    under `golden-paths/workflows/<framework>/<project>/`, or use the existing
-   `harnesses/` or `apps/` family as appropriate. Keep code, pinned
+   `agents/`, `harnesses/` or `apps/` family as appropriate. Ordinary managed
+   prompt-agent references belong under `golden-paths/agents/<project>/`.
+   Review [catalog](blueprint-catalog.md) compatibility claims for the exact
+   scope. Keep code, pinned
    dependencies, safe configuration examples, and executable checks in the
    project. Document supported runtimes and commands; build and test from
    the project root (or an isolated copy) without a Factory import or an

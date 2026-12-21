@@ -20,6 +20,7 @@ Factory orchestrator.
 | Goal | Start with |
 | --- | --- |
 | Run or study the available example | [Order Resolution](golden-paths/workflows/maf/order-resolution/README.md), a Microsoft Agent Framework (MAF) workflow for synthetic refunds and replacements. It demonstrates a React SPA, FastAPI, local workflow execution, and an Azure Foundry hosted lane. |
+| Study the bounded Knowledge Agent POC | [Knowledge Agent](golden-paths/agents/knowledge-agent/README.md), a standalone ordinary Foundry Prompt agent and authenticated web experience. On December 20, 2026, the owner accepted selected Daisy HR, Elvia Finance/Operations and Primary/Admin cross-department outcomes, original-file opens, bounded native authorization, same-session recall/history and scoped privacy-safe telemetry. This is not full Golden Path acceptance: evaluation coverage, direct web-to-native authorization causality, Finance initial-page citation rendering and the failed strict zero-citation assertion remain explicit exceptions. |
 | Perform owner-led browser acceptance for Order Resolution | [Manual browser acceptance guide](golden-paths/workflows/maf/order-resolution/verification/manual-testing.md). The owner performs the selected checks. |
 | Compare supported and planned options | [Blueprint catalog](factory/docs/blueprint-catalog.md). Other frameworks such as LangGraph and Deep Agents, SDK or custom harnesses, and regular SPA/API applications are replication targets, not runnable Golden Paths. There is no separate API-only Golden Path. |
 | Create a Golden Path | [Authoring guide](factory/docs/creating-a-golden-path.md): start with customer acceptance, choose the stack and maturity, then build and verify one independent application. |
@@ -33,12 +34,14 @@ implementation → verification and evaluations → authorized deployment →
 live acceptance → observability and operations → owner acceptance.
 
 This is the intended [delivery lifecycle](factory/docs/delivery-lifecycle.md),
-not a mandatory checklist for every change. The repository currently provides
-one runnable Golden Path, automated checks and evaluations, and documented
-Azure POC operations. It does not automate end-to-end delivery or establish
-production readiness. POC evidence covers only the cases and environments
-actually verified; the [current tracker](factory/docs/master-checklist.md)
-records their disposition and limits.
+not a mandatory checklist for every change. The repository provides the accepted MAF Order Resolution Golden Path, the
+bounded Knowledge Agent POC, automated checks and evaluations, and documented
+Azure POC operations. Knowledge Agent owner acceptance applies to demonstrated
+functionality with explicit exceptions; it does not establish full Golden Path
+acceptance or production readiness. The Factory does not automate end-to-end
+delivery. POC evidence covers only the cases and environments actually
+verified; the [current tracker](factory/docs/master-checklist.md) records
+their disposition and limits.
 
 ## Factory reference
 

@@ -6,6 +6,45 @@ evidence, and operations. The selected [POC](../maturity/poc.yaml) or
 [Prototype](../maturity/prototype.yaml) policy governs maturity-specific
 flows and gates; these standards define universal behavior and security.
 
+## Delivery practices
+
+These are guiding practices, not additional approval gates. The objective is
+to deliver working, verified solutions without weakening security, quality,
+authorization, or acceptance criteria.
+
+- **Value-first execution:** Prefer the simplest supported approach that meets
+  the business requirements. During planning, weigh a documented manual step
+  for a one-time POC prerequisite against the cost of building and maintaining
+  automation. Automate repeatable, high-value work. See the
+  [Knowledge Agent POC lesson](../docs/delivery-lifecycle.md#outcome-led-automation-knowledge-agent-poc-lesson).
+- **Parallel execution:** Assign workstream outcomes, not just individual coding
+  tasks. Each worker owns implementation, deployment, and verification within
+  the authorized scope. The coordinator continuously identifies ready work and
+  redistributes it for parallel execution, respecting dependencies and
+  shared-resource ownership.
+- **Early vertical slice:** Deliver and verify the smallest useful end-to-end
+  path early, then incrementally complete the remaining requirements.
+- **Human dependency management:** Identify required approvals, permissions,
+  consent, and sign-ins upfront. Batch requests where practical without
+  delaying independent work. Report technical gaps separately; escalate only
+  when intervention genuinely requires a human.
+- **Unattended execution:** Prioritize already-authorized work that can proceed
+  autonomously during evenings, overnight, and other periods of human
+  unavailability. Leave decisions that require a human with that person.
+  Workers should not become idle while independent, authorized work is ready.
+- **Blocker isolation:** Pause only the operations that depend on the blocker.
+  Continue unaffected work, including deployment of independent components,
+  where their prerequisites are met and execution remains safe and authorized.
+- **Adaptive troubleshooting:** When repeated attempts produce no meaningful
+  progress, reassess assumptions. Simplify the approach or pursue a supported
+  alternative rather than adding retries or complexity.
+- **Durable checkpoints:** Record execution state, evidence, outstanding work,
+  and recovery instructions in approved artifacts outside conversation history.
+  Keep private evidence outside Git.
+- **Evidence-based progress:** Measure working, deployed, and verified
+  capabilities, not activity or code volume. Distinguish local results from
+  deployed, live-verified behavior; completed coding is not a delivered outcome.
+
 ## Authorization and change control
 
 - Cloud resource creation, deployment, migration, identity or RBAC changes,
