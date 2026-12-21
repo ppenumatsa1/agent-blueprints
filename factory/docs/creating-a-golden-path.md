@@ -10,6 +10,12 @@ selected [maturity policy](../maturity/README.md), active plan, and applicable
 contracts govern the work. The Factory does not generate a project or provide
 shared runtime code.
 
+The six engineering standards describe the framework-neutral **what**;
+technology-specific templates, pinned dependencies, and project commands supply
+the **how**. Documentation applies across all six. Use the existing
+[G1–G6 mapping](../maturity/README.md#organizational-categories-g1g6) to organize
+checks, not to create sequential gates or new approvals.
+
 ## Start with the need
 
 1. Capture the source and date or revision of each durable requirement, its
@@ -47,6 +53,8 @@ shared runtime code.
    dependencies, checks, applicable contracts, and authorization boundaries.
    Document unsupported or untested boundaries. Obtain required scoped
    approval before editing or executing; a plan or prior pass is not approval.
+   The POC time objective does not make its baseline optional; distinguish
+   required baseline checks from genuinely applicable extras in the selected policy.
 2. **Choose the stack and host.** Compare native framework and host capabilities
    against the selected cases: execution, checkpoint and continuation
    semantics, tool interfaces, identity, persistence, recovery, and supported
@@ -56,6 +64,10 @@ shared runtime code.
    primitives where supported; keep policy, authenticated actions, and
    authoritative state outside model instructions. Do not silently substitute
    a fallback host.
+   Use the [technical design format](templates/technical-design.md) for the
+   architecture/trust-boundary diagram, explicit 4+1 views, exact dependency
+   versions, and linked user, technical/data, applicable agent/tool, and canonical
+   identity flows. Keep this design proportionate rather than omitting required views.
 3. **Design trust and data boundaries.** Identify users and service actors,
    protected APIs and tools, least-privilege permissions, case and approval
    bindings, and server-side authorization. Treat inputs, retrieved material,
@@ -87,15 +99,20 @@ shared runtime code.
    [contracts](../verification/contracts/README.md); a manifest does not
    imply a formal readiness assessment.
 6. **Connect checks and hand off.** Wire required or selected checks into
-   the appropriate [repository workflows](../../.github/workflows/) when CI
-   is in scope. Use credential-free hosted CI with synthetic fixtures, keep
+   the appropriate [repository workflows](../../.github/workflows/). For POC and
+   higher, retain baseline automated quality, secrets/SAST/dependency, required
+   test/evaluation, and structural-compliance checks, with CI/CD and IaC for
+   applicable infrastructure. Use credential-free hosted CI with synthetic fixtures, keep
    project checks separate from [Factory verification](../verification/README.md).
    The current [CI workflow](../../.github/workflows/ci.yml) names Order
    Resolution explicitly. For a new path, wire its jobs and working directory;
    if its jobs are selected as required security evidence, update the
-   [exact-head job list](../scripts/security_gate.py#L419-L431) accordingly.
+   [exact-head job selection](../scripts/security_gate.py) accordingly.
    Review the [security workflow](../../.github/workflows/security-gate.yml)
-   for project-specific analysis, secret and dependency scan inputs.
+   for project-specific analysis, secret and dependency scan inputs. Follow the
+   [blocking scan policy](../standards/engineering-standards.md#supply-chain-and-ci-security);
+   investigate, remediate, and retest authorized findings without bypass or suppression.
+   Security-exception/waiver management is deferred, not another approval step.
    Record tests, evaluations, security checks, and telemetry separately when
    performed or required, with result, coverage, source revision, environment,
    evidence, and gaps. Document deployment and operations for selected targets:
@@ -117,27 +134,37 @@ packages solely to match this layout.
 | Project root | Entry README, dependency manifests and locks, and reproducible run/build/test commands | Standalone delivery; blueprint manifest only when consumed |
 | `docs/` | Business and technical specs, architecture decisions, threat and trust boundaries, development and operating notes | Use right-sized documentation; link an existing canonical document rather than duplicate it |
 | `src/` or component directories | Agent/workflow code and application-owned integrations or state; API/UI only when selected | Match the framework and the chosen slice |
-| `verification/` | Synthetic cases, tests, applicable contract files, and evaluation datasets or telemetry queries | Cases and checks for stated behavior; evaluation, formal readiness, and telemetry assets only as applicable |
-| `deployment/` and `infra/` | Operator guide and applicable scripts or infrastructure definitions; read-only, mutation, and recovery interfaces | Selected deployment or hosting scope; optional for local-only paths |
+| `verification/` | Synthetic cases, tests, applicable contract files, and evaluation datasets or telemetry queries | Cases and checks for stated behavior; AI/model/agent evaluations mandatory when that behavior applies; formal readiness only when selected or required |
+| `deployment/` and `infra/` | Operator guide and applicable scripts or infrastructure definitions; read-only, mutation, and recovery interfaces | CI/CD and IaC for applicable infrastructure; genuinely local-only paths record applicability without creating unnecessary cloud resources |
 
-## Documentation template
+## Project documentation templates
 
-Use these headings in a single small project guide, or split the topics when
-they need separate owners:
+Retain the six concise [templates](templates/) as editable formats, not a
+project generator or a requirement for six separate files. The selected maturity
+policy determines required content; several template roles may share one
+canonical document. Omit inapplicable sections rather than produce empty
+paperwork, but do not omit required content. The technical design template
+keeps the user journey, technical/data flow, and (for agent applications) the
+agent/tool flow together, with one canonical end-to-end identity flow where
+identity applies. Do not impose agent-specific sections on non-agent projects.
+Keep approved task plans and dated evidence separate from current procedures.
 
-```text
-Overview and quickstart — problem, audience, supported lanes, prerequisites
-Business and acceptance — sources, owners, IDs, actors, cases, non-goals
-Reuse decisions — reference and revision or new approach, deviations, limits
-Technical design — framework/host versions, interfaces, identity, data, recovery
-Development — configuration, local run, build and debug commands
-Verification — case IDs, checks, revision/environment, results, evidence, limits
-Deployment and operations (when selected) — approvals, targets, operator, rollback, signals
-```
-
-Link to executable schemas, manifests, and scripts for exact definitions
-instead of reproducing them. Keep approved task plans and dated evidence
-out of the current procedures.
+Use the [project-compliance manifest schema](../verification/contracts/project-compliance-manifest.schema.json)
+for profiled projects and run the
+[lightweight structural validator](../verification/README.md#project-structural-compliance)
+against the project root. Start from the
+[synthetic fixture](../verification/fixtures/project-compliance/project-compliance.json)
+for the exact current shape, not application acceptance evidence. The manifest
+links declared template roles, actual project sections, check IDs/categories, and
+local evidence; it does not prove that the declared checks passed or that the
+application meets its maturity policy. AI/model/agent projects also declare
+representative datasets, thresholds, and executed evaluation-result artifacts.
+Link to canonical standards,
+contracts, schemas, and scripts for exact definitions rather than duplicating
+long policy. A profile, template, or example does not add a gate. Keep the
+repository's Azure deployment and GitHub source-control defaults unless
+project requirements select a justified alternative; do not introduce a new
+cloud target or infrastructure merely to fill a template.
 
 ## Lightweight task plan
 
@@ -167,11 +194,12 @@ location.
 
 ## Measure adoption, not promises
 
-When measuring delivery speed, record the start and end events, elapsed time,
+When measuring delivery speed, record actual start and end timestamps with UTC
+offset, elapsed time,
 scope and environment, operator, reference revision, prerequisites already in
 place, and waiting or excluded time. Compare like-for-like runs and disclose
 manual work and gaps; the Factory's 2–3 hour aspiration is not a measured
-result. For a reuse claim, name the source revision and exact capability reused
+result or a bypass of required baseline checks. For a reuse claim, name the source revision and exact capability reused
 or adapted, then link independent project checks and their results. Distinguish
 pattern reuse, successful standalone build, and verified deployment or live
 acceptance; do not infer one from another.

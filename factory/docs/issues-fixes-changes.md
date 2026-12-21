@@ -5,6 +5,89 @@ Past targets, commands, and statements of pending work describe their original
 scope. They are not current instructions, authorization, or gate results.
 See the [master checklist](master-checklist.md#current-work) for current work.
 
+## 2026-12-21 - Part One Factory standards and enforcement retrofit
+
+### Owner-approved refinement
+
+The owner explicitly deferred security-exception and waiver management.
+No designated exception approver is required, and no finding is waived.
+Critical/High SAST and dependency findings, secrets, unknown severity, and
+missing evidence stay fail-closed. The earlier acceptance blocker below is
+historical and superseded by this scope decision, not an instruction to add
+approvers, suppression, bypasses, or another approval workflow.
+
+Refinement work aligns the six engineering standards with cross-cutting
+documentation, POC/Prototype/Production guidance, six nonsequential G1-G6
+verification categories, and actual project-level structural compliance.
+Existing nine advisory delivery practices, six reusable documentation
+templates, readiness contracts, and Golden Path runtimes are preserved.
+The [source map](part-one-canonical-source-map.md) and
+[execution log](part-one-retrofit-execution-log.md) hold current evidence;
+the [master checklist](master-checklist.md#current-work) holds remaining work.
+All 31 checks passed on pre-refinement head
+`2157aab53b9842c32c21551a7d09012a84d57233`; refinements need their own
+independent acceptance and exact-head hosted results, recorded below and in
+the current PR evidence.
+
+Integrated local refinement verification ran 99 tests: 97 passed and two
+skipped (unselected application adapter and Windows symlink-creation privilege).
+Ruff, formatting, enforcing mypy, YAML parsing, the synthetic project CLI and
+whitespace checks passed. Actual project tests exercise missing/invalid
+artifacts, required sections and 4+1 rows, check/evidence relationships, AI-only
+applicability and unsafe references. Their structural success is not a claim
+of application, scan, evaluation, deployment or readiness acceptance.
+Independent local acceptance then **passed** on tree
+`b2f4bd7f9cb8e3f1b0ddcb4517b9832ceab87325`, with no actionable findings.
+The separate verifier reran the full suite and quality/CLI/YAML checks,
+confirmed unchanged Golden Path/dependency/readiness boundaries and nine
+delivery practices, and checked 238 local references with zero missing targets.
+The [consolidated matrix](part-one-canonical-source-map.md#consolidated-part-one-refinement-compliance-matrix)
+records coverage and limits. Exact final-head hosted results and run references
+are recorded in [PR #72](https://github.com/ppenumatsa1/agent-blueprints/pull/72);
+the earlier hosted result is not reused as final evidence. No merge is performed.
+
+The owner's follow-up refines existing delivery practices and contributor
+instructions: stop after required acceptance, reuse scoped authorization,
+batch canonical evidence updates, and distinguish execution from external
+waiting. Current-head verification stays in PR #72 rather than repeated records.
+
+### Initial implementation and acceptance history
+
+Started the Part One retrofit from latest `main` at
+`e9839827cd0724fa3fd39238b1df77b87d40c1c0`, including merged PRs #70 and #71,
+in an isolated worktree. The parallel no-edit audit produced the
+[canonical-source map](part-one-canonical-source-map.md). Initial changes add
+the six engineering categories plus cross-cutting documentation, a separate project-compliance manifest contract,
+six optional documentation templates, and High/Critical SAST and dependency
+blocking while preserving secret, coverage, and exact-revision checks.
+
+Opened [draft PR #72](https://github.com/ppenumatsa1/agent-blueprints/pull/72).
+The Factory verification suite passed with 63 tests and one skipped test,
+including focused Markdown-link and template-section checks;
+Ruff check/format and `git diff --check` passed for the changed code. The exact
+test command, stream durations, and observed lessons are in the
+[execution log](part-one-retrofit-execution-log.md). All 31 reported hosted
+checks passed on initial head `fb32bfc8fb658070c5537ca07c2ea4c3a942a835`;
+the checklist/history update will trigger a fresh check run on its new head.
+Independent acceptance
+returned **BLOCKED**: no authorized approver is configured for time-limited
+Critical/High security exceptions, so the approval-bound exception process is
+not complete. No waiver path was added; findings remain fail-closed. The
+reviewer's stale-status finding in the canonical-source map was corrected.
+Hosted CI checks are not yet verified on a PR head; this is not a completion
+or merge record.
+
+**Historical blocker (superseded above):** repository governance has no `CODEOWNERS` file and `main` is not
+protected. The authorized human who may approve time-limited Critical/High
+exceptions is unestablished. A clarification request was sent, but the user was
+unavailable. The implementation therefore adds no waiver/bypass and keeps
+findings fail-closed. Confirm an authorized principal before enabling or
+claiming the exception process.
+
+**Original next action (superseded above):** keep the PR in draft, verify the newest hosted check run, and resolve
+the authorized approver before requesting independent re-acceptance or merge.
+Do not implement Part Two or Golden Path runtime changes.
+
 ## 2026-12-20 - LangGraph live decision denial evidence
 
 The fresh Alice approval attempt produced a live API HTTP 403 authorization

@@ -1,0 +1,134 @@
+{
+  "schema_version": "0.2.0",
+  "project": {
+    "id": "synthetic-project-structure",
+    "name": "Synthetic project structure fixture",
+    "source_revision": "synthetic-unverified"
+  },
+  "maturity_profile": "poc",
+  "stack": ["Python 3.12 (declaration only; no application runtime)"],
+  "agent_context": "not applicable",
+  "applicability": {
+    "ai_or_agent": false,
+    "deployment": false,
+    "protected_boundaries": false
+  },
+  "applicable_standards": [
+    "architecture",
+    "code-quality",
+    "security-identity",
+    "observability",
+    "testing-evaluations",
+    "delivery-operations",
+    "documentation"
+  ],
+  "selected_templates": [
+    {
+      "id": "project-readme",
+      "reference": "factory/docs/templates/project-readme.md",
+      "artifact": "project.md",
+      "required_sections": [
+        "Overview",
+        "Quickstart",
+        "Architecture and documentation",
+        "Verification and delivery"
+      ],
+      "check_ids": ["quality", "telemetry", "delivery"]
+    },
+    {
+      "id": "business-specification",
+      "reference": "factory/docs/templates/business-specification.md",
+      "artifact": "project.md",
+      "required_sections": [
+        "Context and scope",
+        "Core acceptance",
+        "Essential denial and recovery cases"
+      ],
+      "check_ids": ["acceptance"]
+    },
+    {
+      "id": "technical-design",
+      "reference": "factory/docs/templates/technical-design.md",
+      "artifact": "project.md",
+      "required_sections": [
+        "Scope and choices",
+        "Stack and dependency versions",
+        "Architecture and interfaces",
+        "Component and trust-boundary diagram",
+        "4+1 architecture views",
+        "User journey",
+        "Technical and data flow",
+        "Verification design",
+        "Risks, observability, and recovery"
+      ],
+      "check_ids": ["architecture", "security"]
+    },
+    {
+      "id": "decision-history",
+      "reference": "factory/docs/templates/decision-history.md",
+      "artifact": "project.md",
+      "required_sections": ["Decision records", "Change history"],
+      "check_ids": ["documentation"]
+    },
+    {
+      "id": "acceptance-results",
+      "reference": "factory/docs/templates/acceptance-results.md",
+      "artifact": "project.md",
+      "required_sections": ["Run context", "Requirement and case matrix", "Summary and gaps"],
+      "check_ids": ["acceptance"]
+    }
+  ],
+  "required_checks": [
+    {
+      "id": "architecture",
+      "standard_id": "architecture",
+      "gate": "G1",
+      "procedure": "Review declared component boundaries; synthetic fixture, not performed."
+    },
+    {
+      "id": "quality",
+      "standard_id": "code-quality",
+      "gate": "G1",
+      "procedure": "Run selected project quality commands; no application check performed."
+    },
+    {
+      "id": "security",
+      "standard_id": "security-identity",
+      "gate": "G2",
+      "procedure": "Review selected privacy/security boundaries; no app scan or auth test performed."
+    },
+    {
+      "id": "telemetry",
+      "standard_id": "observability",
+      "gate": "G4",
+      "procedure": "Inspect applicable signals; no runtime or exporter verified."
+    },
+    {
+      "id": "acceptance",
+      "standard_id": "testing-evaluations",
+      "gate": "G5",
+      "procedure": "Compare selected outcomes; synthetic declaration, no E2E run performed."
+    },
+    {
+      "id": "delivery",
+      "standard_id": "delivery-operations",
+      "gate": "G6",
+      "procedure": "Review local-only delivery scope; deployment is not selected."
+    },
+    {
+      "id": "documentation",
+      "standard_id": "documentation",
+      "gate": "G6",
+      "procedure": "Review cross-cutting documentation; synthetic and unverified."
+    }
+  ],
+  "evidence_references": [
+    { "check_id": "architecture", "reference": "evidence.json" },
+    { "check_id": "quality", "reference": "evidence.json" },
+    { "check_id": "security", "reference": "evidence.json" },
+    { "check_id": "telemetry", "reference": "evidence.json" },
+    { "check_id": "acceptance", "reference": "evidence.json" },
+    { "check_id": "delivery", "reference": "evidence.json" },
+    { "check_id": "documentation", "reference": "evidence.json" }
+  ]
+}

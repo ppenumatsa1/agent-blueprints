@@ -14,6 +14,7 @@ SCHEMA_NAMES = tuple(
 )
 VALID_EXAMPLES = {
     "blueprint-manifest": ("blueprint-manifest.valid.json",),
+    "project-compliance-manifest": ("project-compliance-manifest.valid.json",),
     "verification-contract": ("verification-contract.valid.json",),
     "readiness-report": (
         "readiness-report.unverified.valid.json",
@@ -71,6 +72,40 @@ class ContractSchemaTests(unittest.TestCase):
                 contract = load_json(EXAMPLES / "verification-contract.valid.json")
                 contract["requirements"][0]["gates"][target] = "blocking"
                 self.assert_invalid("verification-contract", contract)
+
+    def test_project_contract_requires_explicit_scope_artifact_sections_and_gate(self):
+        original = load_json(EXAMPLES / "project-compliance-manifest.valid.json")
+        for field in ("applicability", "selected_templates", "evidence_references"):
+            with self.subTest(field=field):
+                manifest = copy.deepcopy(original)
+                manifest.pop(field)
+                self.assert_invalid("project-compliance-manifest", manifest)
+        for field in ("artifact", "required_sections", "check_ids"):
+            with self.subTest(template_field=field):
+                manifest = copy.deepcopy(original)
+                manifest["selected_templates"][0].pop(field)
+                self.assert_invalid("project-compliance-manifest", manifest)
+        manifest = copy.deepcopy(original)
+        manifest["required_checks"][0].pop("gate")
+        self.assert_invalid("project-compliance-manifest", manifest)
+        manifest["required_checks"][0]["gate"] = "G7"
+        self.assert_invalid("project-compliance-manifest", manifest)
+
+    def test_project_contract_does_not_impose_ai_artifacts_on_non_ai_projects(self):
+        manifest = load_json(EXAMPLES / "project-compliance-manifest.valid.json")
+        self.assertFalse(manifest["applicability"]["ai_or_agent"])
+        self.assert_valid("project-compliance-manifest", manifest)
+        manifest["applicability"]["ai_or_agent"] = True
+        self.assert_invalid("project-compliance-manifest", manifest)
+        manifest["evaluation"] = {
+            "check_id": "acceptance",
+            "representative_dataset": "synthetic-dataset.json",
+            "thresholds": "synthetic-thresholds.json",
+            "results": "synthetic-unverified-results.json",
+        }
+        self.assert_valid("project-compliance-manifest", manifest)
+        manifest["evaluation"].pop("thresholds")
+        self.assert_invalid("project-compliance-manifest", manifest)
 
     def test_verified_hosting_requires_specific_execution_evidence(self):
         manifest = load_json(EXAMPLES / "blueprint-manifest.valid.json")

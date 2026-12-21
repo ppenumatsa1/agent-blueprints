@@ -9,6 +9,42 @@ or establish production readiness.
 
 ## Current work
 
+### Part One Factory standards and enforcement retrofit - local acceptance passed
+
+Draft PR: [#72](https://github.com/ppenumatsa1/agent-blueprints/pull/72).
+The audit and initial implementation are based on latest `main` at
+`e9839827cd0724fa3fd39238b1df77b87d40c1c0`, including merged PRs #70 and #71.
+The before/after [canonical-source map](part-one-canonical-source-map.md) and
+[execution log](part-one-retrofit-execution-log.md) track scope and evidence.
+The owner authorized refinements on December 21: retain the six engineering
+standards and cross-cutting documentation, align maturity requirements,
+organize existing verification under G1-G6, and extend lightweight project
+structural compliance. The 2-3-hour POC objective never waives requirements.
+The original checkout and unrelated work remain untouched.
+
+**Approved scope decision:** security-exception and waiver management is
+deferred. No designated exception approver, bypass, suppression, or new
+approval workflow is required or introduced. This resolves the earlier
+approver-dependent acceptance blocker by changing scope, not by accepting a
+finding. Critical/High SAST and dependency findings, secrets, unknown severity,
+and missing security evidence remain blocking. Investigate, remediate, and
+retest authorized findings; isolate any unresolved finding from unaffected work.
+
+**Verification evidence:** use [PR #72](https://github.com/ppenumatsa1/agent-blueprints/pull/72)
+for canonical local/hosted results, independent acceptance, exact source
+revision and disclosed gaps. The
+[consolidated compliance matrix](part-one-canonical-source-map.md#consolidated-part-one-refinement-compliance-matrix)
+records requirement-level references, evidence and limits.
+The owner's delivery-efficiency follow-up refines the existing instructions
+and practices without adding controls. Structural compliance is not functional
+acceptance; earlier green revisions are not current-head evidence.
+
+**Final merge prerequisites:** use the exact final-head hosted result and run
+references in [PR #72](https://github.com/ppenumatsa1/agent-blueprints/pull/72),
+including Linux execution of the escaping-symlink case; earlier green heads
+are not substitutes. Keep the PR open and stop for final merge approval.
+Part Two, cloud operations, and Golden Path runtime changes remain out of scope.
+
 The owner accepted the documentation baseline at `8559611`, completed
 manual business testing results, and the three POC dispositions below on
 December 15, 2026. The accepted scope is the existing isolated synthetic POC,

@@ -1,0 +1,7 @@
+{
+  "synthetic": true,
+  "outcome": "unverified",
+  "source_revision": "synthetic-unverified",
+  "environment": "local-offline-structural-fixture",
+  "disclosure": "Placeholder evidence for structural tests only. No application scans, evaluations, E2E scenarios, authentication checks, telemetry export, deployments, independent verification or readiness assessments were performed."
+}
