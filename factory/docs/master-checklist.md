@@ -11,6 +11,7 @@ or establish production readiness.
 
 ### Part One Factory standards and enforcement retrofit — in progress
 
+Draft PR: [#72](https://github.com/ppenumatsa1/agent-blueprints/pull/72).
 The audit and initial implementation are based on latest `main` at
 `e9839827cd0724fa3fd39238b1df77b87d40c1c0`, including merged PRs #70 and #71.
 The before/after [canonical-source map](part-one-canonical-source-map.md) and
@@ -27,9 +28,12 @@ authorized principal but was unavailable. Do not mark the exception process
 accepted or enable waivers until that authority is confirmed.
 
 **Verification:** the integrated Factory suite passed with 63 tests and one
-skipped test; the selected Markdown-link/template checks, changed-file Ruff
-check/format, and `git diff --check` passed. Hosted scanner jobs remain to be
-verified on the exact PR head.
+skipped test; selected Markdown-link/template checks, changed-file Ruff
+check/format, and `git diff --check` passed. All 31 reported hosted checks
+passed on the initial PR head
+`fb32bfc8fb658070c5537ca07c2ea4c3a942a835`. This checklist/history update
+changes the PR head, so verify hosted checks again before any final status or
+merge decision.
 
 **Independent acceptance:** reviewer verdict **BLOCKED**. The standards,
 manifest, maturity boundaries, templates, local security thresholds, and
@@ -38,11 +42,11 @@ process is not implemented because no authorized approver is configured; no
 waiver path was added. The reviewer also identified a stale map status, now
 corrected. Exact-head hosted CI remains unverified.
 
-**Next:** create a draft PR with the complete evidence and this blocker clearly
-identified. Do not mark the retrofit acceptance-complete or merge until an
-authorized exception approver is identified and the exception process passes
-independent verification. Part Two and Golden Path runtime changes remain out
-of scope.
+**Next:** keep the PR in draft while the approver decision is unresolved, verify
+checks on its latest head, and obtain independent re-review after an
+authorized exception process is established. Do not mark the retrofit
+acceptance-complete or merge before those steps. Part Two and Golden Path
+runtime changes remain out of scope.
 
 The owner accepted the documentation baseline at `8559611`, completed
 manual business testing results, and the three POC dispositions below on

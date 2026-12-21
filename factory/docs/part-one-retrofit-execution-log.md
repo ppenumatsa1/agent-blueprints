@@ -18,6 +18,8 @@ learned. The PR should link this log and summarize measured total duration.
 | Phase C: integrated Factory verification suite | 2026-12-21T10:04:12.5052048-06:00 | 2026-12-21T10:04:49.8803210-06:00 | 37.3751162s command wall-clock | `PYTHONPATH=.. python -m unittest discover -s tests -v`: 63 tests, 1 skipped, suite passed. |
 | Phase C: changed-file lint/format | Not captured by runtime | Not captured by runtime | Not captured by runtime | Ruff check and format check passed for changed security script/tests. |
 | Phase D: independent acceptance review | 2026-12-21T10:05:08.7854065-06:00 | Not captured by runtime | 239s agent-reported elapsed | Independent verdict **BLOCKED** on the unconfigured, approver-bound time-limited exception process. The medium stale-map finding was corrected and independently confirmed resolved. Draft-PR readiness confirmed; not merge-ready. |
+| Draft PR #72 creation | 2026-12-21T10:10:16.9515214-06:00 | 2026-12-21T10:10:19.7240182-06:00 | 2.7724968s push wall-clock | Pushed commit `fb32bfc8fb658070c5537ca07c2ea4c3a942a835`; GitHub recorded PR creation at 2026-12-21T16:10:30Z (10:10:30 CST). |
+| Hosted checks on initial PR head | Not captured by runtime | 2026-12-21T10:16:08.9236229-06:00 | 31 checks passed; workflow durations reported individually | `gh pr checks 72` confirmed all 31 checks passed for exact initial head `fb32bfc8fb658070c5537ca07c2ea4c3a942a835`. |
 
 **Timing note:** The runtime reported per-agent elapsed durations but did not
 capture exact launch/completion timestamps for the parallel audits or
@@ -51,9 +53,12 @@ times; they are not summed or presented as aggregate wall-clock time.
   template, local security-threshold, and documentation checks. It remains
   blocked only on the missing human-authorized exception approver; the updated
   map/status evidence was rechecked. The reviewer approved a draft PR only.
+- **Phase E:** PR #72 is open as a draft. All 31 reported hosted checks passed
+  for its initial head; this execution-log/checklist/history update will create
+  a new head and must be rechecked before final status.
 
 ## Later phase updates
 
-Record the draft PR creation time, hosted check results, and any newly observed
+Record the latest PR head and its hosted check results, plus any newly observed
 wait time, cause, owner action, resolution, and lessons. Do not replace the
 initial observations or use estimates.

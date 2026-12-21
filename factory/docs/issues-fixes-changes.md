@@ -15,11 +15,15 @@ the seven standard categories, a separate project-compliance manifest contract,
 six optional documentation templates, and High/Critical SAST and dependency
 blocking while preserving secret, coverage, and exact-revision checks.
 
+Opened [draft PR #72](https://github.com/ppenumatsa1/agent-blueprints/pull/72).
 The Factory verification suite passed with 63 tests and one skipped test,
 including focused Markdown-link and template-section checks;
 Ruff check/format and `git diff --check` passed for the changed code. The exact
 test command, stream durations, and observed lessons are in the
-[execution log](part-one-retrofit-execution-log.md). Independent acceptance
+[execution log](part-one-retrofit-execution-log.md). All 31 reported hosted
+checks passed on initial head `fb32bfc8fb658070c5537ca07c2ea4c3a942a835`;
+the checklist/history update will trigger a fresh check run on its new head.
+Independent acceptance
 returned **BLOCKED**: no authorized approver is configured for time-limited
 Critical/High security exceptions, so the approval-bound exception process is
 not complete. No waiver path was added; findings remain fail-closed. The
@@ -34,10 +38,9 @@ unavailable. The implementation therefore adds no waiver/bypass and keeps
 findings fail-closed. Confirm an authorized principal before enabling or
 claiming the exception process.
 
-**Next:** open a draft PR with verification evidence and the blocker clearly
-identified; resolve the authorized approver and re-run independent acceptance
-before requesting merge. Do not implement Part Two or Golden Path runtime
-changes.
+**Next:** keep the PR in draft, verify the newest hosted check run, and resolve
+the authorized approver before requesting independent re-acceptance or merge.
+Do not implement Part Two or Golden Path runtime changes.
 
 ## 2026-12-20 - LangGraph live decision denial evidence
 
