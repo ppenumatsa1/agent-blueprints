@@ -38,6 +38,15 @@ $environment = @($resourceLists.foundation | Where-Object type -eq 'Microsoft.Ap
 Assert-Contract ($environment.properties.publicNetworkAccess -eq 'Enabled') 'ACA public networking is required'
 Assert-Contract (-not ($environment.properties.PSObject.Properties.Name -contains 'vnetConfiguration')) 'ACA VNet dependency remains'
 $postgres = @($resourceLists.foundation | Where-Object type -eq 'Microsoft.DBforPostgreSQL/flexibleServers')[0]
+Assert-Contract ($foundation.parameters.postgresLocation.defaultValue -eq "[parameters('location')]") 'Database region must default to the application region'
+Assert-Contract ($postgres.location -eq "[parameters('postgresLocation')]") 'A database-only regional fallback must not move application resources'
+Assert-Contract ($foundation.parameters.postgresServerName.defaultValue -eq "[format('{0}-pg', parameters('prefix'))]") 'Database name must retain the original prefix-based default'
+Assert-Contract ($postgres.name -eq "[parameters('postgresServerName')]") 'A regional retry must allow a new database name without renaming application resources'
+foreach ($resource in $resourceLists.foundation | Where-Object { $_.type -notmatch '^Microsoft.DBforPostgreSQL/' }) {
+    if ($resource.PSObject.Properties.Name -contains 'location') {
+        Assert-Contract ($resource.location -eq "[parameters('location')]") 'Database fallback must preserve the application region'
+    }
+}
 Assert-Contract ($postgres.properties.network.publicNetworkAccess -eq 'Enabled') 'PostgreSQL public networking is required'
 Assert-Contract ($postgres.properties.authConfig.activeDirectoryAuth -eq 'Enabled') 'Entra DB auth is required'
 Assert-Contract ($postgres.properties.authConfig.passwordAuth -eq 'Disabled') 'Password DB auth must stay disabled'
@@ -47,6 +56,12 @@ foreach ($setting in @{ require_secure_transport = 'ON'; ssl_min_protocol_versio
     })
     Assert-Contract ($configuration.Count -eq 1 -and $configuration[0].properties.value -eq $setting.Value) "Missing TLS setting: $($setting.Key)"
 }
+$minimumTls = @($resourceLists.foundation | Where-Object {
+    $_.type -eq 'Microsoft.DBforPostgreSQL/flexibleServers/configurations' -and $_.name -like '*ssl_min_protocol_version*'
+})[0]
+$postgresAdmin = @($resourceLists.foundation | Where-Object type -eq 'Microsoft.DBforPostgreSQL/flexibleServers/administrators')[0]
+Assert-Contract (($minimumTls.dependsOn -join ' ') -match 'requireTls|require_secure_transport') 'PostgreSQL TLS configuration writes must be serialized'
+Assert-Contract (($postgresAdmin.dependsOn -join ' ') -match 'minimumTls|ssl_min_protocol_version') 'Entra administration must follow completed TLS configuration'
 $rule = @($resourceLists['postgres-firewall'] | Where-Object type -eq 'Microsoft.DBforPostgreSQL/flexibleServers/firewallRules')[0]
 Assert-Contract ($rule.properties.startIpAddress -eq $rule.properties.endIpAddress) 'Firewall ranges are forbidden'
 Assert-Contract ($rule.properties.startIpAddress -match "parameters\('acaEgressIpAddresses'\)") 'Firewall must use ACA egress input'
@@ -56,6 +71,12 @@ $source = $deployment.properties.parameters.acaEgressIpAddresses.value
 Assert-Contract ($source -match 'outboundIpAddresses' -and $source -notmatch 'staticIp') 'Firewall source must be workload egress'
 Assert-Contract ($workloads.parameters.deployFulfillment.defaultValue -eq $false) 'Fulfillment must remain opt-in'
 Assert-Contract ($workloads.parameters.enableFulfillmentSchedule.defaultValue -eq $false) 'Schedule must remain opt-in'
+$web = @($resourceLists.workloads | Where-Object {
+    $_.type -eq 'Microsoft.App/containerApps' -and $_.name -like '*-web*'
+})[0]
+$webEnvironment = $web.properties.template.containers[0].env
+Assert-Contract ($webEnvironment -match 'API_UPSTREAM_HOST' -and $webEnvironment -match 'configuration.ingress.fqdn') 'Frontend proxy must use the authoritative deployed API hostname'
+Assert-Contract ($webEnvironment -match 'API_UPSTREAM_SCHEME' -and $webEnvironment -match "'https'") 'Deployed frontend proxy must retain HTTPS'
 foreach ($name in @('foundation', 'workloads', 'postgres-firewall')) {
     $json = $templates[$name] | ConvertTo-Json -Depth 100
     Assert-Contract ($json -notmatch '0\.0\.0\.0|255\.255\.255\.255') 'Broad firewall sentinel detected'

@@ -11,14 +11,13 @@
     {"id":"F5","actor":"Customer","expected":"Same user/key/intent returns original result with one order/payment/stock effect; conflicting reuse returns 409. Decline replays stay declined.","automation":"deployed same-browser request replay plus backend readback","status":"unverified"},
     {
       "id":"F6",
-      "actor":"Alice, Bob, Charlie, and Dana through genuine separate sign-ins",
-      "expected":"Alice/Bob mutually denied foreign order/notifications; normal Customers denied all admin endpoints without effects. Charlie and Dana verify existing Customer access. No impersonation.",
+      "actor":"Alice, Bob, and Charlie through genuine separate sign-ins",
+      "expected":"Alice/Bob mutually denied foreign order/notifications; normal Customers denied all admin endpoints without effects. Charlie verifies existing Customer access. No impersonation.",
       "automation":"deployed separate-browser identity-isolation journey",
       "status":"unverified",
       "subcases":[
         {"actor":"Alice/Bob","status":"unverified","gap":"Genuine live browser cases and private object-ID bindings not executed by this workstream."},
-        {"actor":"Charlie","status":"unverified","gap":"Owner-designated existing user; exact tenant object-ID binding and genuine live sign-in remain unverified."},
-        {"actor":"Dana","status":"unverified","gap":"Owner-designated existing user; exact tenant object-ID binding and genuine live sign-in remain unverified."}
+        {"actor":"Charlie","status":"unverified","gap":"Owner-designated existing user; exact tenant object-ID binding and genuine live sign-in remain unverified."}
       ]
     },
     {"id":"F7","actor":"Existing ppenumatsa app Admin through genuine sign-in","expected":"Admin lists orders/failed attempts, sees detail and adjusts absolute inventory with reason; customer catalog reflects stock.","automation":"deployed Admin browser journey plus readback","status":"unverified"},
@@ -33,6 +32,6 @@
     {"id":"N7","actor":"Customer","expected":"All 20 catalog products reference distinct bundled /products/demo-001.svg through /products/demo-020.svg assets on the frontend origin. Tokenless GETs return 200 image/svg+xml with nosniff, one-hour cache headers and a self-contained SVG under 4 KB. Unknown asset returns 404 rather than the SPA shell, and the first catalog product image renders. No Blob provisioning/upload or backend image API.","automation":"deployed catalog URL validation, tokenless frontend-origin static GETs, missing-asset 404, and rendered catalog image check","status":"unverified"},
     {"id":"N8","actor":"Project owner","expected":"Actual project manifest structural check passes; six documentation roles and content match implementation and acceptance gaps.","automation":"existing Factory structural validator plus content review by coordinating owner","status":"unverified"}
   ],
-  "not_applicable": ["AI/model/agent evaluations: conventional non-AI application"],
+  "not_applicable": ["AI/model/agent evaluations: conventional non-AI application", "Dana: intentionally disabled and excluded from this owner-approved POC; no account enablement or replacement requested"],
   "deferred": ["Second-tenant onboarding proof", "Admin-role assignment lifecycle", "Comprehensive crash/concurrency/fault-injection", "Broader load testing", "Formal readiness and Prototype controls"]
 }

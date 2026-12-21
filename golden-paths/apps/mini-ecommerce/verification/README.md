@@ -38,7 +38,7 @@ Prepared Playwright cases in [deployed/acceptance.spec.mjs](deployed/acceptance.
 |---|---|---|
 | F1-F5, N6 | UI catalog/cart add/update/remove and successful checkout, same-browser same-key replay/conflict, UI decline and decline replay, invalid and overstock rejection; exact server money and stock comparisons | Authoritative payment/order/inventory counts; actual deployed execution |
 | F6, N2 | Genuine isolated Alice/Bob sessions; mutual order/list/notification isolation; every Admin route denied with no stock/order effect | Real account availability/sign-ins; server validation and accepted/denied access observations |
-| F6, N2 | Separate Charlie/Dana Customer access and Admin denial cases | Owner-designated existing users; private object-ID bindings and genuine sign-ins remain unverified; do not create or substitute accounts |
+| F6, N2 | Charlie Customer access and Admin denial | Owner-designated existing user; private object-ID binding and genuine sign-in remain required; do not create or substitute an account |
 | F7 | Genuine Admin uses the UI to inspect a listed order and declined attempt, opens order detail, submits a stock change with reason, and checks refreshed catalog stock; separate authoritative API readbacks confirm the product and quantity | Confirmed successful-order and F3 decline fixtures; app-specific role assignment and authorized Admin sign-in |
 | F8-F9 | Actual schedule observed through bounded polling; full ordered history, one event/notification per state, distinct tick buckets, terminal stability, genuine sign-out/sign-in and persistent UI notification | Deployed job run IDs/time and job identity, active same-tick rerun/no-duplicate evidence, failed/unpaid DB exclusions |
 | N1, N2, N7 | Deployed entry, DB readiness and unchanged protected-boundary denials; all 20 API image URLs resolve to frontend-origin SVG assets; tokenless GET checks responses, missing-asset 404, and rendered catalog image | Actual deployment/revision and live execution; static-image verification remains unrun until deployment |
@@ -129,15 +129,17 @@ has scoped authorization and an actual deployment:
    `MINI_ECOMMERCE_API_AUDIENCE`, `MINI_ECOMMERCE_API_SCOPE` (normal app delegated
    scope name), and `MINI_ECOMMERCE_ALICE_OBJECT_ID`,
    `MINI_ECOMMERCE_BOB_OBJECT_ID`, `MINI_ECOMMERCE_CHARLIE_OBJECT_ID`,
-   `MINI_ECOMMERCE_DANA_OBJECT_ID`, and `MINI_ECOMMERCE_PPNUMATSA_OBJECT_ID`.
+   and `MINI_ECOMMERCE_PPNUMATSA_OBJECT_ID` for the current run.
    Bind each variable to the designated existing user only; `ppenumatsa` must
    receive the application-specific `Admin` role.
+   Dana is intentionally disabled and excluded from this POC, not deferred or
+   a blocker. No Dana configuration, sign-in or account enablement is required;
+   never change or replace her account.
    Never invent UPNs/object IDs, seed credentials or check private mappings in.
 4. Install the browser with `npx playwright install chromium` only when needed.
-   Run `npm run test:deployed -- --grep-invert "identity resolution required"`
-   only after all designated identities and private object-ID bindings are
-   ready. Charlie/Dana cases are separately tagged `"identity resolution
-   required"` and must not be reported as passed when excluded from a run.
+   Run `npm run test:deployed` only after Alice, Bob, Charlie and the owner
+   Admin's private object-ID bindings and genuine sign-ins are ready.
+   All F1-F9/N1-N8 coverage remains selected for those active actors.
 5. Each isolated context opens the application's normal Entra sign-in; the
    actual person completes sign-in/MFA. There is no password entry script,
    saved storage state, token file, workload impersonation, owner-as-customer
@@ -167,8 +169,9 @@ has scoped authorization and an actual deployment:
   before/after, transition uniqueness and recipient notification uniqueness
   using the same tested order/key. Denials must leave protected effects unchanged.
   API list length alone does not prove one persisted payment or one stock write.
-- **F6/N2:** real Alice/Bob/Charlie/Dana sign-ins and role/ownership denials
-  remain unrun. `ppenumatsa` must be the explicitly assigned app Admin, not a
+- **F6/N2:** real Alice/Bob/Charlie sign-ins and role/ownership denials
+  remain unrun.
+  `ppenumatsa` must be the explicitly assigned app Admin, not a
   substituted principal. No second-tenant
   onboarding test is selected, but ownership must remain tenant/object bound.
 - **N1/N3:** infrastructure owner supplies actual image/ACA revisions, DB

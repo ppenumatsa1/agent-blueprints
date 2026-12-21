@@ -1,7 +1,13 @@
 # Mini e-commerce infrastructure
 
 These are local deployment inputs, **not an authorization or evidence of
-deployment**. The intended region is East US 2. Resource creation, app
+deployment**. The application region defaults to East US 2. The independent
+`postgresLocation` and `postgresServerName` parameters permit an authorized
+database-only fallback without moving or renaming application resources.
+They retain the original region and prefix-based database name by default.
+Azure can retain a failed name's region even when the PostgreSQL provider
+returns 404; use a new database name for that regional retry, not a new
+application prefix or deletion of unrelated resources. Resource creation, app
 registration, scoped role assignments, migrations, image publishing and
 scheduled execution require applicable target-specific authorization. Reuse
 existing owner authorization while its scope and conditions cover the operation;
@@ -45,9 +51,15 @@ connectivity follows from template compilation. See
 Require certificate and hostname verification (`sslmode=verify-full` and an
 installed trusted CA bundle) in every database client. The server requires
 TLS and does not permit password authentication.
+PostgreSQL child writes are serialized: required TLS, minimum TLS version,
+Entra administrator, then application database. Concurrent writes can produce
+`ServerIsBusy` or inaccessible-principal errors even after allocation succeeds;
+reconcile the server and child-operation state before retrying.
 
 `workloads.bicep` declares HTTPS-ingress API and frontend apps and a manual
-migration job. Fulfillment is omitted by default. Set `deployFulfillment=true`
+migration job. The frontend proxy uses HTTPS and the API's actual provider-returned
+ingress FQDN; caller-supplied upstream host/scheme entries cannot override it.
+Fulfillment is omitted by default. Set `deployFulfillment=true`
 first to create it as a manual job and discover its egress without executing
 business effects. Only set `enableFulfillmentSchedule=true` after verifying
 firewall rules, schema, privileges, images, idempotency and execution
@@ -85,8 +97,10 @@ registration, request v2 access tokens, expose its delegated `access_as_user`
 scope, and apply the User-only `Admin` and `Customer` app roles. The Customer
 role's stable identifier is `6388f20a-657e-46a4-9084-a185b359eb63`; the manifest
 also owns the stable Admin and scope identifiers. Assign Admin only to the
-verified designated operator and Customer only to the four specified existing
-customer principals. Keep `appRoleAssignmentRequired=false`: other authenticated
+verified designated operator and Customer only to the three current existing
+customer principals: Alice, Bob and Charlie. Dana is intentionally disabled
+and excluded from this POC; do not enable her or retain a superseded test
+assignment. Keep `appRoleAssignmentRequired=false`: other authenticated
 organizational users retain default-Customer behavior without an explicit
 role assignment. Resolve and check the existing accounts; never create or
 enable users as part of app registration.
@@ -112,31 +126,29 @@ the manifest alone does not provide authorization.
 
 1. Verify the signed-in operator, tenant, subscription, resource group,
    effective policy, regional availability and permissions for every selected
-   operation. The resource-creation policy reported during preflight remains
-   unresolved. The PostgreSQL regional SKU catalog does not prove subscription
-   quota or capacity. Do not proceed on incomplete prerequisites.
-2. Resolve policy-created resources before any foundation deployment. The
-   coordinator's read-only policy review reports `NewResourceGroupDeploy`
-   applies `Action=Do Not Delete`, `Contact`, and `CreatedByPolicy` tags, and
-   `NewLogAnalyticsWorkspaceDeploy` may create a prescribed 30-day workspace.
-   Preserve those tags and verify the actual workspace's existence, location,
-   retention, policy compliance and permitted reuse. Supply `workspaceName`
-   and `workspaceResourceGroup`; the template neither creates nor modifies that
-   workspace. Verify the deployment principal can read it and retrieve its
-   ingestion configuration. Do not assume policy deployment completed or
-   create a duplicate if it has not. Storage policies do not justify adding a
-   Storage resource to this scope. Effective policy must permit the selected
-   public endpoints; never disable a policy or introduce a private-network
-   fallback without separate authorization.
+   operation. Reuse verified checkpoints while their context remains applicable.
+   The PostgreSQL regional SKU catalog does not prove subscription quota or
+   allocation capacity; preserve the actual provider result.
+2. Inspect effective policies and actual diagnostics resources in the selected
+   resource group; historical policy names or tags are not current-target
+   evidence. Preserve governance-managed settings. Verify the selected
+   workspace's existence, location, retention, access and permitted reuse, or
+   provision the scoped workspace under existing authorization if none exists.
+   Supply `workspaceName` and `workspaceResourceGroup`; the foundation neither
+   creates nor modifies that workspace. Storage policies do not justify adding
+   Storage. Never disable a policy or silently change the approved topology.
 3. Within the approved deployment scope, validate parameters and deploy the foundation
    at the approved resource-group scope. Supply `postgresServerName` and the
    other foundation outputs to `workloads.bicep`. There are no storage,
    subnet, private DNS or uploader parameters. Keep environment-specific
    parameter files outside Git. Securely retain outputs and use the exact
-   authorized environment, source and image digests.
-4. Configure the Entra registrations and role as authorized. Create database
-   principals bound to the exact runtime, migration and job managed-identity
-   object IDs using supported PostgreSQL Entra administration. Grant only the
+   authorized environment, source and image digests. The owner's conditional
+   US-region fallback authorization changes only the database region/name;
+   preserve `location`, `prefix` and all existing application resources.
+4. Configure the Entra registrations and roles as authorized. Resolve the
+   exact runtime, migration and job managed-identity object IDs for database
+   bootstrap after the narrow network path in step 5 exists. Use supported
+   PostgreSQL Entra administration and grant only the
    schema/table/sequence privileges their actual operations need: application
    CRUD to runtime, required DDL to migration, and only fulfillment reads and
    updates to the job. Verify effective grants and denied operations separately.
@@ -151,7 +163,10 @@ the manifest alone does not provide authorization.
    access to make deployment succeed. API health may remain unavailable
    during this bootstrap until firewall and schema prerequisites are satisfied.
    No migration or job is started by preparing these inputs.
-6. Execute the manual migration job only within its scoped authorization. Use a
+6. Bootstrap the exact database principals from the approved network path
+   using the authorized Entra administrator, without elevating the runtime or
+   migration identity to server administrator. Execute the manual migration
+   job using its own identity within scoped authorization. Use a
    migration ledger and reconcile job and database state before any retry;
    disabling platform retries is not an exactly-once guarantee. Verify the
    actual schema and runtime/job permissions before enabling the scheduled
@@ -166,7 +181,8 @@ the manifest alone does not provide authorization.
 
 ## Local checks
 
-After command consent, run `pwsh -NoProfile -File infra\Test-Infrastructure.ps1`
+Under applicable scoped command authorization, run
+`pwsh -NoProfile -File infra\Test-Infrastructure.ps1`
 from the project root. It compiles and lints the three local Bicep templates
 and checks the public endpoint, no-storage/no-private-network, Entra/TLS and
 single-IP egress-source contracts. It makes no Azure resource requests.

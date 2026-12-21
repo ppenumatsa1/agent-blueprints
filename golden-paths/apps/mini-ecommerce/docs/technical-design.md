@@ -6,17 +6,17 @@
 - **Stack:** React + TypeScript frontend with bundled synthetic SVGs; FastAPI + Python backend; Azure Database for PostgreSQL Flexible Server; Azure Container Apps for frontend/API and scheduled job; Microsoft Entra ID; Bicep; GitHub Actions; Application Insights/OpenTelemetry.
 - **Exact versions:** Lockfiles are authoritative: React 19.3.1 and TypeScript 6.0.3; Node.js 22.22.0 minimum in CI (22.24.0 locally); Python 3.12.10 locally, with backend support `>=3.12,<3.13`; FastAPI 0.168.1; PostgreSQL 17; and the exact backend package versions below. The deployed PostgreSQL SKU and image digests remain unverified.
 - **Alternatives:** Use the selected native managed services; Azure Container Apps is the hosting target, not a shared Factory runtime. No cache, broker, real payment provider, external messaging, or AI service.
-- **Compatibility status:** The owner-approved image/network changes await current-candidate validation and deployment. Local results below describe the earlier candidate, not verification of the follow-up.
+- **Compatibility status:** The static-image/public-network application candidate `fa6095a711635401e8beba02b71a1f700956c9d6` passed local validation and hosted CI/security; production images are published by digest. Database-target and acceptance-harness follow-ups require their own affected checks and hosted result. Published images are not proof of running revisions or live acceptance; use the canonical acceptance record.
 
 ## Stack and dependency versions
 
 | Component / dependency | Technology and exact version | Manifest / lockfile / source | Rationale and compatibility evidence |
 | --- | --- | --- | --- |
-| Frontend | React 19.3.1; TypeScript 6.0.3; Node.js 22.22.0 minimum in CI, 22.24.0 local | `frontend/package-lock.json`, frontend package manifest, CI | Independent browser application; integrated local lint/format/type/build and 48 UI tests pass; live Entra and deployed acceptance remain unverified |
-| Backend runtime and API | Python 3.12.10 local (`>=3.12,<3.13` supported); FastAPI 0.168.1; Uvicorn 0.57.0 | `backend/pyproject.toml`, `backend/uv.lock` | Backend lockfile pins resolved versions; 30 PostgreSQL tests and lint/format/type/build/security checks pass locally, with one Starlette test-client deprecation warning |
+| Frontend | React 19.3.1; TypeScript 6.0.3; Node.js 22.22.0 minimum in CI, 22.24.0 local | `frontend/package-lock.json`, frontend package manifest, CI | Independent browser application; local lint/format/type/build and 83 distinct tests pass across the bounded initial and affected rerun batches; live Entra and deployed acceptance remain unverified |
+| Backend runtime and API | Python 3.12.10 local (`>=3.12,<3.13` supported); FastAPI 0.168.1; Uvicorn 0.57.0 | `backend/pyproject.toml`, `backend/uv.lock` | Backend lockfile pins resolved versions; 36 fresh PostgreSQL tests and lint/format/type/build/security checks pass locally, with one Starlette test-client deprecation warning |
 | Backend data and identity | SQLAlchemy 2.0.59; Alembic 1.20.1; psycopg 3.3.10; PyJWT 2.15.1; pydantic-settings 2.16.4; Azure Identity 1.27.1 | `backend/uv.lock` | Transactional PostgreSQL access, migration ownership, delegated Entra validation, and managed-identity database access; Blob dependency removed |
 | Telemetry | Azure Monitor OpenTelemetry 1.8.13; OpenTelemetry API/SDK 1.45.3; FastAPI/SQLAlchemy instrumentation 0.66b3 | `backend/uv.lock` | Locally configured instrumentation; exported privacy-safe correlation remains unverified |
-| Test and security tooling | pytest 9.2.0; httpx 0.29.0; Ruff 0.17.7; mypy 2.4.1; Bandit 1.9.4; pip-audit 2.10.1; Playwright 1.57.0 | backend and verification lockfiles | Backend and worker checks pass; acceptance helper tests pass and seven deployed cases are discovered, but no deployed browser run has occurred |
+| Test and security tooling | pytest 9.2.0; httpx 0.29.0; Ruff 0.17.7; mypy 2.4.1; Bandit 1.9.4; pip-audit 2.10.1; Playwright 1.57.0 | backend and verification lockfiles | Backend and worker checks pass; 16 acceptance helper tests pass after the accessible SVG-title regression fix and six current-actor deployed cases are discovered, not run |
 | Database and infrastructure | PostgreSQL 17; default `Standard_B1ms` parameter; Bicep CLI 0.49.2; ACA API `2025-07-01`; PostgreSQL API `2025-08-01` | `infra/foundation.bicep`, `infra/workloads.bicep` | Approved POC design uses public endpoints, TLS, Entra-only database auth and narrow ACA-egress firewall rules; provisioning capacity and deployed image digests remain unverified |
 
 ## Architecture and interfaces
@@ -27,6 +27,7 @@
 - **Fulfillment:** Scheduled ACA job uses a distinct managed identity and backend-owned repository contract; no public tick endpoint and no job-owned migrations.
 - **Product images:** The frontend bundles `/products/demo-001.svg` through `/products/demo-020.svg`. The protected catalog returns those same-origin paths; images are non-sensitive synthetic static assets and require no bearer fetch or Blob account.
 - **Networking:** Public POC endpoints require no VNet integration or private endpoints. Restrict PostgreSQL firewall access to approved ACA egress addresses; do not allow every IP or all Azure services. Retain TLS, Entra-only database authentication, and applicable tenant policies.
+- **Database-only regional fallback:** `postgresLocation` defaults to the application `location`; `postgresServerName` defaults to the original prefix-based name. Authorized overrides affect only PostgreSQL. A new database name avoids Azure's retained location binding after a failed allocation; do not change the application prefix or region to work around it. The web proxy derives its HTTPS upstream from the API's actual ingress FQDN.
 - **Trust boundaries:** Public browser ingress terminates at the UI/API boundary; protected API and database enforce server-side authorization. Database access uses least-privilege managed identities. Do not rely on client role claims or app identity as a substitute for the signed-in user.
 
 ### Component and trust-boundary diagram
@@ -101,7 +102,7 @@ Scheduled job identity
 ```
 
 - The existing `ppenumatsa` user is the only designated Admin test principal. Admin assignment is app-specific and performed only by the authorized operator; no self-service elevation.
-- Customers are the existing Alice, Bob, Charlie, and Dana users. Bind each to its actual tenant object ID; no account is created, guessed, or impersonated. Live user sign-in/MFA is performed through the approved user-authenticated flow.
+- Current Customers are the existing Alice, Bob, and Charlie users. Bind each to its actual tenant object ID; no account is created, guessed, or impersonated. Dana is intentionally disabled and excluded from this POC, not a sign-in blocker to resolve. Live user sign-in/MFA is performed through the approved user-authenticated flow.
 - The user’s delegated token is not replaced by an app identity for customer authorization. Distinct user-assigned identities are used for application CRUD, migrations, and the job.
 - Unauthenticated requests receive 401; missing scope/role receives 403; foreign records are not disclosed.
 
@@ -117,8 +118,8 @@ Scheduled job identity
 ## Risks, observability, and recovery
 
 - **Policy/network:** The POC provisions no Blob account or private network. Public endpoints never bypass authentication, authorization, HTTPS, tenant policies, or narrowly scoped database access.
-- **Quota:** CLI capability listings advertise PostgreSQL 17 and small Burstable SKUs in East US 2 and additional US regions. The generic quota API returns `BadRequest`, not zero capacity. Provisioning is unverified; obtain owner approval before changing region/SKU.
+- **Quota:** CLI capability listings advertise PostgreSQL 17 and small Burstable SKUs in East US 2 and additional US regions. The generic quota API returns `BadRequest`, not zero capacity. Actual East US 2 allocation failed `SkuNotAvailable`; the owner preauthorizes a cost-comparable US database-only fallback with an equivalent development SKU. Preserve the actual attempt and decision; a catalog or ARM preview does not prove allocation.
 - **Identity:** Use the owner's authorized Azure CLI context while MCP identity is checked separately. Do not self-grant or expand permissions; an MCP issue does not block authorized CLI operations.
-- **Customer tests:** Alice, Bob, Charlie, and Dana use private object-ID bindings; `ppenumatsa` uses the Admin binding. Live cases remain unverified until the real sign-ins and role assignment are observed.
+- **Customer tests:** Alice, Bob, and Charlie use private object-ID bindings; `ppenumatsa` uses the Admin binding. Four exact app assignments are verified; Dana's superseded assignment was removed without modifying her account. Live cases remain unverified until the real sign-ins and role enforcement are observed.
 - Record correlation IDs and sanitized structured logs/traces for checkout, API failures, database calls, and job transitions. Do not log tokens or sensitive customer data.
 - For ambiguous writes, reconcile database state before retry. Use a migration rollback only under the runbook and with explicit data-loss assessment; no destructive cleanup is part of POC acceptance.

@@ -1,8 +1,8 @@
 {
   "record_status": "partial",
-  "source_revision": "2563c14256e0e8f61fd7b5ca9623d70e2dcedffd",
+  "source_revision": "fa6095a711635401e8beba02b71a1f700956c9d6",
   "working_tree_changes_present": true,
-  "note": "The combined candidate is the uncommitted integration working tree based on source_revision. integration_local_validation and approved_public_poc_followup retain their original historical scope. current_local_validation records the affected follow-up checks; hosted and deployed acceptance remain unverified.",
+  "note": "source_revision identifies the published application/image source in draft PR #73. Database-target/configuration, current-actor and N7-helper follow-ups are recorded as working-tree changes and require their own hosted revision. Historical validation blocks retain their original source/time scope; delivery_checkpoint records later observed progress. No deployed business acceptance is inferred.",
   "checks": [
     {
       "check_id": "architecture",
@@ -17,7 +17,7 @@
     {
       "check_id": "security",
       "status": "unverified",
-      "evidence": "Frontend and verification npm audits and backend pip-audit report no known vulnerabilities; backend Bandit passes. Required exact-head secret/SAST/resolved-dependency CI and deployed identity/authorization checks remain unverified."
+      "evidence": "Frontend and verification npm audits and backend pip-audit report no known vulnerabilities; backend Bandit passes. Hosted CI/security passed for application source fa6095a711635401e8beba02b71a1f700956c9d6, including required secret/SAST/resolved-dependency jobs. Current infrastructure/harness follow-ups need their own hosted result; live identity/authorization remains unverified."
     },
     {
       "check_id": "observability",
@@ -27,12 +27,12 @@
     {
       "check_id": "acceptance",
       "status": "unverified",
-      "evidence": "Current component/helper suites and local N7 nginx smoke pass. Seven deployed Playwright cases were discovered, not executed; deployed F1-F9/N1-N8 remain unverified."
+      "evidence": "Component suites and local N7 nginx smoke pass. The current-actor harness discovers six deployed cases, not executed. Sixteen helper tests pass after a focused accessible SVG-title regression fix; deployed F1-F9/N1-N8 remain separately unverified."
     },
     {
       "check_id": "deployment",
       "status": "unverified",
-      "evidence": "All three Bicep templates compile/lint and pass their contracts; all three container builds and local non-root/TLS/package or nginx smoke checks pass. The scoped resource group and app registrations are being configured; no application/database deployment, migration or database grants are claimed."
+      "evidence": "Local Bicep and container checks pass; all three production images are published by immutable digest. The new South Central US PostgreSQL server reports Ready on Standard_B1ms while application resources remain East US 2. The serialized TLS/Entra-admin/database foundation succeeded at 2026-12-21T22:43:47Z. Workload deployment, migration, SQL grants, running image provenance and live health remain unverified."
     },
     {
       "check_id": "documentation",
@@ -42,6 +42,59 @@
       "scope_limit": "Structural validation does not establish functional behavior, security acceptance, deployed provenance, or formal readiness."
     }
   ],
+  "delivery_checkpoint": {
+    "recorded_at_utc": "2026-12-21T22:43:47Z",
+    "draft_pr": "https://github.com/ppenumatsa1/agent-blueprints/pull/73",
+    "merged": false,
+    "hosted_source_revision": "fa6095a711635401e8beba02b71a1f700956c9d6",
+    "hosted_ci": {
+      "status": "passed",
+      "url": "https://github.com/ppenumatsa1/agent-blueprints/actions/runs/50906828662"
+    },
+    "hosted_security": {
+      "status": "passed",
+      "url": "https://github.com/ppenumatsa1/agent-blueprints/actions/runs/50906828632"
+    },
+    "current_actor_configuration": {
+      "status": "passed",
+      "customers": ["Alice", "Bob", "Charlie"],
+      "admin": "ppenumatsa",
+      "assignment_count": 4,
+      "account_mutations": false,
+      "excluded_actor": "Dana is intentionally disabled and excluded; only our superseded app assignment was removed.",
+      "limit": "Graph configuration readback is not genuine sign-in or live authorization evidence."
+    },
+    "image_publication": {
+      "status": "passed",
+      "source_revision": "fa6095a711635401e8beba02b71a1f700956c9d6",
+      "backend_digest": "sha256:5f17e1194e30f5ccf2242e04a8b66358f9d22ee8d57aece9cc9ddde90f772b54",
+      "frontend_digest": "sha256:38afbffefd1d5a26dc107728afd9e2accda2d98fe6a349adea7d6fe897394a09",
+      "fulfillment_digest": "sha256:5d3cc27560849f3837302be8f5b691df5b1b6d8696b6e037e24950eec74ea9e1",
+      "limit": "Publication is not proof of running revisions or successful deployed behavior."
+    },
+    "database_recovery": {
+      "application_region": "eastus2",
+      "database_region": "southcentralus",
+      "sku": "Standard_B1ms",
+      "allocation_state": "Ready",
+      "east_us_2_failure": "Actual allocation returned SkuNotAvailable at 2026-12-21T21:51:08Z.",
+      "name_reservation": "The first regional retry returned InvalidResourceLocation despite PostgreSQL provider GET 404; a database-only name override avoids the retained East US 2 binding.",
+      "configuration_followup": "Concurrent child writes returned ServerIsBusy and temporarily inaccessible Entra administration. Serialized required TLS, minimum TLS, administrator and database creation; repaired ARM foundation succeeded at 2026-12-21T22:43:47Z.",
+      "price_comparison": "B1ms retail compute USD 0.0204/hour versus East US 2 USD 0.017/hour, about USD 2.48 more per 730-hour month before storage/tax.",
+      "limit": "Server allocation is not completed administrator setup, SQL bootstrap, migration, grants or application connectivity."
+    },
+    "harness_followup": {
+      "status": "passed",
+      "helper_tests": 16,
+      "deployed_cases_discovered": 6,
+      "result": "Valid title attributes are accepted; the new regression failed before the one-line fix. All existing SVG size/header/path/active-content assertions remain unchanged. No frontend assets or images changed."
+    },
+    "remaining_unverified": [
+      "Hosted CI/security for the current infrastructure/harness follow-up revision.",
+      "Running API/frontend/job image readbacks, actual database migration/seed/grants/TLS and narrow firewall connectivity.",
+      "Genuine current-actor sign-ins, F1-F9/N1-N8 live outcomes, scheduled business effects and exported correlated telemetry."
+    ]
+  },
   "integration_local_validation": {
     "scope": "Historical pre-follow-up candidate; retained results do not validate the later image/network/container changes.",
     "recorded_at_utc": "2026-12-21T19:30:49Z",

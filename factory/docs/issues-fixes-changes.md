@@ -5,6 +5,42 @@ Past targets, commands, and statements of pending work describe their original
 scope. They are not current instructions, authorization, or gate results.
 See the [master checklist](master-checklist.md#current-work) for current work.
 
+## 2026-12-21 - Published candidate and database-only regional recovery
+
+Draft [PR #73](https://github.com/ppenumatsa1/agent-blueprints/pull/73) publishes
+the application source `fa6095a711635401e8beba02b71a1f700956c9d6`.
+Its hosted CI and security workflows passed at 15:53 and 15:54 CST, respectively.
+Backend, frontend and fulfillment images were published by immutable digest
+at 16:11 CST. These outcomes do not establish deployment or live acceptance;
+the database/verification follow-ups need their own hosted revision.
+
+Actual East US 2 PostgreSQL allocation failed `SkuNotAvailable` at 15:51 CST.
+The owner's conditional authorization permits the same PostgreSQL 17/B1ms/
+32-GiB configuration in South Central US while all application resources stay
+in East US 2. The first retry was refused at 16:20 CST because Azure retained
+the failed name's original location despite provider GET 404; this was not
+evidence of unavailable South Central US capacity. Independent database name
+and region parameters preserve existing application names/locations. The new
+regional server subsequently reports Ready. Actual child-operation evidence
+identified `ServerIsBusy` and temporarily inaccessible Entra administration
+from concurrent configuration writes; Bicep now serializes those writes.
+Database bootstrap, grants, application health and acceptance remain separate.
+
+The owner's later correction excludes deliberately disabled Dana. At 16:08 CST,
+Graph readback verified exactly operator Admin plus Alice/Bob/Charlie Customer
+assignments after removing only the superseded Dana app assignment. No user
+was created, enabled or otherwise modified; Dana is not a blocker to resolve.
+
+A focused N7 regression reproduced a checker defect: valid accessible SVGs
+have `<title id="t">`, while the helper accepted only bare `<title>`.
+The helper now accepts attributes while retaining all existing header, path,
+size and active-content checks. Sixteen helper tests pass; no product asset,
+application image, dependency or security criterion changed.
+
+The five deferred Factory refinements below remain backlog work, not new gates.
+Current results and limits remain canonical in the project's
+[acceptance record](../../golden-paths/apps/mini-ecommerce/verification/acceptance-results.md).
+
 ## 2026-12-21 - Bounded validation approval and deferred Factory refinement
 
 The subsequent autonomous-execution authorization includes scoped Azure

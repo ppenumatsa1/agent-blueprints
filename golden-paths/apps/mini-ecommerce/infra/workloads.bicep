@@ -78,7 +78,13 @@ resource web 'Microsoft.App/containerApps@2025-07-01' = {
       containers: [{
         name: 'web'
         image: frontendImage
-        env: frontendEnvironment
+        env: concat(
+          filter(frontendEnvironment, entry => !contains(['API_UPSTREAM_SCHEME', 'API_UPSTREAM_HOST'], entry.name)),
+          [
+            { name: 'API_UPSTREAM_SCHEME', value: 'https' }
+            { name: 'API_UPSTREAM_HOST', value: api.properties.configuration.ingress.fqdn }
+          ]
+        )
         resources: { cpu: json('0.25'), memory: '0.5Gi' }
       }]
       scale: { minReplicas: 0, maxReplicas: 2 }

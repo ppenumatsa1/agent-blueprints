@@ -5,6 +5,10 @@ targetScope = 'resourceGroup'
 @maxLength(16)
 param prefix string
 param location string = 'eastus2'
+@description('PostgreSQL region; an authorized fallback does not move the application resources.')
+param postgresLocation string = location
+@description('Database-only name override for an authorized regional retry when Azure retains a failed name in its original region.')
+param postgresServerName string = '${prefix}-pg'
 @description('Globally unique lowercase alphanumeric registry name.')
 param registryName string
 @description('Verified existing diagnostics workspace, including any workspace created by policy.')
@@ -57,8 +61,8 @@ resource registryPull 'Microsoft.Authorization/roleAssignments@2022-04-01' = [fo
 }]
 
 resource postgres 'Microsoft.DBforPostgreSQL/flexibleServers@2025-08-01' = {
-  name: '${prefix}-pg'
-  location: location
+  name: postgresServerName
+  location: postgresLocation
   sku: { name: postgresSku, tier: 'Burstable' }
   properties: {
     version: '17'
@@ -81,6 +85,8 @@ resource postgresAdmin 'Microsoft.DBforPostgreSQL/flexibleServers/administrators
     principalType: postgresAdminType
     tenantId: tenant().tenantId
   }
+  // Concurrent PostgreSQL child writes can make Entra administration inaccessible.
+  dependsOn: [minimumTls]
 }
 resource database 'Microsoft.DBforPostgreSQL/flexibleServers/databases@2025-08-01' = {
   parent: postgres
@@ -97,6 +103,7 @@ resource minimumTls 'Microsoft.DBforPostgreSQL/flexibleServers/configurations@20
   parent: postgres
   name: 'ssl_min_protocol_version'
   properties: { source: 'user-override', value: 'TLSv1.2' }
+  dependsOn: [requireTls]
 }
 resource workspace 'Microsoft.OperationalInsights/workspaces@2023-09-01' existing = {
   scope: resourceGroup(workspaceResourceGroup)

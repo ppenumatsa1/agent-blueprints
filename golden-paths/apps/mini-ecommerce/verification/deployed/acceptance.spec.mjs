@@ -195,18 +195,16 @@ test("F6/N2: genuine Alice/Bob isolation and all Customer admin denials", async 
   }
 });
 
-for (const actor of ["charlie", "dana"]) {
-  test(`F6/N2: ${actor} genuine Customer access (identity resolution required)`, async ({ browser }) => {
-    assert.ok(process.env[`MINI_ECOMMERCE_${actor.toUpperCase()}_OBJECT_ID`], "Blocked: private expected identity binding is not configured; do not substitute another account");
-    const customer = await signIn(browser, actor);
-    try {
-      await jsonResponse(await customer.call("/api/v1/cart"));
-      assert.equal((await customer.call("/api/v1/admin/orders")).status(), 403);
-    } finally {
-      await customer.context.close();
-    }
-  });
-}
+test("F6/N2: charlie genuine Customer access", async ({ browser }) => {
+  assert.ok(process.env.MINI_ECOMMERCE_CHARLIE_OBJECT_ID, "Blocked: private expected identity binding is not configured; do not substitute another account");
+  const customer = await signIn(browser, "charlie");
+  try {
+    await jsonResponse(await customer.call("/api/v1/cart"));
+    assert.equal((await customer.call("/api/v1/admin/orders")).status(), 403);
+  } finally {
+    await customer.context.close();
+  }
+});
 
 test("F7: ppenumatsa Admin inspects orders and declines, then adjusts stock through UI", async ({ browser }) => {
   const admin = await signIn(browser, "ppenumatsa");

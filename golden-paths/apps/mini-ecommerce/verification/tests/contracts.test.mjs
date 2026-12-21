@@ -79,6 +79,17 @@ test("N7 requires an anonymous 200 SVG response with valid SVG markup", () => {
   assert.throws(() => assertSvgResponse({ status: () => 200, headers: () => headers }, `${validSvg}${" ".repeat(4096)}`));
 });
 
+test("N7 accepts the shipped accessible SVG title with an id attribute", () => {
+  const headers = {
+    "content-type": "image/svg+xml",
+    "x-content-type-options": "nosniff",
+    "cache-control": "max-age=3600",
+    expires: "Wed, 21 Dec 2026 12:00:00 GMT",
+  };
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" role="img" aria-labelledby="t"><title id="t">Wireless headphones</title></svg>';
+  assertSvgResponse({ status: () => 200, headers: () => headers }, svg);
+});
+
 test("F8 requires each state once in order, not a delivered-only proxy", () => {
   assertHistory(history, { complete: true });
   assertHistory(history.slice(0, 2));

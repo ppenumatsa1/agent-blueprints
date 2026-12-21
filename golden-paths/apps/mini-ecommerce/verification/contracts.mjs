@@ -43,7 +43,7 @@ export function assertSvgResponse(response, body) {
   assert.match(body, /^<svg(?:\s|>)/i, "Bundled response must start with SVG markup");
   assert.match(body, /\bxmlns="http:\/\/www\.w3\.org\/2000\/svg"/i);
   assert.match(body, /\bviewBox="0 0 400 300"/);
-  assert.match(body, /<title>[^<]+<\/title>/i);
+  assert.match(body, /<title(?:\s[^>]*)?>[^<]+<\/title>/i);
   assert.doesNotMatch(body, /<script\b|<style\b|\bhref\s*=|\bxlink:href/i);
 }
 

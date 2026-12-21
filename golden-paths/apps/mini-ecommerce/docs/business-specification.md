@@ -6,7 +6,7 @@
 - **In scope:** Customer catalog/cart/checkout/order and notification flows; explicitly assigned app Admin inventory/order views; scheduled fulfillment; Azure deployment, security, observability, and acceptance evidence.
 - **Out of scope:** Real payments, shipping, external product feeds, cache, email/SMS, consumer sign-in, external-tenant onboarding proof, comprehensive catalog authoring, manual fulfillment/refunds, and AI/model/agent behavior.
 - **Source and owner:** Owner-reviewed `part-two-refined.md`, approved implementation plan, and the repository's selected POC policy. Durable acceptance IDs are F1–F9 and N1–N8.
-- **Constraints:** Synthetic products and data only; use the specified tenant and subscription, East US 2 subject to policy and service availability; no identity guessing, impersonation, tenant-wide policy changes, or secrets in source control.
+- **Constraints:** Synthetic products and data only; use the specified tenant and subscription and keep application resources in East US 2. An actual East US 2 database allocation failure permits the owner's approved cost-comparable US database-only fallback. No identity guessing, impersonation, tenant-wide policy changes, or secrets in source control.
 - **Selected maturity:** POC, initial functional scope. The 2–3 hour objective is a measurement target only.
 
 ## Core workflow and user journey
@@ -35,7 +35,7 @@
 | F3 | F3 | Customer checks out with `decline` | Typed decline; no accepted order and no stock decrement | Any accepted order or inventory change |
 | F4 | F4 | Invalid quantity or insufficient-stock checkout | Request is rejected; inventory and order state remain unchanged | Corrupt state or oversell |
 | F5 | F5 | Repeat same user/key/intent; also try conflicting intent | Same intent returns original outcome without duplicate effects; conflicting intent returns 409 | Duplicate order, payment attempt, or stock change |
-| F6 | F6 | Separate Alice, Bob, Charlie, and Dana sign-ins; Customer calls Admin endpoint | Cross-customer records are hidden; Customer Admin call is denied; designated Customers use Customer access only | Unauthorized disclosure/effect or unavailable identity/evidence |
+| F6 | F6 | Separate Alice, Bob, and Charlie sign-ins; Customer calls Admin endpoint | Cross-customer records are hidden; Customer Admin call is denied; designated Customers use Customer access only | Unauthorized disclosure/effect or unavailable current-actor evidence |
 | F7 | F7 | `ppenumatsa` signs in with explicitly assigned app Admin role | Admin can view orders/attempts and change inventory with a reason | Unassigned Admin access or ineffective adjustment |
 | F8 | F8 | Run scheduled job repeatedly against eligible and failed orders | Eligible order follows Accepted → Processing → Scheduled → Delivered, one state per tick; failed/unpaid orders do not advance; no duplicate event/notification | Duplicate, skipped, or forbidden transition |
 | F9 | F9 | Customer signs out and signs in again | Persisted order status/history and notifications are visible | Lost or cross-customer state |
@@ -61,6 +61,6 @@
 
 - No Prototype-only second-tenant proof, formal readiness assessment, separate verifier approval, comprehensive concurrency/fault injection, or broader load/security testing.
 - No additional approval gate or per-order human approval is introduced. Existing scoped authorization and security safeguards remain.
-- Alice, Bob, Charlie, Dana, and `ppenumatsa` are existing Entra users designated for these cases; resolve their exact tenant object IDs and app-role assignment before live acceptance. Do not create replacement users or guess accounts.
+- Alice, Bob, Charlie, and `ppenumatsa` are the current existing Entra users designated for these cases; resolve their exact tenant object IDs and app-role assignment before live acceptance. Dana is intentionally disabled and excluded from this POC, not a blocked or deferred test actor. Do not create replacement users, enable accounts, or guess identities.
 - Public POC endpoints follow the Factory networking baseline without VNet/private-endpoint dependencies. HTTPS, authentication, authorization, and tenant policies remain required.
-- Verify PostgreSQL provisioning capacity in the approved region; advertised SKUs do not establish capacity, and an unsupported quota query is not zero quota. Use the authorized Azure CLI context while the owner checks MCP identity; continue independent work.
+- Verify PostgreSQL provisioning capacity in the approved region; advertised SKUs do not establish capacity, and an unsupported quota query is not zero quota. Record any use of the owner's conditional database-only US fallback authorization. Use the authorized Azure CLI context while the owner checks MCP identity; continue independent work.

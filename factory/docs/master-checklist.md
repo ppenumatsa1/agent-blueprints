@@ -15,9 +15,10 @@ The approved task is tracked in the private session plan. The
 [project README](../../golden-paths/apps/mini-ecommerce/README.md),
 [acceptance matrix](../../golden-paths/apps/mini-ecommerce/verification/acceptance-results.md),
 and [catalog entry](blueprint-catalog.md) define the public project record.
-The initial four workstreams were integrated into the uncommitted working tree
-based on `2563c14256e0e8f61fd7b5ca9623d70e2dcedffd`; their prior local results
-and limits are in the [acceptance matrix](../../golden-paths/apps/mini-ecommerce/verification/acceptance-results.md).
+The application candidate is published in draft
+[PR #73](https://github.com/ppenumatsa1/agent-blueprints/pull/73) at
+`fa6095a711635401e8beba02b71a1f700956c9d6`; its local results and limits are in
+the [acceptance matrix](../../golden-paths/apps/mini-ecommerce/verification/acceptance-results.md).
 The owner-approved follow-up bundles synthetic frontend images, removes Blob
 and private-network dependencies, updates N7, and applies the
 [maturity networking defaults](../maturity/README.md#networking-defaults).
@@ -25,10 +26,13 @@ Those source changes are integrated; affected local builds, suites, all three
 container builds/runtime smoke checks and three-template Bicep contracts pass.
 One targeted fix cycle repaired two test/check harness issues. Frontend and
 verification npm audits and backend pip-audit report no known vulnerabilities.
-Exact-head CI/security, live identity, application deployment, telemetry and
-deployed acceptance remain unverified. The dedicated resource group and
-app registrations are being configured; no application deployment or merge
-is claimed.
+Hosted CI/security passed for that published application source, and three
+production images are published by immutable digest. Current database-target,
+serialized PostgreSQL configuration and acceptance-harness follow-ups require
+their own publication and hosted result; prior green runs are not new-head
+evidence. Application deployment, genuine sign-ins, database bootstrap/grants,
+scheduling, telemetry and deployed acceptance remain in progress or unverified.
+The PR remains draft and unmerged.
 
 Use the authorized Azure CLI context while the owner checks the MCP connection.
 CLI capability listings advertise PostgreSQL 17 and small Burstable SKUs in
@@ -36,11 +40,20 @@ East US 2 and additional US regions; they do not prove provisioning capacity.
 The generic PostgreSQL quota query returns `BadRequest`, not evidence of zero
 available quota. The owner now explicitly authorizes a cost-comparable approved
 US fallback/equivalent development SKU after an actual East US 2 allocation
-failure; document any use of that authorization. Existing Alice, Bob, Charlie,
-Dana and the operator resolve; fresh readback found one Customer account
-disabled. Its identity owner must resolve that sign-in limitation; do not
-enable or replace the account autonomously. App-specific configuration and
-all unaffected deployment work continue. Create no users or broader privileges.
+failure. East US 2 returned `SkuNotAvailable`; the new database-only South
+Central US server now reports Ready on the same B1ms SKU. Application resources
+remain in East US 2. A failed name's retained region binding required a new
+database-only name; concurrent PostgreSQL child writes then required
+serialization of TLS, Entra administrator and database configuration.
+
+Current actors are Alice, Bob and Charlie as Customers and the operator as
+Admin. Four app assignments are verified; the superseded Dana assignment was
+removed without changing any retained assignment or user. Dana is intentionally
+disabled and excluded from this POC, not blocked or deferred acceptance work.
+Continue independent deployment and verification; create no users or broader
+privileges. Operator-scripted acceptance uses the delegated API test standard;
+its multitenant test-client authorization needs a specifically scoped owner
+decision rather than a silent guard bypass.
 
 ### Part One Factory standards and enforcement retrofit - local acceptance passed
 

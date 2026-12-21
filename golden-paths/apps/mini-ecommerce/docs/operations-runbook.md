@@ -2,10 +2,10 @@
 
 ## Scope and authorization
 
-- **Environment:** Owner-specified Azure subscription and Entra tenant; East US 2, subject to service/policy/quota confirmation. Exact IDs and account identifiers are provided through approved operator configuration, not committed.
+- **Environment:** Owner-specified Azure subscription and Entra tenant; application resources stay in East US 2. After an actual East US 2 PostgreSQL allocation failure, the owner authorizes a cost-comparable approved US database-only fallback with an equivalent development SKU. Exact IDs and account identifiers are provided through approved operator configuration, not committed.
 - **Operator:** The owner’s authenticated operator account and app Admin role. Verify active Azure CLI account, tenant, subscription, and effective role before deployment.
 - **Authorization:** Use only the target and scope in the approved POC plan and verify the required permission/policy for each operation. Do not extend the scope, change tenant-wide policy, impersonate users, or self-assign roles; no additional project-specific approval gate is introduced.
-- **Prerequisites:** Supported East US 2 SKUs and actual provisioning capacity; permitted resource types; public-endpoint TLS and narrow ACA-to-PostgreSQL firewall access; Entra app registration and actual user principals; registry and resource-group access.
+- **Prerequisites:** Actual provisioning capacity in the approved database region; permitted resource types; public-endpoint TLS and narrow ACA-to-PostgreSQL firewall access; Entra app registration and current Alice/Bob/Charlie Customer plus operator Admin bindings; registry and resource-group access. Dana is intentionally disabled and excluded, not a prerequisite.
 - **Credentials:** Use Entra/managed identity or the approved interactive delegated test flow. Never store passwords, tokens, private evidence, or account mapping in Git.
 - **Identity flow:** Follow the single canonical flow in [`technical-design.md`](technical-design.md).
 
@@ -21,12 +21,12 @@
 ## Deploy
 
 1. Verify the approved source revision and clean build artifact.
-2. Verify active operator/subscription/tenant and actual East US 2 policy, service, network, and quota prerequisites. Resolve a failed or ambiguous authorization/resource query without changing permissions.
+2. Verify active operator/subscription/tenant and applicable policy, service, network, and capacity prerequisites. Preserve the actual East US 2 allocation failure before using the authorized US database-only fallback. Resolve failed or ambiguous queries without changing permissions.
 3. Review the project Bicep parameters and the effects of applicable policy assignments. Use only a dedicated project resource group; never reuse or modify another Golden Path’s resources without authorization.
 4. Deploy the approved Bicep candidate using the repository procedure and authorized CLI context.
-5. Establish the managed environment's approved outbound addresses and apply only those database firewall rules before starting database-dependent workloads. Keep the firewall closed if a narrow safe path cannot be established.
-6. Apply backend-owned migrations once using the distinct migration identity from the approved network path. Verify the migration record and application-role grants.
-7. Publish and start the frontend/API and scheduled job; synthetic images ship with the frontend. Record observed image digests and revision; deployment metadata alone is not proof of the running image.
+5. Publish immutable images and deploy the API/frontend plus manual migration and fulfillment jobs. The nested firewall deployment derives only the actual API/job `outboundIpAddresses`, not the environment's `staticIp`. Verify matching single-IP rules before database-dependent execution; keep the firewall closed if no safe narrow path exists. API readiness may be unavailable until bootstrap completes.
+6. Bootstrap exact database principals using the authorized Entra administrator from the approved network path, then apply backend-owned migrations once using the distinct migration identity. Verify the migration record, synthetic seed and effective application/job grants. Do not overwrite another owner's in-flight migration job or temporary bootstrap configuration.
+7. Configure the exact SPA redirect/logout from the actual frontend HTTPS origin, verify running images and health, then enable the one-minute fulfillment schedule after its prerequisites. Synthetic images ship with the frontend. Deployment metadata alone is not proof of the running image.
 
 ## Smoke and verify
 
@@ -48,8 +48,9 @@
 | Symptom | Diagnostic evidence | Safe action / stop condition | Escalation owner |
 | --- | --- | --- | --- |
 | Azure MCP principal receives 403 while CLI principal has Owner | Record each tool’s principal context and exact scope/error | Do not self-grant or switch identities; use only the approved CLI identity for operations that it demonstrably authorizes | Project owner / tenant administrator if a required scope is denied |
-| PostgreSQL quota lookup returns `BadRequest` or no usable result | Preserve the CLI error separately from subscription capability listings and actual provisioning results | Do not interpret unsupported quota output as zero or unlimited capacity; check regional restrictions/capabilities and obtain approval before changing region/SKU | Infrastructure owner; project owner for target changes |
-| Charlie or Dana cannot be bound to the approved Entra object ID | Read-only directory evidence and private identity configuration | Do not create/reuse a substitute; continue tests with verified users and mark affected cases unverified | Project owner |
+| PostgreSQL quota lookup returns `BadRequest` or no usable result | Preserve the CLI error separately from subscription capability listings and actual provisioning results | Do not interpret unsupported output as zero or unlimited capacity; use the owner's conditional US database-only fallback only after actual East US 2 failure | Infrastructure owner; project owner only for uncovered changes |
+| Failed database name returns `InvalidResourceLocation` despite provider GET 404 | Retain both responses and the attempted target | Set only `postgresServerName` and `postgresLocation` for a new approved regional database; preserve the application prefix/region and do not delete unrelated resources | Infrastructure owner |
+| A current Alice/Bob/Charlie or operator sign-in requires human action | Actual app/Entra response and private identity binding | Do not create, enable, impersonate or substitute users; keep the genuine sign-in tab open, report the exact human-only step and continue unaffected work. Dana is excluded, not blocked | Account owner for actual sign-in/MFA |
 | Product SVG is missing or renders as HTML | Frontend path, response status/content type, image render state and container asset listing | Repair the bundled synthetic asset or static route; retain 404 for missing assets and keep API authentication unchanged | Frontend owner |
 
 ## Operations ownership
