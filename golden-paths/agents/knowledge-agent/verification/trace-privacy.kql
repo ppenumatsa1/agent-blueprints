@@ -1,0 +1,28 @@
+// Workspace scope. Fill from a single fresh, independently attributed native invocation.
+// Use fresh synthetic markers for input, output, source content and unusable token-shaped data.
+let component = '<approved-application-insights-arm-id>';
+let startTime = datetime(2000-01-01T00:00:00Z);
+let endTime = datetime(2000-01-01T00:05:00Z);
+let traceId = '<confirmed-native-operation-id>';
+let containsCanary = (payload:string) {
+    payload contains "<input-marker>" or payload contains "<output-marker>"
+        or payload contains "<source-marker>" or payload contains "<fake-token-marker>"
+};
+union withsource=Table AppRequests, AppDependencies, AppTraces, AppEvents, AppExceptions
+| where TimeGenerated between (startTime .. endTime) and _ResourceId =~ component
+| extend Payload = tostring(pack_all(true))
+| extend HasMarker = containsCanary(Payload)
+| extend HasSensitiveField = Payload matches regex
+    @"(?i)""(?:gen_ai\.(?:input\.messages|output\.messages|system_instructions|tool\.definitions|tool\.call\.(?:arguments|result)|evaluation\.explanation|conversation\.id)|(?:http\.)?(?:request|response)[._]body|(?:http\.)?(?:request|response)\.header\..+?|(?:proxy-)?authorization|api[_-]?key|access[_-]?token|refresh[_-]?token|id[_-]?token|cookie|set-cookie|prompt|document_body|source_url|transcript|conversation_id|user_id)""\s*:\s*[^,}]"
+    or Payload matches regex @"(?i)[?&](?:code|access_token|id_token)=[^&""\s]+"
+| summarize Rows=count(), Correlated=countif(OperationId == traceId),
+    MarkerRows=countif(HasMarker), PayloadRows=countif(HasSensitiveField) by Table
+| union (
+    AppGenAIContent
+    | where TimeGenerated between (startTime .. endTime) and _ResourceId =~ component
+    | extend Payload = tostring(pack_all(true))
+    | summarize Rows=count(), Correlated=countif(TraceId == traceId),
+        MarkerRows=countif(containsCanary(Payload))
+    | extend Table = "AppGenAIContent", PayloadRows = Rows
+)
+| project Table, Rows, Correlated, MarkerRows, PayloadRows
