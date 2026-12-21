@@ -1,0 +1,42 @@
+{
+  "schema_version": "0.1.0",
+  "project": {
+    "id": "sample-order-assistant",
+    "name": "Sample Order Assistant",
+    "repository": "example/sample-order-assistant",
+    "source_revision": "0123456789abcdef0123456789abcdef01234567"
+  },
+  "maturity_profile": "poc",
+  "stack": ["Python 3.12", "FastAPI"],
+  "agent_context": "LangGraph agent using synthetic data",
+  "applicable_standards": [
+    "architecture",
+    "security-identity",
+    "testing-evaluations",
+    "documentation"
+  ],
+  "selected_templates": [
+    {
+      "id": "order-adjustment-verification-pattern",
+      "reference": "factory/verification/scenarios/order-adjustment/verification-contract.json"
+    }
+  ],
+  "required_checks": [
+    {
+      "id": "protected-boundary-denial",
+      "standard_id": "security-identity",
+      "procedure": "Exercise an unauthorized synthetic request and confirm no protected disclosure or effect."
+    },
+    {
+      "id": "selected-workflow-e2e",
+      "standard_id": "testing-evaluations",
+      "procedure": "Run the selected synthetic end-to-end use case and compare observed results with expectations."
+    }
+  ],
+  "evidence_references": [
+    {
+      "check_id": "protected-boundary-denial",
+      "reference": "evidence/security-boundary-test.json"
+    }
+  ]
+}

@@ -6,6 +6,154 @@ evidence, and operations. The selected [POC](../maturity/poc.yaml) or
 [Prototype](../maturity/prototype.yaml) policy governs maturity-specific
 flows and gates; these standards define universal behavior and security.
 
+## Standards taxonomy
+
+These seven standards define the canonical cross-project obligations. Root
+[`AGENTS.md`](../../AGENTS.md) governs applicability. Apply an obligation to
+the selected scope and operations; a pointer below is a reusable pattern, not
+a new asset requirement. Verify against the affected project and revision.
+The [project compliance manifest](../verification/contracts/project-compliance-manifest.schema.json)
+records selections and evidence references only; it is not authorization,
+readiness, evidence validation, or release approval.
+
+The `poc` and `prototype` manifest values refer to the sole active maturity
+authorities, [`poc.yaml`](../maturity/poc.yaml) and
+[`prototype.yaml`](../maturity/prototype.yaml). POC defers Prototype-only
+gates unless separately applicable to the selected operation, scenario,
+policy, or implementation. The manifest's `production` value is vocabulary
+for selecting standards in a production-scoped project; it does not create an
+active maturity authority or alias a formal readiness target.
+
+### `architecture` — Architecture
+
+- **Obligation:** Keep component and trust boundaries explicit, preserve
+  independent Golden Path buildability, and avoid shared runtime dependencies
+  on the Factory.
+- **Reuse:** Follow the relevant structure in
+  [`golden-paths/agents/knowledge-agent/`](../../golden-paths/agents/knowledge-agent/)
+  or [`golden-paths/workflows/`](../../golden-paths/workflows/); use
+  [agent blueprint architecture](../docs/agent-blueprints-architecture.md)
+  as a comparison, not an additional gate.
+- **Maturity:** Applies to scoped POC, Prototype, and production work.
+  Prototype-only deployment, recovery, and concurrency controls remain those
+  in `prototype.yaml`.
+- **Verification:** Review the component/dependency map against the selected
+  scope and verify each affected Golden Path builds without a Factory runtime
+  dependency.
+
+### `code-quality` — Code quality
+
+- **Obligation:** Use the project's supported runtime, checked-in dependency
+  locks, and existing format, lint, type, and build checks; keep changes
+  behavior-preserving and maintainable.
+- **Reuse:** Use the existing language-native project manifests and commands;
+  for a Python reference, see
+  [`pyproject.toml`](../../golden-paths/agents/knowledge-agent/pyproject.toml)
+  and [`uv.lock`](../../golden-paths/agents/knowledge-agent/uv.lock); for
+  Factory checks, follow [`factory/verification/README.md`](../verification/README.md).
+- **Maturity:** Applies to changed code at every maturity. POC requires the
+  selected local validation and CI flow in `poc.yaml`; broader checks are
+  selected by scope, not imported from Prototype by default.
+- **Verification:** Run the applicable build, formatting, lint, type, and
+  regression commands and record their exact results against the source
+  revision.
+
+### `security-identity` — Security and identity
+
+- **Obligation:** Authenticate actors and enforce server-side authorization
+  for protected boundaries; bind access to trusted identity, action, and
+  resource; constrain tools and keep secrets and sensitive data out of source,
+  logs, and shared examples.
+- **Reuse:** Apply the
+  [delegated API test authentication standard](delegated-api-test-authentication.md),
+  `factory/scripts/security_gate.py`, and existing security-gate tests where
+  relevant.
+- **Maturity:** Applicable safeguards remain in force for POC, Prototype, and
+  production. POC's protected-boundary and approval requirements are in
+  `poc.yaml`; additional Prototype verification is conditional as specified in
+  `prototype.yaml`.
+- **Verification:** Exercise applicable allowed and denied boundary cases,
+  check for unauthorized disclosure or effects, and review applicable secret
+  and dependency scan results. A model's decision not to call a tool is not a
+  denial test.
+
+### `observability` — Observability
+
+- **Obligation:** Capture privacy-safe logs or traces for scoped outcomes and
+  actionable failures where supported; redact by default and protect access
+  and retention.
+- **Reuse:** Prefer the project's framework-native logging and tracing
+  facilities and existing exporter/configuration; the
+  [`knowledge-agent` telemetry implementation and tests](../../golden-paths/agents/knowledge-agent/src/knowledge_agent/telemetry.py)
+  are a reusable example. Follow the privacy-safe telemetry and reporting
+  pattern in `POC-10` and `POC-11` of `poc.yaml`.
+- **Maturity:** POC requires applicable privacy-safe outcome/error checks;
+  Prototype adds only its applicable requirements in `prototype.yaml`.
+  Production observability is selected for the actual production operations.
+- **Verification:** Inspect representative emitted and exported telemetry for
+  required signals, correlation limits, and absence of secrets or unapproved
+  sensitive values; report missing signals rather than assuming export works.
+
+### `testing-evaluations` — Testing and evaluations
+
+- **Obligation:** Select and run acceptance, regression, failure/recovery, and
+  agent-evaluation checks appropriate to the changed behavior and declared
+  outcomes; predeclare evaluation datasets, rubrics, and thresholds when an
+  evaluation is selected.
+- **Reuse:** Follow the
+  [`verification-contract` schema](../verification/contracts/verification-contract.schema.json),
+  its synthetic
+  [order-adjustment scenario](../verification/scenarios/order-adjustment/verification-contract.json),
+  and project-native harnesses such as the
+  [`knowledge-agent` acceptance tests](../../golden-paths/agents/knowledge-agent/tests/test_core_web_acceptance.py)
+  and [`native evaluation runner`](../../golden-paths/agents/knowledge-agent/tools/run_native_evaluation.py).
+- **Maturity:** POC runs checks for selected use cases and applicable
+  safeguards. Prototype adds the applicable acceptance and independent
+  verification requirements in `prototype.yaml`; production selection does not
+  by itself select a formal readiness assessment.
+- **Verification:** Run the selected checks at the affected boundary, compare
+  observed outcomes with declared expectations, and report passed, failed,
+  blocked, or unverified separately. Disclose mocks and omitted boundaries.
+
+### `delivery-operations` — Delivery and operations
+
+- **Obligation:** Scope and authorize each consequential operation, use safe
+  bounded recovery, reconcile ambiguous writes before retry, and preserve
+  deployment identity and evidence without claiming more than was verified.
+- **Reuse:** Follow the selected maturity flow in `poc.yaml` or
+  `prototype.yaml`; use implementation-local operations guidance such as
+  [`knowledge-agent` operations](../../golden-paths/agents/knowledge-agent/docs/operations.md)
+  and existing deployment journals, CI, and recovery mechanisms rather than
+  introducing a parallel framework.
+- **Maturity:** POC deployment and smoke requirements are defined in
+  `poc.yaml`; durable journals, independent provenance, and other
+  Prototype-only controls are deferred unless separately applicable.
+  Production-scoped operations retain applicable safeguards and authorization.
+- **Verification:** Confirm the authorized target and operation, inspect
+  revision-bound check results, and verify deployed identity or reconcile
+  operation state when in scope. Formal readiness validation is only for an
+  explicitly selected or otherwise required assessment.
+
+### `documentation` — Cross-cutting documentation
+
+- **Obligation:** Keep project instructions, interfaces, operating procedures,
+  known limitations, and evidence descriptions accurate and consistent with
+  the implementation; link to canonical policies instead of copying maturity
+  gates.
+- **Reuse:** Follow root
+  [`AGENTS.md`](../../AGENTS.md), this standards document,
+  [`factory/maturity/README.md`](../maturity/README.md), and the
+  [contract inventory](../verification/contracts/README.md). Keep
+  implementation-specific operating and development guidance with its
+  Golden Path, as in
+  [`knowledge-agent/docs/`](../../golden-paths/agents/knowledge-agent/docs/).
+- **Maturity:** Applies to POC, Prototype, and production work; document
+  deferred Prototype controls as deferred when relevant, without claiming
+  they passed.
+- **Verification:** Review documentation changes against the affected
+  implementation and policy; check changed internal links and validate any
+  changed contract fixture against its schema.
+
 ## Delivery practices
 
 These are guiding practices, not additional approval gates. The objective is

@@ -1,6 +1,8 @@
+import io
 import json
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -74,19 +76,47 @@ class SecurityGateTests(unittest.TestCase):
             )
 
     def test_scan_report_thresholds_and_invalid_evidence(self):
-        for score, expected in (("9.0", 1), ("9.9", 1), ("8.9", 0)):
+        for score, expected in (
+            ("9.0", {"critical": 1, "high": 0, "other": 0, "unknown": 0}),
+            ("9.9", {"critical": 1, "high": 0, "other": 0, "unknown": 0}),
+            ("8.9", {"critical": 0, "high": 1, "other": 0, "unknown": 0}),
+            ("7.0", {"critical": 0, "high": 1, "other": 0, "unknown": 0}),
+            ("6.9", {"critical": 0, "high": 0, "other": 1, "unknown": 0}),
+        ):
             with (
                 self.subTest(score=score),
                 patch("pathlib.Path.read_text", return_value=json.dumps(report(score))),
             ):
-                self.assertEqual(security_gate.sarif("unused")["critical"], expected)
+                self.assertEqual(security_gate.sarif("unused"), expected)
         extension_report = report("7.8")
         extension_run = extension_report["runs"][0]
         extension_rule = extension_run["tool"]["driver"]["rules"].pop()
         extension_run["tool"]["extensions"] = [{"rules": [extension_rule]}]
         with patch("pathlib.Path.read_text", return_value=json.dumps(extension_report)):
             counts = security_gate.sarif("unused")
-        self.assertEqual(counts, {"critical": 0, "other": 1, "unknown": 0})
+        self.assertEqual(counts, {"critical": 0, "high": 1, "other": 0, "unknown": 0})
+
+        for score in ("7.0", "8.9", "9.0"):
+            with (
+                self.subTest(blocking_score=score),
+                patch("pathlib.Path.read_text", return_value=json.dumps(report(score))),
+                patch("sys.argv", ["security_gate.py", "sarif", "unused"]),
+            ):
+                output = io.StringIO()
+                errors = io.StringIO()
+                with redirect_stdout(output), redirect_stderr(errors):
+                    self.assertEqual(security_gate.main(), 1)
+                self.assertIn("CodeQL findings:", output.getvalue())
+                self.assertIn("finding", errors.getvalue())
+
+        with (
+            patch("pathlib.Path.read_text", return_value=json.dumps(report("6.9"))),
+            patch("sys.argv", ["security_gate.py", "sarif", "unused"]),
+        ):
+            output = io.StringIO()
+            with redirect_stdout(output):
+                self.assertEqual(security_gate.main(), 0)
+            self.assertIn("other=1", output.getvalue())
 
         for value in (
             report("not-a-score"),
@@ -165,6 +195,7 @@ class SecurityGateTests(unittest.TestCase):
                     [
                         {
                             "id": "OSV-HIGH",
+                            "database_specific": {"severity": "low"},
                             "severity": [
                                 {
                                     "type": "CVSS_V3",
@@ -179,8 +210,31 @@ class SecurityGateTests(unittest.TestCase):
                 for path in expected
             ]
         )
-        with patch("pathlib.Path.read_text", return_value=json.dumps(high_osv)):
+        with (
+            patch("pathlib.Path.read_text", return_value=json.dumps(high_osv)),
+            self.assertRaisesRegex(security_gate.EvidenceError, "High, critical, or unclassified"),
+        ):
             security_gate.osv_report("unused", "/repo", 1, expected)
+        lower_osv = osv_report(
+            [
+                osv_lock_result(
+                    str(path),
+                    [
+                        {"id": "OSV-MEDIUM", "database_specific": {"severity": "medium"}},
+                        {"id": "OSV-LOW", "database_specific": {"severity": "low"}},
+                    ],
+                )
+                if path.name == "uv.lock" and "security-generated" in str(path)
+                else osv_lock_result(str(path))
+                for path in expected
+            ]
+        )
+        with patch("pathlib.Path.read_text", return_value=json.dumps(lower_osv)):
+            output = io.StringIO()
+            with redirect_stdout(output):
+                security_gate.osv_report("unused", "/repo", 1, expected)
+            self.assertIn("medium=1", output.getvalue())
+            self.assertIn("low=1", output.getvalue())
         critical_osv = osv_report(
             [
                 osv_lock_result(

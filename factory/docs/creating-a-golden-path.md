@@ -120,24 +120,24 @@ packages solely to match this layout.
 | `verification/` | Synthetic cases, tests, applicable contract files, and evaluation datasets or telemetry queries | Cases and checks for stated behavior; evaluation, formal readiness, and telemetry assets only as applicable |
 | `deployment/` and `infra/` | Operator guide and applicable scripts or infrastructure definitions; read-only, mutation, and recovery interfaces | Selected deployment or hosting scope; optional for local-only paths |
 
-## Documentation template
+## Project documentation templates
 
-Use these headings in a single small project guide, or split the topics when
-they need separate owners:
+Use the concise [templates](templates/) as starting points when useful; they
+are editable examples, not generated project files or required artifacts.
+Select only what the project scope and maturity need, omit inapplicable sections,
+and prefer one canonical document over copies. The technical design template
+keeps the user journey, technical/data flow, and (for agent applications) the
+agent/tool flow together, with one canonical end-to-end identity flow where
+identity applies. Do not impose agent-specific sections on non-agent projects.
+Keep approved task plans and dated evidence separate from current procedures.
 
-```text
-Overview and quickstart — problem, audience, supported lanes, prerequisites
-Business and acceptance — sources, owners, IDs, actors, cases, non-goals
-Reuse decisions — reference and revision or new approach, deviations, limits
-Technical design — framework/host versions, interfaces, identity, data, recovery
-Development — configuration, local run, build and debug commands
-Verification — case IDs, checks, revision/environment, results, evidence, limits
-Deployment and operations (when selected) — approvals, targets, operator, rollback, signals
-```
-
-Link to executable schemas, manifests, and scripts for exact definitions
-instead of reproducing them. Keep approved task plans and dated evidence
-out of the current procedures.
+Use the [project-compliance manifest schema](../verification/contracts/project-compliance-manifest.schema.json)
+when a profile manifest is selected or required. Link to canonical standards,
+contracts, schemas, and scripts for exact definitions rather than duplicating
+long policy. A profile, template, or example does not add a gate. Keep the
+repository's Azure deployment and GitHub source-control defaults unless
+project requirements select a justified alternative; do not introduce a new
+cloud target or infrastructure merely to fill a template.
 
 ## Lightweight task plan
 

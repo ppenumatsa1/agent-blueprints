@@ -67,7 +67,7 @@ def sarif(path):
         runs = document["runs"]
         if document["version"] != "2.1.0" or not isinstance(runs, list) or not runs:
             raise ValueError()
-        counts = {"critical": 0, "other": 0, "unknown": 0}
+        counts = {"critical": 0, "high": 0, "other": 0, "unknown": 0}
         for run in runs:
             tool = run["tool"]
             driver = tool["driver"]
@@ -102,7 +102,8 @@ def sarif(path):
                 score = float(score)
                 if not 0 <= score <= 10:
                     raise ValueError()
-                counts["critical" if score >= 9 else "other"] += 1
+                level = "critical" if score >= 9 else "high" if score >= 7 else "other"
+                counts[level] += 1
         if counts["unknown"]:
             raise EvidenceError("Unclassified CodeQL finding")
         return counts
@@ -236,12 +237,14 @@ def _dependency_files(root):
 
 
 def _osv_severity(vulnerability):
+    ranks = {"unknown": 0, "low": 1, "medium": 2, "high": 3, "critical": 4}
+    classified = []
     database_specific = vulnerability.get("database_specific", {})
     if not isinstance(database_specific, dict):
         raise ValueError()
     label = str(database_specific.get("severity", "")).casefold()
     if label in {"critical", "high", "medium", "low"}:
-        return label
+        classified.append(label)
     severity = vulnerability.get("severity", [])
     if not isinstance(severity, list):
         raise ValueError()
@@ -252,10 +255,14 @@ def _osv_severity(vulnerability):
         if isinstance(score, (int, float)):
             if not 0 <= score <= 10:
                 raise ValueError()
-            return (
+            classified.append(
                 "critical"
                 if score >= 9
-                else ("high" if score >= 7 else "medium" if score >= 4 else "low")
+                else "high"
+                if score >= 7
+                else "medium"
+                if score >= 4
+                else "low"
             )
         elif isinstance(score, str):
             try:
@@ -266,12 +273,16 @@ def _osv_severity(vulnerability):
                     continue
             if not 0 <= numeric_score <= 10:
                 raise ValueError()
-            return (
+            classified.append(
                 "critical"
                 if numeric_score >= 9
-                else ("high" if numeric_score >= 7 else "medium" if numeric_score >= 4 else "low")
+                else "high"
+                if numeric_score >= 7
+                else "medium"
+                if numeric_score >= 4
+                else "low"
             )
-    return "unknown"
+    return max(classified, key=ranks.__getitem__) if classified else "unknown"
 
 
 def _cvss3_score(vector):
@@ -394,8 +405,8 @@ def osv_report(path, root, scanner_exit_code, expected_files=None):
         "OSV vulnerabilities: "
         + ", ".join(f"{level}={count}" for level, count in severities.items())
     )
-    if severities["critical"] or severities["unknown"]:
-        raise EvidenceError("Critical or unclassified dependency vulnerability")
+    if severities["critical"] or severities["high"] or severities["unknown"]:
+        raise EvidenceError("High, critical, or unclassified dependency vulnerability")
 
 
 def revision(expected):
@@ -495,11 +506,11 @@ def main():
         if args.command == "sarif":
             counts = sarif(args.path)
             print(
-                f"CodeQL findings: critical={counts['critical']}; "
+                f"CodeQL findings: critical={counts['critical']}; high={counts['high']}; "
                 f"other={counts['other']}; unknown={counts['unknown']}"
             )
-            if counts["critical"] or counts["unknown"]:
-                raise EvidenceError("Critical or unclassified CodeQL finding")
+            if counts["critical"] or counts["high"] or counts["unknown"]:
+                raise EvidenceError("High, critical, or unclassified CodeQL finding")
         elif args.command == "secrets":
             secret_report(args.path)
         elif args.command == "osv":

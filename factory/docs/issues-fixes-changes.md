@@ -5,6 +5,40 @@ Past targets, commands, and statements of pending work describe their original
 scope. They are not current instructions, authorization, or gate results.
 See the [master checklist](master-checklist.md#current-work) for current work.
 
+## 2026-12-21 - Part One Factory standards and enforcement retrofit
+
+Started the Part One retrofit from latest `main` at
+`e9839827cd0724fa3fd39238b1df77b87d40c1c0`, including merged PRs #70 and #71,
+in an isolated worktree. The parallel no-edit audit produced the
+[canonical-source map](part-one-canonical-source-map.md). Initial changes add
+the seven standard categories, a separate project-compliance manifest contract,
+six optional documentation templates, and High/Critical SAST and dependency
+blocking while preserving secret, coverage, and exact-revision checks.
+
+The Factory verification suite passed with 63 tests and one skipped test,
+including focused Markdown-link and template-section checks;
+Ruff check/format and `git diff --check` passed for the changed code. The exact
+test command, stream durations, and observed lessons are in the
+[execution log](part-one-retrofit-execution-log.md). Independent acceptance
+returned **BLOCKED**: no authorized approver is configured for time-limited
+Critical/High security exceptions, so the approval-bound exception process is
+not complete. No waiver path was added; findings remain fail-closed. The
+reviewer's stale-status finding in the canonical-source map was corrected.
+Hosted CI checks are not yet verified on a PR head; this is not a completion
+or merge record.
+
+**Blocker:** repository governance has no `CODEOWNERS` file and `main` is not
+protected. The authorized human who may approve time-limited Critical/High
+exceptions is unestablished. A clarification request was sent, but the user was
+unavailable. The implementation therefore adds no waiver/bypass and keeps
+findings fail-closed. Confirm an authorized principal before enabling or
+claiming the exception process.
+
+**Next:** open a draft PR with verification evidence and the blocker clearly
+identified; resolve the authorized approver and re-run independent acceptance
+before requesting merge. Do not implement Part Two or Golden Path runtime
+changes.
+
 ## 2026-12-20 - LangGraph live decision denial evidence
 
 The fresh Alice approval attempt produced a live API HTTP 403 authorization

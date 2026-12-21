@@ -105,7 +105,7 @@ jobs:
         with:
           pattern: security-sarif-*
           path: security-sarif
-      - name: Fail on critical or unclassified findings in every analysis
+      - name: Fail on high, critical, or unclassified findings in every analysis
         run: |
           set -euo pipefail
           for language in python javascript-typescript actions; do
@@ -253,7 +253,7 @@ jobs:
           path: ${{ runner.temp }}/osv-report.json
           if-no-files-found: error
           retention-days: 7
-      - name: Require complete dependency coverage and block critical findings
+      - name: Require complete dependency coverage and block high or critical findings
         env:
           REPORT: ${{ runner.temp }}/osv-report.json
           SCANNER_EXIT_CODE: ${{ steps.scan.outputs.exit_code }}
@@ -268,7 +268,7 @@ jobs:
     steps:
       - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:
-          fail-on-severity: critical
+          fail-on-severity: high
           fail-on-scopes: runtime, development, unknown
           warn-only: false
           retry-on-snapshot-warnings: true

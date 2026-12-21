@@ -9,6 +9,41 @@ or establish production readiness.
 
 ## Current work
 
+### Part One Factory standards and enforcement retrofit — in progress
+
+The audit and initial implementation are based on latest `main` at
+`e9839827cd0724fa3fd39238b1df77b87d40c1c0`, including merged PRs #70 and #71.
+The before/after [canonical-source map](part-one-canonical-source-map.md) and
+[execution log](part-one-retrofit-execution-log.md) track scope and evidence.
+Current changes add the standards taxonomy, a distinct project-compliance
+manifest schema/example, optional documentation templates, and Critical/High
+security-gate thresholds. The original checkout and unrelated work were left
+untouched.
+
+**Open acceptance blocker:** no authorized approver for time-limited Critical/
+High security exceptions is established by repository configuration. No waiver
+path was added; findings remain fail-closed. The user was asked to identify an
+authorized principal but was unavailable. Do not mark the exception process
+accepted or enable waivers until that authority is confirmed.
+
+**Verification:** the integrated Factory suite passed with 63 tests and one
+skipped test; the selected Markdown-link/template checks, changed-file Ruff
+check/format, and `git diff --check` passed. Hosted scanner jobs remain to be
+verified on the exact PR head.
+
+**Independent acceptance:** reviewer verdict **BLOCKED**. The standards,
+manifest, maturity boundaries, templates, local security thresholds, and
+verification passed. The required time-limited, approver-bound exception
+process is not implemented because no authorized approver is configured; no
+waiver path was added. The reviewer also identified a stale map status, now
+corrected. Exact-head hosted CI remains unverified.
+
+**Next:** create a draft PR with the complete evidence and this blocker clearly
+identified. Do not mark the retrofit acceptance-complete or merge until an
+authorized exception approver is identified and the exception process passes
+independent verification. Part Two and Golden Path runtime changes remain out
+of scope.
+
 The owner accepted the documentation baseline at `8559611`, completed
 manual business testing results, and the three POC dispositions below on
 December 15, 2026. The accepted scope is the existing isolated synthetic POC,

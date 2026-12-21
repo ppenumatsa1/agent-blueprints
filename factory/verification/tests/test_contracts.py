@@ -14,6 +14,7 @@ SCHEMA_NAMES = tuple(
 )
 VALID_EXAMPLES = {
     "blueprint-manifest": ("blueprint-manifest.valid.json",),
+    "project-compliance-manifest": ("project-compliance-manifest.valid.json",),
     "verification-contract": ("verification-contract.valid.json",),
     "readiness-report": (
         "readiness-report.unverified.valid.json",
