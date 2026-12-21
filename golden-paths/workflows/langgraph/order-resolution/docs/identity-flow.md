@@ -14,7 +14,8 @@ API derives tenant, actor, roles and scopes from the validated JWT, not the
 request JSON or a saved checkpoint. The configured `app_users` API admission
 requires `Workflow.User` and all three API scopes. The current source denies
 Alice's approved decision without `Order.Supervisor` before binding an
-intent; the separate live ORS-009 outcome remains unverified. The delegated
+intent. A separate live ORS-009 attempt produced an API 403 and denial audit;
+its exact role or scope cause was not captured. The delegated
 Azure CLI test-client pre-authorization supplies API test authentication,
 not persona enrollment, downstream scope grants or tenant-wide consent.
 

@@ -7,10 +7,10 @@ See the [master checklist](master-checklist.md#current-work) for current work.
 
 ## 2026-12-20 - LangGraph live decision denial evidence
 
-The fresh Alice approval attempt produced a live API authorization denial
-and one durable denial audit without a decision or effect. Bob could review
-the same pending case without deciding it. The generic denial reason does not
-establish the exact role or scope cause, and the HTTP status was not captured.
+The fresh Alice approval attempt produced a live API HTTP 403 authorization
+denial and one durable denial audit without a decision or effect. Bob could
+review the same pending case without deciding it. The generic denial reason
+does not establish the exact role or scope cause.
 The [single acceptance table](../../golden-paths/workflows/langgraph/order-resolution/docs/parity-matrix.md#acceptance-tracker)
 records the evidence and limits. The owner closed testing; await merge
 instructions. No additional test or Azure change is authorized by this record.

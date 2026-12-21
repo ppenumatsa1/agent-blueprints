@@ -85,7 +85,9 @@ intent. The [decision service](../backend/app/order_resolution/service.py)
 records `decision_denied` with `authorization_denied` and returns
 `403 {"detail":"Access denied."}` on `AccessDenied`. Its isolated regression
 leaves no intent, decision or effect and allows Bob to bind that pending case.
-This is source/local evidence, not a verified deployed Alice result.
+This fixture is source/local evidence, not proof of the deployed result.
+The later live Alice request returned API 403 and a denial audit; its generic
+reason does not independently establish that this role check caused it.
 
 Toolbox and Business retain their independent delegated checks; a runtime
 workload token cannot supply a human role. A hosted `invalid_arguments` or

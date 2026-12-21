@@ -13,9 +13,21 @@ The dedicated application and Foundry candidate have recorded deployment
 and live evidence; use the [single acceptance table](../docs/parity-matrix.md#acceptance-tracker)
 for their actual sources, versions and remaining limits. The initial
 foundation and pilot notes below retain their historical context. They are
-not instructions to provision another group, rerun earlier operations or
-release the current unverified ORS-009 fix. No deployment or live test is
-authorized by this documentation update.
+not instructions to provision another group or rerun earlier operations.
+The later ORS-009 release and bounded live denial are recorded separately.
+No deployment or live test is authorized by this documentation update.
+
+## Deployment and operations index
+
+For a selected operation, use the relevant procedure rather than executing
+the whole sequence: [foundation](#1-target-and-foundation), [database and
+identity prerequisites](#2-database-and-identity-prerequisites), [images and
+hosted publication](#3-images-hosted-agent-and-toolbox), or
+[readback and recovery](#4-readback-telemetry-and-recovery). The
+[application release](applications.md) owns application deployment and
+identity details; [hosted publication](../docs/hosted-publication.md) owns
+native Responses publication and checkpoint boundaries. The
+[operations guide](operations.md) indexes observation and incident handling.
 
 Use one authorized cloud-write operator and the already authenticated Azure
 CLI principal. Do not sign in for another person, switch the shared CLI

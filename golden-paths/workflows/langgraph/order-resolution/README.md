@@ -7,12 +7,12 @@ Refunds, replacements, orders and payment projections are synthetic.
 
 **Implemented and deployed POC candidate, not owner-accepted.** The dedicated
 Azure API/Business, Studio and Foundry hosted runtime have recorded deployment
-and live scenario evidence. That evidence does not cover every later source
-change: the current API-side ORS-009 role-denial regression is local evidence,
-not a verified live denial. The [single acceptance table](docs/parity-matrix.md#acceptance-tracker)
+and live scenario evidence. A fresh ORS-009 API decision returned 403 with a
+durable authorization-denial audit; the exact role or scope cause was not
+captured. The [single acceptance table](docs/parity-matrix.md#acceptance-tracker)
 distinguishes current observations, historical results, unverified outcomes
-and Prototype deferrals. PR #70 remains draft and unmerged. MAF acceptance
-and its environment do not transfer to this Golden Path.
+and Prototype deferrals. MAF acceptance and its environment do not transfer
+to this Golden Path.
 
 ## Entry points
 
@@ -20,14 +20,14 @@ and its environment do not transfer to this Golden Path.
 | --- | --- |
 | Business outcomes, personas, policy and acceptance | [Business specification](docs/business-specification.md) |
 | Components, state boundaries and topology | [4+1 architecture](docs/architecture.md) |
-| Develop and run scoped local checks | [Development and verification](docs/development.md) |
+| Develop and run scoped local checks | [Development](docs/development.md), [verification](verification/README.md) |
 | Apply project safeguards without duplicating Factory policy | [Engineering standards](docs/engineering-standards.md) |
 | Select credential-free synthetic checks | [Offline synthetic tests](docs/offline-synthetic-tests.md) |
 | Interpret build inputs, image digests and provenance limits | [Build attestations](docs/build-attestations.md) |
 | Inspect public routes and hosted bindings | [FastAPI technical specification](docs/technical-specification.md) |
 | Compare the two implementations without inheriting evidence | [Parity matrix](docs/parity-matrix.md) |
 | Review Studio journeys and acceptance | [User flow](docs/user-flow.md), [manual testing](verification/manual-testing.md) |
-| Review Azure declarations and identity boundaries | [Foundation](infra/README.md), [deployment](deployment/README.md), [identity flow](docs/identity-flow.md) |
+| Review Azure declarations, operations and identity boundaries | [Foundation](infra/README.md), [deployment](deployment/README.md), [operations](deployment/operations.md), [identity flow](docs/identity-flow.md) |
 | Understand evaluation and telemetry evidence | [Synthetic evaluation](verification/evaluations/README.md), [observability](docs/observability.md) |
 | Locate maturity and contributor safeguards | [Contributor workflow](../../../../AGENTS.md), [POC policy](../../../../factory/maturity/poc.yaml) |
 

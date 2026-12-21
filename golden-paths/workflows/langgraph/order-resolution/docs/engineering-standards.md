@@ -35,9 +35,24 @@ to those canonical rules; it adds no separate policy or release gate.
 
 The project jobs are declared in the repository
 [CI workflow](../../../../../.github/workflows/ci.yml) and summarized in
-[development and verification](development.md). They cover selected API,
-hosted, Business, Studio, browser, Compose, infrastructure and evidence-tool
-fixtures. A job definition is not a recorded pass. Deployment procedures and
-live authorization remain separate; use the relevant
+[development and verification](development.md). These enforcing steps cover
+only the named scopes:
+
+| CI job | Existing scripts or checks | Evidence boundary |
+| --- | --- | --- |
+| `langgraph-infrastructure` | Bicep builds and `deployment/tests/configure-poc-access.Tests.ps1`, `configure-test-client-preauthorization.Tests.ps1` | Offline mocked provisioning; not a live permission or deployment check. |
+| `langgraph-backend` | `verification/tests/backend` against disposable PostgreSQL 17 | Synthetic API and data checks; not live Entra or Foundry. |
+| `langgraph-hosted` | `hosted-agent/tests`, `verification/tests/hosted`, locked image build | Seeded delegation and native recovery; not live OBO or the exact deployed interruption window. |
+| `langgraph-business` | `verification/tests/business-service/test_service.py` and Ruff on Business source/tests | Independent-copy synthetic Business behavior; not a live delegated token. |
+| `langgraph-frontend`, `langgraph-browser` | Root npm lint/format, frontend unit/build/CSP and isolated Playwright Studio/history/responsive fixtures | Not live sign-in or human authorization. |
+| `langgraph-compose` | Independent-copy Compose build, migration and API-only smoke | No graph execution or live infrastructure. |
+| `langgraph-evidence-tools` | `verification/evaluations` and `verification/telemetry` tests | Synthetic tooling only; not live model quality or telemetry delivery. |
+
+Repository [security checks](../../../../../.github/workflows/security-gate.yml)
+run separately. The Factory-wide and MAF type-debt reporting steps marked
+`continue-on-error` are diagnostics, not enforcing LangGraph checks; no full
+LangGraph Python type-check is claimed here. A job definition is not a
+recorded pass. Deployment procedures and live authorization remain separate;
+use the relevant
 [deployment runbooks](../deployment/README.md) only for explicitly selected
 and authorized operations.

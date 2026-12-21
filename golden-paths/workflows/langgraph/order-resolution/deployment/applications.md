@@ -9,12 +9,12 @@ local Compose configuration in Azure, or add Easy Auth.
 
 This guide separates release procedures from dated observations. The
 [single acceptance table](../docs/parity-matrix.md#acceptance-tracker)
-records December 20 hosted v7/live outcomes and the still-pending live
-ORS-009 denial; the December 17 v6 record below is historical, not the
-current full PR source. The local API role-denial correction has not been
-released to Azure. It requires the authorized operator's scoped release and
-separate fresh-test authorization before any new Alice attempt. This
-documentation work performs neither operation and changes no identity,
+records December 20 hosted v7/live outcomes and the unresolved exact
+ORS-009 denial cause; the December 17 v6 record below is historical,
+not the current full PR source. The reviewed API correction was released,
+and a fresh Alice attempt produced a live API 403 and denial audit; the exact
+role or scope cause was not captured. The owner closed testing. This
+documentation work performs no deployment and changes no identity,
 permission, runtime configuration or resource.
 
 ## 1. Resolve the release inputs
@@ -627,7 +627,20 @@ The recorded hosted v7 release uses source `0f6f678` and image digest prefix
 `sha256:514e7d82`; the observed API/Business revision is
 `order-b88d9ec152a3` and Studio is `0000002`. The acceptance table records
 which observations establish each POC criterion, including routing-based
-version attribution and unresolved completion/authorization results. These
-are not deployment evidence for the later API source fix or this
-documentation commit. Preserve the historical v5/v6 records, the serving
+version attribution and unresolved completion/authorization results.
+
+The later reviewed API source `04c6eb6` was released as revision
+`lgors261215-api--pr70-04c6eb6-1833` with the image digest recorded in the
+[acceptance tracker](../docs/parity-matrix.md#acceptance-tracker). A fresh
+Alice approval attempt produced a live API 403 and one authorization-denial
+audit without a decision or effect; the generic reason does not prove which
+role or scope caused it. Bob's review controls were available without a
+decision. The prior 503/unknown resume was a different case and was not
+replayed.
+
+The API's `DEPLOYMENT_REVISION` log label still reported `570667c` and its
+`AppRoleName` label still named `agent-blueprints.maf-workflow` after the
+release. These are stale diagnostic labels, not evidence of MAF runtime
+dependency or proof of the serving source. Label correction is a Prototype
+follow-up, not a POC gate. Preserve the historical v5/v6 records, serving
 environment and unknown cases; do not replay or deploy to manufacture parity.

@@ -14,7 +14,8 @@ properties below retain their original scope. Later application/hosted
 releases and bounded runtime observations are in the
 [release record](../deployment/applications.md#december-20-evidence-boundary)
 and [single acceptance table](parity-matrix.md#acceptance-tracker).
-The final source's local ORS-009 correction is not a released live result.
+The reviewed API correction was later released and a fresh ORS-009 attempt
+produced a live API denial; the precise cause remains unverified.
 No new publication or live test is authorized by this documentation alignment.
 
 ## 1. Prepare the isolated app and database boundary
