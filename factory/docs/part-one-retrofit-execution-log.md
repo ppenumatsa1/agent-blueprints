@@ -112,5 +112,6 @@ are recorded in [PR #72](https://github.com/ppenumatsa1/agent-blueprints/pull/72
 Keeping the self-identifying final-head record in PR metadata avoids an
 evidence-only commit that would create another untested head. Local acceptance
 does not substitute for those checks or the owner's final merge approval.
-After the reviewed tree, repository edits only record acceptance evidence and
-status; no implementation or policy changes are introduced by this closeout.
+The owner's subsequent delivery-efficiency follow-up refines existing
+instructions/practices and consolidates evidence references. Its current-head
+independent acceptance and hosted results are recorded in the same PR.

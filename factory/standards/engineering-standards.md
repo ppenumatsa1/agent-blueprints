@@ -191,15 +191,16 @@ to deliver working, verified solutions without weakening security, quality,
 authorization, or acceptance criteria.
 
 - **Value-first execution:** Prefer the simplest supported approach that meets
-  the business requirements. During planning, weigh a documented manual step
-  for a one-time POC prerequisite against the cost of building and maintaining
-  automation. Automate repeatable, high-value work. See the
+  the scoped business requirements. Stop when acceptance criteria and required
+  verification are satisfied; do not extend the work with optional refinements.
+  Weigh a documented manual step for a one-time POC prerequisite against
+  automation cost. Automate repeatable, high-value work. See the
   [Knowledge Agent POC lesson](../docs/delivery-lifecycle.md#outcome-led-automation-knowledge-agent-poc-lesson).
-- **Parallel execution:** Assign workstream outcomes, not just individual coding
-  tasks. Each worker owns implementation, deployment, and verification within
-  the authorized scope. The coordinator continuously identifies ready work and
-  redistributes it for parallel execution, respecting dependencies and
-  shared-resource ownership.
+- **Parallel execution:** Use proportionate orchestration: execute small changes
+  directly; parallelize larger independent workstreams only when it reduces
+  overall delivery time. Assign outcomes and their verification within the
+  authorized scope. Redistribute ready work where useful, respecting dependencies
+  and shared-resource ownership rather than duplicating effort.
 - **Early vertical slice:** Deliver and verify the smallest useful end-to-end
   path early, then incrementally complete the remaining requirements.
 - **Human dependency management:** Identify required approvals, permissions,
@@ -216,11 +217,16 @@ authorization, or acceptance criteria.
 - **Adaptive troubleshooting:** When repeated attempts produce no meaningful
   progress, reassess assumptions. Simplify the approach or pursue a supported
   alternative rather than adding retries or complexity.
-- **Durable checkpoints:** Record execution state, evidence, outstanding work,
-  and recovery instructions in approved artifacts outside conversation history.
-  Keep private evidence outside Git.
+- **Durable checkpoints:** Maintain execution state, evidence, outstanding work,
+  and recovery instructions in existing canonical records outside conversation
+  history. Link from documentation, checklists, and history instead of duplicating
+  evidence. Batch changes and commits before final verification. Record final CI
+  evidence in the PR without unnecessary evidence-only commits that restart
+  verification. Keep private evidence outside Git.
 - **Evidence-based progress:** Measure working, deployed, and verified
-  capabilities, not activity or code volume. Distinguish local results from
+  capabilities, not activity or code volume. Distinguish active execution,
+  external waiting, and blocked work; use completion signals rather than
+  repetitive polling without new information. Distinguish local results from
   deployed, live-verified behavior; completed coding is not a delivered outcome.
 
 ## Authorization and change control

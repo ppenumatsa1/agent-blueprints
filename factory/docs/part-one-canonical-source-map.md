@@ -82,8 +82,10 @@ project-specific requirements, implementation, operations, and evidence.
   confirmed POC selection and Prototype inheritance. Independent local
   acceptance passed on tree `b2f4bd7f9cb8e3f1b0ddcb4517b9832ceab87325`,
   including a separate rerun of the suite and 238 local-reference checks
-  with zero missing targets. Subsequent repository edits only record evidence
-  and status. Exact final-head hosted evidence is maintained in PR #72.
+  with zero missing targets. The owner subsequently authorized a delivery-
+  efficiency wording refinement in the existing instructions/practices.
+  Current-head independent acceptance and hosted evidence are maintained in
+  PR #72 rather than duplicated across records.
 
 ## Consolidated Part One refinement compliance matrix
 
@@ -109,6 +111,6 @@ description binds hosted results to the exact committed head.
 | Validate actual project artifacts, sections, checks and local evidence | [Manifest](../verification/contracts/project-compliance-manifest.schema.json), [validator](../verification/scripts/validate_project_compliance.py), [three-file fixture](../verification/fixtures/project-compliance), [project tests](../verification/tests/test_project_compliance.py), existing `contracts` CI job | Positive CLI, omission/invalid-section/4+1/reference/JSON/path negatives and independent criterion 6 passed | Structural only; local Windows symlink privilege skip is disclosed, with Linux execution evidence in PR #72 |
 | Applicable AI/model/agent evaluations; ordinary projects stay free of AI-only artifacts | [POC policy](../maturity/poc.yaml), [acceptance template](templates/acceptance-results.md), [project tests](../verification/tests/test_project_compliance.py) | Non-AI fixture and AI dataset/threshold/result/check relationships independently verified; omission/dangling-reference negatives passed | No model calls or successful evaluation claimed by synthetic records |
 | Six reusable documentation templates, including 4+1 and one canonical identity flow | [Templates](templates/), [technical design](templates/technical-design.md) | Shared section tests, actual project design/4+1/identity/agent-flow structural tests and independent criterion 7 passed | Structural coverage is not semantic diagram, identity or architecture acceptance |
-| All nine advisory delivery practices; useful parallel execution | [Delivery practices](../standards/engineering-standards.md#delivery-practices), [execution log](part-one-retrofit-execution-log.md) | Independent exact-text comparison and nine-practice regression passed; disjoint owners, same-owner follow-up and measured actuals recorded | No new process or intermediate approval |
+| All nine advisory delivery practices; useful parallel execution | [Delivery practices](../standards/engineering-standards.md#delivery-practices), [execution log](part-one-retrofit-execution-log.md) | Nine-practice regression retains the existing set. Owner-directed wording refinements clarify stopping after acceptance, scoped authorization, canonical batched evidence and execution versus waiting; current-head verification: PR #72 | No new practice, reporting requirement, process or intermediate approval |
 | Preserve runtime Golden Paths and dependencies | Existing Golden Paths and independent-build CI jobs | Parent and independent whole-PR scope checks showed no Golden Path, dependency manifest/lock or existing readiness/release implementation changes | Existing hosted build-shard results: PR #72 |
 | Independent acceptance and exact final-head hosted evidence | [Execution log](part-one-retrofit-execution-log.md), [PR #72](https://github.com/ppenumatsa1/agent-blueprints/pull/72) | Independent local PASS, no actionable findings; separate suite rerun: 97 passed, two skips. Final hosted SHA/results are recorded in the PR, not inherited from `2157aab` | Stop for final merge approval; no Part Two, cloud operations or merge performed |

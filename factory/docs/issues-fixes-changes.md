@@ -46,6 +46,11 @@ records coverage and limits. Exact final-head hosted results and run references
 are recorded in [PR #72](https://github.com/ppenumatsa1/agent-blueprints/pull/72);
 the earlier hosted result is not reused as final evidence. No merge is performed.
 
+The owner's follow-up refines existing delivery practices and contributor
+instructions: stop after required acceptance, reuse scoped authorization,
+batch canonical evidence updates, and distinguish execution from external
+waiting. Current-head verification stays in PR #72 rather than repeated records.
+
 ### Initial implementation and acceptance history
 
 Started the Part One retrofit from latest `main` at

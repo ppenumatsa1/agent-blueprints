@@ -30,24 +30,14 @@ finding. Critical/High SAST and dependency findings, secrets, unknown severity,
 and missing security evidence remain blocking. Investigate, remediate, and
 retest authorized findings; isolate any unresolved finding from unaffected work.
 
-**Local verification:** implementation is integrated. The Factory suite ran
-99 tests: 97 passed and two skipped (the unselected application adapter and
-Windows symlink creation without privilege). Positive/negative project tests,
-eight documentation/reference tests and five security tests passed. Ruff,
-formatting, enforcing mypy, the synthetic project CLI, YAML parsing and
-`git diff --check` passed. The
+**Verification evidence:** use [PR #72](https://github.com/ppenumatsa1/agent-blueprints/pull/72)
+for canonical local/hosted results, independent acceptance, exact source
+revision and disclosed gaps. The
 [consolidated compliance matrix](part-one-canonical-source-map.md#consolidated-part-one-refinement-compliance-matrix)
 records requirement-level references, evidence and limits.
-
-**Hosted baseline:** all 31 hosted checks passed on pre-refinement head
-`2157aab53b9842c32c21551a7d09012a84d57233`; that is not final-head evidence.
-
-**Independent acceptance:** **PASS** for the local refinement scope on tree
-`b2f4bd7f9cb8e3f1b0ddcb4517b9832ceab87325`, with no actionable findings.
-The verifier separately reran the 99-test suite and quality/CLI/YAML checks,
-confirmed the scope boundaries and exact preservation of the nine practices,
-and checked 238 local references with zero missing targets. Subsequent changes
-only record evidence/status. Structural compliance is not functional acceptance.
+The owner's delivery-efficiency follow-up refines the existing instructions
+and practices without adding controls. Structural compliance is not functional
+acceptance; earlier green revisions are not current-head evidence.
 
 **Final merge prerequisites:** use the exact final-head hosted result and run
 references in [PR #72](https://github.com/ppenumatsa1/agent-blueprints/pull/72),
