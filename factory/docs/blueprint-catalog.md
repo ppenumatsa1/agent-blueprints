@@ -2,8 +2,9 @@
 
 [Order Resolution](../../golden-paths/workflows/maf/order-resolution/README.md)
 is the implemented, independently buildable MAF workflow Golden Path. The
-Knowledge Agent has an incomplete, offline-checked implementation candidate;
-it is not a deployed or accepted Golden Path. The remaining entries are planned.
+Knowledge Agent is an owner-accepted bounded POC with documented exceptions;
+it is not a fully accepted Golden Path or a production acceptance. The
+remaining entries are planned.
 Use [Creating a Golden Path](creating-a-golden-path.md) to add a reference.
 There is no Factory generator or shared application runtime.
 
@@ -11,7 +12,7 @@ There is no Factory generator or shared application runtime.
 | --- | --- | --- | --- |
 | P0 | MAF Workflow | Microsoft Agent Framework / explicit workflow | Accepted and locked at POC maturity for the existing isolated synthetic environment. See [baseline and limitations](master-checklist.md#current-work). |
 | P1 | MAF Harness | Microsoft Agent Framework / harness | Planned |
-| P1 | [Knowledge Agent](../../golden-paths/agents/knowledge-agent/README.md) | Foundry Projects Python SDK / ordinary prompt agent with native IQ | Incomplete POC candidate: delegated web/preflight/operator boundaries and foundation IaC; live indexed SharePoint, Teams, voice, native evaluations and telemetry unverified. [Evidence and gaps](../../golden-paths/agents/knowledge-agent/verification/README.md). |
+| P1 | [Knowledge Agent](../../golden-paths/agents/knowledge-agent/README.md) | Foundry Projects Python SDK / ordinary prompt agent with native IQ | Owner-accepted bounded POC (December 20, 2026) with documented exceptions; not full Golden Path or production acceptance. See the [canonical acceptance report](../../golden-paths/agents/knowledge-agent/verification/core-acceptance-report.md#closeout-decision-and-documented-exceptions). |
 | P1 | LangGraph Workflow | LangGraph / stateful graph | Planned; see the [unverified replication thought experiment](creating-a-golden-path.md#replication-thought-experiment-langgraph) |
 | P2 | Deep Agents | Deep Agents / harness | Planned |
 | P2 | Copilot SDK Harness | GitHub Copilot SDK / harness | Planned |
@@ -41,7 +42,7 @@ entry establishes current-candidate readiness or readiness for customer use.
 | --- | --- | --- | --- | --- |
 | MAF Workflow | Independent Compose smoke checked; fixture checks do not prove live identity | Scoped synthetic POC evidence only; see [recorded results and limits](master-checklist.md#current-work) | Workflow hosting fallback requires validation; this is separate from the deployed API/SPA | N/A: prompt agents do not host the custom workflow |
 | MAF Harness | Requires validation | Requires validation | Requires validation | N/A |
-| Knowledge Agent | Offline application/SDK checks only; see project evidence | N/A: no custom hosted agent selected | N/A: not the selected agent runtime | Definition serialized against pinned SDK; live deployment unverified; indexed SharePoint target has documented CA incompatibility |
+| Knowledge Agent | Offline application/SDK checks only; see project evidence | N/A: no custom hosted agent selected | Bounded isolated web candidate observed; this does not establish production readiness | Ordinary Prompt agent version 2 used by the bounded isolated candidate; full deployment/authorization acceptance remains incomplete; indexed SharePoint target has documented CA incompatibility |
 | LangGraph Workflow | Requires validation | Requires validation; LangGraph hosting is documented | Requires validation | N/A |
 | Deep Agents | Requires validation | Requires validation; hosting through the LangGraph adapter is documented | Requires validation | N/A |
 | Copilot SDK Harness | Requires validation | Requires validation; a reference reports a historical deployment | Requires validation | N/A; SDK harness is not the Foundry prompt-agent harness |
