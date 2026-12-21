@@ -28,3 +28,5 @@ diagnostic job step runs real type analysis and can report failures; it is not
 a pass or a formal readiness assessment.
 
 Application tests, fixtures, and evaluations live with their Golden Path.
+Golden Path cases that call a protected API as the signed-in operator follow the
+[delegated API test authentication standard](../standards/delegated-api-test-authentication.md).

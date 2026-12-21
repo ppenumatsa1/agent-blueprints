@@ -2,34 +2,81 @@
 
 A Golden Path is a small, independently buildable reference that demonstrates
 a bounded capability on a specific framework and execution strategy. Start
-with a business case, not a framework adapter. The Factory does not
-generate a project or provide shared runtime code.
+with a business case, not a framework adapter. Use this playbook both to
+replicate an accepted path and to build a greenfield application. It offers
+handoffs and templates, not additional gates. The
+[contributor workflow](../../AGENTS.md), [engineering standards](../standards/engineering-standards.md),
+selected [maturity policy](../maturity/README.md), active plan, and applicable
+contracts govern the work. The Factory does not generate a project or provide
+shared runtime code.
+
+## Start with the need
+
+1. Capture the source and date or revision of each durable requirement, its
+   decision owner, business rule, actors, assumptions, and exclusions. Link
+   approved source material rather than embedding private customer information.
+   Record unresolved decisions separately; do not turn an assumption into an
+   approved requirement. Keep requirements and acceptance cases in the project,
+   not only in a chat or task plan.
+2. Give requirements and cases stable, scoped IDs. For each selected case,
+   define preconditions and actor, input, observable result, authoritative
+   effect or absence of effect, failure criteria, and the check and evidence
+   that can establish it. Include denial and recovery cases where relevant.
+   Trace each result back to its source and owner; changing a requirement or
+   case should make the affected implementation and evidence discoverable.
+3. Compare the need with the [catalog](blueprint-catalog.md). Record one
+   decision for each useful capability:
+
+   | Decision | Use when | Record |
+   | --- | --- | --- |
+   | Reuse | An accepted reference fits the need and its constraints | Reference revision, capability, evidence and its environment, and what remains to be verified for this project |
+   | Adapt | A reference is useful but differs in requirements, framework, host, or boundaries | Starting revision, intended changes, compatibility risks, and project-owned checks |
+   | New | No reference fits, including a greenfield application | Reason, chosen approach, assumptions, and alternatives considered |
+
+   Reuse a pattern or accepted behavior only within its demonstrated scope;
+   a catalog entry, historical run, or source copy is not evidence that the
+   new project works. Review licenses and obtain approval before copying
+   third-party material. The [MAF Order Resolution reference](../../golden-paths/workflows/maf/order-resolution/README.md)
+   illustrates a standalone project and traceable synthetic cases, not a
+   mandate to reuse its infrastructure, identity, code, or business policies.
 
 ## Build a standalone reference
 
-1. **Scope a useful slice.** Write the business and technical specifications
-   and selected acceptance cases using the [delivery lifecycle](delivery-lifecycle.md).
-   Record stable requirement and case IDs, observable expected outcomes and
-   effects, exclusions, identity boundaries, and failure criteria. Use
-   synthetic data. Document unsupported or untested boundaries.
-2. **Choose the maturity, framework, host, and stack.** Record the selected
-   scope, verify native capabilities on the proposed versions, and explain
-   the choice and tradeoffs in the technical specification or architecture.
-   Place workflow
-   references under `golden-paths/workflows/<framework>/<project>/`, or
-   use the `agents/`, `harnesses/` or `apps/` family as appropriate. Ordinary
-   managed prompt-agent references belong under `golden-paths/agents/<project>/`.
-   Review
-   [catalog](blueprint-catalog.md) compatibility claims for the exact scope.
-   Adopt native framework primitives; keep application policy, authenticated
-   actions, and authoritative state outside model instructions.
-3. **Make it reproducible outside the Factory.** Keep code, pinned
+1. **Plan the slice.** Use the [delivery lifecycle](delivery-lifecycle.md)
+   and task-plan template below. Select scope, maturity, operations and
+   dependencies, checks, applicable contracts, and authorization boundaries.
+   Document unsupported or untested boundaries. Obtain required scoped
+   approval before editing or executing; a plan or prior pass is not approval.
+2. **Choose the stack and host.** Compare native framework and host capabilities
+   against the selected cases: execution, checkpoint and continuation
+   semantics, tool interfaces, identity, persistence, recovery, and supported
+   runtime and SDK versions. Record sources, exact versions, configuration,
+   tradeoffs, and which combinations remain unverified. Platform documentation
+   alone is not evidence that this project works on that host. Use native
+   primitives where supported; keep policy, authenticated actions, and
+   authoritative state outside model instructions. Do not silently substitute
+   a fallback host.
+3. **Design trust and data boundaries.** Identify users and service actors,
+   protected APIs and tools, least-privilege permissions, case and approval
+   bindings, and server-side authorization. Treat inputs, retrieved material,
+   model output, and tool responses as untrusted. Separate workflow state,
+   business records, audit, and decisions. For consequential effects, establish
+   downstream authorization, idempotency, and reconciliation; an unknown
+   result is not success and must not be blindly retried. Use synthetic data
+   by default; define classification, retention, access, and deletion before
+   processing real customer data. Follow the engineering standards for the
+   applicable safeguards.
+4. **Make it reproducible outside the Factory.** Place workflow references
+   under `golden-paths/workflows/<framework>/<project>/`, or use the existing
+   `agents/`, `harnesses/` or `apps/` family as appropriate. Ordinary managed
+   prompt-agent references belong under `golden-paths/agents/<project>/`.
+   Review [catalog](blueprint-catalog.md) compatibility claims for the exact
+   scope. Keep code, pinned
    dependencies, safe configuration examples, and executable checks in the
    project. Document supported runtimes and commands; build and test from
    the project root (or an isolated copy) without a Factory import or an
-   external reference repository. Do not copy third-party code, prompts,
-   fixtures, or configuration without approved reuse and license review.
-4. **Wire verifiable claims.** Link the entry point, scope, compatibility
+   external reference repository.
+5. **Wire verifiable claims.** Link the entry point, scope, compatibility
    status, and evidence from the catalog. When the selected integration
    consumes blueprint metadata, use the
    [manifest schema](../verification/contracts/blueprint-manifest.schema.json).
@@ -39,7 +86,7 @@ generate a project or provide shared runtime code.
    the project. For applicable formal verification or evidence, use the existing
    [contracts](../verification/contracts/README.md); a manifest does not
    imply a formal readiness assessment.
-5. **Connect checks and hand off.** Wire required or selected checks into
+6. **Connect checks and hand off.** Wire required or selected checks into
    the appropriate [repository workflows](../../.github/workflows/) when CI
    is in scope. Use credential-free hosted CI with synthetic fixtures, keep
    project checks separate from [Factory verification](../verification/README.md).
@@ -49,8 +96,14 @@ generate a project or provide shared runtime code.
    [exact-head job list](../scripts/security_gate.py#L419-L431) accordingly.
    Review the [security workflow](../../.github/workflows/security-gate.yml)
    for project-specific analysis, secret and dependency scan inputs.
-   Document live operations only for selected targets. Record what ran, where,
-   evidence, gaps and a named owner. A catalog entry is not a verified deployment.
+   Record tests, evaluations, security checks, and telemetry separately when
+   performed or required, with result, coverage, source revision, environment,
+   evidence, and gaps. Document deployment and operations for selected targets:
+   authorized operator and scope, prerequisites, configuration, signals,
+   recovery and rollback, escalation, and operating owner. Record an observed
+   deployment revision or image digest when required or observed. Verify
+   business effects against authoritative state when in scope; a catalog entry,
+   fixture, CI result, or deployment record alone is not live acceptance.
 
 ## Recommended project layout
 
@@ -74,11 +127,12 @@ they need separate owners:
 
 ```text
 Overview and quickstart — problem, audience, supported lanes, prerequisites
-Business and acceptance — actors, rules, observable cases, non-goals
-Technical design — components, interfaces, identity, state, recovery, sources
+Business and acceptance — sources, owners, IDs, actors, cases, non-goals
+Reuse decisions — reference and revision or new approach, deviations, limits
+Technical design — framework/host versions, interfaces, identity, data, recovery
 Development — configuration, local run, build and debug commands
-Verification — case IDs, runnable checks, observed evidence and limits
-Deployment and operations (when selected) — targets, bootstrap, rollback, signals
+Verification — case IDs, checks, revision/environment, results, evidence, limits
+Deployment and operations (when selected) — approvals, targets, operator, rollback, signals
 ```
 
 Link to executable schemas, manifests, and scripts for exact definitions
@@ -95,12 +149,32 @@ Outcome and owner:
 Candidate / environment / selected maturity or other applicable scope:
 Scope and non-goals / affected components:
 Assumptions and unknowns:
-Requirement → case → expected result and effect → check → evidence:
+Requirement ID and source / owner → case ID, actor and preconditions →
+  expected result and effect → check → revision, environment, result and evidence:
+Reuse / adapt / new decision, reference revision, deviations and compatibility limits:
 Selected operations and dependencies / skill and project guide:
 Applicable policy, contracts, and required checks; applicability reasons:
 Authorization scope, approver, approval mode, and stop/reconcile conditions:
-Evidence location and known limits / handoff or next action:
+Evidence location, known limits, operating owner and next action:
 ```
+
+Record work results as `passed`, `failed`, `blocked`, or `unverified`; keep
+applicability decisions separate. The [readiness contract](readiness-contract.md)
+governs formal outcomes and risk decisions only when applicable. Do not
+relabel missing observations as passes or import unselected maturity controls.
+Keep sensitive evidence outside Git and link to an appropriately protected
+location.
+
+## Measure adoption, not promises
+
+When measuring delivery speed, record the start and end events, elapsed time,
+scope and environment, operator, reference revision, prerequisites already in
+place, and waiting or excluded time. Compare like-for-like runs and disclose
+manual work and gaps; the Factory's 2–3 hour aspiration is not a measured
+result. For a reuse claim, name the source revision and exact capability reused
+or adapted, then link independent project checks and their results. Distinguish
+pattern reuse, successful standalone build, and verified deployment or live
+acceptance; do not infer one from another.
 
 ## Replication thought experiment: LangGraph
 

@@ -48,6 +48,7 @@ class SecurityGateTests(unittest.TestCase):
                 golden_path / "package.json",
                 golden_path / "frontend/package.json",
                 golden_path / "package-lock.json",
+                golden_path / "verification/model-requirements.txt",
                 golden_path / "frontend/node_modules/example/package.json",
             )
             for path in files:
@@ -68,6 +69,7 @@ class SecurityGateTests(unittest.TestCase):
                     root / "uv.lock",
                     golden_path / "backend/uv.lock",
                     golden_path / "package-lock.json",
+                    golden_path / "verification/model-requirements.txt",
                 },
             )
 
@@ -128,6 +130,20 @@ class SecurityGateTests(unittest.TestCase):
         )
         with patch("pathlib.Path.read_text", return_value=json.dumps(requirements_osv)):
             security_gate.osv_report("unused", "/repo", 0, requirements_expected)
+        model_requirements = Path("/repo/model-requirements.txt")
+        model_osv = osv_report(
+            [
+                *(osv_lock_result(str(path)) for path in expected),
+                {"source": {"path": str(model_requirements), "type": "unknown"}, "packages": []},
+            ]
+        )
+        with patch("pathlib.Path.read_text", return_value=json.dumps(model_osv)):
+            security_gate.osv_report("unused", "/repo", 0, expected | {model_requirements})
+        with (
+            patch("pathlib.Path.read_text", return_value=json.dumps(model_osv)),
+            self.assertRaises(security_gate.EvidenceError),
+        ):
+            security_gate.osv_report("unused", "/repo", 0, expected)
         unexpected_source = osv_report(
             [
                 *[osv_lock_result(str(path)) for path in expected],
@@ -240,6 +256,14 @@ class SecurityGateTests(unittest.TestCase):
             "maf-compose",
             "maf-independent",
             "maf-browser",
+            "langgraph-backend",
+            "langgraph-hosted",
+            "langgraph-business",
+            "langgraph-evidence-tools",
+            "langgraph-infrastructure",
+            "langgraph-frontend",
+            "langgraph-browser",
+            "langgraph-compose",
         )
         jobs = [{"name": name, "status": "completed", "conclusion": "success"} for name in names]
         with patch.object(
@@ -249,6 +273,18 @@ class SecurityGateTests(unittest.TestCase):
                 {"workflow_runs": [run]},
                 {"jobs": jobs},
             ],
+        ):
+            security_gate.ci("owner/repo", sha, 62, attempts=1)
+        with (
+            patch.object(
+                security_gate,
+                "api",
+                side_effect=[
+                    {"workflow_runs": [run]},
+                    {"jobs": [job for job in jobs if not job["name"].startswith("langgraph-")]},
+                ],
+            ),
+            self.assertRaises(security_gate.EvidenceError),
         ):
             security_gate.ci("owner/repo", sha, 62, attempts=1)
         jobs[-1]["conclusion"] = "skipped"

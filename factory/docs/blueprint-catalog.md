@@ -3,8 +3,9 @@
 [Order Resolution](../../golden-paths/workflows/maf/order-resolution/README.md)
 is the implemented, independently buildable MAF workflow Golden Path. The
 Knowledge Agent is an owner-accepted bounded POC with documented exceptions;
-it is not a fully accepted Golden Path or a production acceptance. The
-remaining entries are planned.
+it is not a fully accepted Golden Path or a production acceptance. LangGraph
+Order Resolution is an independent integration candidate and does not inherit
+MAF acceptance. The remaining entries are planned.
 Use [Creating a Golden Path](creating-a-golden-path.md) to add a reference.
 There is no Factory generator or shared application runtime.
 
@@ -13,12 +14,19 @@ There is no Factory generator or shared application runtime.
 | P0 | MAF Workflow | Microsoft Agent Framework / explicit workflow | Accepted and locked at POC maturity for the existing isolated synthetic environment. See [baseline and limitations](master-checklist.md#current-work). |
 | P1 | MAF Harness | Microsoft Agent Framework / harness | Planned |
 | P1 | [Knowledge Agent](../../golden-paths/agents/knowledge-agent/README.md) | Foundry Projects Python SDK / ordinary prompt agent with native IQ | Owner-accepted bounded POC (December 20, 2026) with documented exceptions; not full Golden Path or production acceptance. See the [canonical acceptance report](../../golden-paths/agents/knowledge-agent/verification/core-acceptance-report.md#closeout-decision-and-documented-exceptions). |
-| P1 | LangGraph Workflow | LangGraph / stateful graph | Planned; see the [unverified replication thought experiment](creating-a-golden-path.md#replication-thought-experiment-langgraph) |
+| P1 | LangGraph Workflow | LangGraph / stateful graph | [Order Resolution integration candidate](../../golden-paths/workflows/langgraph/order-resolution/README.md); [parity evidence](../../golden-paths/workflows/langgraph/order-resolution/docs/parity-matrix.md). |
 | P2 | Deep Agents | Deep Agents / harness | Planned |
 | P2 | Copilot SDK Harness | GitHub Copilot SDK / harness | Planned |
 | Unscheduled | Web application | SPA and backend API / application runtime | Planned; no separate API-only Golden Path |
 
 ## Golden Path entry points
+
+For LangGraph, start with its project-owned
+[README](../../golden-paths/workflows/langgraph/order-resolution/README.md),
+[business specification](../../golden-paths/workflows/langgraph/order-resolution/docs/business-specification.md),
+[4+1 architecture](../../golden-paths/workflows/langgraph/order-resolution/docs/architecture.md)
+and [parity matrix](../../golden-paths/workflows/langgraph/order-resolution/docs/parity-matrix.md).
+An integration candidate is not an accepted Golden Path.
 
 For the selected operation in Order Resolution, follow its project-owned
 [development guide](../../golden-paths/workflows/maf/order-resolution/docs/development.md),
