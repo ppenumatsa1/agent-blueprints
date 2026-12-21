@@ -5,6 +5,16 @@ Past targets, commands, and statements of pending work describe their original
 scope. They are not current instructions, authorization, or gate results.
 See the [master checklist](master-checklist.md#current-work) for current work.
 
+## 2026-12-20 - LangGraph live decision denial evidence
+
+The fresh Alice approval attempt produced a live API authorization denial
+and one durable denial audit without a decision or effect. Bob could review
+the same pending case without deciding it. The generic denial reason does not
+establish the exact role or scope cause, and the HTTP status was not captured.
+The [single acceptance table](../../golden-paths/workflows/langgraph/order-resolution/docs/parity-matrix.md#acceptance-tracker)
+records the evidence and limits. The owner closed testing; await merge
+instructions. No additional test or Azure change is authorized by this record.
+
 ## 2026-12-20 - LangGraph documentation parity
 
 PR #70 now aligns the nine principal LangGraph documents with the accepted
@@ -27,10 +37,11 @@ scope; exporter errors and lifecycle diagnostics are not new POC gates.
 Documentation checks cover exact internal links, revision-bound targets,
 Mermaid rendering and manifest/lock alignment. Final CI/security results must
 be read at the exact [PR head](https://github.com/ppenumatsa1/agent-blueprints/pull/70/checks),
-not inherited from earlier green revisions. The source-only `655a2cd` ORS-009
-regression does not establish live denial; the
+not inherited from earlier green revisions. At the time of this documentation
+alignment, the source-only `655a2cd` ORS-009 regression did not establish live
+denial; the
 [single acceptance table](../../golden-paths/workflows/langgraph/order-resolution/docs/parity-matrix.md#acceptance-tracker)
-retains that gap and the authorized release/fresh-test requirement. No Azure
+records subsequent evidence. No Azure
 resources, permissions, MAF, Knowledge Agent or live business cases changed.
 PR #70 remains draft and unmerged pending owner acceptance.
 
