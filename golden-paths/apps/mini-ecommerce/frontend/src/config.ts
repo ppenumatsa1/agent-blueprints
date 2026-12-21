@@ -1,11 +1,13 @@
 export interface ClientConfig {
   clientId: string;
   apiScope: string;
+  authority: string;
   apiBaseUrl: string;
   pollIntervalMs: number;
 }
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const DEFAULT_AUTHORITY = "https://login.microsoftonline.com/organizations";
 
 export class ConfigError extends Error {}
 
@@ -18,8 +20,13 @@ function isHttpsOrLocal(url: URL): boolean {
 export function readConfig(env: Environment): ClientConfig {
   const clientId = env.VITE_ENTRA_SPA_CLIENT_ID ?? "";
   const apiScope = env.VITE_ENTRA_API_SCOPE ?? "";
+  const tenantId = env.VITE_ENTRA_TENANT_ID?.trim() || undefined;
   const apiBaseUrl = (env.VITE_API_BASE_URL || "/api/v1").replace(/\/+$/, "");
   const pollIntervalMs = Number(env.VITE_POLL_INTERVAL_MS ?? 15000);
+
+  if (tenantId && !uuid.test(tenantId)) {
+    throw new ConfigError("VITE_ENTRA_TENANT_ID must be a tenant GUID.");
+  }
 
   let scope: URL;
   try {
@@ -52,5 +59,11 @@ export function readConfig(env: Environment): ClientConfig {
   if (!Number.isFinite(pollIntervalMs) || pollIntervalMs < 1000) {
     throw new ConfigError("VITE_POLL_INTERVAL_MS must be at least 1000.");
   }
-  return { clientId, apiScope, apiBaseUrl, pollIntervalMs };
+  return {
+    clientId,
+    apiScope,
+    authority: tenantId ? `https://login.microsoftonline.com/${tenantId}` : DEFAULT_AUTHORITY,
+    apiBaseUrl,
+    pollIntervalMs,
+  };
 }

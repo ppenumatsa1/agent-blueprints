@@ -29,12 +29,13 @@ production bundles.
 
 ### Build-time (public values only; Docker build args or `.env`)
 
-| Variable                   | Purpose                                                        |
-| -------------------------- | -------------------------------------------------------------- |
-| `VITE_ENTRA_SPA_CLIENT_ID` | SPA app registration (client) ID (GUID)                        |
-| `VITE_ENTRA_API_SCOPE`     | Delegated API scope, e.g. `api://<api-app-id>/access_as_user`  |
-| `VITE_API_BASE_URL`        | Optional; default `/api/v1` (same origin through the proxy)    |
-| `VITE_POLL_INTERVAL_MS`    | Optional; notification/order refresh interval, default `15000` |
+| Variable                   | Purpose                                                          |
+| -------------------------- | ---------------------------------------------------------------- |
+| `VITE_ENTRA_SPA_CLIENT_ID` | SPA app registration (client) ID (GUID)                          |
+| `VITE_ENTRA_API_SCOPE`     | Delegated API scope, e.g. `api://<api-app-id>/access_as_user`    |
+| `VITE_ENTRA_TENANT_ID`     | Optional Entra tenant GUID; unset uses `organizations` authority |
+| `VITE_API_BASE_URL`        | Optional; default `/api/v1` (same origin through the proxy)      |
+| `VITE_POLL_INTERVAL_MS`    | Optional; notification/order refresh interval, default `15000`   |
 
 ### Container runtime (`nginx.conf`, set on the Container App)
 
@@ -60,7 +61,10 @@ nginx itself, and the bundled product images are served from `/products/<name>.s
 - The Admin app role is assigned to the owner on the API's enterprise application; the UI shows the
   `Admin` link only when `GET /me` reports the role, and the API enforces it regardless.
 
-Sign-in uses MSAL redirect against `https://login.microsoftonline.com/organizations`. Authentication
+Sign-in uses MSAL redirect against `https://login.microsoftonline.com/organizations` by default.
+Set `VITE_ENTRA_TENANT_ID` at build time to direct sign-in to a specific organizational directory,
+for example when a guest must authenticate in the resource tenant. This does not change the
+multitenant registration or the API's audience, scope, tenant, or role validation. Authentication
 and authorization are enforced by the API. The browser never holds a credential beyond MSAL's
 session-scoped token cache.
 

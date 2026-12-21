@@ -7,9 +7,6 @@ import {
 import type { ClientConfig } from "../config";
 import type { AuthAccount, AuthClient } from "./auth-client";
 
-// Accounts in any organizational directory; consumer Microsoft accounts are not accepted.
-const AUTHORITY = "https://login.microsoftonline.com/organizations";
-
 const toAccount = (account: AccountInfo): AuthAccount => ({
   id: account.homeAccountId,
   name: account.name || account.username,
@@ -20,11 +17,11 @@ export class MsalAuthClient implements AuthClient {
   private readonly app: PublicClientApplication;
   private account: AccountInfo | null = null;
 
-  constructor(private readonly config: Pick<ClientConfig, "clientId" | "apiScope">) {
+  constructor(private readonly config: Pick<ClientConfig, "clientId" | "apiScope" | "authority">) {
     this.app = new PublicClientApplication({
       auth: {
         clientId: config.clientId,
-        authority: AUTHORITY,
+        authority: config.authority,
         redirectUri: window.location.origin,
         postLogoutRedirectUri: window.location.origin,
       },

@@ -82,15 +82,25 @@ describe("readConfig", () => {
     expect(readConfig(valid)).toMatchObject({
       clientId: valid.VITE_ENTRA_SPA_CLIENT_ID,
       apiScope: valid.VITE_ENTRA_API_SCOPE,
+      authority: "https://login.microsoftonline.com/organizations",
       apiBaseUrl: "/api/v1",
       pollIntervalMs: 15000,
     });
+  });
+
+  it("uses the configured Microsoft tenant authority", () => {
+    const tenantId = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
+
+    expect(readConfig({ ...valid, VITE_ENTRA_TENANT_ID: tenantId }).authority).toBe(
+      `https://login.microsoftonline.com/${tenantId}`,
+    );
   });
 
   it.each([
     [{ ...valid, VITE_ENTRA_SPA_CLIENT_ID: "not-a-guid" }],
     [{ ...valid, VITE_ENTRA_API_SCOPE: "" }],
     [{ ...valid, VITE_ENTRA_API_SCOPE: "api://66666666-7777-8888-9999-000000000000" }],
+    [{ ...valid, VITE_ENTRA_TENANT_ID: "organizations" }],
     [{ ...valid, VITE_API_BASE_URL: "http://example.com/api/v1" }],
     [{ ...valid, VITE_POLL_INTERVAL_MS: "10" }],
   ])("rejects unsafe or incomplete settings", (env) => {

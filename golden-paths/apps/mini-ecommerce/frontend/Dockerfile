@@ -9,6 +9,7 @@ RUN npm config set registry "$NPM_REGISTRY" \
 # Public SPA settings only; no secret belongs in a browser bundle.
 ARG VITE_ENTRA_SPA_CLIENT_ID
 ARG VITE_ENTRA_API_SCOPE
+ARG VITE_ENTRA_TENANT_ID
 ARG VITE_API_BASE_URL
 ARG VITE_POLL_INTERVAL_MS
 COPY . .
