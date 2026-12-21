@@ -16,9 +16,12 @@ A plan, checkpoint, or green check does not authorize work or waive safeguards.
 Project profile and project-owned records are scoped, not universal paperwork. When a
 project uses or requires a profile, select it through
 [the project-compliance manifest](factory/verification/contracts/project-compliance-manifest.schema.json):
-its standard IDs are `architecture`, `code-quality`, `security-identity`,
-`observability`, `testing-evaluations`, `delivery-operations`, and
-`documentation`; maturity values are `poc`, `prototype`, and `production`.
+its six engineering standard IDs are `architecture`, `code-quality`,
+`security-identity`, `observability`, `testing-evaluations`, and
+`delivery-operations`, with `documentation` retained as a cross-cutting
+compatibility ID; maturity values are `poc`, `prototype`, and `production`.
+Use the [maturity guidance](factory/maturity/README.md) for the canonical
+nonsequential G1–G6 categories and the catalog/formal-readiness distinction.
 Canonical requirements remain in the [engineering standards](factory/standards/engineering-standards.md);
 apply only selected or otherwise applicable standards and checks. Use the
 [authoring guide](factory/docs/creating-a-golden-path.md) and choose only the

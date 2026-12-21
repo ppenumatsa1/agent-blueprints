@@ -1,5 +1,5 @@
 {
-  "schema_version": "0.1.0",
+  "schema_version": "0.2.0",
   "project": {
     "id": "sample-order-assistant",
     "name": "Sample Order Assistant"
@@ -7,12 +7,18 @@
   "maturity_profile": "production_candidate",
   "stack": ["Python 3.12"],
   "agent_context": "not applicable",
+  "applicability": {
+    "ai_or_agent": false,
+    "deployment": false,
+    "protected_boundaries": false
+  },
   "applicable_standards": ["architecture", "readiness-approval"],
   "selected_templates": [],
   "required_checks": [
     {
       "id": "build",
       "standard_id": "code-quality",
+      "gate": "G7",
       "procedure": "Build the project."
     }
   ],

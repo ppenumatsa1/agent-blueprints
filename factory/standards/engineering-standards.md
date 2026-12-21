@@ -8,13 +8,23 @@ flows and gates; these standards define universal behavior and security.
 
 ## Standards taxonomy
 
-These seven standards define the canonical cross-project obligations. Root
+These six engineering standards define the canonical cross-project obligations:
+Architecture, Code quality, Security and identity, Observability, Testing and
+evaluations, and Delivery and operations. Documentation is cross-cutting across
+all six, not a seventh engineering standard. Root
 [`AGENTS.md`](../../AGENTS.md) governs applicability. Apply an obligation to
 the selected scope and operations; a pointer below is a reusable pattern, not
 a new asset requirement. Verify against the affected project and revision.
 The [project compliance manifest](../verification/contracts/project-compliance-manifest.schema.json)
 records selections and evidence references only; it is not authorization,
 readiness, evidence validation, or release approval.
+
+The Factory maintains the framework-neutral **what** below. Each project owner
+selects and maintains the technology-specific **how**: exact stack versions,
+implementation patterns, commands, and evidence. Reusable examples do not
+mandate their framework or hosting technology. Organize existing checks through
+the [G1–G6 category mapping](../maturity/README.md#organizational-categories-g1g6);
+these categories add neither checks nor sequential approval gates.
 
 The `poc` and `prototype` manifest values refer to the sole active maturity
 authorities, [`poc.yaml`](../maturity/poc.yaml) and
@@ -26,9 +36,11 @@ active maturity authority or alias a formal readiness target.
 
 ### `architecture` — Architecture
 
-- **Obligation:** Keep component and trust boundaries explicit, preserve
-  independent Golden Path buildability, and avoid shared runtime dependencies
-  on the Factory.
+- **Obligation:** Use modular components with explicit responsibilities,
+  interfaces, dependencies, and trust boundaries. Keep business and technical
+  specifications, architecture diagrams, and proportionate 4+1 views (logical,
+  process, development, physical, and scenarios) consistent with the application.
+  Preserve independent Golden Path buildability without a Factory runtime dependency.
 - **Reuse:** Follow the relevant structure in
   [`golden-paths/agents/knowledge-agent/`](../../golden-paths/agents/knowledge-agent/)
   or [`golden-paths/workflows/`](../../golden-paths/workflows/); use
@@ -43,9 +55,10 @@ active maturity authority or alias a formal readiness target.
 
 ### `code-quality` — Code quality
 
-- **Obligation:** Use the project's supported runtime, checked-in dependency
-  locks, and existing format, lint, type, and build checks; keep changes
-  behavior-preserving and maintainable.
+- **Obligation:** Use the project's supported runtime and checked-in dependency
+  locks. Automate formatting, lint, type, build, and applicable regression checks.
+  Keep code modular, with centralized error handling, actionable failures,
+  bounded timeouts, and safe bounded retries.
 - **Reuse:** Use the existing language-native project manifests and commands;
   for a Python reference, see
   [`pyproject.toml`](../../golden-paths/agents/knowledge-agent/pyproject.toml)
@@ -73,15 +86,15 @@ active maturity authority or alias a formal readiness target.
   `poc.yaml`; additional Prototype verification is conditional as specified in
   `prototype.yaml`.
 - **Verification:** Exercise applicable allowed and denied boundary cases,
-  check for unauthorized disclosure or effects, and review applicable secret
-  and dependency scan results. A model's decision not to call a tool is not a
-  denial test.
+  check for unauthorized disclosure or effects, and run automated secrets,
+  static application security testing (SAST), and dependency scans under the
+  blocking policy below. A model's decision not to call a tool is not a denial test.
 
 ### `observability` — Observability
 
-- **Obligation:** Capture privacy-safe logs or traces for scoped outcomes and
-  actionable failures where supported; redact by default and protect access
-  and retention.
+- **Obligation:** Provide privacy-safe structured logs, traces, and actionable
+  error visibility for scoped outcomes where supported. Redact by default,
+  protect access and retention, and disclose unsupported signals and correlation gaps.
 - **Reuse:** Prefer the project's framework-native logging and tracing
   facilities and existing exporter/configuration; the
   [`knowledge-agent` telemetry implementation and tests](../../golden-paths/agents/knowledge-agent/src/knowledge_agent/telemetry.py)
@@ -96,10 +109,13 @@ active maturity authority or alias a formal readiness target.
 
 ### `testing-evaluations` — Testing and evaluations
 
-- **Obligation:** Select and run acceptance, regression, failure/recovery, and
-  agent-evaluation checks appropriate to the changed behavior and declared
-  outcomes; predeclare evaluation datasets, rubrics, and thresholds when an
-  evaluation is selected.
+- **Obligation:** Run acceptance, regression, and failure/recovery checks
+  appropriate to the changed behavior and declared outcomes. End-to-end (E2E)
+  verification is required for the scoped application; prefer automation at POC,
+  or justify manual execution with reproducible steps and actual evidence.
+  AI/model/agent evaluations are mandatory wherever that behavior applies,
+  using Foundry Native Evals or framework-native equivalents with representative
+  datasets, predeclared rubrics and thresholds, and recorded results.
 - **Reuse:** Follow the
   [`verification-contract` schema](../verification/contracts/verification-contract.schema.json),
   its synthetic
@@ -107,18 +123,20 @@ active maturity authority or alias a formal readiness target.
   and project-native harnesses such as the
   [`knowledge-agent` acceptance tests](../../golden-paths/agents/knowledge-agent/tests/test_core_web_acceptance.py)
   and [`native evaluation runner`](../../golden-paths/agents/knowledge-agent/tools/run_native_evaluation.py).
-- **Maturity:** POC runs checks for selected use cases and applicable
-  safeguards. Prototype adds the applicable acceptance and independent
-  verification requirements in `prototype.yaml`; production selection does not
-  by itself select a formal readiness assessment.
+- **Maturity:** POC runs core E2E cases, applicable safeguards, and mandatory
+  evaluations for AI/model/agent behavior; non-AI projects need no AI evaluations.
+  Prototype adds comprehensive automated E2E/integration, expanded evaluations,
+  and independent builder/verifier requirements in `prototype.yaml`.
+  Production selection does not by itself select a formal readiness assessment.
 - **Verification:** Run the selected checks at the affected boundary, compare
   observed outcomes with declared expectations, and report passed, failed,
   blocked, or unverified separately. Disclose mocks and omitted boundaries.
 
 ### `delivery-operations` — Delivery and operations
 
-- **Obligation:** Scope and authorize each consequential operation, use safe
-  bounded recovery, reconcile ambiguous writes before retry, and preserve
+- **Obligation:** Provide reproducible CI/CD and infrastructure as code (IaC)
+  for applicable infrastructure. Scope and authorize each consequential operation,
+  use safe bounded recovery, reconcile ambiguous writes before retry, and preserve
   deployment identity and evidence without claiming more than was verified.
 - **Reuse:** Follow the selected maturity flow in `poc.yaml` or
   `prototype.yaml`; use implementation-local operations guidance such as
@@ -134,12 +152,20 @@ active maturity authority or alias a formal readiness target.
   operation state when in scope. Formal readiness validation is only for an
   explicitly selected or otherwise required assessment.
 
-### `documentation` — Cross-cutting documentation
+## Cross-cutting documentation
+
+The `documentation` ID remains in the manifest schema for compatibility.
+It describes obligations across the six standards, not another engineering standard.
 
 - **Obligation:** Keep project instructions, interfaces, operating procedures,
   known limitations, and evidence descriptions accurate and consistent with
   the implementation; link to canonical policies instead of copying maturity
-  gates.
+  gates. Keep the user journey, technical/data flows, applicable agent/tool flows,
+  and one canonical end-to-end identity flow discoverable in the technical design.
+  Include sign-in or service authentication, token issuance and validation,
+  frontend/backend boundaries, delegation/OBO when used, agent/tool authorization
+  when applicable, resource access, and failure/denial paths. Supplementary
+  component diagrams link back to that flow rather than replace it.
 - **Reuse:** Follow root
   [`AGENTS.md`](../../AGENTS.md), this standards document,
   [`factory/maturity/README.md`](../maturity/README.md), and the
@@ -152,7 +178,11 @@ active maturity authority or alias a formal readiness target.
   they passed.
 - **Verification:** Review documentation changes against the affected
   implementation and policy; check changed internal links and validate any
-  changed contract fixture against its schema.
+  changed contract fixture against its schema. Run the lightweight
+  [project structural compliance check](../verification/README.md#project-structural-compliance)
+  for profiled projects. Required content may share canonical documents;
+  do not generate empty artifacts. Structural compliance is not functional,
+  security, evaluation, or formal readiness acceptance.
 
 ## Delivery practices
 
@@ -284,19 +314,20 @@ authorization, or acceptance criteria.
   contract versions and synthetic examples consistent. Schemas alone do not
   authenticate people, verify artifacts, establish cross-file traceability, or
   authorize release. Metadata cannot override required semantics.
-- Select appropriate unit, contract, integration, end-to-end, and agent
-  evaluation checks. Run integration tests against real boundaries when selected
-  or required. Set datasets, rubrics, and thresholds before accepting selected
-  evaluations. Include negative, adversarial, and failure cases when selected
-  or required.
+- Select appropriate unit, contract, integration, and end-to-end checks; run
+  mandatory AI/model/agent evaluations where applicable. Run integration tests
+  against real boundaries when selected or required. Set representative datasets,
+  rubrics, and thresholds before evaluation acceptance. Include negative,
+  adversarial, and failure cases when selected or required.
 - Capture privacy-safe telemetry when selected or required and available.
   Redact by default; protect access and retention. Verify exported telemetry
   before claiming an exporter works.
-- Record known gaps, ownership, decisions, and human-approved exceptions. Do not
-  weaken, skip, or relabel failed or unverified checks. The
-  [readiness contract](../docs/readiness-contract.md) governs evidence and risk
-  acceptance when applicable. Critical and security-critical checks cannot be
-  silently downgraded or waived.
+- Record known gaps, ownership, decisions, and next actions. Do not weaken,
+  skip, or relabel failed or unverified checks. The existing
+  [readiness contract](../docs/readiness-contract.md) retains its evidence and
+  risk-acceptance semantics only when a formal assessment is applicable; it
+  does not introduce a POC security-exception workflow. Critical and
+  security-critical checks cannot be silently downgraded or waived.
   A fixture does not prove independent human review. Keep private artifacts
   outside Git.
 
@@ -305,10 +336,23 @@ authorization, or acceptance criteria.
 - Use the checked-in dependency locks and existing format, lint, and type
   checks. Name the supported runtime versions and commands in each Golden Path.
 - Pin and review dependencies and CI actions. Keep dependency manifests
-  current. Review applicable findings and accurately report the coverage of
-  required or performed scans. CI alone does not establish a passed security
-  gate, live acceptance, or deployment authorization. Do not enable paid
-  features without authorization.
+  current. Run automated secrets, SAST, and dependency scans for the shipped
+  application and resolved dependencies. Exposed secrets and Critical/High
+  SAST or dependency findings remain blocking. Unknown severity and missing
+  required scan evidence fail closed; record lower-severity findings with an
+  owner and next action.
+- Automatically investigate, remediate, and retest findings within the
+  authorized scope. Unresolved findings block dependent operations and the
+  relevant acceptance claim, not unrelated safe, authorized work.
+- Security-exception/waiver management for blocking scanner findings is explicitly
+  deferred. Do not require a designated exception approver or introduce bypasses,
+  suppressions, or a new human approval workflow. This deferral does not relax
+  blocking scans or change existing formal readiness contracts, independently
+  reviewed non-blocking Production risk acceptance, critical-downgrade trust
+  controls, or release safeguards.
+- Accurately report scan coverage and evidence. CI alone does not establish a
+  passed security gate, live acceptance, or deployment authorization. Do not
+  enable paid features without authorization.
 - Keep CI usable on hosted runners without cloud credentials.
 - Check the project and dependency licenses and preserve applicable notices
   for approved reuse.

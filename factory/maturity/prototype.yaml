@@ -7,8 +7,9 @@ catalog_only: true
 inherits: poc
 flow:
   - Broaden representative integrations, business scenarios, and personas using synthetic data by default.
-  - Establish appropriate reliability, usability, accessibility, metrics, and dashboard coverage.
+  - Expand inherited POC-10 observability with enhanced privacy-safe metrics and dashboards for reliability, usability, accessibility, business outcomes, and actionable failures.
   - Apply the POC flow to the expanded scope, then verify the applicable Prototype requirements below.
+  - Add long-term memory, Teams, or voice only where business needs warrant them; verify their applicable identity, privacy, integration, and evaluation boundaries rather than making them universal requirements.
 gates:
   - Applicable inherited POC requirements and gates and each applicable Prototype requirement must pass for a Prototype claim; missing required observations remain unverified.
   - Determine applicability from the assessed scope and policy, not from a desire to pass.
@@ -37,12 +38,15 @@ requirements:
     name: Comprehensive authorization and idempotency verification
     applies_when: Protected boundaries or effects are in scope.
     acceptance:
-      - Verify applicable allowed and denied access across actors, roles, scopes, resources, tools, and approvals.
+      - Automate applicable allowed and denied access across users, roles, tenants, scopes, resources, tools, and approvals, including cross-user/role/tenant authorization and isolation cases.
       - Verify retries, replays, conflicting keys, and authoritative effect counts across applicable effect boundaries.
   - id: PROTOTYPE-06
     name: Independent recovery and acceptance verification
     applies_when: Recovery or acceptance is in scope.
     acceptance:
+      - Use separate builder and independent verifier roles/runs; the verifier reruns relevant checks and inspects evidence rather than accepting the builder summary. This does not create a new human approval mechanism.
+      - Run comprehensive automated E2E and integration coverage for the expanded business scenarios, negative paths, and real integration boundaries; include browser/Playwright checks where a browser UI applies.
+      - Expand applicable AI/model/agent evaluations with representative regression, adversarial, failure, and reliability datasets, predeclared thresholds, and recorded results using Foundry Native Evals or framework-native equivalents.
       - Independently verify applicable recovery and native continuation, and compare acceptance outcomes with expectations using a verifier separate from the application or model assertion.
       - Include relevant state, audit, and effects, and record the verifier's independence limits.
   - id: PROTOTYPE-07
@@ -50,6 +54,7 @@ requirements:
     applies_when: Concurrency or identity-isolated resources are in scope.
     acceptance:
       - Test relevant races, concurrent requests, and cross-user or cross-tenant isolation, including session binding and unauthorized or duplicate effects.
+      - Verify applicable concurrency, idempotency, interruption/restart, and recovery cases against authoritative state and effect counts; preserve the separately required deployment provenance evidence.
 formal_readiness:
   target: prototype
   source: ../docs/readiness-contract.md
@@ -58,4 +63,5 @@ formal_readiness:
     result when selected or required. A catalog claim does not replace or relax
     that policy or establish a validator pass.
 references:
+  maturity_guidance: README.md
   engineering_standards: ../standards/engineering-standards.md

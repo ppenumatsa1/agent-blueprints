@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Project compliance manifest",
-  "description": "Versioned record of selected standards, reusable templates, required checks, and evidence references. It is not authorization, a readiness result, evidence validation, or release approval.",
+  "description": "Project-owned declarations for local structural validation of selected standards, template sections, checks, and evidence files. Neither this schema nor structural validation proves check outcomes, functional behavior, security acceptance, provenance, authorization, or formal readiness.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -10,13 +10,14 @@
     "maturity_profile",
     "stack",
     "agent_context",
+    "applicability",
     "applicable_standards",
     "selected_templates",
     "required_checks",
     "evidence_references"
   ],
   "properties": {
-    "schema_version": { "const": "0.1.0" },
+    "schema_version": { "const": "0.2.0" },
     "project": {
       "type": "object",
       "additionalProperties": false,
@@ -39,32 +40,63 @@
       "description": "Agent framework/runtime context, or an explicit value such as 'not applicable'.",
       "$ref": "#/$defs/non_empty_string"
     },
-    "applicable_standards": {
-      "type": "array",
-      "minItems": 1,
-      "uniqueItems": true,
-      "items": {
-        "enum": [
-          "architecture",
-          "code-quality",
-          "security-identity",
-          "observability",
-          "testing-evaluations",
-          "delivery-operations",
-          "documentation"
-        ]
+    "applicability": {
+      "description": "Explicit project scope, not inferred from a stack name or maturity selection.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ai_or_agent", "deployment", "protected_boundaries"],
+      "properties": {
+        "ai_or_agent": { "type": "boolean" },
+        "deployment": { "type": "boolean" },
+        "protected_boundaries": { "type": "boolean" }
       }
     },
-    "selected_templates": {
+    "applicable_standards": {
+      "description": "Six engineering categories plus the compatible cross-cutting documentation ID. Architecture and acceptance are baseline project relationships.",
       "type": "array",
+      "minItems": 2,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/standard_id" },
+      "allOf": [
+        { "contains": { "const": "architecture" } },
+        { "contains": { "const": "testing-evaluations" } }
+      ]
+    },
+    "selected_templates": {
+      "description": "Required project artifacts implementing the selected reusable template roles; several roles may share one Markdown file. reference identifies the canonical Factory template; artifact is confined to the project root.",
+      "type": "array",
+      "minItems": 5,
+      "maxItems": 6,
       "uniqueItems": true,
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "reference"],
+        "required": ["id", "reference", "artifact", "required_sections", "check_ids"],
         "properties": {
-          "id": { "$ref": "#/$defs/identifier" },
-          "reference": { "$ref": "#/$defs/non_empty_string" }
+          "id": {
+            "enum": [
+              "project-readme",
+              "business-specification",
+              "technical-design",
+              "operations-runbook",
+              "decision-history",
+              "acceptance-results"
+            ]
+          },
+          "reference": { "$ref": "#/$defs/non_empty_string" },
+          "artifact": { "$ref": "#/$defs/local_reference" },
+          "required_sections": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": { "$ref": "#/$defs/non_empty_string" }
+          },
+          "check_ids": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": { "$ref": "#/$defs/identifier" }
+          }
         }
       }
     },
@@ -75,27 +107,22 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "standard_id", "procedure"],
+        "required": ["id", "standard_id", "gate", "procedure"],
         "properties": {
           "id": { "$ref": "#/$defs/identifier" },
-          "standard_id": {
-            "enum": [
-              "architecture",
-              "code-quality",
-              "security-identity",
-              "observability",
-              "testing-evaluations",
-              "delivery-operations",
-              "documentation"
-            ]
+          "standard_id": { "$ref": "#/$defs/standard_id" },
+          "gate": {
+            "description": "Organizational check category, not execution order, approval, or a formal readiness gate.",
+            "enum": ["G1", "G2", "G3", "G4", "G5", "G6"]
           },
           "procedure": { "$ref": "#/$defs/non_empty_string" }
         }
       }
     },
     "evidence_references": {
-      "description": "Optional pointers to evidence; their existence, contents, provenance, and adequacy are not validated here.",
+      "description": "Local evidence files for every declared check. The project validator checks confinement, existence, nonempty content and JSON syntax, not truth, outcome, freshness, provenance or adequacy.",
       "type": "array",
+      "minItems": 1,
       "uniqueItems": true,
       "items": {
         "type": "object",
@@ -103,12 +130,53 @@
         "required": ["check_id", "reference"],
         "properties": {
           "check_id": { "$ref": "#/$defs/identifier" },
-          "reference": { "$ref": "#/$defs/non_empty_string" }
+          "reference": { "$ref": "#/$defs/local_reference" }
         }
+      }
+    },
+    "evaluation": {
+      "description": "Required for declared AI/agent projects. Each file must also be evidence for the referenced testing-evaluations check; structural validity does not establish a successful evaluation.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["check_id", "representative_dataset", "thresholds", "results"],
+      "properties": {
+        "check_id": { "$ref": "#/$defs/identifier" },
+        "representative_dataset": { "$ref": "#/$defs/local_reference" },
+        "thresholds": { "$ref": "#/$defs/local_reference" },
+        "results": { "$ref": "#/$defs/local_reference" }
       }
     }
   },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "applicability": {
+            "properties": { "ai_or_agent": { "const": true } },
+            "required": ["ai_or_agent"]
+          }
+        },
+        "required": ["applicability"]
+      },
+      "then": { "required": ["evaluation"] }
+    }
+  ],
   "$defs": {
+    "standard_id": {
+      "enum": [
+        "architecture",
+        "code-quality",
+        "security-identity",
+        "observability",
+        "testing-evaluations",
+        "delivery-operations",
+        "documentation"
+      ]
+    },
+    "local_reference": {
+      "description": "Project-root-relative file path, never a URL. Filesystem confinement is checked by the project validator.",
+      "$ref": "#/$defs/non_empty_string"
+    },
     "non_empty_string": {
       "type": "string",
       "minLength": 1,

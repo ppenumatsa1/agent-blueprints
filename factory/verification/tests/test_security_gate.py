@@ -38,6 +38,43 @@ def osv_lock_result(path, vulnerabilities=None):
 
 
 class SecurityGateTests(unittest.TestCase):
+    def test_security_cli_rejects_missing_evidence(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            missing = str(Path(temporary) / "missing-report.json")
+            for arguments in (
+                ["sarif", missing],
+                ["secrets", missing],
+                ["osv", missing, "--root", temporary, "--scanner-exit-code", "0"],
+            ):
+                with (
+                    self.subTest(command=arguments[0]),
+                    patch("sys.argv", ["security_gate.py", *arguments]),
+                    redirect_stdout(io.StringIO()),
+                    redirect_stderr(io.StringIO()) as errors,
+                ):
+                    self.assertEqual(security_gate.main(), 1)
+                    self.assertIn("Security evidence failed:", errors.getvalue())
+
+    def test_sarif_suppression_does_not_waive_blocking_finding(self):
+        suppressed = report(
+            "7.0",
+            results=[
+                {
+                    "ruleId": "test/rule",
+                    "suppressions": [{"kind": "external", "status": "accepted"}],
+                }
+            ],
+        )
+        with (
+            patch("pathlib.Path.read_text", return_value=json.dumps(suppressed)),
+            patch("sys.argv", ["security_gate.py", "sarif", "unused"]),
+            redirect_stdout(io.StringIO()) as output,
+            redirect_stderr(io.StringIO()) as errors,
+        ):
+            self.assertEqual(security_gate.main(), 1)
+            self.assertIn("high=1", output.getvalue())
+            self.assertIn("High, critical, or unclassified", errors.getvalue())
+
     def test_dependency_inventory_ignores_installed_node_modules(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary).resolve()

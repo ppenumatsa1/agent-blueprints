@@ -1,42 +1,92 @@
 {
-  "schema_version": "0.1.0",
+  "schema_version": "0.2.0",
   "project": {
-    "id": "sample-order-assistant",
-    "name": "Sample Order Assistant",
-    "repository": "example/sample-order-assistant",
-    "source_revision": "0123456789abcdef0123456789abcdef01234567"
+    "id": "synthetic-project-structure",
+    "name": "Synthetic non-AI project (unverified)",
+    "source_revision": "synthetic-unverified"
   },
   "maturity_profile": "poc",
-  "stack": ["Python 3.12", "FastAPI"],
-  "agent_context": "LangGraph agent using synthetic data",
+  "stack": ["Python 3.12 (synthetic declaration)"],
+  "agent_context": "not applicable",
+  "applicability": {
+    "ai_or_agent": false,
+    "deployment": false,
+    "protected_boundaries": false
+  },
   "applicable_standards": [
     "architecture",
-    "security-identity",
     "testing-evaluations",
     "documentation"
   ],
   "selected_templates": [
     {
-      "id": "order-adjustment-verification-pattern",
-      "reference": "factory/verification/scenarios/order-adjustment/verification-contract.json"
+      "id": "project-readme",
+      "reference": "factory/docs/templates/project-readme.md",
+      "artifact": "project.md",
+      "required_sections": ["Overview", "Quickstart", "Architecture and documentation", "Verification and delivery"],
+      "check_ids": ["documentation"]
+    },
+    {
+      "id": "business-specification",
+      "reference": "factory/docs/templates/business-specification.md",
+      "artifact": "project.md",
+      "required_sections": ["Context and scope", "Core acceptance", "Essential denial and recovery cases"],
+      "check_ids": ["acceptance"]
+    },
+    {
+      "id": "technical-design",
+      "reference": "factory/docs/templates/technical-design.md",
+      "artifact": "project.md",
+      "required_sections": ["Scope and choices", "Stack and dependency versions", "Architecture and interfaces", "Component and trust-boundary diagram", "4+1 architecture views", "User journey", "Technical and data flow", "Verification design", "Risks, observability, and recovery"],
+      "check_ids": ["architecture"]
+    },
+    {
+      "id": "decision-history",
+      "reference": "factory/docs/templates/decision-history.md",
+      "artifact": "project.md",
+      "required_sections": ["Decision records", "Change history"],
+      "check_ids": ["documentation"]
+    },
+    {
+      "id": "acceptance-results",
+      "reference": "factory/docs/templates/acceptance-results.md",
+      "artifact": "project.md",
+      "required_sections": ["Run context", "Requirement and case matrix", "Summary and gaps"],
+      "check_ids": ["acceptance"]
     }
   ],
   "required_checks": [
     {
-      "id": "protected-boundary-denial",
-      "standard_id": "security-identity",
-      "procedure": "Exercise an unauthorized synthetic request and confirm no protected disclosure or effect."
+      "id": "architecture",
+      "standard_id": "architecture",
+      "gate": "G1",
+      "procedure": "Review selected boundaries; synthetic unverified example, not performed."
     },
     {
-      "id": "selected-workflow-e2e",
+      "id": "acceptance",
       "standard_id": "testing-evaluations",
-      "procedure": "Run the selected synthetic end-to-end use case and compare observed results with expectations."
+      "gate": "G5",
+      "procedure": "Compare selected outcomes; synthetic unverified example, no E2E run performed."
+    },
+    {
+      "id": "documentation",
+      "standard_id": "documentation",
+      "gate": "G6",
+      "procedure": "Review cross-cutting documentation; synthetic and unverified."
     }
   ],
   "evidence_references": [
     {
-      "check_id": "protected-boundary-denial",
-      "reference": "evidence/security-boundary-test.json"
+      "check_id": "architecture",
+      "reference": "evidence.json"
+    },
+    {
+      "check_id": "acceptance",
+      "reference": "evidence.json"
+    },
+    {
+      "check_id": "documentation",
+      "reference": "evidence.json"
     }
   ]
 }

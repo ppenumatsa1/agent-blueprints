@@ -9,44 +9,51 @@ or establish production readiness.
 
 ## Current work
 
-### Part One Factory standards and enforcement retrofit — in progress
+### Part One Factory standards and enforcement retrofit - local acceptance passed
 
 Draft PR: [#72](https://github.com/ppenumatsa1/agent-blueprints/pull/72).
 The audit and initial implementation are based on latest `main` at
 `e9839827cd0724fa3fd39238b1df77b87d40c1c0`, including merged PRs #70 and #71.
 The before/after [canonical-source map](part-one-canonical-source-map.md) and
 [execution log](part-one-retrofit-execution-log.md) track scope and evidence.
-Current changes add the standards taxonomy, a distinct project-compliance
-manifest schema/example, optional documentation templates, and Critical/High
-security-gate thresholds. The original checkout and unrelated work were left
-untouched.
+The owner authorized refinements on December 21: retain the six engineering
+standards and cross-cutting documentation, align maturity requirements,
+organize existing verification under G1-G6, and extend lightweight project
+structural compliance. The 2-3-hour POC objective never waives requirements.
+The original checkout and unrelated work remain untouched.
 
-**Open acceptance blocker:** no authorized approver for time-limited Critical/
-High security exceptions is established by repository configuration. No waiver
-path was added; findings remain fail-closed. The user was asked to identify an
-authorized principal but was unavailable. Do not mark the exception process
-accepted or enable waivers until that authority is confirmed.
+**Approved scope decision:** security-exception and waiver management is
+deferred. No designated exception approver, bypass, suppression, or new
+approval workflow is required or introduced. This resolves the earlier
+approver-dependent acceptance blocker by changing scope, not by accepting a
+finding. Critical/High SAST and dependency findings, secrets, unknown severity,
+and missing security evidence remain blocking. Investigate, remediate, and
+retest authorized findings; isolate any unresolved finding from unaffected work.
 
-**Verification:** the integrated Factory suite passed with 63 tests and one
-skipped test; selected Markdown-link/template checks, changed-file Ruff
-check/format, and `git diff --check` passed. All 31 reported hosted checks
-passed on the initial PR head
-`fb32bfc8fb658070c5537ca07c2ea4c3a942a835`. This checklist/history update
-changes the PR head, so verify hosted checks again before any final status or
-merge decision.
+**Local verification:** implementation is integrated. The Factory suite ran
+99 tests: 97 passed and two skipped (the unselected application adapter and
+Windows symlink creation without privilege). Positive/negative project tests,
+eight documentation/reference tests and five security tests passed. Ruff,
+formatting, enforcing mypy, the synthetic project CLI, YAML parsing and
+`git diff --check` passed. The
+[consolidated compliance matrix](part-one-canonical-source-map.md#consolidated-part-one-refinement-compliance-matrix)
+records requirement-level references, evidence and limits.
 
-**Independent acceptance:** reviewer verdict **BLOCKED**. The standards,
-manifest, maturity boundaries, templates, local security thresholds, and
-verification passed. The required time-limited, approver-bound exception
-process is not implemented because no authorized approver is configured; no
-waiver path was added. The reviewer also identified a stale map status, now
-corrected. Exact-head hosted CI remains unverified.
+**Hosted baseline:** all 31 hosted checks passed on pre-refinement head
+`2157aab53b9842c32c21551a7d09012a84d57233`; that is not final-head evidence.
 
-**Next:** keep the PR in draft while the approver decision is unresolved, verify
-checks on its latest head, and obtain independent re-review after an
-authorized exception process is established. Do not mark the retrofit
-acceptance-complete or merge before those steps. Part Two and Golden Path
-runtime changes remain out of scope.
+**Independent acceptance:** **PASS** for the local refinement scope on tree
+`b2f4bd7f9cb8e3f1b0ddcb4517b9832ceab87325`, with no actionable findings.
+The verifier separately reran the 99-test suite and quality/CLI/YAML checks,
+confirmed the scope boundaries and exact preservation of the nine practices,
+and checked 238 local references with zero missing targets. Subsequent changes
+only record evidence/status. Structural compliance is not functional acceptance.
+
+**Final merge prerequisites:** use the exact final-head hosted result and run
+references in [PR #72](https://github.com/ppenumatsa1/agent-blueprints/pull/72),
+including Linux execution of the escaping-symlink case; earlier green heads
+are not substitutes. Keep the PR open and stop for final merge approval.
+Part Two, cloud operations, and Golden Path runtime changes remain out of scope.
 
 The owner accepted the documentation baseline at `8559611`, completed
 manual business testing results, and the three POC dispositions below on

@@ -37,6 +37,8 @@ jobs:
         env:
           PYTHONPATH: ..
         run: python -m unittest discover -s tests -v
+      - name: Validate synthetic project structure (not application acceptance)
+        run: python factory/verification/scripts/validate_project_compliance.py factory/verification/fixtures/project-compliance
 
   maf-infrastructure:
     runs-on: ubuntu-latest

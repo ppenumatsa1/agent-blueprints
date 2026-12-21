@@ -4,7 +4,12 @@ Record measured actuals only. Update this log at each phase/workstream handoff;
 include dependency wait, human-dependent blocker, resolution, and a lesson
 learned. The PR should link this log and summarize measured total duration.
 
-## Execution record
+**Current scope:** the owner's December 21 refinement defers security-exception
+and waiver management. The earlier approver blocker is resolved by this scope
+decision; no security finding is accepted or waived. Existing scans remain
+fail-closed, and final acceptance and hosted evidence must cover the refinements.
+
+## Initial execution record (historical)
 
 | Phase / workstream | Started | Completed | Elapsed | Bottleneck / outcome |
 |---|---|---|---|---|
@@ -26,9 +31,9 @@ capture exact launch/completion timestamps for the parallel audits or
 implementation streams. The durations above are actual agent-reported elapsed
 times; they are not summed or presented as aggregate wall-clock time.
 
-## Blockers and lessons
+## Initial blockers and lessons (historical)
 
-- **Human-dependent decision:** an authorized approver for time-limited
+- **Historical human-dependent decision (now superseded):** an authorized approver for time-limited
   Critical/High SAST/dependency exceptions is not established by repository
   `CODEOWNERS` or `main` branch protection. The user was asked to identify the
   authorized principal but was unavailable; continue independent work with
@@ -59,6 +64,53 @@ times; they are not summed or presented as aggregate wall-clock time.
 
 ## Later phase updates
 
-Record the latest PR head and its hosted check results, plus any newly observed
-wait time, cause, owner action, resolution, and lessons. Do not replace the
-initial observations or use estimates.
+All 31 hosted checks passed on pre-refinement head
+`2157aab53b9842c32c21551a7d09012a84d57233`, verified at 10:23 CST on
+December 21. The PR body recorded that exact head. This does not establish
+results for the subsequent refinements.
+
+## Refinement execution
+
+| Phase / workstream | Started (CST) | Completed (CST) | Measured elapsed | Outcome |
+|---|---|---|---|---|
+| Refinement through local acceptance observation | 2026-12-21T10:40:23-06:00 | 2026-12-21T11:14:04-06:00 | 33m 41s observed wall-clock window, using second-resolution markers | Reused clean PR #72 head `2157aab`; no restart, new checkout, or intermediate approval. Includes overlapping implementation, integration and independent verification; not a sum of worker durations. |
+| Maturity / templates initial workstream | 2026-12-21T10:42:36.531-06:00 | 2026-12-21T10:58:39.126-06:00 | 962.595s runtime wall-clock | Six standards plus cross-cutting docs; POC/Prototype alignment, Production links, G1-G6, six templates and canonical-reference regressions. Small peer heading/guidance follow-ups completed before coordinator checks below. |
+| Project compliance / CI initial workstream | 2026-12-21T10:42:36.526-06:00 | 2026-12-21T10:55:25.643-06:00 | 769.117s runtime wall-clock | Schema/validator, three-file fixture and existing contracts-job integration; 49 focused tests passed, one Windows symlink-privilege skip. |
+| Project design-section contract follow-up | 2026-12-21T10:57:38.7767306-06:00 | 2026-12-21T11:02:25.7059191-06:00 | 286.9291885s worker-measured wall-clock | Closed an integration gap: enforce explicit design/version/component-boundary headings and all five populated 4+1 rows in project artifacts. Focused suite: 51 passed, one Windows privilege skip; Ruff/type/CLI passed. |
+| Focused fail-closed security regressions | 2026-12-21T10:44:25.5928738-06:00 | 2026-12-21T10:44:28.0786354-06:00 | 2.4857616s command wall-clock | Five security tests passed, including missing reports and non-waiving SARIF suppression metadata; Ruff check and format check passed. |
+| Coordinator documentation/reference checks | 2026-12-21T11:03:22.5047713-06:00 | 2026-12-21T11:03:23.3945748-06:00 | 0.8898035s command wall-clock | Eight documentation, policy-ID/category, template and selected local-link/anchor tests passed; Ruff/format passed. |
+| Integrated refinement verification | 2026-12-21T11:05:37.5206109-06:00 | 2026-12-21T11:06:13.3599015-06:00 | 35.8392906s command wall-clock | 99 tests: 97 passed, two skips (unselected app adapter and Windows symlink privilege); full Factory Ruff/format, enforcing mypy, fixture CLI and whitespace checks passed. Separate existing-tool YAML parsing confirmed POC selection and Prototype inheritance. |
+| Independent local acceptance verification | 2026-12-21T11:09:18.5954884-06:00 | 2026-12-21T11:12:27.7239006-06:00 | 189.1284122s verifier-measured wall-clock | PASS on tree `b2f4bd7f9cb8e3f1b0ddcb4517b9832ceab87325`, no actionable findings; separate 99-test/quality/CLI/YAML/diff rerun, scope/practice preservation and 238 local references verified. Evidence-report preparation after this window is excluded. |
+
+Initial worker windows above use runtime start/completion events. The compliance
+worker separately measured 705.8496019s of initial implementation/check execution;
+that narrower interval is not substituted for its runtime window.
+Two independent implementation owners work concurrently on maturity/templates
+and project compliance/CI, with disjoint files. The coordinator owns security
+regressions, records, integration, and final evidence. No human wait is required
+by the approved refinement. Record actual handoff timestamps and durations;
+do not sum overlapping worker runtimes into total wall-clock time.
+
+**Lesson:** scope an optional waiver-management feature explicitly rather than
+turning its absent approver into a requirement for fail-closed scanning.
+Retain previous acceptance history while removing its superseded next actions
+from current guidance.
+
+**Integration lesson:** when a shared template adds required structure, update
+the actual project validator and omission negatives too; validating the shared
+template alone would miss a project artifact without the new 4+1 content.
+The same implementation owners resolved the dependency without another approval.
+The documentation worker had no shell runner; the coordinator executed its
+checks rather than treating static inspection as an executed pass. The local
+Windows symlink-creation privilege gap remains visible for Linux CI to exercise.
+
+## Final evidence location
+
+The final exact PR-head SHA, hosted check/run results, Linux symlink-test
+execution, hosted verification window and total observed delivery duration
+are recorded in [PR #72](https://github.com/ppenumatsa1/agent-blueprints/pull/72).
+Keeping the self-identifying final-head record in PR metadata avoids an
+evidence-only commit that would create another untested head. Local acceptance
+does not substitute for those checks or the owner's final merge approval.
+After the reviewed tree, repository edits only record acceptance evidence and
+status; no implementation or policy changes are introduced by this closeout.
