@@ -75,6 +75,7 @@ relabelled as current-candidate results.
 
 - **Execution start:** 2026-12-21T12:29:20-06:00 (first parallel workstream launch).
 - **First deployed vertical slice:** Observed by18:17 CST: genuine Customer checkout/stock/order/notification, Admin inventory and server/API corroboration.
+- **Observed delivery-objective outcome:** The checkout-to-scheduled-Delivered milestone at18:20:29 CST is approximately5h51m of wall-clock time after the12:29:20 CST launch, exceeding the2-3-hour objective. This is elapsed time, not measured active engineering effort; full acceptance remains open and parallel workstream durations are not summed.
 - **Integration completion:** `2026-12-21 13:30:49 CST` (`2026-12-21T19:30:49Z`), after local validation and documentation reconciliation.
 - **Final acceptance:** Incomplete: F6 Charlie genuine sign-in and F9 Alice returning-session restoration remain blocked; subcase/telemetry/tooling limits above remain explicit.
 - **Active work, external waiting, and coordination overhead:** Record observed durations at final acceptance; do not sum parallel workstream durations.

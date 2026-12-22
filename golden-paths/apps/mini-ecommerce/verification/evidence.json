@@ -6,8 +6,8 @@
   "checks": [
     {
       "check_id": "architecture",
-      "status": "unverified",
-      "evidence": "Architecture documents are present; review against integrated source is pending."
+      "status": "passed",
+      "evidence": "Bounded content review reconciles the component/trust boundary, logical/process/development/physical/scenario views and canonical identity flow with the observed standalone frontend/API, PostgreSQL, separate runtime/migration/job identities, transactional business effects, bundled assets and real scheduler. Independent component builds are retained; there is no Factory runtime dependency. Runtime facts and async tracing limits are linked to canonical acceptance evidence. This is a scoped integration documentation review, not an independent formal architecture or Production-readiness assessment."
     },
     {
       "check_id": "quality",
@@ -128,7 +128,7 @@
       "F6: Charlie genuine Customer sign-in requires the human; Alice/Bob core isolation and representative server Admin403 pass. Expanded live denial coverage of every Admin endpoint is unverified.",
       "F9: Alice sign-out succeeded; matching-account returning sign-in is at a genuine password step. Persisted restoration and her own postdelivery UI assertion await that step.",
       "The original six-case Playwright suite is unexecuted. Selected deployed success/negative journeys were driven through the supported Browser Locator API.",
-      "No native checkout-to-job distributed parent-child spans are claimed; async correlation is history/tick timing. Resource Health availability remains Unknown. No full independent architecture review or production readiness is claimed.",
+      "No native checkout-to-job distributed parent-child spans are claimed; async correlation is history/tick timing. Resource Health availability remains Unknown. Bounded integration documentation review is complete, not a full independent architecture or Production-readiness assessment.",
       "Evidence-only publication needs its own hosted revision; final exact-head links belong in the PR delivery comment, not inferred from072a09f6."
     ]
   },

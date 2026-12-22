@@ -28,6 +28,12 @@ are exported, but worker correlation uses authoritative history/tick timing,
 not native checkout-to-job parent-child spans. Do not mark full acceptance
 or merge.
 
+The related architecture, landing page and operations text now point to the
+live canonical record instead of retaining pre-bootstrap unverified claims.
+The bounded component/4+1/identity content review is distinct from independent
+formal review; exported worker tracing limits and safe inventory/log recovery
+are documented without changing runtime code or adding gates.
+
 Operational findings feed the already deferred shared-connectivity refinement:
 installed PostgreSQL 17 principal creation has seven arguments with defaults
 and principal listing uses `rolname`; inspect the installed contract rather

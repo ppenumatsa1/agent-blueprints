@@ -9,6 +9,19 @@
 - **Credentials:** Use Entra/managed identity or the approved interactive delegated test flow. Never store passwords, tokens, private evidence, or account mapping in Git.
 - **Identity flow:** Follow the single canonical flow in [`technical-design.md`](technical-design.md).
 
+## Current deployment checkpoint
+
+The application is live with actual managed-identity DB readiness, migration
+and seed verification, genuine business/negative/Admin journeys and scheduled
+delivery. The migration job is restored to Manual/default command with no
+temporary secrets; fulfillment intentionally remains scheduled each minute.
+Temporary own-scope CLI preauthorization is removed, preserving SPA access
+and the four existing assignments. Do not replay historical parameter files
+that would restore the original frontend image or disable the recovered
+schedule. Exact runtime sources, coverage, human sign-in dependencies and
+remaining limits belong in the [canonical acceptance record](../verification/acceptance-results.md);
+environment-specific commands and resource IDs remain in the private handoff.
+
 ## CI/CD and infrastructure
 
 - **Quality/security:** Use existing repository CI and security workflows, project lockfiles, tests, and `python factory/verification/scripts/validate_project_compliance.py golden-paths/apps/mini-ecommerce`.
@@ -36,6 +49,8 @@
 - Verify database access using the intended managed identities, TLS, and the explicitly selected firewall mode. Verify N7 SVG responses from the frontend HTTPS origin, rendered images, and 404 for a missing asset rather than an HTML SPA fallback.
 - Check correlation-linked sanitized checkout/job telemetry in App Insights. Record missing signals and privacy review outcome.
 - Use the acceptance matrix to record every case as `passed`, `failed`, `blocked`, or `unverified`.
+- Keep API tracing separate from worker console export: the observed worker does not initialize native AppInsights or propagate checkout OperationId. Bind actual job execution/tick timing to authoritative order history; do not label it a distributed parent-child trace.
+- Close temporary delegated test-client preauthorization after all operator reads, using a guarded diff and independent Graph readback that preserve SPA scope/assignments. Already-issued tokens may remain valid until expiry; do not probe a token as proof of configuration removal.
 
 ## Rollback and recovery
 
@@ -52,6 +67,9 @@
 | Failed database name returns `InvalidResourceLocation` despite provider GET 404 | Retain both responses and the attempted target | Set only `postgresServerName` and `postgresLocation` for a new approved regional database; preserve the application prefix/region and do not delete unrelated resources | Infrastructure owner |
 | Hundreds of provider egress rules delay bootstrap | Record actual rule/operation counts, server state and workload-origin connectivity | Use only the already approved firewall mode; never fall back automatically to all IPs. Preserve completed resources, reconcile pending orchestration, and deploy only the affected firewall module rather than overwriting another owner's job | Infrastructure owner |
 | Guest Admin gets `AADSTS500011` through `organizations` | Compare actual authority/scope with the API app/SP and resource tenant; preserve the observed error | Set the validated optional `VITE_ENTRA_TENANT_ID` for this build to the existing resource tenant, preserving the generic organizations default and API authorization. Rebuild only the frontend and verify genuine sign-in | Frontend/identity owner |
+| Bootstrap guard disagrees with installed `pgaadauth` | Inspect installed function arguments/defaults and returned column names before SQL changes; the observed PG17 function has seven arguments with defaults and listing uses `rolname` | Correct only the verified compatibility assumption; preserve exact identity mapping and principal validation. A safe refusal is not migration or grant success | Backend owner |
+| ACA job logs appear absent through nominal job-name filters | Query the exact execution in `ContainerAppConsoleLogs_CL.ContainerGroupName_s`; nominal job/app columns were empty in this deployment and ingestion lag was observed | Reconcile successful execution and delayed exported records before retrying a business job; never replay solely to obtain logs | Fulfillment/backend owner |
+| Resource-list CLI unexpectedly reports no resources | Preserve the exact response, confirm target and compare a direct scoped ARM resource collection including pagination | Do not treat an empty projection as absence or reprovision resources that exist; use the authoritative scoped readback | Infrastructure owner |
 | A current Alice/Bob/Charlie or operator sign-in requires human action | Actual app/Entra response and private identity binding | Do not create, enable, impersonate or substitute users; keep the genuine sign-in tab open, report the exact human-only step and continue unaffected work. Dana is excluded, not blocked | Account owner for actual sign-in/MFA |
 | Product SVG is missing or renders as HTML | Frontend path, response status/content type, image render state and container asset listing | Repair the bundled synthetic asset or static route; retain 404 for missing assets and keep API authentication unchanged | Frontend owner |
 
