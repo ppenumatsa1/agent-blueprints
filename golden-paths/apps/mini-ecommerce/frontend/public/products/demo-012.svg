@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" role="img" aria-labelledby="t">
+  <title id="t">External SSD</title>
+  <rect width="400" height="300" fill="#ebe7f8"/>
+  <circle cx="200" cy="150" r="128" fill="#fff" opacity=".5"/>
+  <ellipse cx="200" cy="246" rx="108" ry="9" fill="#27313f" opacity=".12"/>
+  <rect x="108" y="64" width="184" height="172" rx="24" fill="#3b4757"/>
+  <rect x="120" y="76" width="160" height="148" rx="16" fill="#27313f"/>
+  <rect x="120" y="148" width="160" height="16" fill="#12a594"/>
+  <path d="M146 106H254M146 126H212" fill="none" stroke="#5b6b80" stroke-width="8" stroke-linecap="round"/>
+  <circle cx="262" cy="190" r="6" fill="#12a594"/>
+  <rect x="176" y="226" width="48" height="8" rx="3" fill="#1b232e"/>
+</svg>

@@ -12,6 +12,7 @@ permissions:
 env:
   ORDER_RESOLUTION: golden-paths/workflows/maf/order-resolution
   LANGGRAPH_ORDER_RESOLUTION: golden-paths/workflows/langgraph/order-resolution
+  MINI_ECOMMERCE: golden-paths/apps/mini-ecommerce
 
 jobs:
   contracts:
@@ -39,6 +40,137 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Validate synthetic project structure (not application acceptance)
         run: python factory/verification/scripts/validate_project_compliance.py factory/verification/fixtures/project-compliance
+      - name: Validate Mini E-commerce project structure (not application acceptance)
+        run: python factory/verification/scripts/validate_project_compliance.py "$MINI_ECOMMERCE"
+
+  mini-ecommerce-frontend:
+    name: mini-ecommerce-frontend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22.22.0"
+      - name: Run Mini E-commerce frontend lint, format, tests and build
+        working-directory: ${{ env.MINI_ECOMMERCE }}/frontend
+        run: |
+          npm ci --no-audit --no-fund
+          npm run lint
+          npm run format:check
+          npm test
+          npm run build
+
+  mini-ecommerce-backend:
+    name: mini-ecommerce-backend
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_DB: mini_ecommerce_test
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 3s
+          --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+      - name: Install locked backend dependencies and run database-backed checks
+        working-directory: ${{ env.MINI_ECOMMERCE }}/backend
+        env:
+          TEST_DATABASE_URL: postgresql+psycopg://postgres@127.0.0.1:5432/mini_ecommerce_test
+        run: |
+          python -m pip install uv==0.9.26
+          uv sync --locked
+          uv run --locked ruff check src tests
+          uv run --locked ruff format --check src tests
+          uv run --locked mypy
+          uv run --locked pytest -q
+          uv run --locked mini-ecommerce openapi --output "$RUNNER_TEMP/mini-ecommerce-openapi.json"
+          diff --unified openapi.json "$RUNNER_TEMP/mini-ecommerce-openapi.json"
+          uv build
+          uv run --locked bandit -r src -q
+          uv export --locked --no-dev --no-emit-project --format requirements-txt \
+            --output-file "$RUNNER_TEMP/mini-ecommerce-runtime-requirements.txt"
+          uv run --locked pip-audit -r "$RUNNER_TEMP/mini-ecommerce-runtime-requirements.txt" \
+            --disable-pip --no-deps
+      - name: Run backend-bound fulfillment unit, lint, and type checks
+        working-directory: ${{ env.MINI_ECOMMERCE }}
+        env:
+          PYTHONPATH: ${{ github.workspace }}/${{ env.MINI_ECOMMERCE }}/jobs
+          MYPYPATH: ${{ github.workspace }}/${{ env.MINI_ECOMMERCE }}/backend/src
+        run: |
+          python -m uv run --locked --project backend python -m unittest discover -s jobs/tests -v
+          python -m uv run --locked --project backend python -m ruff check jobs verification
+          python -m uv run --locked --project backend python -m ruff format --check jobs verification
+          python -m uv run --locked --project backend python -m mypy \
+            --strict --follow-imports=silent \
+            --python-executable backend/.venv/bin/python jobs/fulfillment
+
+  mini-ecommerce-infrastructure:
+    name: mini-ecommerce-infrastructure
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Ensure Bicep is available
+        working-directory: ${{ env.MINI_ECOMMERCE }}
+        run: |
+          az bicep version || az bicep install --version v0.49.2
+      - name: Compile, lint and check all Mini E-commerce infrastructure contracts
+        working-directory: ${{ env.MINI_ECOMMERCE }}
+        shell: pwsh
+        run: ./infra/Test-Infrastructure.ps1
+
+  mini-ecommerce-containers:
+    name: mini-ecommerce-containers
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Build frontend, backend and fulfillment images without publishing
+        working-directory: ${{ env.MINI_ECOMMERCE }}
+        run: |
+          docker build --tag mini-ecommerce-backend:ci backend
+          docker build --build-arg BACKEND_IMAGE=mini-ecommerce-backend:ci \
+            --tag mini-ecommerce-fulfillment:ci jobs
+          docker build \
+            --build-arg VITE_ENTRA_SPA_CLIENT_ID=11111111-2222-3333-4444-555555555555 \
+            --build-arg VITE_ENTRA_API_SCOPE=api://66666666-7777-8888-9999-000000000000/access_as_user \
+            --tag mini-ecommerce-frontend:ci frontend
+      - name: Check packaged backend and fulfillment imports without running a job
+        run: |
+          docker run --rm --entrypoint python mini-ecommerce-backend:ci \
+            -c "import mini_ecommerce.api, mini_ecommerce.fulfillment"
+          docker run --rm --entrypoint python mini-ecommerce-fulfillment:ci \
+            -c "import fulfillment, mini_ecommerce.fulfillment"
+
+  mini-ecommerce-verification:
+    name: mini-ecommerce-verification
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22.22.0"
+      - name: Run Mini E-commerce acceptance-contract helper tests
+        working-directory: ${{ env.MINI_ECOMMERCE }}/verification
+        run: |
+          npm ci --no-audit --no-fund
+          npm test
 
   maf-infrastructure:
     runs-on: ubuntu-latest

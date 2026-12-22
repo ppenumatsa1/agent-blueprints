@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" role="img" aria-labelledby="t">
+  <title id="t">Wireless mouse</title>
+  <rect width="400" height="300" fill="#e6f4e8"/>
+  <circle cx="200" cy="150" r="128" fill="#fff" opacity=".5"/>
+  <ellipse cx="200" cy="262" rx="82" ry="9" fill="#27313f" opacity=".12"/>
+  <path d="M200 52C266 52 286 116 281 176C276 226 246 250 200 250C154 250 124 226 119 176C114 116 134 52 200 52Z" fill="#3b4757"/>
+  <path d="M200 52V134" fill="none" stroke="#27313f" stroke-width="4"/>
+  <path d="M121 142Q200 164 279 142" fill="none" stroke="#27313f" stroke-width="4"/>
+  <rect x="190" y="80" width="20" height="38" rx="10" fill="#3fa34d"/>
+  <path d="M142 180C142 218 164 236 200 236" fill="none" stroke="#5b6b80" stroke-width="6" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,219 @@
+{
+  "schema_version": "0.2.0",
+  "project": {
+    "id": "mini-ecommerce",
+    "name": "Mini E-commerce POC",
+    "repository": "ppenumatsa1/agent-blueprints",
+    "source_revision": "2563c14256e0e8f61fd7b5ca9623d70e2dcedffd"
+  },
+  "maturity_profile": "poc",
+  "stack": [
+    "React",
+    "TypeScript",
+    "Python 3.12",
+    "FastAPI",
+    "Azure Database for PostgreSQL Flexible Server",
+    "Azure Container Apps",
+    "Microsoft Entra ID",
+    "Bicep",
+    "GitHub Actions",
+    "Application Insights",
+    "OpenTelemetry"
+  ],
+  "agent_context": "not applicable; conventional non-AI application",
+  "applicability": {
+    "ai_or_agent": false,
+    "deployment": true,
+    "protected_boundaries": true
+  },
+  "applicable_standards": [
+    "architecture",
+    "code-quality",
+    "security-identity",
+    "observability",
+    "testing-evaluations",
+    "delivery-operations",
+    "documentation"
+  ],
+  "selected_templates": [
+    {
+      "id": "project-readme",
+      "reference": "factory/docs/templates/project-readme.md",
+      "artifact": "README.md",
+      "required_sections": [
+        "Overview",
+        "Quickstart",
+        "Architecture and documentation",
+        "Verification and delivery"
+      ],
+      "check_ids": [
+        "quality",
+        "security",
+        "deployment",
+        "documentation"
+      ]
+    },
+    {
+      "id": "business-specification",
+      "reference": "factory/docs/templates/business-specification.md",
+      "artifact": "docs/business-specification.md",
+      "required_sections": [
+        "Context and scope",
+        "Core acceptance",
+        "Essential denial and recovery cases"
+      ],
+      "check_ids": [
+        "acceptance",
+        "security"
+      ]
+    },
+    {
+      "id": "technical-design",
+      "reference": "factory/docs/templates/technical-design.md",
+      "artifact": "docs/technical-design.md",
+      "required_sections": [
+        "Scope and choices",
+        "Stack and dependency versions",
+        "Architecture and interfaces",
+        "Component and trust-boundary diagram",
+        "4+1 architecture views",
+        "User journey",
+        "Technical and data flow",
+        "Canonical end-to-end identity flow (when identity applies)",
+        "Verification design",
+        "Risks, observability, and recovery"
+      ],
+      "check_ids": [
+        "architecture",
+        "security",
+        "observability"
+      ]
+    },
+    {
+      "id": "operations-runbook",
+      "reference": "factory/docs/templates/operations-runbook.md",
+      "artifact": "docs/operations-runbook.md",
+      "required_sections": [
+        "Scope and authorization",
+        "CI/CD and infrastructure",
+        "Deploy",
+        "Smoke and verify",
+        "Rollback and recovery",
+        "Troubleshooting and escalation",
+        "Operations ownership"
+      ],
+      "check_ids": [
+        "deployment",
+        "security",
+        "observability"
+      ]
+    },
+    {
+      "id": "decision-history",
+      "reference": "factory/docs/templates/decision-history.md",
+      "artifact": "docs/decision-history.md",
+      "required_sections": [
+        "Decision records",
+        "Applicability and deferred controls",
+        "Change history"
+      ],
+      "check_ids": [
+        "architecture",
+        "documentation"
+      ]
+    },
+    {
+      "id": "acceptance-results",
+      "reference": "factory/docs/templates/acceptance-results.md",
+      "artifact": "verification/acceptance-results.md",
+      "required_sections": [
+        "Run context",
+        "Requirement and case matrix",
+        "Verification coverage",
+        "Summary and gaps"
+      ],
+      "check_ids": [
+        "quality",
+        "security",
+        "observability",
+        "acceptance",
+        "deployment",
+        "documentation"
+      ]
+    }
+  ],
+  "required_checks": [
+    {
+      "id": "architecture",
+      "standard_id": "architecture",
+      "gate": "G1",
+      "procedure": "Review component boundaries, data ownership, interfaces, deployment shape, and all required 4+1 views against the approved business specification."
+    },
+    {
+      "id": "quality",
+      "standard_id": "code-quality",
+      "gate": "G1",
+      "procedure": "Run the exact-revision component build, formatting/lint/type checks, and automated unit/integration tests; retain actual command results."
+    },
+    {
+      "id": "security",
+      "standard_id": "security-identity",
+      "gate": "G2",
+      "procedure": "Run required secret, SAST, and dependency checks; verify Entra authorization, customer isolation, Admin denial, managed identities, HTTPS, restricted database connectivity, and no secret leakage. N7 verifies bundled synthetic frontend images without Blob."
+    },
+    {
+      "id": "observability",
+      "standard_id": "observability",
+      "gate": "G4",
+      "procedure": "Verify privacy-safe, correlation-linked API, checkout, error, and scheduled-job telemetry in the deployed environment."
+    },
+    {
+      "id": "acceptance",
+      "standard_id": "testing-evaluations",
+      "gate": "G5",
+      "procedure": "Execute F1-F9 and N6 using the exact candidate and genuine authorized identities; document authoritative effects, blocked identities, and evidence without fabricating passes."
+    },
+    {
+      "id": "deployment",
+      "standard_id": "delivery-operations",
+      "gate": "G3",
+      "procedure": "Verify authorized Bicep deployment, actual target and policy, distinct migration/runtime/job identities, a single migration outcome, public-endpoint TLS and narrow database firewall rules, bundled frontend images, and deployed revision/digest."
+    },
+    {
+      "id": "documentation",
+      "standard_id": "documentation",
+      "gate": "G6",
+      "procedure": "Check the six selected project artifacts, canonical links, traceability, evidence references, actual timing, and explicit unresolved limitations."
+    }
+  ],
+  "evidence_references": [
+    {
+      "check_id": "architecture",
+      "reference": "verification/evidence.json"
+    },
+    {
+      "check_id": "quality",
+      "reference": "verification/evidence.json"
+    },
+    {
+      "check_id": "security",
+      "reference": "verification/evidence.json"
+    },
+    {
+      "check_id": "observability",
+      "reference": "verification/evidence.json"
+    },
+    {
+      "check_id": "acceptance",
+      "reference": "verification/evidence.json"
+    },
+    {
+      "check_id": "deployment",
+      "reference": "verification/evidence.json"
+    },
+    {
+      "check_id": "documentation",
+      "reference": "verification/evidence.json"
+    }
+  ]
+}

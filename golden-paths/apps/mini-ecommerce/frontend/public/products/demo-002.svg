@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" role="img" aria-labelledby="t">
+  <title id="t">Mechanical keyboard</title>
+  <rect width="400" height="300" fill="#f6ece1"/>
+  <circle cx="200" cy="150" r="128" fill="#fff" opacity=".5"/>
+  <ellipse cx="200" cy="250" rx="150" ry="10" fill="#27313f" opacity=".12"/>
+  <rect x="48" y="104" width="304" height="140" rx="16" fill="#27313f"/>
+  <rect x="58" y="114" width="284" height="120" rx="10" fill="#3b4757"/>
+  <g fill="none" stroke="#dbe3ee" stroke-width="20" stroke-dasharray="22 5">
+    <path d="M68 130H333"/>
+    <path d="M68 156H333"/>
+    <path d="M68 182H333"/>
+  </g>
+  <path d="M68 182H90" fill="none" stroke="#f08a24" stroke-width="20"/>
+  <rect x="68" y="204" width="44" height="20" rx="4" fill="#f08a24"/>
+  <rect x="118" y="204" width="164" height="20" rx="4" fill="#dbe3ee"/>
+  <rect x="288" y="204" width="45" height="20" rx="4" fill="#f08a24"/>
+</svg>

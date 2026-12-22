@@ -9,6 +9,60 @@ or establish production readiness.
 
 ## Current work
 
+### Mini E-commerce POC - selected live acceptance verified; draft PR delivery
+
+The approved task is tracked in the private session plan. The
+[project README](../../golden-paths/apps/mini-ecommerce/README.md),
+[acceptance matrix](../../golden-paths/apps/mini-ecommerce/verification/acceptance-results.md),
+and [catalog entry](blueprint-catalog.md) define the public project record.
+**Live checkpoint, December 21 at 19:06 CST:** Draft
+[PR #73](https://github.com/ppenumatsa1/agent-blueprints/pull/73) contains
+integration source `072a09f6`, deployed frontend `8cfa880c` and backend/worker
+`fa6095a7`. Their exact-source hosted results, immutable runtime identities,
+retained local validation and coverage limits are in the canonical
+[acceptance record](../../golden-paths/apps/mini-ecommerce/verification/acceptance-results.md).
+The approved static-image/public-endpoint baseline is deployed; Entra
+authentication, authorization, TLS and tenant controls remain required.
+Actual API DB readiness 200, migration 0001, 20 seeds, 679 privilege assertions
+and live browser checkout/Admin/isolation flows are observed. Real one-minute
+cron runs delivered all three paid orders; terminal replay and scoped SQL
+corroboration are complete. Temporary test preauthorization was removed and
+independently read back, preserving SPA/four assignments; the migration job
+has no temporary secrets.
+
+All17 selected POC requirement rows and all15 native-browser cases now pass
+within their stated scope. Fresh app identities confirm Charlie's Customer
+catalog/cart/no-Admin behavior and returning Alice's original Delivered
+order/four dated history states/four own notifications; no sign-in dependency
+remains. F6 follows the canonical business specification's Customer Admin-call
+boundary. Expanded every-endpoint live HTTP denial, the original Playwright
+suite and native worker distributed traces remain disclosed limits, not
+silently passed. Documentation checkpoint `21be7fea` separately passed
+CI50939599586/security50939599799; final browser-evidence publication needs
+its own hosted result. Keep the PR draft/unmerged. The shared connectivity
+pre-merge reminder below remains open.
+
+Use the authorized Azure CLI context while the owner checks the MCP connection.
+CLI capability listings advertise PostgreSQL 17 and small Burstable SKUs in
+East US 2 and additional US regions; they do not prove provisioning capacity.
+The generic PostgreSQL quota query returns `BadRequest`, not evidence of zero
+available quota. The owner now explicitly authorizes a cost-comparable approved
+US fallback/equivalent development SKU after an actual East US 2 allocation
+failure. East US 2 returned `SkuNotAvailable`; the new database-only South
+Central US server now reports Ready on the same B1ms SKU. Application resources
+remain in East US 2. A failed name's retained region binding required a new
+database-only name; concurrent PostgreSQL child writes then required
+serialization of TLS, Entra administrator and database configuration.
+
+Current actors are Alice, Bob and Charlie as Customers and the operator as
+Admin. Four app assignments are verified; the superseded Dana assignment was
+removed without changing any retained assignment or user. Dana is intentionally
+disabled and excluded from this POC, not blocked or deferred acceptance work.
+Continue independent deployment and verification; create no users or broader
+privileges. Operator-scripted acceptance used the delegated API test standard
+with a specifically scoped owner-approved multitenant exception. That temporary
+test-client preauthorization is now removed, not silently retained.
+
 ### Part One Factory standards and enforcement retrofit - local acceptance passed
 
 Draft PR: [#72](https://github.com/ppenumatsa1/agent-blueprints/pull/72).
@@ -130,6 +184,31 @@ that apply to the approved task.
 | Prototype/Production: Order Resolution telemetry payload capture | [Accepted synthetic POC scope](../../golden-paths/workflows/maf/order-resolution/docs/observability.md#synthetic-azure-poc-telemetry); see the [December 11 rollout finding](https://github.com/ppenumatsa1/agent-blueprints/blob/e9633b982f21df422e649f3702536d5adcb6c779/.azure/deployment-plan.md#december-11-checkpoint-backed-review-rollout). | Defer stricter content minimization and its export verification to the selected Prototype or Production scope. Preserve correlation. Credential and access token protection is not deferred. |
 | Developer experience, extensions, and demonstration | [#23](https://github.com/ppenumatsa1/agent-blueprints/issues/23), [#29](https://github.com/ppenumatsa1/agent-blueprints/issues/29), [#35](https://github.com/ppenumatsa1/agent-blueprints/issues/35) | Verify supported environments, native extensions, and a measured synthetic demonstration. |
 | Separately scoped work | [#30](https://github.com/ppenumatsa1/agent-blueprints/issues/30), [#31](https://github.com/ppenumatsa1/agent-blueprints/issues/31), [#33](https://github.com/ppenumatsa1/agent-blueprints/issues/33), [#34](https://github.com/ppenumatsa1/agent-blueprints/issues/34) | A standalone reference app requires separate repository authorization. Select an ACA workflow fallback only as an explicit alternative; assess its compatibility separately. |
+
+### Next Factory refinement after Mini E-commerce POC
+
+Owner-requested backlog, recorded December 21. All implementation below is
+**deferred until after the current POC**; these items do not add formal gates,
+delay delivery, or authorize privileged changes. Existing approved networking
+defaults and preflight guidance remain in force; reusable automation is not
+implemented by recording this backlog.
+
+| Improvement | Deferred implementation intent |
+| --- | --- |
+| Environment readiness preflight | Check Azure identity, subscription, tenant, capacity, quotas, permissions and connectivity early. Surface environmental blockers immediately while independent implementation continues. |
+| Consolidated validation | Provide one reusable validation command per maturity profile; identify affected components automatically, execute relevant checks in parallel, support bounded retries, and consolidate reporting. |
+| Fewer approval interruptions | Group routine, non-destructive engineering operations into bounded execution batches using applicable scoped authorization. Request owner intervention only for genuine blockers, privileged changes or scope decisions. |
+| Networking defaults | Carry the existing POC public-endpoint, Prototype public-by-default, and Production private-backend/controlled-public-ingress baseline into future tooling. Preserve authentication, authorization, HTTPS and tenant-policy compliance at every maturity level. |
+| Centralized execution evidence | Maintain timestamped progress, blockers, attempted fixes, decisions and validation outcomes with source/environment references. Keep private evidence and credentials out of Git. |
+| Reuse PostgreSQL connectivity lessons across Golden Paths | Consolidate the verified MAF, LangGraph and Mini E-commerce firewall/bootstrap patterns into a documented, regression-tested deployment approach. Distinguish an explicitly approved Azure-services special rule plus one reviewed operator IP from all-IP access; retain Entra-only authentication, TLS and Production private networking. Detect excessive provider-egress rule fan-out, verify connectivity from the actual execution origin, and reconcile ambiguous writes before retry. Share fixes across affected Golden Paths rather than rediscovering them per application. |
+
+**Owner-requested pre-merge reminder for [PR #73](https://github.com/ppenumatsa1/agent-blueprints/pull/73):**
+raise this recurring PostgreSQL connectivity issue and agree the reusable
+solution with the owner before any merge. The owner identified recurrence
+across MAF, LangGraph and Mini E-commerce. Keep this reminder visible in the
+PR and final handoff; do not silently close it because this POC becomes healthy.
+Shared Factory implementation remains post-POC refinement unless separately
+requested. This reminder does not authorize a merge or add a POC delivery gate.
 
 ## Tracked deliverables and dependencies
 

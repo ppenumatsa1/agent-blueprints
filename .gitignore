@@ -1,4 +1,5 @@
 .env
+.copilot-azure/
 .venv/
 .venv-*/
 __pycache__/

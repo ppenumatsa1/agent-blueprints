@@ -5,7 +5,9 @@ is the implemented, independently buildable MAF workflow Golden Path. The
 Knowledge Agent is an owner-accepted bounded POC with documented exceptions;
 it is not a fully accepted Golden Path or a production acceptance. LangGraph
 Order Resolution is an independent integration candidate and does not inherit
-MAF acceptance. The remaining entries are planned.
+MAF acceptance. Mini E-commerce is a standalone web-application POC candidate;
+its deployed acceptance remains pending and does not inherit other entries'
+evidence. The remaining entries are planned.
 Use [Creating a Golden Path](creating-a-golden-path.md) to add a reference.
 There is no Factory generator or shared application runtime.
 
@@ -15,11 +17,20 @@ There is no Factory generator or shared application runtime.
 | P1 | MAF Harness | Microsoft Agent Framework / harness | Planned |
 | P1 | [Knowledge Agent](../../golden-paths/agents/knowledge-agent/README.md) | Foundry Projects Python SDK / ordinary prompt agent with native IQ | Owner-accepted bounded POC (December 20, 2026) with documented exceptions; not full Golden Path or production acceptance. See the [canonical acceptance report](../../golden-paths/agents/knowledge-agent/verification/core-acceptance-report.md#closeout-decision-and-documented-exceptions). |
 | P1 | LangGraph Workflow | LangGraph / stateful graph | [Order Resolution integration candidate](../../golden-paths/workflows/langgraph/order-resolution/README.md); [parity evidence](../../golden-paths/workflows/langgraph/order-resolution/docs/parity-matrix.md). |
+| P1 | [Mini E-commerce POC](../../golden-paths/apps/mini-ecommerce/README.md) | React + TypeScript / FastAPI synthetic web application | Implementation candidate; deployed POC acceptance pending. |
 | P2 | Deep Agents | Deep Agents / harness | Planned |
 | P2 | Copilot SDK Harness | GitHub Copilot SDK / harness | Planned |
-| Unscheduled | Web application | SPA and backend API / application runtime | Planned; no separate API-only Golden Path |
+| Unscheduled | Web application archetype | SPA and backend API / application runtime | Mini E-commerce is the current implementation candidate; no separate API-only Golden Path |
 
 ## Golden Path entry points
+
+For the standalone Mini E-commerce POC, start with its
+[project README](../../golden-paths/apps/mini-ecommerce/README.md),
+[business specification](../../golden-paths/apps/mini-ecommerce/docs/business-specification.md),
+[technical design](../../golden-paths/apps/mini-ecommerce/docs/technical-design.md),
+and [acceptance results](../../golden-paths/apps/mini-ecommerce/verification/acceptance-results.md).
+The implementation and deployed checks remain in progress; consult the
+acceptance record for current evidence and limitations.
 
 For LangGraph, start with its project-owned
 [README](../../golden-paths/workflows/langgraph/order-resolution/README.md),
@@ -52,6 +63,7 @@ entry establishes current-candidate readiness or readiness for customer use.
 | MAF Harness | Requires validation | Requires validation | Requires validation | N/A |
 | Knowledge Agent | Offline application/SDK checks only; see project evidence | N/A: no custom hosted agent selected | Bounded isolated web candidate observed; this does not establish production readiness | Ordinary Prompt agent version 2 used by the bounded isolated candidate; full deployment/authorization acceptance remains incomplete; indexed SharePoint target has documented CA incompatibility |
 | LangGraph Workflow | Requires validation | Requires validation; LangGraph hosting is documented | Requires validation | N/A |
+| Mini E-commerce POC | Component-level local validation passed; integrated end-to-end acceptance pending | N/A | Requires validation; no deployment or live acceptance recorded | N/A |
 | Deep Agents | Requires validation | Requires validation; hosting through the LangGraph adapter is documented | Requires validation | N/A |
 | Copilot SDK Harness | Requires validation | Requires validation; a reference reports a historical deployment | Requires validation | N/A; SDK harness is not the Foundry prompt-agent harness |
 | Web application | Requires validation | N/A | Requires validation | N/A |

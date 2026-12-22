@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" role="img" aria-labelledby="t">
+  <title id="t">Tablet sleeve</title>
+  <rect width="400" height="300" fill="#fbe6f0"/>
+  <circle cx="200" cy="150" r="128" fill="#fff" opacity=".5"/>
+  <ellipse cx="200" cy="252" rx="120" ry="9" fill="#27313f" opacity=".12"/>
+  <rect x="120" y="52" width="160" height="60" rx="10" fill="#dbe3ee"/>
+  <rect x="130" y="60" width="140" height="22" rx="4" fill="#9db9f5"/>
+  <rect x="90" y="84" width="220" height="162" rx="20" fill="#e5589b"/>
+  <path d="M90 104A20 20 0 0 1 110 84H290A20 20 0 0 1 310 104V122Q200 154 90 122Z" fill="#c43d81"/>
+  <circle cx="200" cy="140" r="9" fill="#f7d1e4"/>
+  <rect x="104" y="160" width="192" height="72" rx="12" fill="none" stroke="#f7d1e4" stroke-width="3" stroke-dasharray="8 8"/>
+</svg>

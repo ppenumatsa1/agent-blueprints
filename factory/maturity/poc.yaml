@@ -4,6 +4,14 @@ purpose: >-
   frontend, backend, database, agents, and tools where applicable. The delivery
   target of 2-3 hours is an objective, not a bypass of required safeguards or evidence.
 catalog_only: true
+networking:
+  default_endpoints: public
+  vnet_integration: not_required
+  private_endpoints: not_required
+  guidance: >-
+    Minimize infrastructure complexity. Public endpoints do not mean anonymous
+    access: authentication, authorization, HTTPS, and tenant policy compliance
+    remain required. Apply stricter networking when required by applicable policy.
 milestones:
   - id: poc-1
     name: Minimum functional end-to-end workflow

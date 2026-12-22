@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" role="img" aria-labelledby="t">
+  <title id="t">Laptop stand</title>
+  <rect width="400" height="300" fill="#e8eef5"/>
+  <circle cx="200" cy="150" r="128" fill="#fff" opacity=".5"/>
+  <ellipse cx="200" cy="250" rx="120" ry="9" fill="#27313f" opacity=".12"/>
+  <path d="M132 168L108 240M268 168L292 240" fill="none" stroke="#f08a24" stroke-width="12" stroke-linecap="round"/>
+  <rect x="86" y="156" width="228" height="14" rx="7" fill="#f08a24"/>
+  <rect x="114" y="54" width="172" height="96" rx="8" fill="#5b6b80"/>
+  <circle cx="200" cy="102" r="10" fill="#dbe3ee"/>
+  <rect x="102" y="146" width="196" height="10" rx="5" fill="#3b4757"/>
+</svg>

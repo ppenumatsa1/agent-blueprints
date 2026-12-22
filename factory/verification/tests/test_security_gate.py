@@ -340,6 +340,10 @@ class SecurityGateTests(unittest.TestCase):
         }
         names = (
             "contracts",
+            "mini-ecommerce-frontend",
+            "mini-ecommerce-backend",
+            "mini-ecommerce-infrastructure",
+            "mini-ecommerce-verification",
             "maf-infrastructure",
             "maf-core",
             "maf-offline-synthetic",

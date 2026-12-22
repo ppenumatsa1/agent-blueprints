@@ -50,7 +50,7 @@ jobs:
           output: ${{ runner.temp }}/sarif
           upload: never
           upload-database: false
-      - name: Verify MAF and LangGraph Golden Path extraction coverage
+      - name: Verify Golden Path extraction coverage
         if: matrix.language != 'actions'
         env:
           DB_LOCATIONS: ${{ matrix.scope == 'merge' && steps.merge.outputs.db-locations || steps.head.outputs.db-locations }}
@@ -74,10 +74,12 @@ jobs:
                   "golden-paths/workflows/langgraph/order-resolution/business-service/src/business_service/business_api.py",
                   "golden-paths/workflows/langgraph/order-resolution/hosted-agent/src/order_resolution_langgraph/server.py",
                   "golden-paths/workflows/langgraph/order-resolution/hosted-agent/src/order_resolution_langgraph/graph.py",
+                  "golden-paths/apps/mini-ecommerce/backend/src/mini_ecommerce/api.py",
               ),
               "javascript-typescript": (
                   "golden-paths/workflows/maf/order-resolution/frontend/src/main.tsx",
                   "golden-paths/workflows/langgraph/order-resolution/frontend/src/main.tsx",
+                  "golden-paths/apps/mini-ecommerce/frontend/src/main.tsx",
               ),
           }[os.environ["LANGUAGE"]]
           for suffix in required:
@@ -169,6 +171,7 @@ jobs:
           tar -C "$WORKSPACE" --exclude=.git -cf - . | tar -C "$SOURCE_DIR" -xf -
           test -f "$SOURCE_DIR/factory/scripts/security_gate.py"
           test -f "$SOURCE_DIR/golden-paths/workflows/maf/order-resolution/backend/app/order_resolution/application.py"
+          test -f "$SOURCE_DIR/golden-paths/apps/mini-ecommerce/backend/src/mini_ecommerce/api.py"
           : > "$RUNNER_TEMP/no-gitleaks-ignore"
           while IFS= read -r -d '' config_file; do
             mv "$config_file" "$config_file.candidate"

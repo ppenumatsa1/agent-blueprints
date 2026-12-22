@@ -5,6 +5,14 @@ purpose: >-
   verifying applicable advanced controls and disclosing remaining limitations.
 catalog_only: true
 inherits: poc
+networking:
+  default_endpoints: public
+  vnet_integration: optional
+  private_endpoints: optional
+  guidance: >-
+    Private networking is optional unless required by the scoped application or
+    applicable policy. Authentication, authorization, HTTPS, and tenant policy
+    compliance remain required for public and private endpoints.
 flow:
   - Broaden representative integrations, business scenarios, and personas using synthetic data by default.
   - Expand inherited POC-10 observability with enhanced privacy-safe metrics and dashboards for reliability, usability, accessibility, business outcomes, and actionable failures.

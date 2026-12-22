@@ -1,0 +1,7 @@
+**
+!Dockerfile
+!.dockerignore
+!fulfillment/
+!fulfillment/__init__.py
+!fulfillment/__main__.py
+!fulfillment/worker.py

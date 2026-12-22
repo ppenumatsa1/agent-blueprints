@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" role="img" aria-labelledby="t">
+  <title id="t">Charging pad</title>
+  <rect width="400" height="300" fill="#ece8fa"/>
+  <circle cx="200" cy="150" r="128" fill="#fff" opacity=".5"/>
+  <ellipse cx="200" cy="236" rx="128" ry="16" fill="#27313f" opacity=".12"/>
+  <path d="M80 196V212A120 34 0 0 0 320 212V196Z" fill="#3b4757"/>
+  <ellipse cx="200" cy="196" rx="120" ry="34" fill="#27313f"/>
+  <ellipse cx="200" cy="196" rx="80" ry="22" fill="none" stroke="#7c5cdb" stroke-width="6"/>
+  <rect x="164" y="56" width="72" height="132" rx="12" fill="#5b6b80"/>
+  <rect x="170" y="64" width="60" height="116" rx="7" fill="#9db9f5"/>
+  <path d="M206 90L188 126H200L195 158L214 120H202Z" fill="#fff"/>
+</svg>

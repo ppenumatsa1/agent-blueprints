@@ -1,0 +1,36 @@
+{
+  "signInAudience": "AzureADMultipleOrgs",
+  "appRoles": [
+    {
+      "allowedMemberTypes": ["User"],
+      "description": "Administers the mini e-commerce application.",
+      "displayName": "Admin",
+      "id": "210c3182-93c0-47e5-a4ba-48ef87cb8e4a",
+      "isEnabled": true,
+      "value": "Admin"
+    },
+    {
+      "allowedMemberTypes": ["User"],
+      "description": "Uses the mini e-commerce customer storefront.",
+      "displayName": "Customer",
+      "id": "6388f20a-657e-46a4-9084-a185b359eb63",
+      "isEnabled": true,
+      "value": "Customer"
+    }
+  ],
+  "api": {
+    "requestedAccessTokenVersion": 2,
+    "oauth2PermissionScopes": [
+      {
+        "adminConsentDescription": "Access the mini e-commerce API as the signed-in user.",
+        "adminConsentDisplayName": "Access mini e-commerce",
+        "id": "0fa7fcbb-9125-4db4-bf63-7c40d064b9e2",
+        "isEnabled": true,
+        "type": "User",
+        "userConsentDescription": "Access mini e-commerce as you.",
+        "userConsentDisplayName": "Access mini e-commerce",
+        "value": "access_as_user"
+      }
+    ]
+  }
+}

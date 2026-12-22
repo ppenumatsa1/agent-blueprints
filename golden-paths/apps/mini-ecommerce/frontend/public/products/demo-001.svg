@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" role="img" aria-labelledby="t">
+  <title id="t">Wireless headphones</title>
+  <rect width="400" height="300" fill="#e8eefc"/>
+  <circle cx="200" cy="150" r="128" fill="#fff" opacity=".5"/>
+  <ellipse cx="200" cy="254" rx="110" ry="10" fill="#27313f" opacity=".12"/>
+  <path d="M112 176C112 66 288 66 288 176" fill="none" stroke="#27313f" stroke-width="14" stroke-linecap="round"/>
+  <rect x="86" y="150" width="52" height="92" rx="22" fill="#2f6fed"/>
+  <rect x="262" y="150" width="52" height="92" rx="22" fill="#2f6fed"/>
+  <rect x="126" y="162" width="16" height="68" rx="8" fill="#27313f"/>
+  <rect x="258" y="162" width="16" height="68" rx="8" fill="#27313f"/>
+  <circle cx="108" cy="196" r="9" fill="#9db9f5"/>
+  <circle cx="292" cy="196" r="9" fill="#9db9f5"/>
+</svg>

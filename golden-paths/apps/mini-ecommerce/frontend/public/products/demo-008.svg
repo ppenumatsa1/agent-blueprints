@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" role="img" aria-labelledby="t">
+  <title id="t">Bluetooth speaker</title>
+  <rect width="400" height="300" fill="#e3f1f4"/>
+  <circle cx="200" cy="150" r="128" fill="#fff" opacity=".5"/>
+  <ellipse cx="200" cy="244" rx="110" ry="9" fill="#27313f" opacity=".12"/>
+  <rect x="96" y="84" width="208" height="156" rx="34" fill="#27313f"/>
+  <circle cx="200" cy="160" r="48" fill="#3b4757"/>
+  <circle cx="200" cy="160" r="30" fill="#12a594"/>
+  <circle cx="200" cy="160" r="10" fill="#27313f"/>
+  <path d="M130 106H270M130 214H270" fill="none" stroke="#5b6b80" stroke-width="4" stroke-linecap="round" stroke-dasharray="4 9"/>
+  <path d="M322 130Q340 160 322 190M338 114Q368 160 338 206" fill="none" stroke="#7c5cdb" stroke-width="6" stroke-linecap="round"/>
+  <path d="M78 130Q60 160 78 190M62 114Q32 160 62 206" fill="none" stroke="#7c5cdb" stroke-width="6" stroke-linecap="round"/>
+</svg>

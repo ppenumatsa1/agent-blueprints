@@ -434,6 +434,10 @@ def ci(repo, sha, number, attempts=60, pause=30):
     path = f"/repos/{repo}/actions/workflows/ci.yml/runs?event=pull_request&head_sha={sha}&per_page=100"
     expected = {
         "contracts",
+        "mini-ecommerce-frontend",
+        "mini-ecommerce-backend",
+        "mini-ecommerce-infrastructure",
+        "mini-ecommerce-verification",
         "maf-infrastructure",
         "maf-core",
         "maf-offline-synthetic",
