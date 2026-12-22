@@ -8,7 +8,7 @@
 - Deployment target and observed revision/image digest, or `not deployed`:
 - Applicable checks/profile and applicability decisions:
 - Builder, verifier, and independence limits (Prototype uses separate roles/runs):
-- Actual start/end timestamps with UTC offset, elapsed time, and waiting/excluded time:
+- Actual start/end timestamps with UTC offset; elapsed, active, waiting, coordination and excluded time where measured:
 - Existing check IDs and G1–G6 categories from the canonical maturity mapping; categories are not sequential approval gates:
 
 ## Requirement and case matrix
@@ -17,7 +17,7 @@
 | | | | | | |
 
 ## Verification coverage
-- Record functional tests, security scans, evaluations, telemetry, and structural compliance separately:
+- Link consolidated affected-component validation and existing evidence; distinguish functional tests, security scans, evaluations, telemetry, structural compliance and coverage gaps:
 - E2E automation/command, tested boundaries, authoritative effects, and fixture/mock disclosures:
 - For justified manual POC E2E, retain the reason, actor, inputs, reproducible steps, expected-versus-observed outcomes, and actual evidence:
 - Automated secrets/SAST/dependency results, required quality checks, and remediation/retest evidence:

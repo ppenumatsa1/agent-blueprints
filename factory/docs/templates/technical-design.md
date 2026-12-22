@@ -16,7 +16,7 @@
 ## Architecture and interfaces
 - Components and responsibilities (frontend, backend, database, agents, and tools where applicable):
 - External interfaces, dependencies, and trust boundaries:
-- Deployment shape and configuration boundary (link existing Azure/GitHub conventions where applicable):
+- Deployment shape and project-specific configuration choices (link [networking defaults](../../maturity/README.md#networking-defaults) and applicable reusable infrastructure patterns):
 
 ### Component and trust-boundary diagram
 Show protected interfaces and state; omit only components outside the actual scope.

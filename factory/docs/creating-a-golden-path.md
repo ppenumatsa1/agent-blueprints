@@ -182,8 +182,15 @@ Reuse / adapt / new decision, reference revision, deviations and compatibility l
 Selected operations and dependencies / skill and project guide:
 Applicable policy, contracts, and required checks; applicability reasons:
 Authorization scope, approver, approval mode, and stop/reconcile conditions:
+Independent work / parallel execution and bounded retry or recovery:
+Azure, when selected: target, expected resources/SKUs, budget and permitted
+  fallback boundaries; select early preflight and group scoped approvals:
 Evidence location, known limits, operating owner and next action:
 ```
+
+For an identified Azure target and architecture, use the existing
+[Azure POC preflight](../../.github/skills/azure-poc-deploy/SKILL.md#preflight)
+within scoped authorization; feed findings into the active plan.
 
 Record work results as `passed`, `failed`, `blocked`, or `unverified`; keep
 applicability decisions separate. The [readiness contract](readiness-contract.md)
