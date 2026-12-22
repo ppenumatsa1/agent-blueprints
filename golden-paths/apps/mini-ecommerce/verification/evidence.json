@@ -1,8 +1,8 @@
 {
   "record_status": "partial",
-  "source_revision": "fa6095a711635401e8beba02b71a1f700956c9d6",
+  "source_revision": "072a09f6898537954fa9ee7a1136e20afc379c0a",
   "working_tree_changes_present": true,
-  "note": "source_revision identifies the published application/image source in draft PR #73. Database-target/configuration, current-actor and N7-helper follow-ups are recorded as working-tree changes and require their own hosted revision. Historical validation blocks retain their original source/time scope; delivery_checkpoint records later observed progress. No deployed business acceptance is inferred.",
+  "note": "source_revision identifies the published firewall/docs integration checkpoint in draft PR #73; pending edits are evidence reconciliation only. Runtime component sources are identified separately: backend/worker fa6095a7 and frontend 8cfa880c. Historical validation blocks retain their original source/time scope. No deployed business acceptance is inferred from configuration, token claims or provisioning.",
   "checks": [
     {
       "check_id": "architecture",
@@ -12,27 +12,27 @@
     {
       "check_id": "quality",
       "status": "passed",
-      "evidence": "Current affected local checks pass: frontend 83 distinct tests (61 unaffected first-run passes plus 22 targeted passes after the harness fix), backend 36 PostgreSQL-backed tests, worker 20 tests, verification 15 helper tests, format/lint/type checks, OpenAPI no-diff, package builds and all three container builds/runtime smoke. This is local evidence, not hosted or live acceptance."
+      "evidence": "Retained unaffected local checks: frontend initial 83 distinct passes, backend 36 PostgreSQL-backed tests, worker 20 tests, package/container checks. Later affected validation passes: 31 frontend tenant-authority/auth/config tests with lint/format/type/build, 16 verification helpers, and all three Bicep compilation/lint/contracts after the default-off firewall change. Counts describe separate scoped runs, not a summed new full-suite result. This is local evidence, not deployed acceptance."
     },
     {
       "check_id": "security",
-      "status": "unverified",
-      "evidence": "Frontend and verification npm audits and backend pip-audit report no known vulnerabilities; backend Bandit passes. Hosted CI/security passed for application source fa6095a711635401e8beba02b71a1f700956c9d6, including required secret/SAST/resolved-dependency jobs. Current infrastructure/harness follow-ups need their own hosted result; live identity/authorization remains unverified."
+      "status": "passed",
+      "evidence": "Retained npm/pip audits and Bandit pass. Exact-source hosted CI/security passed for 18d19779, frontend source 8cfa880c and integration source 072a09f6, including secret/SAST/resolved-dependency jobs. Genuine Alice/Bob sessions mutually reject foreign order URLs and isolate orders/notifications. Their exact browser correlation references match exported GET /api/v1/admin/orders 403/admin_required records; other Admin endpoint denials are not claimed. Anonymous requests return401; one signature-byte alteration of an existing validated in-memory operator token returns401 invalid_token at2026-12-22T00:26:22Z. Entra-only database authentication/TLS remain enforced. Temporary own-scope CLI preauthorization was removed by one guarded PATCH and fresh Graph readback at00:29:28Z; SPA authorization and four existing assignments are unchanged. Already-issued tokens may remain valid until expiry."
     },
     {
       "check_id": "observability",
-      "status": "unverified",
-      "evidence": "Deployed correlated telemetry has not yet been observed."
+      "status": "passed",
+      "evidence": "Actual checkout201 is correlated across exported AppRequests/AppTraces and14 PostgreSQL dependencies with0 failures. Exported ContainerAppConsoleLogs_CL records show three scheduled ticks each examined3/advanced3 and later terminal scheduled/manual ticks0/0/0; payload keys observed are event/tick_start/examined/advanced/unchanged. Exact retained-order history timestamps fall inside the matching successful cron executions. Limitation: the worker does not initialize native AppInsights tracing or propagate the checkout OperationId; request-to-job linkage is authoritative history plus tick timing, not a distributed parent-child trace. Anonymous401 and real Alice/Bob Admin403 telemetry are also observed."
     },
     {
       "check_id": "acceptance",
-      "status": "unverified",
-      "evidence": "Component suites and local N7 nginx smoke pass. The current-actor harness discovers six deployed cases, not executed. Sixteen helper tests pass after a focused accessible SVG-title regression fix; deployed F1-F9/N1-N8 remain separately unverified."
+      "status": "blocked",
+      "evidence": "Live Browser Locator journeys exercised catalog/search/detail/rendered images, cart arithmetic/isolation, an unchanged-state decline, genuine Alice/Bob paid orders, mutual foreign-order denial and Admin reads/one inventory adjustment. Bob observed all four fulfillment states and four stable notifications; Alice Delivered was observed as Admin, not credited as Alice Customer. Operator API checks92/92 and final scoped direct-SQL assertions13/13 pass. Requirement rollup is15 passed/2 blocked, subject to explicit coverage limits; the separate browser ledger remains11 passed/2 blocked/2 unverified of15. Alice returning sign-in requires a human password step and Charlie has no genuine session. Expanded all-Admin-endpoint live denial coverage remains unverified. The original six-case Playwright suite was not executed; tool-driven browser journeys are not relabelled as that suite. No credentials, storage, cookies or bearer tokens were exported."
     },
     {
       "check_id": "deployment",
-      "status": "unverified",
-      "evidence": "Local Bicep and container checks pass; all three production images are published by immutable digest. The new South Central US PostgreSQL server reports Ready on Standard_B1ms while application resources remain East US 2. The serialized TLS/Entra-admin/database foundation succeeded at 2026-12-21T22:43:47Z. Workload deployment, migration, SQL grants, running image provenance and live health remain unverified."
+      "status": "passed",
+      "evidence": "The deployed frontend revision is Ready and API managed-identity readiness returned200 status:ok at2026-12-22T00:13:41Z. PostgreSQL17/B1ms is Ready in South Central US; app resources remain East US2. Principal bindings, one migration to ledger0001,20 synthetic products and679 effective-privilege assertions with0 failures are observed; API sessions use TLS1.3. Fulfillment remains actively scheduled each minute with actual successful transitions/replay proof. Migration job restored to Manual/default command, no temporary secrets and0 active executions. Original root orchestration was intentionally canceled after compute success; approved firewall rules and module-only NoChange preview are separate verified recovery evidence. Resource Health availability remains Unknown, not inferred from application health. Full actor acceptance remains incomplete."
     },
     {
       "check_id": "documentation",
@@ -43,17 +43,23 @@
     }
   ],
   "delivery_checkpoint": {
-    "recorded_at_utc": "2026-12-21T22:43:47Z",
+    "recorded_at_utc": "2026-12-22T00:32:00Z",
     "draft_pr": "https://github.com/ppenumatsa1/agent-blueprints/pull/73",
     "merged": false,
-    "hosted_source_revision": "fa6095a711635401e8beba02b71a1f700956c9d6",
+    "hosted_source_revision": "8cfa880c1134d34c569c3199191415b78d632ed7",
     "hosted_ci": {
       "status": "passed",
-      "url": "https://github.com/ppenumatsa1/agent-blueprints/actions/runs/50906828662"
+      "url": "https://github.com/ppenumatsa1/agent-blueprints/actions/runs/50923411762"
     },
     "hosted_security": {
       "status": "passed",
-      "url": "https://github.com/ppenumatsa1/agent-blueprints/actions/runs/50906828632"
+      "url": "https://github.com/ppenumatsa1/agent-blueprints/actions/runs/50923411772"
+    },
+    "firewall_followup_hosted": {
+      "source_revision": "072a09f6898537954fa9ee7a1136e20afc379c0a",
+      "status": "passed",
+      "ci_url": "https://github.com/ppenumatsa1/agent-blueprints/actions/runs/50928352222",
+      "security_url": "https://github.com/ppenumatsa1/agent-blueprints/actions/runs/50928352216"
     },
     "current_actor_configuration": {
       "status": "passed",
@@ -68,9 +74,11 @@
       "status": "passed",
       "source_revision": "fa6095a711635401e8beba02b71a1f700956c9d6",
       "backend_digest": "sha256:5f17e1194e30f5ccf2242e04a8b66358f9d22ee8d57aece9cc9ddde90f772b54",
-      "frontend_digest": "sha256:38afbffefd1d5a26dc107728afd9e2accda2d98fe6a349adea7d6fe897394a09",
+      "frontend_digest": "sha256:17cdf10c0f4c1e56e8ccc8178878c3aa381a394b0eb74b9ee8a424cd00981e94",
+      "frontend_source_revision": "8cfa880c1134d34c569c3199191415b78d632ed7",
+      "frontend_revision": "mec971bbaf3-web--0000001",
       "fulfillment_digest": "sha256:5d3cc27560849f3837302be8f5b691df5b1b6d8696b6e037e24950eec74ea9e1",
-      "limit": "Publication is not proof of running revisions or successful deployed behavior."
+      "limit": "Backend/worker retain the original application source; frontend was rebuilt from the authority-fix source. Images are read back from actual workloads, and the new frontend revision is Ready. This is not successful business behavior."
     },
     "database_recovery": {
       "application_region": "eastus2",
@@ -81,7 +89,34 @@
       "name_reservation": "The first regional retry returned InvalidResourceLocation despite PostgreSQL provider GET 404; a database-only name override avoids the retained East US 2 binding.",
       "configuration_followup": "Concurrent child writes returned ServerIsBusy and temporarily inaccessible Entra administration. Serialized required TLS, minimum TLS, administrator and database creation; repaired ARM foundation succeeded at 2026-12-21T22:43:47Z.",
       "price_comparison": "B1ms retail compute USD 0.0204/hour versus East US 2 USD 0.017/hour, about USD 2.48 more per 730-hour month before storage/tax.",
-      "limit": "Server allocation is not completed administrator setup, SQL bootstrap, migration, grants or application connectivity."
+      "resource_health": "Unknown; metrics-only explanation is not proof of platform availability or an outage.",
+      "firewall_recovery": "Canceled only the pending ARM orchestration, preserving compute. Verified exact Azure-services zero-pair plus one observed public operator IPv4, no all-IP range. 407 redundant historical single-IP egress rules remain; incremental deployment does not remove them.",
+      "source_convergence": "Default-off module opt-in suppresses new egress fan-out. Module-only incremental what-if returned NoChange for both approved rules and zero proposed resource changes; no workload/job replay was performed.",
+      "actual_connectivity": "Operator/migration connections and five observed API managed-identity sessions use TLS1.3; migration sessions verify-full/system CA. API DB readiness200 is independently observed.",
+      "bootstrap_recovery": "The installed pgaadauth_create_principal_with_oid has seven arguments with defaults and listing uses rolname. The private runner first refused safely before writes, then corrected compatibility and completed exact three managed-identity bindings, migration once to0001,20-product seed and679 effective-privilege assertions/0 failures. Final retained-order read-only SQL repeat after the terminal manual run passed13/13 assertions; stock29 equals seeded30 minus one paid unit, decline has no order, and all four history/recipient notification records are unchanged.",
+      "cleanup": "Temporary operator PG-token secret removed; migration job restored to its original image/Manual trigger/mini-ecommerce migrate command, migration identity and four normal environment names, secrets[],0 active executions.",
+      "limit": "The direct SQL business readback deliberately covers the retained operator order/owner payments/DEMO-020, not Alice/Bob/global totals. Those other observations are browser/API evidence."
+    },
+    "browser_sign_in": {
+      "status": "partial",
+      "observed": ["Alice", "Bob", "ppenumatsa"],
+      "authority": "Configured resource-tenant authority; generic unset behavior remains organizations.",
+      "unverified": ["Charlie genuine sign-in", "Alice returning-session order/history/notification restoration after the genuine password prompt", "Alice Customer four-state/notification observation after re-sign-in", "Live Customer denials for every Admin endpoint beyond the observed GET /api/v1/admin/orders"],
+      "limit": "Native Browser Locator journeys are distinct from the original Playwright suite. Bob Customer and owner Admin observations are not attributed to Alice Customer. No credentials, storage, cookies or bearer tokens are exported."
+    },
+    "live_business_acceptance": {
+      "status": "partial",
+      "operator_api": "92/92 assertions passed in the released bounded window; invalid quantities422, insufficient-stock checkout409, success201, decline402, exact same-key replays and conflicting-intent409.",
+      "browser": "Alice catalog/cart/decline/success, Bob separate cart/success, mutual foreign-order denial, owner Admin orders/attempts/detail and one inventory update all observed.",
+      "fulfillment": "Three paid orders reached Delivered through cron00:18/00:19/00:20Z. Retained operator order has exactly four unique history/notification records. Later scheduled no-ops and one terminal manual run produced no changes; postmanual API snapshot00:23:27Z and SQL repeat00:24:11-43Z agree.",
+      "invalid_signature": "GET /api/v1/me returned401 invalid_token at00:26:22Z, no Azure/business writes or token recording.",
+      "temporary_authorization_cleanup": "Guarded removal and independent Graph readback at00:29:28Z restored the original SPA-only preauthorization, enabled own scope and exact four roles/assignments. This does not invalidate already-issued tokens.",
+      "private_artifacts": ["database-bootstrap-evidence.json", "operator-api-acceptance-evidence.json", "operator-api-readback-snapshots.json", "browser-acceptance-evidence.json", "fulfillment-telemetry-evidence.json", "invalid-signature-evidence.json", "delegated-cli-preauthorization-revoke.json"]
+    },
+    "premerge_reminder": {
+      "status": "recorded",
+      "url": "https://github.com/ppenumatsa1/agent-blueprints/pull/73#issuecomment-7930053158",
+      "action": "Raise the repeated MAF/LangGraph/Mini E-commerce database-connectivity learning with the owner before any merge and agree a shared tested solution. Factory-wide implementation remains post-POC refinement; do not merge or silently close the reminder."
     },
     "harness_followup": {
       "status": "passed",
@@ -90,9 +125,11 @@
       "result": "Valid title attributes are accepted; the new regression failed before the one-line fix. All existing SVG size/header/path/active-content assertions remain unchanged. No frontend assets or images changed."
     },
     "remaining_unverified": [
-      "Hosted CI/security for the current infrastructure/harness follow-up revision.",
-      "Running API/frontend/job image readbacks, actual database migration/seed/grants/TLS and narrow firewall connectivity.",
-      "Genuine current-actor sign-ins, F1-F9/N1-N8 live outcomes, scheduled business effects and exported correlated telemetry."
+      "F6: Charlie genuine Customer sign-in requires the human; Alice/Bob core isolation and representative server Admin403 pass. Expanded live denial coverage of every Admin endpoint is unverified.",
+      "F9: Alice sign-out succeeded; matching-account returning sign-in is at a genuine password step. Persisted restoration and her own postdelivery UI assertion await that step.",
+      "The original six-case Playwright suite is unexecuted. Selected deployed success/negative journeys were driven through the supported Browser Locator API.",
+      "No native checkout-to-job distributed parent-child spans are claimed; async correlation is history/tick timing. Resource Health availability remains Unknown. No full independent architecture review or production readiness is claimed.",
+      "Evidence-only publication needs its own hosted revision; final exact-head links belong in the PR delivery comment, not inferred from072a09f6."
     ]
   },
   "integration_local_validation": {

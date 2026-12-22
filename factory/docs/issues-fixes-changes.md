@@ -5,6 +5,40 @@ Past targets, commands, and statements of pending work describe their original
 scope. They are not current instructions, authorization, or gate results.
 See the [master checklist](master-checklist.md#current-work) for current work.
 
+## 2026-12-21 - Mini E-commerce live business and scheduled delivery evidence
+
+The 18:32 CST checkpoint updates the canonical
+[acceptance record](../../golden-paths/apps/mini-ecommerce/verification/acceptance-results.md),
+not the historical statuses below. Actual API managed-identity DB readiness,
+one migration/20 synthetic products, effective least privilege, genuine
+Alice/Bob/Admin business journeys, protected API negative/replay cases and
+three paid orders reaching Delivered through real cron executions are
+observed. Terminal scheduled/manual no-ops preserve the retained order's
+four events/recipient notifications; final scoped direct SQL corroborates
+the result. Temporary operator PG secrets are removed, the migration job
+is restored Manual, and guarded Graph cleanup restores SPA-only delegated
+preauthorization without changing the four existing app assignments.
+Already-issued delegated tokens may remain valid until expiry.
+
+F6 Charlie genuine sign-in and F9 Alice returning-session restoration remain
+human-only exceptions. Expanded live denial coverage of every Admin endpoint
+is not claimed. Tool-driven Browser Locator journeys are not execution of the
+original six-case Playwright suite. Checkout telemetry and worker counters
+are exported, but worker correlation uses authoritative history/tick timing,
+not native checkout-to-job parent-child spans. Do not mark full acceptance
+or merge.
+
+Operational findings feed the already deferred shared-connectivity refinement:
+installed PostgreSQL 17 principal creation has seven arguments with defaults
+and principal listing uses `rolname`; inspect the installed contract rather
+than hard-code a five-argument signature. ACA job console records were found
+by exact execution in `ContainerAppConsoleLogs_CL.ContainerGroupName_s`
+while the nominal job-name column was empty; ingestion lag was observed.
+ARM PATCH readbacks normalize null/empty fields, so configuration comparisons
+need normalized semantics before declaring drift. These findings do not add
+formal gates or authorize wider access. The existing pre-merge reminder to
+agree a tested cross-project solution remains open.
+
 ## 2026-12-21 - Recurring PostgreSQL connectivity lesson and pre-merge reminder
 
 The owner identified repeated PostgreSQL firewall/connectivity work across

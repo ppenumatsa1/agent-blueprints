@@ -15,24 +15,27 @@ The approved task is tracked in the private session plan. The
 [project README](../../golden-paths/apps/mini-ecommerce/README.md),
 [acceptance matrix](../../golden-paths/apps/mini-ecommerce/verification/acceptance-results.md),
 and [catalog entry](blueprint-catalog.md) define the public project record.
-The application candidate is published in draft
-[PR #73](https://github.com/ppenumatsa1/agent-blueprints/pull/73) at
-`fa6095a711635401e8beba02b71a1f700956c9d6`; its local results and limits are in
-the [acceptance matrix](../../golden-paths/apps/mini-ecommerce/verification/acceptance-results.md).
-The owner-approved follow-up bundles synthetic frontend images, removes Blob
-and private-network dependencies, updates N7, and applies the
-[maturity networking defaults](../maturity/README.md#networking-defaults).
-Those source changes are integrated; affected local builds, suites, all three
-container builds/runtime smoke checks and three-template Bicep contracts pass.
-One targeted fix cycle repaired two test/check harness issues. Frontend and
-verification npm audits and backend pip-audit report no known vulnerabilities.
-Hosted CI/security passed for that published application source, and three
-production images are published by immutable digest. Current database-target,
-serialized PostgreSQL configuration and acceptance-harness follow-ups require
-their own publication and hosted result; prior green runs are not new-head
-evidence. Application deployment, genuine sign-ins, database bootstrap/grants,
-scheduling, telemetry and deployed acceptance remain in progress or unverified.
-The PR remains draft and unmerged.
+**Live checkpoint, December 21 at 18:32 CST:** Draft
+[PR #73](https://github.com/ppenumatsa1/agent-blueprints/pull/73) contains
+integration source `072a09f6`, deployed frontend `8cfa880c` and backend/worker
+`fa6095a7`. Their exact-source hosted results, immutable runtime identities,
+retained local validation and coverage limits are in the canonical
+[acceptance record](../../golden-paths/apps/mini-ecommerce/verification/acceptance-results.md).
+The approved static-image/public-endpoint baseline is deployed; Entra
+authentication, authorization, TLS and tenant controls remain required.
+Actual API DB readiness 200, migration 0001, 20 seeds, 679 privilege assertions
+and live browser checkout/Admin/isolation flows are observed. Real one-minute
+cron runs delivered all three paid orders; terminal replay and scoped SQL
+corroboration are complete. Temporary test preauthorization was removed and
+independently read back, preserving SPA/four assignments; the migration job
+has no temporary secrets.
+
+F6 Charlie sign-in and F9 Alice returning-session restoration need genuine
+human interaction. Expanded all-Admin-endpoint live denial coverage, Alice's
+own postdelivery UI assertion and the unexecuted original Playwright suite
+remain disclosed limits, not silently passed. Keep the PR draft/unmerged;
+evidence-only publication needs its own hosted result. The shared connectivity
+pre-merge reminder below remains open.
 
 Use the authorized Azure CLI context while the owner checks the MCP connection.
 CLI capability listings advertise PostgreSQL 17 and small Burstable SKUs in
@@ -51,9 +54,9 @@ Admin. Four app assignments are verified; the superseded Dana assignment was
 removed without changing any retained assignment or user. Dana is intentionally
 disabled and excluded from this POC, not blocked or deferred acceptance work.
 Continue independent deployment and verification; create no users or broader
-privileges. Operator-scripted acceptance uses the delegated API test standard;
-its multitenant test-client authorization needs a specifically scoped owner
-decision rather than a silent guard bypass.
+privileges. Operator-scripted acceptance used the delegated API test standard
+with a specifically scoped owner-approved multitenant exception. That temporary
+test-client preauthorization is now removed, not silently retained.
 
 ### Part One Factory standards and enforcement retrofit - local acceptance passed
 
