@@ -1,8 +1,8 @@
 {
-  "record_status": "partial",
+  "record_status": "complete",
   "source_revision": "072a09f6898537954fa9ee7a1136e20afc379c0a",
   "working_tree_changes_present": true,
-  "note": "source_revision identifies the published firewall/docs integration checkpoint in draft PR #73; pending edits are evidence reconciliation only. Runtime component sources are identified separately: backend/worker fa6095a7 and frontend 8cfa880c. Historical validation blocks retain their original source/time scope. No deployed business acceptance is inferred from configuration, token claims or provisioning.",
+  "note": "source_revision identifies the retained firewall/docs integration checkpoint in draft PR #73. This record was reconciled in an evidence-only working tree and published separately; final exact-head hosted links belong in the PR delivery record. Runtime component sources are identified separately: backend/worker fa6095a7 and frontend 8cfa880c. Complete means the selected POC requirement rows pass within the explicit coverage limits, not exhaustive endpoint testing or Production readiness. Historical validation blocks retain their original source/time scope. No deployed business acceptance is inferred from configuration, token claims or provisioning.",
   "checks": [
     {
       "check_id": "architecture",
@@ -26,13 +26,13 @@
     },
     {
       "check_id": "acceptance",
-      "status": "blocked",
-      "evidence": "Live Browser Locator journeys exercised catalog/search/detail/rendered images, cart arithmetic/isolation, an unchanged-state decline, genuine Alice/Bob paid orders, mutual foreign-order denial and Admin reads/one inventory adjustment. Bob observed all four fulfillment states and four stable notifications; Alice Delivered was observed as Admin, not credited as Alice Customer. Operator API checks92/92 and final scoped direct-SQL assertions13/13 pass. Requirement rollup is15 passed/2 blocked, subject to explicit coverage limits; the separate browser ledger remains11 passed/2 blocked/2 unverified of15. Alice returning sign-in requires a human password step and Charlie has no genuine session. Expanded all-Admin-endpoint live denial coverage remains unverified. The original six-case Playwright suite was not executed; tool-driven browser journeys are not relabelled as that suite. No credentials, storage, cookies or bearer tokens were exported."
+      "status": "passed",
+      "evidence": "Live Browser Locator journeys exercised catalog/search/detail/rendered images, cart arithmetic/isolation, an unchanged-state decline, genuine Alice/Bob paid orders, mutual foreign-order denial and Admin reads/one inventory adjustment. Bob observed all four fulfillment states and four stable notifications. After owner-completed sensitive sign-in, genuine Alice independently restored her original Delivered order, four dated history states and four own notifications. A fresh Charlie app header/Customer catalog/cart/no-Admin behavior is genuinely observed, not inferred from a Bob tab or profile label alone. Operator API checks92/92 and final scoped direct-SQL assertions13/13 pass. All17 selected requirement rows and all15 separate browser cases now pass within the stated coverage. F6 uses the canonical business specification's Customer Admin-call boundary; expanded every-Admin-endpoint live HTTP denial remains unverified and Charlie-specific403 is not inferred from the UI. The original six-case Playwright suite was not executed; tool-driven browser journeys are not relabelled as that suite. No credentials, storage, cookies or bearer tokens were exported."
     },
     {
       "check_id": "deployment",
       "status": "passed",
-      "evidence": "The deployed frontend revision is Ready and API managed-identity readiness returned200 status:ok at2026-12-22T00:13:41Z. PostgreSQL17/B1ms is Ready in South Central US; app resources remain East US2. Principal bindings, one migration to ledger0001,20 synthetic products and679 effective-privilege assertions with0 failures are observed; API sessions use TLS1.3. Fulfillment remains actively scheduled each minute with actual successful transitions/replay proof. Migration job restored to Manual/default command, no temporary secrets and0 active executions. Original root orchestration was intentionally canceled after compute success; approved firewall rules and module-only NoChange preview are separate verified recovery evidence. Resource Health availability remains Unknown, not inferred from application health. Full actor acceptance remains incomplete."
+      "evidence": "The deployed frontend revision is Ready and API managed-identity readiness returned200 status:ok at2026-12-22T00:13:41Z. PostgreSQL17/B1ms is Ready in South Central US; app resources remain East US2. Principal bindings, one migration to ledger0001,20 synthetic products and679 effective-privilege assertions with0 failures are observed; API sessions use TLS1.3. Fulfillment remains actively scheduled each minute with actual successful transitions/replay proof. Migration job restored to Manual/default command, no temporary secrets and0 active executions. Original root orchestration was intentionally canceled after compute success; approved firewall rules and module-only NoChange preview are separate verified recovery evidence. Resource Health availability remains Unknown, not inferred from application health. Genuine selected actor acceptance is complete with explicit endpoint/trace/tooling coverage limits."
     },
     {
       "check_id": "documentation",
@@ -43,7 +43,7 @@
     }
   ],
   "delivery_checkpoint": {
-    "recorded_at_utc": "2026-12-22T00:32:00Z",
+    "recorded_at_utc": "2026-12-22T01:06:44Z",
     "draft_pr": "https://github.com/ppenumatsa1/agent-blueprints/pull/73",
     "merged": false,
     "hosted_source_revision": "8cfa880c1134d34c569c3199191415b78d632ed7",
@@ -60,6 +60,13 @@
       "status": "passed",
       "ci_url": "https://github.com/ppenumatsa1/agent-blueprints/actions/runs/50928352222",
       "security_url": "https://github.com/ppenumatsa1/agent-blueprints/actions/runs/50928352216"
+    },
+    "documentation_followup_hosted": {
+      "source_revision": "21be7fea347bee055c393a3464cb54c6d73bb6bc",
+      "status": "passed",
+      "ci_url": "https://github.com/ppenumatsa1/agent-blueprints/actions/runs/50939599586",
+      "security_url": "https://github.com/ppenumatsa1/agent-blueprints/actions/runs/50939599799",
+      "coverage": "Actual completed-success readback includes all five Mini E-commerce jobs and required security jobs. The later browser-evidence publication is separately bound in the draft PR, not inferred from this checkpoint."
     },
     "current_actor_configuration": {
       "status": "passed",
@@ -98,16 +105,18 @@
       "limit": "The direct SQL business readback deliberately covers the retained operator order/owner payments/DEMO-020, not Alice/Bob/global totals. Those other observations are browser/API evidence."
     },
     "browser_sign_in": {
-      "status": "partial",
-      "observed": ["Alice", "Bob", "ppenumatsa"],
+      "status": "passed",
+      "observed": ["Alice", "Bob", "Charlie", "ppenumatsa"],
       "authority": "Configured resource-tenant authority; generic unset behavior remains organizations.",
-      "unverified": ["Charlie genuine sign-in", "Alice returning-session order/history/notification restoration after the genuine password prompt", "Alice Customer four-state/notification observation after re-sign-in", "Live Customer denials for every Admin endpoint beyond the observed GET /api/v1/admin/orders"],
-      "limit": "Native Browser Locator journeys are distinct from the original Playwright suite. Bob Customer and owner Admin observations are not attributed to Alice Customer. No credentials, storage, cookies or bearer tokens are exported."
+      "returning_alice": "After human-completed sensitive sign-in, fresh app identity and original Delivered order/four dated history states/four own notifications are read back; no Bob links and no extra business writes.",
+      "charlie": "Fresh connected profile plus actual app header identify Charlie;20 catalog cards, empty Customer cart, no Admin link and normal direct /admin denial UI observed. A previously observed Bob tab was not substituted. No Charlie HTTP status is inferred from the UI.",
+      "unverified": ["Expanded live Customer HTTP denials for every Admin endpoint beyond the observed Alice/Bob GET /api/v1/admin/orders"],
+      "limit": "All15 selected native-browser cases pass, distinct from the unexecuted original Playwright suite. Bob Customer and owner Admin observations are not attributed to Alice Customer. No credentials, storage, cookies or bearer tokens are exported."
     },
     "live_business_acceptance": {
-      "status": "partial",
+      "status": "passed",
       "operator_api": "92/92 assertions passed in the released bounded window; invalid quantities422, insufficient-stock checkout409, success201, decline402, exact same-key replays and conflicting-intent409.",
-      "browser": "Alice catalog/cart/decline/success, Bob separate cart/success, mutual foreign-order denial, owner Admin orders/attempts/detail and one inventory update all observed.",
+      "browser": "Alice catalog/cart/decline/success, Bob separate cart/success, mutual foreign-order denial, owner Admin orders/attempts/detail and one inventory update all observed. Genuine returning Alice independently sees her same Delivered order, four history states and four own notifications. Genuine Charlie Customer catalog/cart/no-Admin and normal /admin denial UI are observed. All15 selected browser cases pass; no Charlie-specific HTTP403 or all-endpoint live matrix is inferred.",
       "fulfillment": "Three paid orders reached Delivered through cron00:18/00:19/00:20Z. Retained operator order has exactly four unique history/notification records. Later scheduled no-ops and one terminal manual run produced no changes; postmanual API snapshot00:23:27Z and SQL repeat00:24:11-43Z agree.",
       "invalid_signature": "GET /api/v1/me returned401 invalid_token at00:26:22Z, no Azure/business writes or token recording.",
       "temporary_authorization_cleanup": "Guarded removal and independent Graph readback at00:29:28Z restored the original SPA-only preauthorization, enabled own scope and exact four roles/assignments. This does not invalidate already-issued tokens.",
@@ -125,11 +134,10 @@
       "result": "Valid title attributes are accepted; the new regression failed before the one-line fix. All existing SVG size/header/path/active-content assertions remain unchanged. No frontend assets or images changed."
     },
     "remaining_unverified": [
-      "F6: Charlie genuine Customer sign-in requires the human; Alice/Bob core isolation and representative server Admin403 pass. Expanded live denial coverage of every Admin endpoint is unverified.",
-      "F9: Alice sign-out succeeded; matching-account returning sign-in is at a genuine password step. Persisted restoration and her own postdelivery UI assertion await that step.",
+      "Expanded live HTTP denial coverage of every Admin endpoint is unverified. F6's selected genuine actor/isolation/Customer Admin-call boundary passes; exact server403 proof covers Alice/Bob GET /api/v1/admin/orders. Charlie's normal /admin UI denies access, but its HTTP status is not exposed or inferred.",
       "The original six-case Playwright suite is unexecuted. Selected deployed success/negative journeys were driven through the supported Browser Locator API.",
       "No native checkout-to-job distributed parent-child spans are claimed; async correlation is history/tick timing. Resource Health availability remains Unknown. Bounded integration documentation review is complete, not a full independent architecture or Production-readiness assessment.",
-      "Evidence-only publication needs its own hosted revision; final exact-head links belong in the PR delivery comment, not inferred from072a09f6."
+      "Final browser-evidence publication needs its own hosted revision; final exact-head links belong in the PR delivery comment, not inferred from072a09f6 or21be7fea."
     ]
   },
   "integration_local_validation": {

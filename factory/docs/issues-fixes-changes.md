@@ -5,6 +5,34 @@ Past targets, commands, and statements of pending work describe their original
 scope. They are not current instructions, authorization, or gate results.
 See the [master checklist](master-checklist.md#current-work) for current work.
 
+## 2026-12-21 - Mini E-commerce genuine actor acceptance completed
+
+The19:06:44 CST private browser checkpoint records all15 selected native
+browser cases passed. After owner-completed sensitive authentication, a fresh
+Alice app header and her original Delivered order/four dated history states/
+four own notifications were read back. Charlie's actual connected profile
+and app header subsequently confirmed Customer catalog/cart/no-Admin behavior
+and normal direct Admin-denial UI. A Bob tab was not substituted for Charlie,
+and no Charlie-specific HTTP403 is inferred from UI text. User tabs were
+released in place; no additional checkout/inventory, migration, account,
+permission or token-export operation was needed.
+
+The canonical acceptance record now has17 selected POC requirement rows passed
+within explicit coverage limits. F6 wording is reconciled with the
+[business specification](../../golden-paths/apps/mini-ecommerce/docs/business-specification.md)'s
+genuine Customer Admin-call boundary; the expanded every-endpoint live HTTP
+matrix remains unverified, not an invented additional gate or a passed result.
+The original six-case Playwright suite, native worker parent-child traces and
+platform Resource Health availability retain their disclosed limits.
+
+Documentation checkpoint `21be7fea` has independently read-back successful
+CI50939599586/security50939599799 with all five Mini E-commerce jobs and
+required security-job coverage. This final browser-evidence update needs its
+own exact-head hosted links in draft PR #73; earlier green runs are not
+substituted. Runtime images/configuration are unchanged. Keep the app and
+fulfillment running, the PR draft/unmerged and the shared connectivity
+pre-merge reminder open.
+
 ## 2026-12-21 - Mini E-commerce live business and scheduled delivery evidence
 
 The 18:32 CST checkpoint updates the canonical

@@ -9,13 +9,13 @@ or establish production readiness.
 
 ## Current work
 
-### Mini E-commerce POC - implementation candidate; live acceptance pending
+### Mini E-commerce POC - selected live acceptance verified; draft PR delivery
 
 The approved task is tracked in the private session plan. The
 [project README](../../golden-paths/apps/mini-ecommerce/README.md),
 [acceptance matrix](../../golden-paths/apps/mini-ecommerce/verification/acceptance-results.md),
 and [catalog entry](blueprint-catalog.md) define the public project record.
-**Live checkpoint, December 21 at 18:32 CST:** Draft
+**Live checkpoint, December 21 at 19:06 CST:** Draft
 [PR #73](https://github.com/ppenumatsa1/agent-blueprints/pull/73) contains
 integration source `072a09f6`, deployed frontend `8cfa880c` and backend/worker
 `fa6095a7`. Their exact-source hosted results, immutable runtime identities,
@@ -30,11 +30,16 @@ corroboration are complete. Temporary test preauthorization was removed and
 independently read back, preserving SPA/four assignments; the migration job
 has no temporary secrets.
 
-F6 Charlie sign-in and F9 Alice returning-session restoration need genuine
-human interaction. Expanded all-Admin-endpoint live denial coverage, Alice's
-own postdelivery UI assertion and the unexecuted original Playwright suite
-remain disclosed limits, not silently passed. Keep the PR draft/unmerged;
-evidence-only publication needs its own hosted result. The shared connectivity
+All17 selected POC requirement rows and all15 native-browser cases now pass
+within their stated scope. Fresh app identities confirm Charlie's Customer
+catalog/cart/no-Admin behavior and returning Alice's original Delivered
+order/four dated history states/four own notifications; no sign-in dependency
+remains. F6 follows the canonical business specification's Customer Admin-call
+boundary. Expanded every-endpoint live HTTP denial, the original Playwright
+suite and native worker distributed traces remain disclosed limits, not
+silently passed. Documentation checkpoint `21be7fea` separately passed
+CI50939599586/security50939599799; final browser-evidence publication needs
+its own hosted result. Keep the PR draft/unmerged. The shared connectivity
 pre-merge reminder below remains open.
 
 Use the authorized Azure CLI context while the owner checks the MCP connection.
