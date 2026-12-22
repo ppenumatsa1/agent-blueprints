@@ -7,6 +7,7 @@
 - Authorized operator, approval, and stop/reconcile conditions:
 - Required credentials/roles and safe configuration sources (never record secret values):
 - Prerequisites, dependencies, and owning team:
+- For Azure when selected, link the [preflight and PostgreSQL guidance](../../../.github/skills/azure-poc-deploy/SKILL.md#preflight), selected project deployment procedure, environment inputs and applicable recovery conditions:
 - Exact runtime/tool versions and lockfiles, or their canonical technical-design reference:
 - Canonical end-to-end identity-flow reference (do not create a second flow):
 

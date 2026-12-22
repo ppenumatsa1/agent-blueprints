@@ -17,6 +17,12 @@ before doing it; this skill does not provision or supply fallback tooling.
 
 ## Preflight
 
+When an Azure target and architecture are identified, select this skill and
+start authorized non-mutating readiness checks as early as practical, alongside
+independent implementation. Feed findings into the
+[active plan](../../../factory/docs/creating-a-golden-path.md#lightweight-task-plan);
+this operational practice adds no gate. Use existing project procedures.
+
 - Match tenant, subscription, targets, identities, and planned operations to
   scoped authorization. Management-plane visibility does not prove data-plane
   access.
@@ -26,6 +32,25 @@ before doing it; this skill does not provision or supply fallback tooling.
   unselected maturity policies. A local fixture is not live evidence.
 - Record the state needed for the selected operation or its implementation
   dependencies; keep credentials out of evidence.
+
+For a future reusable preflight command, cover the CLI principal, tenant,
+subscription, relevant permissions and policy; provider-specific regional
+service/SKU/engine-version support, quota limit and current usage; and
+permitted regional/SKU alternatives with approximate retail cost and
+assumptions. Distinguish unsupported, failed or inconclusive queries from
+confirmed insufficient quota. Listings, validation and what-if do not guarantee
+capacity. Where IaC exists, reuse affected Bicep/ARM validation and what-if
+only when authorized and permitted; these operations can require permissions
+beyond read-only access. Report sanitized confirmed, blocked and unknown
+prerequisites, safe next steps and elapsed time. Continue independent authorized
+work; never silently change region, SKU, spend or permissions.
+
+For design references, review provider-specific
+[SKU and quota guidance](https://github.com/microsoft/azure-skills/blob/main/skills/azure-app-onboard/prepare/references/sku-quota-validation.md),
+the [validation recipe](https://github.com/microsoft/azure-skills/blob/main/skills/azure-validate/references/recipes/scripts/validate-deployment.ps1),
+and [retail prices](https://learn.microsoft.com/en-us/rest/api/cost-management/retail-prices/azure-retail-prices);
+adapt them to the Factory's scope and authorization, not their fallback or gate
+workflow. No shared command or automatic trigger is implemented here.
 
 ## Approval modes and identities
 
@@ -42,6 +67,24 @@ not prove independent human review. The user completes credentials and
 MFA in a trusted interface.
 
 ## Database checks and conditional migrations
+
+For applicable PostgreSQL infrastructure, compare the existing
+[MAF module](../../../golden-paths/workflows/maf/order-resolution/infra/modules/postgres.bicep),
+[LangGraph foundation](../../../golden-paths/workflows/langgraph/order-resolution/infra/modules/foundation.bicep),
+and [Mini E-commerce firewall module](../../../golden-paths/apps/mini-ecommerce/infra/postgres-firewall.bicep).
+For explicitly authorized public-network POCs, the reusable pattern is the
+Azure-services special rule (`0.0.0.0`–`0.0.0.0`) plus one verified operator
+public IPv4, not hundreds of provider egress rules or an unrestricted all-IP
+range. Azure-services access is Azure-wide, not tenant-specific. Preserve
+Entra-only authentication, TLS, least privilege and stricter tenant policy;
+[Production networking defaults](../../../factory/maturity/README.md#networking-defaults)
+remain unchanged.
+
+A future shared implementation should detect excessive firewall rule fan-out,
+verify connectivity from the actual execution origin, serialize conflicting
+PostgreSQL configuration writes, and reconcile ambiguous writes before retry.
+These are intended behaviors, not a claim that shared automation or a deployed
+configuration has been verified.
 
 When database inspection is selected or required by the implementation, use
 the project's documented read-only inspector, not a migration or seed
